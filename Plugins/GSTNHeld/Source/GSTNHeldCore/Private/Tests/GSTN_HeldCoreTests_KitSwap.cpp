@@ -65,7 +65,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_HeldKitSwapSettingsTest, "GSTNHeld.Core.K
 bool FGSTN_HeldKitSwapSettingsTest::RunTest(const FString& Parameters)
 {
 	FGSTN_KitSwapTuning Tuning;
-	TestEqual(TEXT("0.5 s = 31 frames at 62.5 Hz"), Tuning.GetHoldFrames(), 31);
+	TestEqual(TEXT("0.5 s = 30 frames at 60 Hz"), Tuning.GetHoldFrames(), 30);
 	Tuning.HoldSeconds = 0.f;
 	TestEqual(TEXT("never a tap"), Tuning.GetHoldFrames(), 2);
 

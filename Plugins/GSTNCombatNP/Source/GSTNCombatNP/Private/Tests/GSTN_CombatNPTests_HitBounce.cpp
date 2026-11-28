@@ -270,7 +270,8 @@ bool FGSTN_HitBounceRunTest::RunTest(const FString& Parameters)
 	}
 	TestEqual(TEXT("one launch"), Extension.Launches.Num(), 1);
 	TestEqual(TEXT("on frame 109 (window [100, 108), the freeze finishes on 108)"), Extension.Launches.Num() ? Extension.Launches[0].Key : -1, 109);
-	TestTrue(TEXT("up and back"), Extension.Launches.Num() && Extension.Launches[0].Value.Velocity.Z > 1000.0 && Extension.Launches[0].Value.Velocity.X < 0.0);
+	// 150 cm in 18 frames: 2 x 150 / (18 / 60 s) = 1000 cm/s up at 60 Hz (1042 at the old 62.5 Hz)
+	TestTrue(TEXT("up and back"), Extension.Launches.Num() && Extension.Launches[0].Value.Velocity.Z > 990.0 && Extension.Launches[0].Value.Velocity.X < 0.0);
 	TestEqual(TEXT("count 1"), Run.Fragment() ? static_cast<int32>(Run.Fragment()->Count) : -1, 1);
 	TestTrue(TEXT("no command on the launch frame"), Run.Blocks(109));
 	TestTrue(TEXT("none on frame 132"), Run.Blocks(132));

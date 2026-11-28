@@ -120,7 +120,9 @@ bool FGSTN_DefenceDIDisableTest::RunTest(const FString& Parameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_DefenceSDIDriftTest, "GSTNDefence.Core.SDI.DriftUntilMax", GSTNDefenceTest::Flags)
 bool FGSTN_DefenceSDIDriftTest::RunTest(const FString& Parameters)
 {
-	// 120 cm/s at the full stick, 0.016 s per frame = 1.92 cm per frame; the maximum is 12 cm
+	// 120 cm/s at the full stick, 0.016 s per frame = 1.92 cm per frame; the maximum is 12 cm. The step is passed explicitly: this
+	// checks the drift math, not the project rate (60 Hz since 2026-11-28)
+	constexpr double SDIStep = 0.016;
 	FGSTN_SDIRules Rules;
 	Rules.DriftSpeedCmPerSec = 120.f;
 	Rules.MaxDistanceCmPerHit = 12.f;
@@ -131,7 +133,7 @@ bool FGSTN_DefenceSDIDriftTest::RunTest(const FString& Parameters)
 	double Accumulated = 0.0;
 	for (int32 Frame = 1; Frame <= 6; ++Frame)
 	{
-		const FGSTN_SDIStep Step = UGSTN_SDIMath::NextDisplacement(Rules, Stick, Accumulated, false, false, false, NoTags, 20);
+		const FGSTN_SDIStep Step = UGSTN_SDIMath::NextDisplacement(Rules, Stick, Accumulated, false, false, false, NoTags, 20, SDIStep);
 		TestFalse(TEXT("Not blocked"), Step.bBlocked);
 		TestTrue(FString::Printf(TEXT("Frame %d adds 1.92 cm"), Frame), FMath::IsNearlyEqual(Step.DistanceAdded, 1.92, 1e-9));
 		TestTrue(TEXT("at 120 cm/s along the stick"), Step.DriftVelocity.Equals(FVector(120.0, 0.0, 0.0), 1e-9));
@@ -140,18 +142,18 @@ bool FGSTN_DefenceSDIDriftTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Six frames: 11.52 cm"), FMath::IsNearlyEqual(Accumulated, 11.52, 1e-9));
 
 	// The seventh frame drifts only the 0.48 cm that is left, at 30 cm/s
-	const FGSTN_SDIStep Last = UGSTN_SDIMath::NextDisplacement(Rules, Stick, Accumulated, false, false, false, NoTags, 20);
+	const FGSTN_SDIStep Last = UGSTN_SDIMath::NextDisplacement(Rules, Stick, Accumulated, false, false, false, NoTags, 20, SDIStep);
 	TestTrue(TEXT("The last frame adds the remainder 0.48"), FMath::IsNearlyEqual(Last.DistanceAdded, 0.48, 1e-9));
 	TestTrue(TEXT("at 30 cm/s"), Last.DriftVelocity.Equals(FVector(30.0, 0.0, 0.0), 1e-9));
 	Accumulated += Last.DistanceAdded;
 	TestTrue(TEXT("The total is exactly the maximum"), FMath::IsNearlyEqual(Accumulated, 12.0, 1e-9));
 
-	const FGSTN_SDIStep Done = UGSTN_SDIMath::NextDisplacement(Rules, Stick, Accumulated, false, false, false, NoTags, 20);
+	const FGSTN_SDIStep Done = UGSTN_SDIMath::NextDisplacement(Rules, Stick, Accumulated, false, false, false, NoTags, 20, SDIStep);
 	TestTrue(TEXT("Nothing drifts past the maximum"), Done.DriftVelocity.IsNearlyZero() && Done.DistanceAdded == 0.0);
 	TestFalse(TEXT("and it is not a block"), Done.bBlocked);
 
 	// Half the stick drifts at half the speed (the stick's own magnitude scales it)
-	const FGSTN_SDIStep Half = UGSTN_SDIMath::NextDisplacement(Rules, FVector(0.5, 0.0, 0.0), 0.0, false, false, false, NoTags, 20);
+	const FGSTN_SDIStep Half = UGSTN_SDIMath::NextDisplacement(Rules, FVector(0.5, 0.0, 0.0), 0.0, false, false, false, NoTags, 20, SDIStep);
 	TestTrue(TEXT("Half the stick: 60 cm/s"), Half.DriftVelocity.Equals(FVector(60.0, 0.0, 0.0), 1e-9));
 	TestTrue(TEXT("0.96 cm per frame"), FMath::IsNearlyEqual(Half.DistanceAdded, 0.96, 1e-9));
 
@@ -160,7 +162,7 @@ bool FGSTN_DefenceSDIDriftTest::RunTest(const FString& Parameters)
 	double Spread = 0.0;
 	for (int32 Frame = 1; Frame <= 12; ++Frame)
 	{
-		const FGSTN_SDIStep Step = UGSTN_SDIMath::NextDisplacement(Rules, Stick, Spread, false, false, false, NoTags, 12);
+		const FGSTN_SDIStep Step = UGSTN_SDIMath::NextDisplacement(Rules, Stick, Spread, false, false, false, NoTags, 12, SDIStep);
 		TestTrue(TEXT("One centimetre per frame"), FMath::IsNearlyEqual(Step.DistanceAdded, 1.0, 1e-9));
 		Spread += Step.DistanceAdded;
 	}
