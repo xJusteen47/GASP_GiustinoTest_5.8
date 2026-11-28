@@ -75,6 +75,16 @@ struct GSTNCOMBATCORE_API FGSTN_TimelineOutput
 	 */
 	int32 LandingContinueTrack = INDEX_NONE;
 
+	/**
+	 * Written by the combat clock, never by the player: the timeline stands on its Charge Hold frame this tick (the combat model pauses the synced
+	 * montage on it, like a hitstop), and the tick after the hold frame (the montage plays on). FGSTN_TimelineTrack_ChargeHold
+	 */
+	bool bChargeHoldStall = false;
+	bool bChargeHoldRelease = false;
+
+	/** Written by the combat clock: the hold ended this tick, by a release or by a landing that jumped the timeline (the paused montage plays on) */
+	bool bChargeHoldResume = false;
+
 	/** Cancel windows open at Frame */
 	TArray<const FGSTN_TimelineTrack_CancelWindow*> CancelWindows;
 

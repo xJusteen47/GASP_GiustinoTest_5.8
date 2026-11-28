@@ -14,6 +14,7 @@ class USkeletalMesh;
 class UGSTN_RunPresentationComponent;
 struct FAnimMontageInstance;
 struct FAnimSegment;
+struct FGSTN_CombatStateView;
 
 /** How the capsule squashes, stretches and leans (class defaults of ABP_GSTN_GreyboxCapsule; the owner tunes them there) */
 USTRUCT(BlueprintType)
@@ -54,6 +55,15 @@ struct GSTNCOMBATNP_API FGSTN_GreyboxShapeSettings
 	float MaxTurnLeanDeg = 25.f;
 
 	/**
+	 * Low-pass on the acceleration the lean and the start squash read, Hz; 0 = raw. The acceleration is the velocity's change between two
+	 * anim frames, and the simulation moves at its own fixed rate, so frame to frame it jumps (a frame without a sim step reads 0, the next
+	 * one double); at sprint speed a small stick wobble is also a big sideways acceleration (v²/r). Raw, both kicked the under-damped lean
+	 * spring into a shake (owner 2026-11-24: "oscilla violentemente" at the third run stage)
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Lean", meta = (ClampMin = "0", ClampMax = "60", ForceUnits = "Hz"))
+	float AccelerationFilterHz = 6.f;
+
+	/**
 	 * Run stop plant (owner 2026-11-24, Mario 3D World Toad): when a run starts braking hard, the body kicks backward for a moment, as if a
 	 * foot went forward, then the spring brings it back. Peak of the kick, degrees; 0 turns it off.
 	 */
@@ -88,6 +98,14 @@ struct GSTNCOMBATNP_API FGSTN_GreyboxShapeSettings
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Jump Squat", meta = (ClampMin = "0.3", ClampMax = "1"))
 	float JumpSquatSquash = 0.72f;
+
+	/**
+	 * Air crouch (owner 2026-11-25: "the air crouch on the capsule, less squashed than the crouch on the ground"): while the owner has
+	 * Combat.State.AirCrouch the capsule's squash goes to this (1 = rest) on the squash spring instead of the air stretch. The ground crouch
+	 * squashes to the driver's crouched pelvis (MinPelvisSquash at most), so keep this above it. 1 turns it off
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Air Crouch", meta = (ClampMin = "0.3", ClampMax = "1"))
+	float AirCrouchSquash = 0.78f;
 
 	/** How fast the squat squash is reached, 1/s (the squat lasts ~50 ms) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Jump Squat", meta = (ClampMin = "1"))
@@ -221,6 +239,59 @@ struct GSTNCOMBATNP_API FGSTN_GreyboxShapeSettings
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Roll", meta = (ClampMin = "1", ForceUnits = "cm/s"))
 	float RollMinSpeed = 60.f;
 
+	/**
+	 * Dodge dive (owner 2026-11-25: "the Mario 64 dive and the roll to get back up, on the capsule"). While a dodge (an ability with
+	 * bDodgeLanding) is in the air the capsule tips head first toward its travel to DiveAngleDeg over DiveTiltFrames; on the landing it lies on
+	 * its belly (DiveBellyDeg) for the belly part of the ending lag, then rolls forward over itself back onto its feet in the last
+	 * DiveGetUpRollFrames of the lag (keep them equal to the kit's FGSTN_DodgeLandingKitExtension::GetUpRollFrames). A rigid turn about the
+	 * capsule's middle like the roll above; the driver's pose is ignored meanwhile. Presentation only: it reads the combat state view
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Dive")
+	bool bProceduralDive = true;
+
+	/**
+	 * A move's capsule clip (MoveOverrides / SequenceMoveOverrides) stands where the real body is (owner 2026-11-28, playtest forward air: the
+	 * capsule was drawn behind the depth marker, jumped forward on the landing and popped up and down): its pelvis goes onto the driver's, the
+	 * clip keeps the turn. Off = the clip's own pelvis place, near the root at its key pose height (before 2026-11-28)
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Moves")
+	bool bMoveClipFollowsDriverPelvis = true;
+
+	/**
+	 * When a move's montage ends, its capsule clip fades out from its last pose over these frames (60 fps) instead of leaving in one frame
+	 * (2026-11-28, the dropkick's get-up: the clip stood a few frames before the driver and dropped back onto it for a frame). 0 = at once
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Moves", meta = (ClampMin = "0", ClampMax = "30", ForceUnits = "Frames"))
+	float MoveClipFadeOutFrames = 6.f;
+
+	/** Tilt toward the travel in the air (90 = flat, head first) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Dive", meta = (ClampMin = "0", ClampMax = "120", ForceUnits = "deg"))
+	float DiveAngleDeg = 75.f;
+
+	/** Simulation frames (62.5 Hz) from the take-off to the full air tilt (Mario 64's dive is in the pose almost at once) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Dive", meta = (ClampMin = "1", ClampMax = "60", ForceUnits = "Frames"))
+	float DiveTiltFrames = 6.f;
+
+	/** Tilt on the ground during the belly slide (90 = lying flat) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Dive", meta = (ClampMin = "0", ClampMax = "120", ForceUnits = "deg"))
+	float DiveBellyDeg = 90.f;
+
+	/** Simulation frames from the touchdown to the belly tilt (the body slaps down) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Dive", meta = (ClampMin = "1", ClampMax = "30", ForceUnits = "Frames"))
+	float DiveSlapFrames = 3.f;
+
+	/** The last frames of the ending lag in which the capsule rolls from the belly round to standing (the kit's GetUpRollFrames) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Dive", meta = (ClampMin = "0", ClampMax = "120", ForceUnits = "Frames"))
+	float DiveGetUpRollFrames = 10.f;
+
+	/** When the lag is cut short (a roll-out command, a timeline that ended first) the capsule finishes its turn at this speed, never a snap */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Dive", meta = (ClampMin = "90", ForceUnits = "deg/s"))
+	float DiveRecoverDegPerSecond = 1080.f;
+
+	/** Get-up roll (owner 2026-11-28): how short the capsule curls at the roll's middle (1 = stays long; the width grows to keep its volume) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Dive", meta = (ClampMin = "0.2", ClampMax = "1"))
+	float DiveRollTuckSquash = 0.6f;
+
 	/** Hand and foot markers (owner 2026-11-24: hidden in locomotion and most of the time): shown while an attack's capsule clip plays
 	 *  (MoveOverrides / SequenceMoveOverrides) and/or in locomotion */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Limbs")
@@ -244,21 +315,43 @@ struct GSTNCOMBATNP_API FGSTN_GreyboxShapeSettings
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Run Sway", meta = (ClampMin = "1", ForceUnits = "cm/s"))
 	float FullSwaySpeed = 500.f;
 
+	/**
+	 * Highest sway cadence, cycles per second (two steps each); 0 = no cap. Faster than this the stride lengthens instead (owner
+	 * 2026-11-24: the run swayed violently at the third stage: speed / StrideLength gave 5 Hz at 850 cm/s, every rock and twist twice as
+	 * fast as the run's). A cartoon sprint reads by its lean and length of stride, not by a faster shake
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Run Sway", meta = (ClampMin = "0", ClampMax = "15", ForceUnits = "Hz"))
+	float MaxSwayCadenceHz = 3.2f;
+
+	/**
+	 * Sprint: past FullSwaySpeed the sway shrinks to SprintSwayScale of the run's at SprintSwaySpeed (the later run stages), so the faster
+	 * body is steadier, not wilder. SprintSwayScale 1 = the old behaviour (full sway at any speed)
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Run Sway", meta = (ClampMin = "1", ForceUnits = "cm/s"))
+	float SprintSwaySpeed = 800.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Run Sway", meta = (ClampMin = "0", ClampMax = "1"))
+	float SprintSwayScale = 0.55f;
+
+	/** Forward lean held while running, reached at SprintSwaySpeed (degrees; scales with the speed from 0 at rest): a sprint tips forward */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Run Sway", meta = (ClampMin = "0", ClampMax = "30", ForceUnits = "deg"))
+	float SprintForwardLeanDeg = 6.f;
+
 	/** Bob: squash on each footfall, twice per cycle (fraction of the height) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Run Sway", meta = (ClampMin = "0", ClampMax = "0.5"))
-	float BobSquash = 0.07f;
+	float BobSquash = 0.05f;
 
 	/** Side rock toward the stepping foot, once per cycle */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Run Sway", meta = (ClampMin = "0", ClampMax = "45", ForceUnits = "deg"))
-	float RockRollDeg = 7.f;
+	float RockRollDeg = 4.5f;
 
 	/** Forward nod on each footfall, twice per cycle */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Run Sway", meta = (ClampMin = "0", ClampMax = "45", ForceUnits = "deg"))
-	float NodPitchDeg = 4.f;
+	float NodPitchDeg = 3.f;
 
 	/** Body twist with the stride (the nose wiggles), once per cycle */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Run Sway", meta = (ClampMin = "0", ClampMax = "45", ForceUnits = "deg"))
-	float TwistYawDeg = 8.f;
+	float TwistYawDeg = 5.f;
 
 	/** Frantic run start (run-start-frantic: Toad timing ~0.6 s): after leaving rest, the sway runs at this fixed cadence, not the speed's */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Run Sway", meta = (ClampMin = "0", ClampMax = "2", ForceUnits = "s"))
@@ -275,6 +368,50 @@ struct GSTNCOMBATNP_API FGSTN_GreyboxShapeSettings
 	/** Fade from the frantic cadence to the speed's cadence after FranticSeconds */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Run Sway", meta = (ClampMin = "0.01", ClampMax = "1", ForceUnits = "s"))
 	float FranticFadeSeconds = 0.15f;
+
+	//~ Run drive (owner 2026-11-24, docs/notes/run-start-drive-capsula.md): the start reads the simulation instead of its own clock. The
+	//~ cadence is high while the sim's start stamp is live or while the speed is still climbing (effort = forward acceleration), and settles
+	//~ to the run's when the curve flattens, so it follows whatever ramp and stage steps the locomotion profile is tuned to. The stride is
+	//~ what is left (speed / cadence): almost zero in the stamp (stepping in place), longer as the speed comes.
+
+	/** On = cadence and sway amplitude from the stamp and the effort (below); off = the fixed FranticSeconds window after leaving rest */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Run Drive")
+	bool bDriveFromRunState = true;
+
+	/** Forward acceleration at which the effort is full (the frantic cadence and amplitude): around the stage 1 ramp's top acceleration */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Run Drive", meta = (ClampMin = "1", ForceUnits = "cm/s2"))
+	float EffortFullAcceleration = 1500.f;
+
+	/** Effort under this share counts as none (the run's own small speed changes must not make it frantic) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Run Drive", meta = (ClampMin = "0", ClampMax = "0.9"))
+	float EffortDeadZone = 0.15f;
+
+	/** How fast the drive (0 = run, 1 = frantic) follows its goal, 1/s: rises fast, falls with this rate (the cadence eases back to the run's) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Run Drive", meta = (ClampMin = "0.5"))
+	float DriveReleaseSpeed = 6.f;
+
+	/** Extra forward lean at full effort (degrees), on top of the acceleration lean: "I am speeding up" */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Run Drive", meta = (ClampMin = "0", ClampMax = "30", ForceUnits = "deg"))
+	float EffortLeanDeg = 6.f;
+
+	/** Forward lean while the next run stage is announced (the sim's tell), scaled by the tell's alpha */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Run Drive", meta = (ClampMin = "0", ClampMax = "30", ForceUnits = "deg"))
+	float StageTellLeanDeg = 5.f;
+
+	//~ Boost dash (L3, Smash's dash, owner 2026-11-19 / 2026-11-24): the sim launches at once; the capsule throws itself forward and low,
+	//~ then rises into the run
+
+	/** Seconds of the dash pose from the boost (it eases out over this time) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Boost Dash", meta = (ClampMin = "0", ClampMax = "1", ForceUnits = "s"))
+	float DashPoseSeconds = 0.25f;
+
+	/** Forward lean at the start of the dash */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Boost Dash", meta = (ClampMin = "0", ClampMax = "45", ForceUnits = "deg"))
+	float DashLeanDeg = 22.f;
+
+	/** Squash at the start of the dash (1 = none): the body goes low as it launches */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Boost Dash", meta = (ClampMin = "0.5", ClampMax = "1"))
+	float DashSquash = 0.82f;
 
 	//~ Hit reactions (owner 2026-11-24: "in hit and launch animations the capsules oscillate strangely, more than the planned hitstop shake").
 	//~ A hit freezes the velocity and then sets the knockback in one tick: read as locomotion, that is a huge acceleration (lean to the cap,
@@ -353,6 +490,20 @@ public:
 	 */
 	static float RollAngle(const FGSTN_GreyboxShapeSettings& Settings, float StartDeg, float MontageShare, float LatchShare = 0.f);
 
+	/**
+	 * Pure: the dive's tilt toward the travel (degrees, 0 upright, 90 lying head first, 360 upright again after the get-up roll).
+	 * In the air (LagSeconds < 0): DiveAngleDeg eased in over DiveTiltFrames from the take-off. In the ending lag: from LandAngleDeg (the tilt at
+	 * the touchdown) to DiveBellyDeg over DiveSlapFrames, then over the last DiveGetUpRollFrames of LagTotalSeconds round to 360, eased
+	 */
+	static float DiveAngle(const FGSTN_GreyboxShapeSettings& Settings, float AirSeconds, float LagSeconds, float LagTotalSeconds, float LandAngleDeg);
+
+	/** Pure: how much the dive's capsule rests on the floor at a turn angle (tipping: as much as it lies; the get-up roll: on the floor, handing
+	 *  back to the standing height over its last quarter; 0 upright) */
+	static float DiveFloorRest(float AngleDeg);
+
+	/** Pure: the squash of the dive's capsule at a turn angle: curled toward DiveRollTuckSquash over the get-up roll, 1 elsewhere */
+	static float DiveTuckSquash(const FGSTN_GreyboxShapeSettings& Settings, float AngleDeg);
+
 	/** Pure: the start angle of a roll for the capsule's up axis and the travel direction (both unit; the up's pitch toward the travel) */
 	static float RollStartAngle(const FVector& BodyUp, const FVector& Travel);
 
@@ -361,6 +512,21 @@ public:
 
 	/** Pure: 0..1 how frantic the run start still is, TimeSinceStart seconds after leaving rest (negative = not started) */
 	static float FranticAlpha(const FGSTN_GreyboxShapeSettings& Settings, float TimeSinceStart);
+
+	/** Pure: one step of the acceleration low-pass (AccelerationFilterHz; 0 returns Raw) */
+	static FVector FilterAcceleration(const FGSTN_GreyboxShapeSettings& Settings, const FVector& Filtered, const FVector& Raw, float DeltaSeconds);
+
+	/** Pure: the held forward lean of the run for a ground speed (degrees, positive = top forward) */
+	static float RunForwardLeanDeg(const FGSTN_GreyboxShapeSettings& Settings, float Speed2D);
+
+	/** Pure: 0..1 effort from the forward acceleration (EffortFullAcceleration, minus the dead zone); braking is no effort */
+	static float EffortAlpha(const FGSTN_GreyboxShapeSettings& Settings, float ForwardAcceleration);
+
+	/** Pure: the drive goal (0 = run, 1 = frantic): full while the sim's start stamp is live, else the effort */
+	static float DriveGoal(const FGSTN_GreyboxShapeSettings& Settings, bool bStampLive, float Effort);
+
+	/** Pure: the dash pose's weight 0..1 at DashTime seconds after the boost (eased out; 0 without a boost, DashTime < 0) */
+	static float DashPoseAlpha(const FGSTN_GreyboxShapeSettings& Settings, float DashTime);
 
 	/** Pure: sway cycles per second for a ground speed and a frantic alpha */
 	static float SwayCadenceHz(const FGSTN_GreyboxShapeSettings& Settings, float Speed2D, float Frantic);
@@ -402,6 +568,18 @@ private:
 	/** On a wall mode: finds the wall's outward normal around the owner (presentation traces); zero when none */
 	FVector FindWallNormal(const AActor& Owner, const FQuat& BodyQuat) const;
 
+	/** The floor under the movement capsule (at most a few cm under its bottom), by a short trace: its height in component space */
+	bool FindFloorHeight(const AActor& Owner, float& OutHeight) const;
+
+	/** Shape's override of this frame from the montage the driver plays (none, a montage clip or a sequence clip) */
+	void FindMoveOverride();
+
+	/** The last move clip shown, faded out over MoveClipFadeOutFrames once its montage ends */
+	TWeakObjectPtr<const UAnimSequenceBase> LastOverrideClip;
+	float LastOverrideTime = 0.f;
+	float LastOverrideWeight = 0.f;
+	float LastDeltaSeconds = 0.f;
+
 	/** The move override of this frame from the driver's active montage */
 	void UpdateMoveOverride();
 
@@ -432,6 +610,8 @@ private:
 	FGSTN_GreyboxSpring PitchSpring;
 	FGSTN_GreyboxSpring RollSpring;
 	FVector PreviousVelocity = FVector::ZeroVector;
+	/** The horizontal acceleration after the low-pass (AccelerationFilterHz) */
+	FVector FilteredAcceleration = FVector::ZeroVector;
 	bool bHasPrevious = false;
 	bool bWasOnGround = true;
 	float LastAirVelocityZ = 0.f;
@@ -442,6 +622,8 @@ private:
 	/** Run sway cycle phase (radians) and its smoothed amplitude */
 	float SwayPhase = 0.f;
 	float SwayAmplitude = 0.f;
+	/** Run drive (bDriveFromRunState): 0 = run cadence, 1 = frantic; eased toward DriveGoal */
+	float RunDrive = 0.f;
 	/** Seconds since the body last left rest on the ground; < 0 while at rest or in the air */
 	float TimeSinceStart = -1.f;
 	/** The current run stop already kicked (re-armed once still or speeding up) */
@@ -469,4 +651,17 @@ private:
 
 	/** The roll's turn of this frame into Shape (Spin, SpinPivot); true while a roll drives the capsule */
 	bool UpdateRoll(const FVector& Velocity);
+
+	/** The dodge dive's turn of this frame into Shape (Spin, SpinPivot); true while the dive drives the capsule */
+	bool UpdateDive(const FVector& Velocity, const FGSTN_CombatStateView& Combat, bool bOnGround, bool bCalm, float DeltaSeconds);
+
+	/** The dive under way: seconds in the air since the take-off, seconds into the ending lag (< 0 outside it), the tilt at the touchdown, the
+	 *  tilt of the last frame (0 = no dive), the travel it tips toward (world, horizontal), the move it belongs to */
+	float DiveAirSeconds = 0.f;
+	float DiveLagSeconds = -1.f;
+	float DiveLandAngle = 0.f;
+	float DiveLastAngle = 0.f;
+	FVector DiveTravel = FVector::ZeroVector;
+	int32 DiveMoveStartFrame = INDEX_NONE;
+	float DiveSquash = 1.f;
 };

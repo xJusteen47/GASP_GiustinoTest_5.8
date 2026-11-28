@@ -87,6 +87,36 @@ bool FGSTN_GreyboxShapeTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("run start cadence faster than the speed's"), UGSTN_GreyboxAnimInstance::SwayCadenceHz(Settings, 150.f, 1.f)
 		> 2.f * UGSTN_GreyboxAnimInstance::SwayCadenceHz(Settings, 150.f, 0.f));
 	TestTrue(TEXT("still = no cadence"), FMath::IsNearlyZero(UGSTN_GreyboxAnimInstance::SwayCadenceHz(Settings, 0.f, 0.f)));
+	// Owner 2026-11-24 (violent sway at the third run stage): the cadence stops growing, the sprint sways less and leans forward
+	TestTrue(TEXT("sprint cadence capped"), UGSTN_GreyboxAnimInstance::SwayCadenceHz(Settings, 850.f, 0.f) <= Settings.MaxSwayCadenceHz + KINDA_SMALL_NUMBER);
+	TestTrue(TEXT("sprint sways less than the run"), UGSTN_GreyboxAnimInstance::SwayAmplitudeTarget(Settings, Settings.SprintSwaySpeed, 0.f)
+		< UGSTN_GreyboxAnimInstance::SwayAmplitudeTarget(Settings, Settings.FullSwaySpeed, 0.f));
+	TestTrue(TEXT("sprint sway at its scale"), FMath::IsNearlyEqual(UGSTN_GreyboxAnimInstance::SwayAmplitudeTarget(Settings,
+		Settings.SprintSwaySpeed * 1.5f, 0.f), Settings.SprintSwayScale));
+	TestTrue(TEXT("sprint leans forward"), FMath::IsNearlyEqual(UGSTN_GreyboxAnimInstance::RunForwardLeanDeg(Settings, Settings.SprintSwaySpeed),
+		Settings.SprintForwardLeanDeg) && FMath::IsNearlyZero(UGSTN_GreyboxAnimInstance::RunForwardLeanDeg(Settings, 0.f)));
+	// Run drive (owner 2026-11-24): frantic in the stamp, then as long as the speed climbs; the dash pose eases out
+	TestTrue(TEXT("stamp = full drive"), FMath::IsNearlyEqual(UGSTN_GreyboxAnimInstance::DriveGoal(Settings, true, 0.f), 1.f));
+	TestTrue(TEXT("cruising = no effort"), FMath::IsNearlyZero(UGSTN_GreyboxAnimInstance::EffortAlpha(Settings, 100.f)));
+	TestTrue(TEXT("braking = no effort"), FMath::IsNearlyZero(UGSTN_GreyboxAnimInstance::EffortAlpha(Settings, -5000.f)));
+	TestTrue(TEXT("ramp = full effort"), FMath::IsNearlyEqual(UGSTN_GreyboxAnimInstance::EffortAlpha(Settings, Settings.EffortFullAcceleration), 1.f));
+	TestTrue(TEXT("dash pose full at the boost"), FMath::IsNearlyEqual(UGSTN_GreyboxAnimInstance::DashPoseAlpha(Settings, 0.f), 1.f));
+	TestTrue(TEXT("dash pose over after its time"), FMath::IsNearlyZero(UGSTN_GreyboxAnimInstance::DashPoseAlpha(Settings, Settings.DashPoseSeconds + 0.01f)));
+	TestTrue(TEXT("no boost = no dash pose"), FMath::IsNearlyZero(UGSTN_GreyboxAnimInstance::DashPoseAlpha(Settings, -1.f)));
+	{
+		// One frame spike of the raw acceleration (a frame with two sim steps) is cut, a held one is reached
+		const FVector Spike = UGSTN_GreyboxAnimInstance::FilterAcceleration(Settings, FVector::ZeroVector, FVector(6000.f, 0.f, 0.f), 1.f / 120.f);
+		TestTrue(TEXT("one-frame spike damped"), Spike.X < 2000.f && Spike.X > 0.f);
+		FVector Held = FVector::ZeroVector;
+		for (int32 Frame = 0; Frame < 120; ++Frame)
+		{
+			Held = UGSTN_GreyboxAnimInstance::FilterAcceleration(Settings, Held, FVector(1000.f, 0.f, 0.f), 1.f / 120.f);
+		}
+		TestTrue(TEXT("held acceleration reached"), FMath::IsNearlyEqual(Held.X, 1000.f, 1.f));
+		FGSTN_GreyboxShapeSettings Raw = Settings;
+		Raw.AccelerationFilterHz = 0.f;
+		TestTrue(TEXT("filter off = raw"), UGSTN_GreyboxAnimInstance::FilterAcceleration(Raw, FVector::ZeroVector, FVector(6000.f, 0.f, 0.f), 0.01f).X == 6000.f);
+	}
 	float NodPitch = 0.f;
 	const FVector AtFootfall = UGSTN_GreyboxAnimInstance::RunSway(Settings, 0.f, 1.f, NodPitch);
 	TestTrue(TEXT("footfall bobs down and nods forward"), AtFootfall.X < 0.f && NodPitch < 0.f);
@@ -139,6 +169,55 @@ bool FGSTN_GreyboxShapeTest::RunTest(const FString& Parameters)
 	TestTrue(FString::Printf(TEXT("late latch: no frame turns more than 75 deg (%.0f)"), MaxStep), MaxStep <= 75.f);
 	TestTrue(TEXT("first frame after a late latch turns little"), FMath::Abs(UGSTN_GreyboxAnimInstance::RollAngle(Settings, -90.f, 8.f / 22.f,
 		7.f / 22.f) + 90.f) < 20.f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_GreyboxDiveTest, "GSTNCombat.NP.Greybox.Dive", GSTN_GREYBOX_TEST_FLAGS)
+bool FGSTN_GreyboxDiveTest::RunTest(const FString& Parameters)
+{
+	// Owner 2026-11-25: Mario 64 dive on the capsule. Air tilt, belly on landing, get-up roll round to upright in the last frames of the lag
+	const FGSTN_GreyboxShapeSettings Settings;
+	constexpr float Rate = 62.5f;
+	TestTrue(TEXT("take-off: still upright"), FMath::IsNearlyZero(UGSTN_GreyboxAnimInstance::DiveAngle(Settings, 0.f, -1.f, 0.f, 0.f)));
+	TestTrue(TEXT("air: full tilt after the tilt frames"), FMath::IsNearlyEqual(UGSTN_GreyboxAnimInstance::DiveAngle(Settings,
+		Settings.DiveTiltFrames / Rate, -1.f, 0.f, 0.f), Settings.DiveAngleDeg));
+	TestTrue(TEXT("air: tips toward the travel"), UGSTN_GreyboxAnimInstance::DiveAngle(Settings, 2.f / Rate, -1.f, 0.f, 0.f) > 0.f);
+
+	const float Lag = 18.f / Rate;  // 8 belly + 10 roll, the kit defaults
+	const float Land = Settings.DiveAngleDeg;
+	TestTrue(TEXT("touchdown: where it landed"), FMath::IsNearlyEqual(UGSTN_GreyboxAnimInstance::DiveAngle(Settings, 0.f, 0.f, Lag, Land), Land));
+	TestTrue(TEXT("belly slide: flat on the belly"), FMath::IsNearlyEqual(UGSTN_GreyboxAnimInstance::DiveAngle(Settings, 0.f, 6.f / Rate, Lag, Land),
+		Settings.DiveBellyDeg));
+	TestTrue(TEXT("lag end: upright after a full turn"), FMath::IsNearlyEqual(UGSTN_GreyboxAnimInstance::DiveAngle(Settings, 0.f, Lag, Lag, Land), 360.f));
+	TestTrue(TEXT("mid roll: past lying, before upright"), FMath::IsWithin(UGSTN_GreyboxAnimInstance::DiveAngle(Settings, 0.f, 13.f / Rate, Lag, Land),
+		Settings.DiveBellyDeg + 1.f, 359.f));
+	// Rendered at 60 Hz, no frame of the whole lag turns the capsule more than 60 degrees (a 10-frame 270-degree roll, eased)
+	float MaxStep = 0.f;
+	for (int32 i = 0; i < 18; ++i)
+	{
+		const float A = UGSTN_GreyboxAnimInstance::DiveAngle(Settings, 0.f, i / 60.f, Lag, Land);
+		const float B = UGSTN_GreyboxAnimInstance::DiveAngle(Settings, 0.f, (i + 1) / 60.f, Lag, Land);
+		TestTrue(*FString::Printf(TEXT("the roll only goes forward (frame %d)"), i), B >= A - 1.e-3f);
+		MaxStep = FMath::Max(MaxStep, B - A);
+	}
+	TestTrue(FString::Printf(TEXT("no rendered frame turns more than 60 deg (%.0f)"), MaxStep), MaxStep <= 60.f);
+	// Owner 2026-11-25: the air crouch tucks the capsule, less than the ground crouch can squash it
+	TestTrue(TEXT("air crouch squashes"), Settings.AirCrouchSquash < 1.f);
+	TestTrue(TEXT("air crouch is less squashed than the ground crouch's floor"), Settings.AirCrouchSquash > Settings.MinPelvisSquash);
+	// A lag shorter than the roll is all roll
+	TestTrue(TEXT("short lag: rolls at once"), UGSTN_GreyboxAnimInstance::DiveAngle(Settings, 0.f, 2.f / Rate, 4.f / Rate, Land) > Settings.DiveBellyDeg);
+	// Owner 2026-11-28 ("lying in mid-air"): on the belly the capsule rests on the floor, upright it keeps its own height
+	TestTrue(TEXT("belly: rests on the floor"), FMath::IsNearlyEqual(UGSTN_GreyboxAnimInstance::DiveFloorRest(Settings.DiveBellyDeg), 1.f, 1.e-3f));
+	TestTrue(TEXT("upright after the roll: no rest"), FMath::IsNearlyZero(UGSTN_GreyboxAnimInstance::DiveFloorRest(360.f), 1.e-3f));
+	TestTrue(TEXT("upright before the dive: no rest"), FMath::IsNearlyZero(UGSTN_GreyboxAnimInstance::DiveFloorRest(0.f), 1.e-3f));
+	// Owner 2026-11-28 ("the small bounce in the get-up roll"): the roll stays on the floor, head down included, curled at its middle
+	TestTrue(TEXT("roll, head down: on the floor"), FMath::IsNearlyEqual(UGSTN_GreyboxAnimInstance::DiveFloorRest(180.f), 1.f, 1.e-3f));
+	TestTrue(TEXT("roll, on the back: on the floor"), FMath::IsNearlyEqual(UGSTN_GreyboxAnimInstance::DiveFloorRest(270.f), 1.f, 1.e-3f));
+	TestTrue(TEXT("roll, coming up: handing back"), FMath::IsWithin(UGSTN_GreyboxAnimInstance::DiveFloorRest(315.f), 0.1f, 0.9f));
+	TestTrue(TEXT("belly: not curled"), FMath::IsNearlyEqual(UGSTN_GreyboxAnimInstance::DiveTuckSquash(Settings, Settings.DiveBellyDeg), 1.f, 1.e-3f));
+	TestTrue(TEXT("roll middle: curled"), FMath::IsNearlyEqual(UGSTN_GreyboxAnimInstance::DiveTuckSquash(Settings,
+		0.5f * (Settings.DiveBellyDeg + 360.f)), Settings.DiveRollTuckSquash, 1.e-3f));
+	TestTrue(TEXT("upright: not curled"), FMath::IsNearlyEqual(UGSTN_GreyboxAnimInstance::DiveTuckSquash(Settings, 360.f), 1.f, 1.e-3f));
 	return true;
 }
 

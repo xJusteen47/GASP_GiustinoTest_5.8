@@ -1,5 +1,9 @@
 #include "Presentation/GSTN_GreyboxAnimInstance.h"
 
+#include "AbilitySystemComponent.h"
+#include "AbilitySystemGlobals.h"
+#include "Abilities/GSTN_GA_Dash.h"
+#include "Rules/GSTN_AirCrouch.h"
 #include "Animation/AnimMontage.h"
 #include "AnimationRuntime.h"
 #include "Engine/SkeletalMesh.h"
@@ -12,6 +16,12 @@
 #include "Presentation/GSTN_RunPresentationComponent.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(GSTN_GreyboxAnimInstance)
+
+namespace GSTNGreyboxDive
+{
+	/** The simulation's fixed tick: the dive's frame settings and the combat view's frames are simulation frames */
+	constexpr float SimRate = 62.5f;
+}
 
 void FGSTN_GreyboxSpring::Step(float Target, float DeltaSeconds, float FrequencyHz, float Damping)
 {
@@ -72,6 +82,53 @@ float UGSTN_GreyboxAnimInstance::RollAngle(const FGSTN_GreyboxShapeSettings& Set
 	return FMath::Lerp(StartDeg, End, FMath::SmoothStep(0.f, 1.f, T));
 }
 
+float UGSTN_GreyboxAnimInstance::DiveFloorRest(float AngleDeg)
+{
+	// Tipping over (air, slap): as much as it lies. Through the get-up roll it rolls ON the floor (a long capsule turned about its middle in
+	// the air rose to ~75 cm head down and fell back to 35 on its back: owner 2026-11-28, "the small bounce in the get-up roll"); the last
+	// quarter, coming upright, hands back to the standing height
+	if (AngleDeg <= 90.f)
+	{
+		return FMath::Abs(FMath::Sin(FMath::DegreesToRadians(AngleDeg)));
+	}
+	return AngleDeg < 270.f ? 1.f : 1.f - FMath::SmoothStep(270.f, 360.f, AngleDeg);
+}
+
+float UGSTN_GreyboxAnimInstance::DiveTuckSquash(const FGSTN_GreyboxShapeSettings& Settings, float AngleDeg)
+{
+	// Curled into a ball over the get-up roll (from the belly round to upright), most at its middle
+	const float From = FMath::Clamp(Settings.DiveBellyDeg, 0.f, 359.f);
+	if (AngleDeg <= From || AngleDeg >= 360.f)
+	{
+		return 1.f;
+	}
+	const float T = (AngleDeg - From) / (360.f - From);
+	return FMath::Lerp(1.f, FMath::Clamp(Settings.DiveRollTuckSquash, 0.2f, 1.f), FMath::Sin(PI * T));
+}
+
+float UGSTN_GreyboxAnimInstance::DiveAngle(const FGSTN_GreyboxShapeSettings& Settings, float AirSeconds, float LagSeconds, float LagTotalSeconds,
+	float LandAngleDeg)
+{
+	using namespace GSTNGreyboxDive;
+	if (LagSeconds < 0.f)
+	{
+		const float Tilt = FMath::Max(Settings.DiveTiltFrames, 1.f) / SimRate;
+		return Settings.DiveAngleDeg * FMath::SmoothStep(0.f, 1.f, FMath::Clamp(AirSeconds / Tilt, 0.f, 1.f));
+	}
+	// The get-up roll owns the last frames of the lag (all of it when the lag is shorter); the belly part is what comes before
+	const float RollSeconds = FMath::Clamp(Settings.DiveGetUpRollFrames / SimRate, 0.f, FMath::Max(LagTotalSeconds, 0.f));
+	const float RollStart = FMath::Max(LagTotalSeconds - RollSeconds, 0.f);
+	const float Slap = FMath::Max(Settings.DiveSlapFrames, 1.f) / SimRate;
+	const float Belly = FMath::Lerp(LandAngleDeg, Settings.DiveBellyDeg, FMath::SmoothStep(0.f, 1.f, FMath::Clamp(LagSeconds / Slap, 0.f, 1.f)));
+	if (RollSeconds <= KINDA_SMALL_NUMBER || LagSeconds < RollStart)
+	{
+		return Belly;
+	}
+	// Forward over itself, from where the belly part left it round to upright (a full turn)
+	const float T = FMath::Clamp((LagSeconds - RollStart) / RollSeconds, 0.f, 1.f);
+	return FMath::Lerp(Belly, 360.f, FMath::SmoothStep(0.f, 1.f, T));
+}
+
 float UGSTN_GreyboxAnimInstance::RollStartAngle(const FVector& BodyUp, const FVector& Travel)
 {
 	const FVector Horizontal = FVector(Travel.X, Travel.Y, 0.f).GetSafeNormal();
@@ -95,15 +152,65 @@ float UGSTN_GreyboxAnimInstance::FranticAlpha(const FGSTN_GreyboxShapeSettings& 
 	return 1.f - FMath::Clamp((TimeSinceStart - Settings.FranticSeconds) / FMath::Max(Settings.FranticFadeSeconds, 0.01f), 0.f, 1.f);
 }
 
+FVector UGSTN_GreyboxAnimInstance::FilterAcceleration(const FGSTN_GreyboxShapeSettings& Settings, const FVector& Filtered, const FVector& Raw,
+	float DeltaSeconds)
+{
+	if (Settings.AccelerationFilterHz <= 0.f)
+	{
+		return Raw;
+	}
+	// Exact first-order low-pass for this frame's length (frame-rate independent)
+	const float Alpha = 1.f - FMath::Exp(-2.f * PI * Settings.AccelerationFilterHz * FMath::Max(DeltaSeconds, 0.f));
+	return FMath::Lerp(Filtered, Raw, Alpha);
+}
+
+float UGSTN_GreyboxAnimInstance::RunForwardLeanDeg(const FGSTN_GreyboxShapeSettings& Settings, float Speed2D)
+{
+	return Settings.SprintForwardLeanDeg * FMath::Clamp(FMath::Max(Speed2D, 0.f) / FMath::Max(Settings.SprintSwaySpeed, 1.f), 0.f, 1.f);
+}
+
+float UGSTN_GreyboxAnimInstance::EffortAlpha(const FGSTN_GreyboxShapeSettings& Settings, float ForwardAcceleration)
+{
+	const float Raw = FMath::Clamp(ForwardAcceleration / FMath::Max(Settings.EffortFullAcceleration, 1.f), 0.f, 1.f);
+	const float DeadZone = FMath::Clamp(Settings.EffortDeadZone, 0.f, 0.9f);
+	return FMath::Clamp((Raw - DeadZone) / (1.f - DeadZone), 0.f, 1.f);
+}
+
+float UGSTN_GreyboxAnimInstance::DriveGoal(const FGSTN_GreyboxShapeSettings& Settings, bool bStampLive, float Effort)
+{
+	return bStampLive ? 1.f : FMath::Clamp(Effort, 0.f, 1.f);
+}
+
+float UGSTN_GreyboxAnimInstance::DashPoseAlpha(const FGSTN_GreyboxShapeSettings& Settings, float DashTime)
+{
+	if (DashTime < 0.f || Settings.DashPoseSeconds <= 0.f)
+	{
+		return 0.f;
+	}
+	const float T = FMath::Clamp(DashTime / Settings.DashPoseSeconds, 0.f, 1.f);
+	return 1.f - T * T * (3.f - 2.f * T);  // smoothstep out: holds the launch, then rises into the run
+}
+
 float UGSTN_GreyboxAnimInstance::SwayCadenceHz(const FGSTN_GreyboxShapeSettings& Settings, float Speed2D, float Frantic)
 {
-	const float BySpeed = FMath::Max(Speed2D, 0.f) / FMath::Max(Settings.StrideLength, 1.f);
+	float BySpeed = FMath::Max(Speed2D, 0.f) / FMath::Max(Settings.StrideLength, 1.f);
+	if (Settings.MaxSwayCadenceHz > 0.f)
+	{
+		BySpeed = FMath::Min(BySpeed, Settings.MaxSwayCadenceHz);
+	}
 	return FMath::Lerp(BySpeed, FMath::Max(Settings.FranticCadenceHz, BySpeed), FMath::Clamp(Frantic, 0.f, 1.f));
 }
 
 float UGSTN_GreyboxAnimInstance::SwayAmplitudeTarget(const FGSTN_GreyboxShapeSettings& Settings, float Speed2D, float Frantic)
 {
-	const float BySpeed = FMath::Clamp(FMath::Max(Speed2D, 0.f) / FMath::Max(Settings.FullSwaySpeed, 1.f), 0.f, 1.f);
+	const float Speed = FMath::Max(Speed2D, 0.f);
+	float BySpeed = FMath::Clamp(Speed / FMath::Max(Settings.FullSwaySpeed, 1.f), 0.f, 1.f);
+	if (Settings.SprintSwaySpeed > Settings.FullSwaySpeed)
+	{
+		// Sprint: the sway shrinks from the run's to SprintSwayScale between FullSwaySpeed and SprintSwaySpeed
+		const float SprintAlpha = FMath::Clamp((Speed - Settings.FullSwaySpeed) / (Settings.SprintSwaySpeed - Settings.FullSwaySpeed), 0.f, 1.f);
+		BySpeed *= FMath::Lerp(1.f, Settings.SprintSwayScale, SprintAlpha);
+	}
 	return FMath::Lerp(BySpeed, Settings.FranticAmplitude, FMath::Clamp(Frantic, 0.f, 1.f));
 }
 
@@ -161,12 +268,14 @@ void UGSTN_GreyboxAnimInstance::NativeInitializeAnimation()
 	SquashSpring.Value = 1.f;
 	SquashSpring.Velocity = 0.f;
 	bHasPrevious = false;
+	FilteredAcceleration = FVector::ZeroVector;
 	Shape.LimbScale = ShapeSettings.bShowLimbsInLocomotion ? 1.f : 0.f;
 }
 
 void UGSTN_GreyboxAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 {
 	Super::NativeUpdateAnimation(DeltaSeconds);
+	LastDeltaSeconds = DeltaSeconds;
 	const AActor* Owner = GetOwningActor();
 	if (!Owner || DeltaSeconds <= KINDA_SMALL_NUMBER)
 	{
@@ -189,14 +298,17 @@ void UGSTN_GreyboxAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	if (bHasPrevious)
 	{
 		Acceleration3D = (Velocity - PreviousVelocity) / DeltaSeconds;
-		Acceleration = FVector(Acceleration3D.X, Acceleration3D.Y, 0.f);
+		// The lean, the start squash and the run stop read the filtered horizontal part; the wall brake keeps the raw 3D one
+		FilteredAcceleration = FilterAcceleration(ShapeSettings, FilteredAcceleration, FVector(Acceleration3D.X, Acceleration3D.Y, 0.f), DeltaSeconds);
+		Acceleration = FilteredAcceleration;
 	}
 	const bool bOnWall = MoverComponent && ShapeSettings.WallModeNames.Contains(MoverComponent->GetMovementModeName());
 	PreviousVelocity = Velocity;
 	bHasPrevious = true;
 
-	// Touchdown: kick the squash spring by the fall speed, so it squashes and bounces back (not in a hit reaction: a knockdown has its own clip)
-	if (bOnGround && !bWasOnGround && LastAirVelocityZ < 0.f && !bCalm)
+	// Touchdown: kick the squash spring by the fall speed, so it squashes and bounces back (not in a hit reaction: a knockdown has its own clip;
+	// not in a dive: the body lands on its belly, a squash along the lying capsule would shorten it)
+	if (bOnGround && !bWasOnGround && LastAirVelocityZ < 0.f && !bCalm && DiveLastAngle <= 0.f)
 	{
 		const float Omega = 2.f * PI * ShapeSettings.SpringFrequency;
 		SquashSpring.Velocity -= ShapeSettings.LandSquashPer1000 * (-LastAirVelocityZ / 1000.f) * Omega;
@@ -247,7 +359,18 @@ void UGSTN_GreyboxAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	LyingAlpha = FMath::FInterpTo(LyingAlpha, bHasPelvis ? LyingTarget(ShapeSettings, PelvisUpZ) : 0.f, DeltaSeconds, ShapeSettings.LyingBlendSpeed);
 	// A lying body neither leans around its feet nor sways like a runner: a roll moves on the ground but is not a run
 	// A roll drives the whole capsule (UpdateRoll): no lying, no lean or sway under it
-	const bool bRolling = UpdateRoll(Velocity);
+	bool bRolling = UpdateRoll(Velocity);
+	// The dodge dive drives the capsule the same way when no roll montage does (a dodge plays none)
+	if (bRolling)
+	{
+		DiveLastAngle = 0.f;
+		DiveLagSeconds = -1.f;
+		DiveSquash = 1.f;
+	}
+	else
+	{
+		bRolling = UpdateDive(Velocity, Combat, bOnGround, bCalm, DeltaSeconds);
+	}
 	if (bRolling)
 	{
 		LyingAlpha = 0.f;
@@ -258,6 +381,11 @@ void UGSTN_GreyboxAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	// On a wall the body is braced like on the ground (no air stretch from the slide's vertical speed), and leans its top off the wall
 	const bool bBraced = bOnGround || bOnWall;
 	FRotator LeanGoal = bBraced && !bCalm ? LeanTarget(ShapeSettings, Local) : FRotator::ZeroRotator;
+	if (bOnGround && !bCalm)
+	{
+		// The run's held forward lean (pitch up = top back, so forward is minus)
+		LeanGoal.Pitch -= RunForwardLeanDeg(ShapeSettings, FVector(Velocity.X, Velocity.Y, 0.f).Size());
+	}
 	WallNormal = bOnWall ? FindWallNormal(*Owner, BodyQuat) : FVector::ZeroVector;
 	const FVector LocalNormal = BodyQuat.UnrotateVector(WallNormal);
 	if (!WallNormal.IsNearlyZero())
@@ -299,8 +427,29 @@ void UGSTN_GreyboxAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 		JudderRoll = Along.Roll + LocalNormal.Y * ShapeSettings.WallJudderDeg * Judder * FMath::Abs(Direction.Z);
 		JudderSquash = -ShapeSettings.WallJudderSquash * FMath::Abs(Judder) * 2.f;
 	}
+	// Run drive: the effort (forward acceleration) and the sim's stamp, tell and boost dash, read from the run presentation. A hit reaction
+	// (bCalm) reads none of them: its velocity jumps are not effort
+	const bool bStampLive = !bCalm && RunPresentation.IsValid() && RunPresentation->IsRunStartStamp();
+	const float Effort = bOnGround && !bCalm ? EffortAlpha(ShapeSettings, Local.X) : 0.f;
+	const float DashAlpha = bOnGround && !bCalm && RunPresentation.IsValid() ? DashPoseAlpha(ShapeSettings, RunPresentation->GetBoostDashTime()) : 0.f;
+	if (ShapeSettings.bDriveFromRunState && bOnGround && !bCalm)
+	{
+		LeanGoal.Pitch -= ShapeSettings.EffortLeanDeg * Effort;
+		if (RunPresentation.IsValid() && RunPresentation->IsRunStageTell())
+		{
+			LeanGoal.Pitch -= ShapeSettings.StageTellLeanDeg * RunPresentation->GetRunStageTellAlpha();
+		}
+	}
+	// The dash pose is the boost's own read, not a drive option: forward and low at the launch, eased out
+	LeanGoal.Pitch -= ShapeSettings.DashLeanDeg * DashAlpha;
 	const float SpringDamping = bCalm ? FMath::Max(ShapeSettings.SpringDamping, ShapeSettings.HitReactionSpringDamping) : ShapeSettings.SpringDamping;
-	SquashSpring.Step(bCalm ? 1.f : SquashTarget(ShapeSettings, bBraced, Velocity.Z, Local.X), DeltaSeconds, ShapeSettings.SpringFrequency, SpringDamping);
+	// Air crouch: the body tucks to a fixed squash instead of stretching with the vertical speed (not in a dive, which owns the body)
+	const UAbilitySystemComponent* OwnerASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Owner);
+	const bool bAirCrouch = !bOnGround && !bCalm && DiveLastAngle <= 0.f && OwnerASC && OwnerASC->HasMatchingGameplayTag(GSTNCombatTags::State_AirCrouch);
+	const float SquashGoal = bCalm ? 1.f
+		: (bAirCrouch ? ShapeSettings.AirCrouchSquash
+			: SquashTarget(ShapeSettings, bBraced, Velocity.Z, Local.X) * FMath::Lerp(1.f, ShapeSettings.DashSquash, DashAlpha));
+	SquashSpring.Step(SquashGoal, DeltaSeconds, ShapeSettings.SpringFrequency, SpringDamping);
 	// Jump squat: squash fast during the sim's squat frames; on take-off the spring is released from there into the air stretch
 	const bool bJumpSquatting = UGSTN_RunPresentationComponent::IsAnimOwnerJumpSquatting(this);
 	if (bJumpSquatting)
@@ -340,7 +489,15 @@ void UGSTN_GreyboxAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	{
 		TimeSinceStart = -1.f;  // no frantic sway while sliding; it starts when the turn does
 	}
-	const float Frantic = FranticAlpha(ShapeSettings, TimeSinceStart);
+	// Frantic share of the cadence and amplitude: driven by the sim (stamp, then the effort of the speed still climbing; a stage step or a
+	// dash climbs too) or, off, the fixed window after leaving rest. The drive rises at once and eases back, so the cadence never jumps
+	float Frantic = FranticAlpha(ShapeSettings, TimeSinceStart);
+	if (ShapeSettings.bDriveFromRunState)
+	{
+		const float Goal = bMoving ? FMath::Max(DriveGoal(ShapeSettings, bStampLive, Effort), DashAlpha) : 0.f;
+		RunDrive = Goal >= RunDrive ? Goal : FMath::FInterpTo(RunDrive, Goal, DeltaSeconds, ShapeSettings.DriveReleaseSpeed);
+		Frantic = RunDrive;
+	}
 	// The frantic start replaces the speed's amplitude instead of raising it (run 3: with a max, the fast ramp reached full speed inside
 	// the frantic window, so lowering FranticAmplitude changed nothing and the start still rocked as wide as the run, at twice the cadence)
 	const float AmplitudeGoal = bMoving ? SwayAmplitudeTarget(ShapeSettings, Speed2D, Frantic) * Upright : 0.f;
@@ -349,7 +506,8 @@ void UGSTN_GreyboxAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	float SwayPitch = 0.f;
 	const FVector Sway = RunSway(ShapeSettings, SwayPhase, SwayAmplitude, SwayPitch);
 
-	Shape.Squash = FMath::Clamp(SquashSpring.Value + Sway.X + JudderSquash, ShapeSettings.MinSquash * 0.8f, ShapeSettings.MaxStretch * 1.1f);
+	Shape.Squash = FMath::Clamp(SquashSpring.Value + Sway.X + JudderSquash, ShapeSettings.MinSquash * 0.8f, ShapeSettings.MaxStretch * 1.1f)
+		* (bRolling ? DiveSquash : 1.f);
 	// The lean is in the component's frame; the mesh is rotated -90 yaw from the actor in GASP pawns, so turn the actor-frame lean into it
 	const FQuat ActorToComponent = GetSkelMeshComponent() ? (GetSkelMeshComponent()->GetComponentQuat().Inverse() * BodyQuat) : FQuat::Identity;
 	// Rotation axis scaled by degrees, actor frame: tipping the top toward +X is a turn around +Y by the forward lean (-Pitch), toward +Y a
@@ -371,10 +529,17 @@ void UGSTN_GreyboxAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	// Bones only where strictly needed, in attacks (owner 2026-11-24): the body follows the pose and the markers show only while an
 	// attack's capsule clip plays; everything else (locomotion, hit reactions, rolls) is the rigid capsule swaying
 	Shape.PoseWeight = Shape.OverrideWeight;
+	// A move's capsule clip that lies down (the dropkick's landing) lies on the floor, not at its key pose's height
+	Shape.bFloorRestByTilt = Shape.OverrideClip && Shape.OverrideWeight > 0.f;
 	Shape.LyingWeight = LyingAlpha;
-	// The floor is the feet's height only on the ground
-	const bool bFloorLift = ShapeSettings.bKeepAboveFloor && bOnGround;
+	// The floor only on the ground, or just under a falling pawn (the frame a move lands, the drawn pose can be the landing's while the ground
+	// tag is read a frame late: 2026-11-28, the dropkick's land pose drawn one frame at its key height, 87 cm over the floor). Its height is
+	// measured, not taken as the mesh root's: a per-move capsule can hold the root under the floor
+	float FloorHeight = 0.f;
+	const bool bFloorFound = ShapeSettings.bKeepAboveFloor && FindFloorHeight(*Owner, FloorHeight);
+	const bool bFloorLift = bFloorFound && (bOnGround || Velocity.Z <= 0.f);
 	Shape.FloorRadius = bFloorLift ? ShapeSettings.CapsuleRadius : 0.f;
+	Shape.FloorHeight = bFloorLift ? FloorHeight : 0.f;
 	Shape.FloorBottom = ShapeSettings.CapsuleBottom;
 	Shape.FloorTop = ShapeSettings.CapsuleTop;
 	Shape.LimbScale = FMath::FInterpTo(Shape.LimbScale, LimbScaleTarget(ShapeSettings, Shape.OverrideWeight), DeltaSeconds,
@@ -392,6 +557,30 @@ void UGSTN_GreyboxAnimInstance::KickPlant(const FQuat& BodyQuat, const FVector& 
 	const float Gain = 2.f * PI * ShapeSettings.SpringFrequency / 0.6f;
 	PitchSpring.Velocity += Kick.Pitch * Gain;
 	RollSpring.Velocity += Kick.Roll * Gain;
+}
+
+bool UGSTN_GreyboxAnimInstance::FindFloorHeight(const AActor& Owner, float& OutHeight) const
+{
+	const USkeletalMeshComponent* Capsule = GetSkelMeshComponent();
+	const UWorld* World = Owner.GetWorld();
+	if (!Capsule || !World)
+	{
+		return false;
+	}
+	// Presentation only: one trace down the movement capsule's axis, a floor at most FloorProbe under its bottom (the capsule stands on it
+	// when grounded; falling, it is about to)
+	constexpr float FloorProbe = 15.f;
+	const FVector Start = Owner.GetActorLocation();
+	const FVector End = Start - FVector(0.f, 0.f, Owner.GetSimpleCollisionHalfHeight() + FloorProbe);
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(GSTNGreyboxFloor), false, &Owner);
+	FHitResult Hit;
+	if (!World->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params) || Hit.ImpactNormal.Z <= 0.7f)
+	{
+		return false;
+	}
+	// Component space height (the mesh only turns about the up)
+	OutHeight = static_cast<float>(Hit.ImpactPoint.Z - Capsule->GetComponentLocation().Z);
+	return true;
 }
 
 FVector UGSTN_GreyboxAnimInstance::FindWallNormal(const AActor& Owner, const FQuat& BodyQuat) const
@@ -424,6 +613,7 @@ FVector UGSTN_GreyboxAnimInstance::FindWallNormal(const AActor& Owner, const FQu
 bool UGSTN_GreyboxAnimInstance::UpdateRoll(const FVector& Velocity)
 {
 	Shape.Spin = FQuat::Identity;
+	Shape.FloorRest = 0.f;
 	const USkeletalMeshComponent* Capsule = GetSkelMeshComponent();
 	const USkeletalMeshComponent* Driver = Capsule ? Cast<USkeletalMeshComponent>(Capsule->GetAttachParent()) : nullptr;
 	UAnimInstance* DriverAnim = Driver ? Driver->GetAnimInstance() : nullptr;
@@ -478,6 +668,101 @@ bool UGSTN_GreyboxAnimInstance::UpdateRoll(const FVector& Velocity)
 	return true;
 }
 
+bool UGSTN_GreyboxAnimInstance::UpdateDive(const FVector& Velocity, const FGSTN_CombatStateView& Combat, bool bOnGround, bool bCalm, float DeltaSeconds)
+{
+	using namespace GSTNGreyboxDive;
+	const USkeletalMeshComponent* Capsule = GetSkelMeshComponent();
+	const AActor* Owner = GetOwningActor();
+	auto Stop = [this]()
+	{
+		DiveLastAngle = 0.f;
+		DiveLagSeconds = -1.f;
+		DiveMoveStartFrame = INDEX_NONE;
+		DiveSquash = 1.f;
+		return false;
+	};
+	// A hit ends the dive at once: the reaction has its own read
+	if (!ShapeSettings.bProceduralDive || bCalm || !Capsule || !Owner)
+	{
+		return Stop();
+	}
+	// A dodge is the ability that opens a dodge landing (the ground and the air dodge, and any kit child of them)
+	const UGSTN_GA_MoveTimeline* MoveCDO = Combat.bInMove && Combat.MoveAbility ? Cast<UGSTN_GA_MoveTimeline>(Combat.MoveAbility->GetDefaultObject()) : nullptr;
+	const bool bDodgeInAir = MoveCDO && MoveCDO->bDodgeLanding && !bOnGround;
+	const bool bInLag = Combat.DodgeEndLagFrame > 0 && Combat.DodgeEndLagFrames > 0;
+
+	// The travel the body tips toward: the horizontal velocity, eased (air control can curve it), the facing before it moves
+	const FVector Horizontal(Velocity.X, Velocity.Y, 0.f);
+	if (DiveLastAngle <= 0.f || DiveTravel.IsNearlyZero())
+	{
+		DiveTravel = Horizontal.Size() >= ShapeSettings.RollMinSpeed ? Horizontal.GetSafeNormal() : FVector(Owner->GetActorForwardVector().X, Owner->GetActorForwardVector().Y, 0.f).GetSafeNormal();
+	}
+	else if (Horizontal.Size() >= ShapeSettings.RollMinSpeed)
+	{
+		DiveTravel = (DiveTravel + (Horizontal.GetSafeNormal() - DiveTravel) * FMath::Min(12.f * DeltaSeconds, 1.f)).GetSafeNormal();
+	}
+
+	float Angle = 0.f;
+	if (bInLag)
+	{
+		if (DiveLagSeconds < 0.f)
+		{
+			DiveLagSeconds = 0.f;
+			DiveLandAngle = DiveLastAngle > 0.f ? DiveLastAngle : ShapeSettings.DiveAngleDeg;
+		}
+		else
+		{
+			DiveLagSeconds += DeltaSeconds;
+		}
+		// Rendered time, kept within the simulation frame the view is on (smooth between frames, never drifting from the sim)
+		const float SimSeconds = (Combat.DodgeEndLagFrame - 1) / SimRate;
+		DiveLagSeconds = FMath::Clamp(DiveLagSeconds, SimSeconds, SimSeconds + 1.f / SimRate);
+		Angle = DiveAngle(ShapeSettings, 0.f, DiveLagSeconds, Combat.DodgeEndLagFrames / SimRate, DiveLandAngle);
+	}
+	else if (bDodgeInAir)
+	{
+		if (Combat.MoveStartFrame != DiveMoveStartFrame)
+		{
+			DiveMoveStartFrame = Combat.MoveStartFrame;
+			DiveAirSeconds = 0.f;
+		}
+		DiveAirSeconds += DeltaSeconds;
+		DiveLagSeconds = -1.f;
+		Angle = DiveAngle(ShapeSettings, DiveAirSeconds, -1.f, 0.f, 0.f);
+	}
+	else if (DiveLastAngle > 0.f && DiveLastAngle < 360.f)
+	{
+		// Cut short (a roll-out command, the move ended before the lag, a landing not seen yet): finish the turn quickly, forward when it was
+		// already lying or past it, back to upright when it had barely tipped
+		const float Step = ShapeSettings.DiveRecoverDegPerSecond * DeltaSeconds;
+		Angle = DiveLastAngle < 45.f ? FMath::Max(DiveLastAngle - Step, 0.f) : FMath::Min(DiveLastAngle + Step, 360.f);
+		if (Angle <= 0.f || Angle >= 360.f)
+		{
+			return Stop();
+		}
+	}
+	else
+	{
+		return Stop();
+	}
+	DiveLastAngle = Angle;
+
+	// Same turn as the roll: the top toward the travel, about Up x Travel, around the capsule's middle (the floor lift keeps it out of the floor)
+	const FVector WorldAxis = FVector::CrossProduct(FVector::UpVector, DiveTravel).GetSafeNormal();
+	const FVector Axis = Capsule->GetComponentQuat().UnrotateVector(WorldAxis);
+	if (Axis.IsNearlyZero())
+	{
+		return false;
+	}
+	Shape.Spin = FQuat(Axis, FMath::DegreesToRadians(Angle));
+	Shape.SpinPivot = FVector(0.f, 0.f, 0.5f * (ShapeSettings.CapsuleBottom + ShapeSettings.CapsuleTop));
+	// On the ground the turned capsule lies on the floor (owner 2026-11-28: "the capsule stays lying in mid-air"): turned about its middle it
+	// hangs half its length minus its radius over the feet. As much as it lies: none upright, all of it on the belly
+	Shape.FloorRest = bOnGround ? DiveFloorRest(Angle) : 0.f;
+	DiveSquash = bInLag ? DiveTuckSquash(ShapeSettings, Angle) : 1.f;
+	return true;
+}
+
 bool UGSTN_GreyboxAnimInstance::GetDriverPelvisHeight(float& OutHeight, float& OutReference, float& OutUpZ)
 {
 	OutUpZ = 1.f;
@@ -512,6 +797,33 @@ bool UGSTN_GreyboxAnimInstance::GetDriverPelvisHeight(float& OutHeight, float& O
 }
 
 void UGSTN_GreyboxAnimInstance::UpdateMoveOverride()
+{
+	Shape.OverridePelvisFollow = ShapeSettings.bMoveClipFollowsDriverPelvis ? 1.f : 0.f;
+	FindMoveOverride();
+	// When the montage ends the clip fades out from its last pose instead of leaving in one frame (2026-11-28, the dropkick's get-up: the
+	// capsule clip stood a few frames before the driver, and dropped back onto the rising driver for one frame when the montage ended)
+	const float FadeSeconds = ShapeSettings.MoveClipFadeOutFrames / 60.f;
+	if (Shape.OverrideClip && Shape.OverrideWeight > 0.f)
+	{
+		LastOverrideClip = Shape.OverrideClip;
+		LastOverrideTime = Shape.OverrideTime;
+		LastOverrideWeight = Shape.OverrideWeight;
+	}
+	else if (LastOverrideClip.IsValid() && LastOverrideWeight > 0.f && FadeSeconds > 0.f)
+	{
+		LastOverrideWeight = FMath::Max(LastOverrideWeight - LastDeltaSeconds / FadeSeconds, 0.f);
+		Shape.OverrideClip = LastOverrideWeight > 0.f ? LastOverrideClip.Get() : nullptr;
+		Shape.OverrideTime = LastOverrideTime;
+		Shape.OverrideWeight = LastOverrideWeight;
+	}
+	else
+	{
+		LastOverrideClip = nullptr;
+		LastOverrideWeight = 0.f;
+	}
+}
+
+void UGSTN_GreyboxAnimInstance::FindMoveOverride()
 {
 	Shape.OverrideClip = nullptr;
 	Shape.OverrideWeight = 0.f;
