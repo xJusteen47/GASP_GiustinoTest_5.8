@@ -65,10 +65,22 @@ bool UGSTN_CombatSimComponent::BuildJumpParams(FGSTN_JumpParams& OutParams) cons
 		OutParams.GravityModel = TableJumpData->GravityModel;
 	}
 	OutParams.SquatFrames = TableJumpData && TableJumpData->bOverrideSquatFrames ? TableJumpData->SquatFrames : UGSTN_CombatSettings::Get().JumpSquatFrames;
-	// Jump designer (owner 2026-11-18): the kit's locomotion profile replaces the gravity scales, hold frames, cut ramp and model it derived
+	// Jump designer (owner 2026-11-18): the kit's locomotion profile replaces the gravity scales, hold frames, cut ramp and model it derived.
+	// The share of the active effects (a weapon, a pickup) stays on top of the profile's values (owner 2026-11-28, A): before this a spear that
+	// lightens the rise did nothing on a pawn with a profile
 	if (const FGSTN_LocomotionSimTuning* Locomotion = FGSTN_LocomotionAttach::Find(GetOwner()))
 	{
+		const bool bDesigned = Locomotion->JumpDesigner.bEnabled && Locomotion->JumpDesigner.bDerivedValid;
+		const double RiseFactor = FGSTN_JumpDesigner::StatFactor(OutParams.RiseGravityScale, AbilitySystem->GetNumericAttributeBase(UGSTN_CombatAttributeSet::GetJumpRiseGravityScaleAttribute()));
+		const double CutFactor = FGSTN_JumpDesigner::StatFactor(OutParams.CutGravityScale, AbilitySystem->GetNumericAttributeBase(UGSTN_CombatAttributeSet::GetJumpCutGravityScaleAttribute()));
+		const double FallFactor = FGSTN_JumpDesigner::StatFactor(OutParams.FallGravityScale, AbilitySystem->GetNumericAttributeBase(UGSTN_CombatAttributeSet::GetFallGravityScaleAttribute()));
 		FGSTN_JumpDesigner::ApplyToParams(Locomotion->JumpDesigner, OutParams);
+		if (bDesigned)
+		{
+			OutParams.RiseGravityScale = static_cast<float>(OutParams.RiseGravityScale * RiseFactor);
+			OutParams.CutGravityScale = static_cast<float>(OutParams.CutGravityScale * CutFactor);
+			OutParams.FallGravityScale = static_cast<float>(OutParams.FallGravityScale * FallFactor);
+		}
 	}
 	// The knocked flight's gravity belongs to the combat rules, so every victim flies a launch the same way whatever its kit (owner 2026-11-24, 1A)
 	if (CombatRules && CombatRules->KnockbackModel)

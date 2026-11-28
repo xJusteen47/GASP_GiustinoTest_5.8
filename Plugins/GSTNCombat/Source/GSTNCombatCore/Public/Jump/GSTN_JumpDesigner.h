@@ -107,4 +107,12 @@ struct GSTNCOMBATCORE_API FGSTN_JumpDesigner
 
 	/** Writes the derived values into jump params (scales, hold frames, cut ramp, gravity model) when the designer is on */
 	static void ApplyToParams(const FGSTN_JumpDesignerTuning& Tuning, FGSTN_JumpParams& InOutParams);
+
+	/**
+	 * How much the active effects (weapons, pickups, buffs) move a stat away from the value the kit set (owner 2026-11-28, A: the kit and weapon
+	 * stats count on top of the profile). Current / Base of the attribute, so a profile value times this keeps the effect's share: the kit's
+	 * instant init effect writes the base (that kit's own jump is the profile's), a weapon's lasting effect moves only the current value.
+	 * 1 when the base is not positive (no stat to compare with)
+	 */
+	static double StatFactor(double Current, double Base);
 };

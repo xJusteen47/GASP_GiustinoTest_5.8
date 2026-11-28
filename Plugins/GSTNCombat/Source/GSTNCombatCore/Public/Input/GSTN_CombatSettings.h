@@ -135,6 +135,15 @@ public:
 	float StatsReferenceWalkSpeed = 600.f;
 
 	/**
+	 * The JumpVelocity a locomotion profile's jump designer is authored for (owner 2026-11-28, A: kit and weapon jump stats count on top of
+	 * the profile). > 0: the designed jump speed is scaled by the JumpVelocity stat divided by this, so the kit's own value counts as well as
+	 * its weapon's. 0 (default): only the share of the active effects counts (stat / its base value: a weapon, a pickup, a buff), because the
+	 * test kits carry 700 against the 1350 of the presets and would jump a quarter as high
+	 */
+	UPROPERTY(Config, EditAnywhere, Category = "Combat|Stats", meta = (ClampMin = "0", ForceUnits = "cm/s"))
+	float StatsReferenceJumpVelocity = 0.f;
+
+	/**
 	 * Names of floating point properties of the character's movement modes (any mode that has one) that hold a speed the stat scales:
 	 * a Blueprint walking mode's gait speeds (walk, run, sprint, crouch) that feed MaxSpeedOverride. Each is assigned its archetype
 	 * value times the stat factor on every simulated substep. Empty is valid: the modifier then scales only the plain path every
