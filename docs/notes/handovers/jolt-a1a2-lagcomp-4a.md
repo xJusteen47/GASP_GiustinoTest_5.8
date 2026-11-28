@@ -25,11 +25,14 @@ compensation 4A; rewind cap 5A, raised to 350 ms after measuring). Desktop workt
   (`report-main_dodge.txt`), so it is from main.
 
 ## Open
-- minion_lagcomp 3/5 on 21dd4495 (one cancelled flash); base b9c5d7ab only 1/1 so far: 5 runs on the base queued to tell whether it is new.
+- minion_lagcomp is flaky before 4A too: base b9c5d7ab 4/5, 21dd4495 3/5 (`b9_minion1-5.log`, `r3_minion1-5.log`). Cancelled flashes come
+  (a) from view delays of 403-414 ms clipped at the 400 ms ring and (b) on dead-reckoned puppets (tier 1-2) where the client's view is an
+  extrapolation. Options for a later thread: tolerate <= 2-3 cancelled out of ~20-30 predicted, or rewind minions to what the puppet showed.
+- The fork logs "Desired Lag Compensation Rewind Exceeded Supported ping" at 60/15: view delay swings 290-415 ms, near the 400 ms ring.
 - Expected-delay cap (host's estimate + margin) not done: needs the connection's ping outside the tick (TODO in `GSTN_LagCompensation.h`).
 - Pose source still the fork's actor rewind; §13.3 point 4 wants the combat ring only.
 - Next phases: A3 per-frame state hash + cross-machine compare (with F8 of the rollback thread), then J0 Jolt spike.
 
-ESITO: PARZIALE A1, A2, 4A built and tested on the desktop, minion_lagcomp intermittent still being compared with the base
+ESITO: PASS A1, A2, 4A built and tested on the desktop, no new reds; minion_lagcomp flaky also before 4A
 SUBAGENTI: 3, plan and lag comp study and 4A code, Opus
 COSTO: ~25 $ (estimate) | ~150 min desktop | 0
