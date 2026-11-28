@@ -128,6 +128,12 @@ public:
 	/** The actor that owns the registered entity (a combat component's owner), or null for a provider's entity or one that is gone. For effect contexts, never for simulation state */
 	AActor* FindOwnerActor(int32 EntityId) const;
 
+	/**
+	 * Whether EntityId is a registered entity (a fighter's combat component, an actor) rather than a provider's (a minion of a batch). The
+	 * lag compensation caps their rewinds differently (owner decision 5A). Reads the registry ids only, the same on every machine
+	 */
+	bool IsRegisteredEntity(int32 EntityId) const;
+
 	/** Snapshots built so far (diagnostic): equals the number of frames simulated plus the rebuilds a rollback forced */
 	int32 GetSnapshotBuildCount() const { return SnapshotBuildCount; }
 

@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "MoveLibrary/MovementUtils.h"
+#include "MoveLibrary/MoverSceneQueryHook.h"
 #include "MoveLibrary/MovementRecord.h"
 #include "MoverLog.h"
 #include "Components/BoxComponent.h"
@@ -551,7 +552,7 @@ bool UMovementUtils::OverlapTest(const USceneComponent* UpdatedComponent, const 
 	FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(MovementOverlapTest), false, IgnoreActor);
 	FCollisionResponseParams ResponseParam;
 	InitCollisionParams(UpdatedPrimitive, QueryParams, ResponseParam);
-	return UpdatedComponent->GetWorld()->OverlapBlockingTestByChannel(Location, RotationQuat, CollisionChannel, CollisionShape, QueryParams, ResponseParam);
+	return UE::Mover::GetSceneQueryHook().OverlapBlockingTestByChannel(*UpdatedComponent->GetWorld(), Location, RotationQuat, CollisionChannel, CollisionShape, QueryParams, ResponseParam);
 }
 
 FVector UMovementUtils::ComputeVelocityFromPositions(const FVector& FromPos, const FVector& ToPos, float DeltaSeconds)
@@ -862,7 +863,7 @@ bool UMovementUtils::TryMoveUpdatedComponent_Internal(const FMovingComponentSet&
 			ConstrainedDelta = UPlanarConstraintUtils::ConstrainDirectionToPlane(MovingComps.MoverComponent->GetPlanarConstraint(), Delta);	
 		}
 
-		return MovingComps.UpdatedComponent->MoveComponent(ConstrainedDelta, NewRotation, bSweep, OutHit, MoveComponentFlags, Teleport);
+		return UE::Mover::GetSceneQueryHook().MoveComponent(*MovingComps.UpdatedComponent, ConstrainedDelta, NewRotation, bSweep, OutHit, MoveComponentFlags, Teleport);
 	}
 
 	return false;
@@ -896,7 +897,7 @@ bool UMovementUtils::TestEncroachment_Internal(const UWorld* World, const AActor
 				FCollisionResponseParams ResponseParams;
 				PrimComp->InitSweepCollisionParams(Params, ResponseParams);
 				Params.AddIgnoredActors(IgnoreActors);
-				return World->ComponentOverlapMultiByChannel(Overlaps, PrimComp, TestWorldTransform.GetLocation(), TestWorldTransform.GetRotation(), BlockingChannel, Params);
+				return UE::Mover::GetSceneQueryHook().ComponentOverlapMultiByChannel(*World, Overlaps, PrimComp, TestWorldTransform.GetLocation(), TestWorldTransform.GetRotation(), BlockingChannel, Params);
 			}
 			else
 			{
@@ -910,7 +911,7 @@ bool UMovementUtils::TestEncroachment_Internal(const UWorld* World, const AActor
 			FCollisionResponseParams ResponseParams;
 			PrimComp->InitSweepCollisionParams(Params, ResponseParams);
 			Params.AddIgnoredActors(IgnoreActors);
-			return World->OverlapBlockingTestByChannel(TestWorldTransform.GetLocation(), TestWorldTransform.GetRotation(), BlockingChannel, CollisionShape, Params, ResponseParams);
+			return UE::Mover::GetSceneQueryHook().OverlapBlockingTestByChannel(*World, TestWorldTransform.GetLocation(), TestWorldTransform.GetRotation(), BlockingChannel, CollisionShape, Params, ResponseParams);
 		}
 	}
 
@@ -948,7 +949,7 @@ bool UMovementUtils::TestEncroachmentWithAdjustment_Internal(const UWorld* World
 				FCollisionResponseParams ResponseParams;
 				PrimComp->InitSweepCollisionParams(Params, ResponseParams);
 				Params.AddIgnoredActors(IgnoreActors);
-				bFoundBlockingHit = World->ComponentOverlapMultiByChannel(Overlaps, PrimComp, TestWorldTransform.GetLocation(), TestWorldTransform.GetRotation(), BlockingChannel, Params);
+				bFoundBlockingHit = UE::Mover::GetSceneQueryHook().ComponentOverlapMultiByChannel(*World, Overlaps, PrimComp, TestWorldTransform.GetLocation(), TestWorldTransform.GetRotation(), BlockingChannel, Params);
 				bComputePenetrationAdjustment = false;
 			}
 			else
@@ -963,7 +964,7 @@ bool UMovementUtils::TestEncroachmentWithAdjustment_Internal(const UWorld* World
 			FCollisionResponseParams ResponseParams;
 			PrimComp->InitSweepCollisionParams(Params, ResponseParams);
 			Params.AddIgnoredActors(IgnoreActors);
-			bFoundBlockingHit = World->OverlapMultiByChannel(Overlaps, TestWorldTransform.GetLocation(), TestWorldTransform.GetRotation(), BlockingChannel, CollisionShape, Params, ResponseParams);
+			bFoundBlockingHit = UE::Mover::GetSceneQueryHook().OverlapMultiByChannel(*World, Overlaps, TestWorldTransform.GetLocation(), TestWorldTransform.GetRotation(), BlockingChannel, CollisionShape, Params, ResponseParams);
 		}
 
 		// compute adjustment

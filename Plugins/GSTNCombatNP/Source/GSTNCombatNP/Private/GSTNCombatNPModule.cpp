@@ -2,6 +2,7 @@
 #include "Loadout/GSTN_CompiledBindingTable.h"
 #include "Loadout/GSTN_LoadoutRules.h"
 #include "Modules/ModuleManager.h"
+#include "Movement/GSTN_MoverSimQueryHook.h"
 #include "Simulation/GSTN_CombatTableSet.h"
 #include "Simulation/GSTN_FragmentNetworkVersion.h"
 #include "Simulation/GSTN_HitBounceSim.h"
@@ -28,6 +29,8 @@ public:
 		FGSTN_CombatTickExtensionRegistry::Get().Register(&HitBounceExtension);
 		// A client whose combat sync fragments differ from the server's is refused at connect (FGSTN_FragmentNetworkVersion)
 		FGSTN_FragmentNetworkVersion::Install();
+		// Mover's own sweeps and overlaps go through FGSTN_SimQuery (determinism hash, swappable backend). Same answers with Chaos
+		UE::Mover::SetSceneQueryHook(&MoverSimQueryHook);
 	}
 
 	virtual void ShutdownModule() override
@@ -36,6 +39,7 @@ public:
 		FGSTN_CombatTickExtensionRegistry::Get().Unregister(&HitBounceExtension);
 		FGSTN_HitBounceFragmentRegistration::Unregister();
 		FGSTN_FragmentNetworkVersion::Uninstall();
+		UE::Mover::SetSceneQueryHook(nullptr);
 	}
 
 	static FGSTN_LoadoutRuleResult ValidateTableLimits(const FGSTN_LoadoutRulesView& View)
@@ -56,6 +60,7 @@ public:
 
 private:
 	FGSTN_HitBounceTickExtension HitBounceExtension;
+	FGSTN_MoverSimQueryHook MoverSimQueryHook;
 };
 
 IMPLEMENT_MODULE(FGSTNCombatNPModule, GSTNCombatNP)

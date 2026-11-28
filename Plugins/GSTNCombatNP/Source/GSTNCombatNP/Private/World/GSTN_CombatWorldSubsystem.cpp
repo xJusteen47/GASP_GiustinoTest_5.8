@@ -499,6 +499,11 @@ const FGSTN_StepSnapshot& UGSTN_CombatWorldSubsystem::EnsureSnapshot(int32 Frame
 	return Snapshot;
 }
 
+bool UGSTN_CombatWorldSubsystem::IsRegisteredEntity(int32 EntityId) const
+{
+	return Registry.ContainsByPredicate([EntityId](const FRegistryEntry& Entry) { return Entry.EntityId == EntityId; });
+}
+
 AActor* UGSTN_CombatWorldSubsystem::FindOwnerActor(int32 EntityId) const
 {
 	for (const FRegistryEntry& Entry : Registry)

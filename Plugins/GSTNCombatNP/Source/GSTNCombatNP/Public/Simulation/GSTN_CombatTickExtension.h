@@ -36,8 +36,8 @@ public:
 
 	/**
 	 * The other entities as this entity's player saw them when it gave the frame's input (M7 G6): the step snapshot overlaid with the lag
-	 * compensated poses the attacker step hits against. On the authority, for a remote player's pawn under rules with lag compensation, the
-	 * others are rewound to the input's interpolation time (capped by MaxRewindMs); everywhere else it is the step snapshot itself, which on a
+	 * compensated poses the attacker step hits against. On the authority, for a player the handshake marked as remote under rules with lag
+	 * compensation, the others are rewound by the view delay of the frame's command (capped by the rules' fighter cap); everywhere else it is the step snapshot itself, which on a
 	 * client already holds the interpolated proxies the player sees. So a placement decided from it (an exit, an anchor) is the same, within
 	 * the interpolation's precision, on the player's machine and on the authority.
 	 *

@@ -19,7 +19,9 @@ is where a deterministic backend would answer if Chaos queries diverge between m
 and answer, bit for bit, summed so order does not matter) into a per-frame hash opened by `BeginFrame` (the world sim of `GSTNWorldSim`
 calls it, first in each frame); `gstn.SimQuery.Dump [N]` logs the last N frames per world, to compare two machines. Simulation code calls
 it; presentation, camera, animation, debug and editor code keep calling UWorld. Mover's own sweeps (`Plugins/EngineOverrides/Mover`, an
-engine plugin that cannot list GSTNCore) do not go through it yet.
+engine plugin that cannot list GSTNCore) reach it through Mover's scene query hook, installed by GSTNCombatNP (`FGSTN_MoverSimQueryHook`),
+including the move of the updated component (`FGSTN_SimQuery::MoveComponent`). Who answers is an `IGSTN_SimQueryBackend`
+(`FGSTN_SimQuery::SetBackend`; none set = the Chaos scene); the Jolt backend is planned in `fisica/jolt-piano-2026-11-28.md`.
 
 Planned in `Net/` (M8 G2 and later, only when a second user exists): the quantizer and net item codec helpers, frame-stamp
 reconstruction, the tier rate scheduler (many-enemies-replication.md §3.5).

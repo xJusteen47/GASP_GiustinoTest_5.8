@@ -36,7 +36,7 @@ bool FGSTN_LoadoutInputProfileExt::SerializePayload(FArchive& Ar)
 {
 	uint8 Version = PayloadVersion;
 	Ar << Version;
-	if (Ar.IsLoading() && Version != PayloadVersion)
+	if (Ar.IsLoading() && (Version < 1 || Version > PayloadVersion))
 	{
 		// A newer layout this build cannot read: the entry is dropped (the player gets the defaults), the loadout survives
 		Ar.SetError();
@@ -76,6 +76,18 @@ bool FGSTN_LoadoutInputProfileExt::SerializePayload(FArchive& Ar)
 		SerializeTagAsName(Ar, Pick.VirtualCommand);
 		Ar << Pick.Choice;
 	}
+
+	// Version 1 (saves, an older peer) has no view flag: a local view, i.e. no lag compensation until the host stamps the entry again
+	uint8 RemoteView = bRemoteView ? 1 : 0;
+	if (Version >= 2)
+	{
+		Ar << RemoteView;
+	}
+	else
+	{
+		RemoteView = 0;
+	}
+	bRemoteView = RemoteView != 0;
 	return true;
 }
 
@@ -83,4 +95,22 @@ FGSTN_InputProfile FGSTN_LoadoutInputProfileExt::Resolve(const TArray<FInstanced
 {
 	const FGSTN_LoadoutInputProfileExt* Entry = GSTNLoadoutExtension::Find<FGSTN_LoadoutInputProfileExt>(Extensions);
 	return Entry ? Entry->Profile.Sanitized(UGSTN_ButtonLayout::Get()) : FGSTN_InputProfile();
+}
+
+bool FGSTN_LoadoutInputProfileExt::ResolveRemoteView(const TArray<FInstancedStruct>& Extensions)
+{
+	const FGSTN_LoadoutInputProfileExt* Entry = GSTNLoadoutExtension::Find<FGSTN_LoadoutInputProfileExt>(Extensions);
+	return Entry && Entry->bRemoteView;
+}
+
+void FGSTN_LoadoutInputProfileExt::StampHostView(TArray<FInstancedStruct>& Extensions, bool bInRemoteView)
+{
+	const FGSTN_LoadoutInputProfileExt* Existing = GSTNLoadoutExtension::Find<FGSTN_LoadoutInputProfileExt>(Extensions);
+	if (Existing ? Existing->bRemoteView == bInRemoteView : !bInRemoteView)
+	{
+		return;
+	}
+	FGSTN_LoadoutInputProfileExt Entry = Existing ? *Existing : FGSTN_LoadoutInputProfileExt();
+	Entry.bRemoteView = bInRemoteView;
+	GSTNLoadoutExtension::Set(Extensions, Entry);
 }
