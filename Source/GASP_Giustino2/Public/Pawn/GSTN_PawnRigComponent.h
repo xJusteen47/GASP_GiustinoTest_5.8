@@ -3,7 +3,7 @@
 // and on a dedicated server the rig adds nothing and never ticks.
 //
 // Why it exists. The two plugins were only ever run headless. A real pawn needs three things they cannot know about: (1) the camera must read
-// the PRESENTED pawn, not the raw actor: the actor root steps at the 62.5 Hz simulation rate, snaps on a rollback correction and jumps when the
+// the PRESENTED pawn, not the raw actor: the actor root steps at the 60 Hz simulation rate, snaps on a rollback correction and jumps when the
 // body capsule resizes, while UGSTN_CameraAnchorComponent already turns the drawn, Mover smoothed body into a damped, capsule independent
 // anchor (spike C1: the camera is evaluated once per frame after the pawn's presentation update, and reads that anchor); (2) the aim request
 // ("Camera.Request.Aim") comes from the project's input, and the plugin knows no GAS; (3) the Interact button has to become a tap or a hold.

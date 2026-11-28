@@ -4,7 +4,7 @@
 // actor root. The root is the movement capsule's centre, and the combat body capsule moves it on purpose: a move's capsule shrinks or grows
 // (dair tuck, knockdown, GroundedRestore growing the standing capsule back from the floor), the root jumps by the half height difference
 // and FGSTN_BodyCapsuleModifier keeps the mesh where it was. The drawn body stays put, the camera jumps. The root also steps at the fixed
-// sim rate (62.5 Hz) while the mesh is smoothed by Mover, another small vertical stair on fast falls.
+// sim rate (60 Hz) while the mesh is smoothed by Mover, another small vertical stair on fast falls.
 //
 // Fix: the camera follows a capsule-independent anchor, the "standing root" read back from the drawn mesh (where the root would be with the
 // standing capsule, including Mover's smoothing), passed through a critically damped vertical spring whose values are data. Presentation
@@ -43,7 +43,7 @@ enum class EGSTN_CameraVerticalSource : uint8
 	/**
 	 * The capsule's BOTTOM plus the standing half height: on the ground the bottom never moves when the capsule changes (it is kept on the
 	 * floor), so crouch, knockdown and landing capsules cannot move the camera at all, whatever the smoothing or the mesh does in between.
-	 * Steps at the 62.5 Hz simulation rate on slopes and stairs: the vertical damping smooths it. In the air the air hold keeps the height
+	 * Steps at the 60 Hz simulation rate on slopes and stairs: the vertical damping smooths it. In the air the air hold keeps the height
 	 */
 	CapsuleBottom,
 	/** The drawn mesh read back to a standing root (first version): smooth, but follows any transient between capsule, mesh offset and smoothing */
@@ -458,7 +458,7 @@ public:
 
 	/**
 	 * The standing root of Actor as drawn this frame: where its actor root would be with its own (standing) capsule, read back from the drawn,
-	 * Mover-smoothed mesh. Capsule resizes and the 62.5 Hz simulation steps do not move it; the body's real motion does. Runs the body capsule's
+	 * Mover-smoothed mesh. Capsule resizes and the 60 Hz simulation steps do not move it; the body's real motion does. Runs the body capsule's
 	 * mesh correction first, so it is right at any point of the frame after Mover's finalize. False (actor location returned) without a mesh
 	 */
 	static bool ComputeStandingRoot(const AActor* Actor, FVector& OutLocation, EGSTN_CameraVerticalSource VerticalSource = EGSTN_CameraVerticalSource::Floor);

@@ -27,6 +27,7 @@
 #include "HAL/IConsoleManager.h"
 #if WITH_EDITOR
 #include "Misc/DataValidation.h"
+#include "Sim/GSTN_SimRate.h"
 #endif
 
 #if WITH_EDITOR
@@ -54,8 +55,8 @@ EDataValidationResult UGSTN_HeldObjectDefinition::IsDataValid(FDataValidationCon
 	if (Tuning.bOverrideWindup && !Tuning.Windup.IsInstant())
 	{
 		const UAnimMontage* Montage = Tuning.Windup.Montage.LoadSynchronous();
-		// The release is counted in fixed frames at the project's 62.5 Hz; the montage only shows it
-		const float ReleaseSeconds = Tuning.Windup.ReleaseFrames / 62.5f * Tuning.Windup.MontagePlayRate;
+		// The release is counted in fixed frames at the project's 60 Hz; the montage only shows it
+		const float ReleaseSeconds = Tuning.Windup.ReleaseFrames * FGSTN_SimRate::StepSecondsF * Tuning.Windup.MontagePlayRate;
 		if (!Montage)
 		{
 			Context.AddWarning(FText::FromString(TEXT("The wind-up has frames but no montage: the thrower holds still until the object leaves.")));
@@ -446,7 +447,7 @@ void UGSTN_HeldObjectComponent::DrawArcPreview() const
 	const FTransform HolderTransform = Holder->GetActorTransform();
 	const FVector Origin = HolderTransform.TransformPosition(Throw->MuzzleOffset);
 	const FVector Velocity = FGSTN_HeldRules::ThrowLaunchVelocity(HolderTransform.Rotator().Yaw, Throw->LaunchPitchDeg, Shot.Speed);
-	const float Seconds = FMath::Min(Shot.LifetimeFrames / 62.5f, 2.f);
+	const float Seconds = FMath::Min(Shot.LifetimeFrames * FGSTN_SimRate::StepSecondsF, 2.f);
 	TArray<FVector> Points;
 	FGSTN_HeldRules::ThrowArcPoints(Origin, Velocity, Shot.GravityAccel, Seconds, 32, Points);
 	for (int32 Index = 1; Index < Points.Num(); ++Index)

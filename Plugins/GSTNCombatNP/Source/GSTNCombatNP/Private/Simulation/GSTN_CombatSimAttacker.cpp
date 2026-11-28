@@ -174,7 +174,8 @@ void UGSTN_CombatSimComponent::RunAttackerStep(const FNetSimTimeStep& TimeStep, 
 	const bool bDraw = GSTNCombatDebug::IsHitboxDrawOn();
 	AttackerDebugShapes.Reset();
 	AttackerHits.Reset();
-	LastStepMs = static_cast<float>(TimeStep.StepMS);
+	// The exact step (16.67 ms at 60 Hz): the whole ms StepMS alternates 16/17 and is only for ms bookkeeping
+	LastStepMs = TimeStep.StepMSExact;
 	PredictedHits.RemoveAll([Frame](const FGSTN_PredictedHitView& View) { return View.Frame >= Frame || View.Frame < Frame - 240; });
 	if (bLog)
 	{
@@ -191,7 +192,7 @@ void UGSTN_CombatSimComponent::RunAttackerStep(const FNetSimTimeStep& TimeStep, 
 	In.Snapshot = Core.ActionState == EGSTN_ActionState::InTimeline && Core.RecoilStartFrame == INDEX_NONE ? ResolveViewOnce(TimeStep, Snapshot) : Snapshot;
 	In.Rules = CombatRules;
 	In.GroupMask = GroupMask;
-	In.StepSeconds = TimeStep.StepMS * 0.001f;
+	In.StepSeconds = static_cast<float>(TimeStep.StepSeconds);
 	In.DebugShapes = (bLog || bDraw) ? &AttackerDebugShapes : nullptr;
 	// A timeline that ended into its recoil has no hitboxes any more
 	if (Core.ActionState == EGSTN_ActionState::InTimeline && Core.RecoilStartFrame == INDEX_NONE)

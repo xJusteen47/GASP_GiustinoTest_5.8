@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "NetworkPredictionSimClock.h"
 
 class UGSTN_CombatRules;
 class UGSTN_CombatWorldSubsystem;
@@ -47,20 +48,22 @@ namespace GSTNLagComp
 }
 
 /**
- * One server frame <-> the rewind time of the fork's lag-comp history (M8 X8, spike 2). Frame F of the fixed tick ends at F * FixedStepMS, the
- * stamp CaptureStateAndAddToHistory writes and RewindActors reads, so a batch simulation that records its own history at OnPostFixedTick can
- * be rewound with the same time as the actors. Inverse rounds to the nearest frame: an interpolation time between two stamps is at most half
- * a frame from the frame it maps to. Pure integer math, identical on every machine.
+ * One server frame <-> the rewind time of the fork's lag-comp history (M8 X8, spike 2). Frame F of the fixed tick ends at the fork's clock
+ * stamp FrameToMS(F) (NetworkPredictionSimClock.h: floor(F * 1e6 / Hz) us, in ms; F * 16 at 62.5 Hz, 16/17 ms steps at 60 Hz), the stamp
+ * CaptureStateAndAddToHistory writes and RewindActors reads, so a batch simulation that records its own history at OnPostFixedTick can be
+ * rewound with the same time as the actors. Inverse rounds to the nearest frame: an interpolation time between two stamps is at most half a
+ * frame from the frame it maps to. Takes the fixed tick rate in milli-Hz (FFixedTickState::FixedTickRateMilliHz), never a step in ms: a whole
+ * ms step times a frame number drifts at 60 Hz. Pure integer math, identical on every machine.
  */
 struct FGSTN_LagCompTime
 {
 	/** The history stamp of the end of server frame Frame */
-	static constexpr int32 TimeOfFrame(int32 Frame, int32 FixedStepMS) { return Frame * FixedStepMS; }
+	static int32 TimeOfFrame(int32 Frame, int32 RateMilliHz) { return FNetworkPredictionSimClock::FrameToMS(Frame, FMath::Max(RateMilliHz, 1)); }
 
-	/** The server frame whose end stamp is nearest TimeMS; INDEX_NONE for a step of 0 */
-	static int32 FrameOfTime(float TimeMS, int32 FixedStepMS)
+	/** The server frame whose end stamp is nearest TimeMS; INDEX_NONE for a rate of 0 */
+	static int32 FrameOfTime(float TimeMS, int32 RateMilliHz)
 	{
-		return FixedStepMS > 0 ? FMath::RoundToInt32(TimeMS / static_cast<float>(FixedStepMS)) : INDEX_NONE;
+		return RateMilliHz > 0 ? FNetworkPredictionSimClock::MSToNearestFrame(TimeMS, RateMilliHz) : INDEX_NONE;
 	}
 };
 

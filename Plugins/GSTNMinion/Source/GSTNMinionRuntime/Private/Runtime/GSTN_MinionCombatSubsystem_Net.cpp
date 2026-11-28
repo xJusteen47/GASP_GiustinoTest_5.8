@@ -32,7 +32,7 @@ namespace
 
 	TAutoConsoleVariable<int32> CVarRelevancyFrames(
 		TEXT("gstn.Minion.Net.RelevancyFrames"), 6,
-		TEXT("Fixed frames between two budgeted relevancy passes (6 = 96 ms at 62.5 Hz)."));
+		TEXT("Fixed frames between two budgeted relevancy passes (6 = 100 ms at 60 Hz)."));
 
 	TAutoConsoleVariable<float> CVarRelevantDistance(
 		TEXT("gstn.Minion.Net.RelevantDistance"), 8000.f,

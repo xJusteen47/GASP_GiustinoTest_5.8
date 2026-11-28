@@ -14,11 +14,12 @@
 #include "Simulation/GSTN_CombatSimComponent.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(GSTN_CombatPresentationEvents)
+#include "Sim/GSTN_SimRate.h"
 
 namespace GSTNCombatPresentationEvents
 {
-	/** The fixed simulation step (62.5 Hz, owner: untouchable), only to read the skid's slide speed */
-	constexpr float StepSeconds = 0.016f;
+	/** The fixed simulation step (60 Hz), only to read the skid's slide speed */
+	constexpr float StepSeconds = FGSTN_SimRate::StepSecondsF;
 	const FName KitSource(TEXT("Kit"));
 
 	static EGSTN_PresentationSkidPhase ToPresentation(EGSTN_RunSkidPhase Phase)

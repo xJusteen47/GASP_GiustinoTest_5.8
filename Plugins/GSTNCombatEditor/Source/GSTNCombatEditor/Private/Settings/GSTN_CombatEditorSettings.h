@@ -121,7 +121,7 @@ public:
 	static const UGSTN_CombatEditorSettings& Get() { return *GetDefault<UGSTN_CombatEditorSettings>(); }
 
 	/** Rate used when the Network Prediction settings cannot be read (the fork is not loaded). The fork's own default */
-	static constexpr float DefaultTickRateHz = 62.5f;
+	static constexpr float DefaultTickRateHz = 60.f;
 
 	// Preview
 
@@ -195,7 +195,7 @@ public:
 
 	/**
 	 * Frames per second the combat simulation runs at: the Fixed tick rate of the Network Prediction settings (the fork's
-	 * UNetworkPredictionSettingsObject, 62.5 Hz in this project), read from the class default object so it needs no world,
+	 * UNetworkPredictionSettingsObject, 60 Hz in this project), read from the class default object so it needs no world,
 	 * and FallbackTickRateHz when the class is not loaded or the value is not usable. Frame f of a timeline starts at
 	 * f / rate seconds; the baker (E8) stores the rate it used and the ruler shows milliseconds with it.
 	 */

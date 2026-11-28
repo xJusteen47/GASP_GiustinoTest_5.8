@@ -64,14 +64,14 @@ bool UGSTN_PawnRigComponent::GetCameraSubjectState_Implementation(FGSTN_CameraSu
 		Raw.Velocity = Owner->GetVelocity();
 		Raw.Facing = Owner->GetActorForwardVector();
 	}
-	// The smoothed velocity (2026-11-24, presented state): the simulated one changes in 16 ms steps, and the look-ahead, the pivot catch-up and
+	// The smoothed velocity (2026-11-24, presented state): the simulated one changes in per-tick steps, and the look-ahead, the pivot catch-up and
 	// the fall pitch read it every rendered frame
 	if (const UMoverComponent* Mover = Owner->FindComponentByClass<UMoverComponent>())
 	{
 		Raw.Velocity = Mover->GetPresentedVelocity();
 	}
 
-	// C1: the standing root of the drawn, Mover smoothed body, free of capsule resizes and of the 62.5 Hz steps of the actor root, never the actor
+	// C1: the standing root of the drawn, Mover smoothed body, free of capsule resizes and of the 60 Hz steps of the actor root, never the actor
 	// root. The anchor's UNdamped value on purpose (as the P1a camera wiring does): the Free mode already holds the ground height in the air and
 	// lags the pivot, and damping the anchor too would double it. The anchor knows the air bias, so it wins over the stateless library
 	FVector Presented = Owner->GetActorLocation();

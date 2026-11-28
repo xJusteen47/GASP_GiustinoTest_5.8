@@ -39,7 +39,7 @@ struct GSTNMINIONCORE_API FGSTN_MinionRelevancyParams
 	int32 BudgetBytesPerSecond = 40000;
 	/** A pack is a candidate only while a member is within this distance of the viewer */
 	float RelevantDistance = 8000.f;
-	/** No pack toggles granted <-> denied faster than this (1 s at 62.5 Hz) */
+	/** No pack toggles granted <-> denied faster than this (about 1 s at 60 Hz) */
 	int32 MinToggleFrames = 63;
 };
 

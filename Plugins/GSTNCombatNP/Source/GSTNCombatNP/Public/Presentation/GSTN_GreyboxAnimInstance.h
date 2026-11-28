@@ -268,7 +268,7 @@ struct GSTNCOMBATNP_API FGSTN_GreyboxShapeSettings
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Dive", meta = (ClampMin = "0", ClampMax = "120", ForceUnits = "deg"))
 	float DiveAngleDeg = 75.f;
 
-	/** Simulation frames (62.5 Hz) from the take-off to the full air tilt (Mario 64's dive is in the pose almost at once) */
+	/** Simulation frames (60 Hz) from the take-off to the full air tilt (Mario 64's dive is in the pose almost at once) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Dive", meta = (ClampMin = "1", ClampMax = "60", ForceUnits = "Frames"))
 	float DiveTiltFrames = 6.f;
 

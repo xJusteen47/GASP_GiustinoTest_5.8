@@ -5,12 +5,14 @@
 #include "MoverTypes.h"
 #include "HAL/IConsoleManager.h"
 
+#include "Sim/GSTN_SimRate.h"
+
 #include UE_INLINE_GENERATED_CPP_BY_NAME(GSTN_RunLayerAnimInstances)
 
 namespace GSTNRunLayers
 {
-	/** One simulation frame (62.5 Hz): the skid counts live frames of the sim */
-	constexpr float SimFrameSeconds = 0.016f;
+	/** One simulation frame (60 Hz): the skid counts live frames of the sim */
+	constexpr float SimFrameSeconds = FGSTN_SimRate::StepSecondsF;
 
 	/**
 	 * Owner 2026-11-18 (choice A): the profile's skid clip plays at its own speed from the first skid frame to its end, one motion, instead of

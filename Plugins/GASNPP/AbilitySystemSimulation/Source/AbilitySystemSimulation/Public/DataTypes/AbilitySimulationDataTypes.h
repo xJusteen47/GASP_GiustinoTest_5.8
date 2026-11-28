@@ -32,8 +32,9 @@ struct ABILITYSYSTEMSIMULATION_API FAbilitySystemTimeStep
 		: ServerFrame(InNetSimTimeStep.Frame)
 		, BaseSimTimeMs(InNetSimTimeStep.TotalSimulationTime)
 		, InterpolationTimeMS(InNetSimTimeStep.InterpolationTimeMS)
-		, StepMs(InNetSimTimeStep.StepMS)
+		, StepMs(InNetSimTimeStep.StepMSExact)
 		, bIsResimulating(InNetSimTimeStep.IsResimulating)
+		, StepMsWhole(InNetSimTimeStep.StepMS)
 	{
 	}
 
@@ -48,12 +49,16 @@ struct ABILITYSYSTEMSIMULATION_API FAbilitySystemTimeStep
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=Mover)
 	float InterpolationTimeMS = 0.f;
 
-	// The delta time step for this tick
+	// The delta time step for this tick. GAS-NPP fork (exact fixed tick rate): exact (16.666.. at 60 Hz), for motion and montages
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=Mover)
 	float StepMs = 0.1f;
 
 	// Indicates whether this time step is re-simulating based on prior inputs, such as during a correction
 	bool bIsResimulating = false;
+
+	// GAS-NPP fork (exact fixed tick rate): the whole ms between this tick's stamp and the next (16, 17, 17 at 60 Hz). For ms
+	// counters that add one step per tick (effect periods): their sum telescopes to the exact time, a floored StepMs would not
+	int32 StepMsWhole = 0;
 
 };
 

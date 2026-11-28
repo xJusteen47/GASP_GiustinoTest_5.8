@@ -52,7 +52,7 @@ namespace
 	TAutoConsoleVariable<int32> CVarGrabHoldByNeck(TEXT("gstn.Grab.HoldByNeck"), 0,
 		TEXT("Hold the grabbed enemy by the neck: 0 = project or kit data, 1 = on, 2 = off (the grab type's offset). Read when the hold starts"));
 	TAutoConsoleVariable<int32> CVarGrabMaxHoldFrames(TEXT("gstn.Grab.MaxHoldFrames"), 0,
-		TEXT("Longest hold before the grabbed enemy frees itself, in 62.5 Hz frames (e.g. 300 = 4.8 s); 0 = the kit's mash rule. Read when the grab forms"));
+		TEXT("Longest hold before the grabbed enemy frees itself, in 60 Hz frames (e.g. 300 = 5 s); 0 = the kit's mash rule. Read when the grab forms"));
 	TAutoConsoleVariable<int32> CVarGrabEscapeHitForAll(TEXT("gstn.Grab.EscapeHitForAll"), 0,
 		TEXT("1 = every grabbed entity hits its grabber when it frees itself (test on mannequins); 0 = only kits whose EscapeHit is on (PVE enemies)"));
 }

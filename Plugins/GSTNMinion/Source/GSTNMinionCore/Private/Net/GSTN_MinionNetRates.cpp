@@ -42,7 +42,7 @@ namespace GSTNMinionNetRate
 		{
 			return MAX_int32;
 		}
-		// 1000 milli-frames per frame: period = 1000 x (62.5 / Rate) = 62500 / Rate, rounded up so the rate is a true ceiling
+		// 1000 milli-frames per frame: period = 1000 x (Hz / Rate) = FixedTickMilliHz / Rate, rounded up so the rate is a true ceiling
 		return (FixedTickMilliHz + Rate - 1) / Rate;
 	}
 

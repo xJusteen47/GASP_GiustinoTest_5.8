@@ -103,7 +103,7 @@ struct GSTNCOMBATCORE_API FGSTN_RunStage
 	/**
 	 * Acceleration ramp (owner 2026-11-16: "Mario / Astro Bot start, no step"): over this many frames from the start of the stage (stick
 	 * pushed from rest for stage 1, the stage reached for the others) the acceleration grows from RampStartFraction of Acceleration to all
-	 * of it, linearly. 0 = no ramp (full acceleration at once). Frames at 62.5 Hz
+	 * of it, linearly. 0 = no ramp (full acceleration at once). Frames at 60 Hz
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Run Stage|Acceleration Ramp", meta = (ClampMin = "0", ClampMax = "120"))
 	int32 AccelRampFrames = 0;
@@ -117,7 +117,7 @@ struct GSTNCOMBATCORE_API FGSTN_RunStage
 	 * (FramesToNextStage of the stage below, not a boost or a drop) the acceleration is multiplied by EntryAccelMultiplier for this many
 	 * frames, so the new top speed comes in a few frames, in the same frame as the clip and the effects (a step, not a ramp). A stage with
 	 * a burst has no acceleration ramp while the readable steps are on (gstn.RunStage.Readable): the ramp stays for the start from rest
-	 * (stage 1). 0 = off (the stage keeps its ramp, the old continuous run). Frames at 62.5 Hz
+	 * (stage 1). 0 = off (the stage keeps its ramp, the old continuous run). Frames at 60 Hz
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Run Stage|Readable Step", meta = (ClampMin = "0", ClampMax = "60"))
 	int32 EntryBurstFrames = 0;
@@ -152,7 +152,7 @@ struct GSTNCOMBATCORE_API FGSTN_RunStage
  * Run start stamp (owner 2026-11-18, choice B, Toad reference): pushed hard from (almost) still, the character first stamps almost in
  * place, limbs already frantic, for Frames, then accelerates as usual. Simulation side only: the acceleration is cut to AccelFraction
  * meanwhile. The frantic clip is presentation (it reads IsStartStamp / the counter). Ends early when the stick goes back to rest, the
- * stage changes (boost) or the character leaves the ground. Frames at 62.5 Hz
+ * stage changes (boost) or the character leaves the ground. Frames at 60 Hz
  */
 USTRUCT(BlueprintType)
 struct GSTNCOMBATCORE_API FGSTN_RunStartStampTuning
@@ -179,7 +179,7 @@ struct GSTNCOMBATCORE_API FGSTN_RunStartStampTuning
 /**
  * Boost dash (owner 2026-11-19: "L3 should give Smash's dash"): the boost command skips the start stamp and launches at once, to get away
  * from attacks. On the boost the stamp ends and the acceleration is multiplied for Frames, so the new stage's top speed comes in a few
- * frames instead of a ramp. Frames at 62.5 Hz
+ * frames instead of a ramp. Frames at 60 Hz
  */
 USTRUCT(BlueprintType)
 struct GSTNCOMBATCORE_API FGSTN_RunBoostDashTuning
@@ -215,7 +215,7 @@ struct GSTNCOMBATCORE_API FGSTN_RunBoostDashTuning
  * builds the new one). From the frame the stick goes against the ground velocity until the speed along the stick reaches EndSpeedFraction of
  * the stage top speed, the stage acceleration is multiplied and the walking mode's turning strength is raised. Same walking mode, same
  * properties (stock GASP has no reversal-specific braking: a 180 is just its walking parameters), only stronger for a few frames. Simulation
- * side only; the pivot clip is the chooser's. Frames at 62.5 Hz
+ * side only; the pivot clip is the chooser's. Frames at 60 Hz
  */
 USTRUCT(BlueprintType)
 struct GSTNCOMBATCORE_API FGSTN_RunReversalTuning

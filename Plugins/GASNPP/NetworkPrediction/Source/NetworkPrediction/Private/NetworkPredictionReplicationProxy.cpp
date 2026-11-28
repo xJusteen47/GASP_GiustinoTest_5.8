@@ -41,7 +41,7 @@ bool FReplicationProxy::NetSerialize(FArchive& Ar, class UPackageMap* Map, bool&
 
 // GSTN patch (netcode step 3): send-rate dividers for the host -> client proxies. Identical() only compares CachedPendingFrame,
 // so holding it back makes the property compare equal and the replication system skips the send for that connection.
-// The simulation rate (62.5 Hz) and the client -> host input rate are never touched: only how often the host resends state.
+// The simulation rate (60 Hz) and the client -> host input rate are never touched: only how often the host resends state.
 // N=1 (default) is stock behaviour. The proxy still sends its latest frame when it does send.
 static int32 GGSTNSimProxySendEveryNTicks = 1;
 static FAutoConsoleVariableRef CVarGSTNSimProxySendEveryNTicks(TEXT("gstn.Net.SimProxySendEveryNTicks"), GGSTNSimProxySendEveryNTicks,

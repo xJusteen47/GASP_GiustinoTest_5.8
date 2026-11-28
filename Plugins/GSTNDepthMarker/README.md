@@ -51,7 +51,7 @@ point the settings at its own content.
 
 ## Presented pose (no stepping)
 
-The marker follows the PRESENTED character, not the simulated one. Mover simulates the root at the fixed tick (62.5 Hz) and shows the character
+The marker follows the PRESENTED character, not the simulated one. Mover simulates the root at the fixed tick (60 Hz) and shows the character
 through a visual mesh that `UMoverComponent::FinalizeSmoothingFrame` (smoothing mode `VisualComponentOffset`) writes every frame; Network Prediction
 runs that in `OnWorldPreActorTick`, so the subsystem (`OnWorldPostActorTick`) already ticks after it. The jitter came from the adapters reading
 the root/capsule (`UGSTN_DepthSubjectAdapter::GetPresentedOffset` now adds the visual mesh offset from its archetype rest place to the feet; the

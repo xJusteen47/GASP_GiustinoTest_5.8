@@ -26,7 +26,7 @@ namespace GSTNHitBounce
 	TAutoConsoleVariable<float> CVarApexCm(TEXT("gstn.Combat.Debug.HitBounceApexCm"), -1.f,
 		TEXT("Hit bounce: apex height above the launch point, cm (data default 150). -1 = the move's data"));
 	TAutoConsoleVariable<float> CVarRiseFrames(TEXT("gstn.Combat.Debug.HitBounceRiseFrames"), -1.f,
-		TEXT("Hit bounce: frames from the launch to the apex, 62.5 per second (data default 18). -1 = the move's data"));
+		TEXT("Hit bounce: frames from the launch to the apex, 60 per second (data default 18). -1 = the move's data"));
 	TAutoConsoleVariable<float> CVarBackCm(TEXT("gstn.Combat.Debug.HitBounceBackCm"), -1.f,
 		TEXT("Hit bounce: distance back (against the facing) during the rise, cm (data default 40). -1 = the move's data"));
 	TAutoConsoleVariable<float> CVarActionableFrames(TEXT("gstn.Combat.Debug.HitBounceActionableFrames"), -1.f,

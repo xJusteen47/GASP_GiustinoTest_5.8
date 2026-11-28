@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "GameplayEffect.h"
 #include "GameplayTagContainer.h"
+#include "Sim/GSTN_SimRate.h"
 #include "GSTN_TumbleLanding.generated.h"
 
 class AActor;
@@ -49,7 +50,7 @@ enum class EGSTN_TumbleContactKind : uint8;
  */
 struct GSTNDEFENCENP_API FGSTN_TumbleLanding
 {
-	static constexpr float FrameSeconds = 0.016f;
+	static constexpr float FrameSeconds = FGSTN_SimRate::StepSecondsF;
 
 	/** KnockdownEndFrame of a downed state with no automatic get-up */
 	static constexpr int32 NeverEnds = MAX_int32;

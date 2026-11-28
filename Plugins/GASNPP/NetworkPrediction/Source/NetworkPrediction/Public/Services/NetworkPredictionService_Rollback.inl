@@ -275,7 +275,10 @@ private:
 			return;
 		}
 
-		View->UpdateView(Step.Frame - 1, Step.TotalSimulationTime - Step.StepMS, &RestoredFrame.InputCmd, &RestoredFrame.SyncState, &RestoredFrame.AuxState);
+		// GAS-NPP fork (exact fixed tick rate): the fixed tick step is not constant in whole ms (16, 17, 17 at 60 Hz), so the start
+		// time of the tick that produced Frame - 1 comes from the clock, not from this step's StepMS
+		const int32 RestoredStartMS = Step.RateMilliHz > 0 ? FNetworkPredictionSimClock::FrameToMS(Step.Frame - 2, Step.RateMilliHz) : Step.TotalSimulationTime - Step.StepMS;
+		View->UpdateView(Step.Frame - 1, RestoredStartMS, &RestoredFrame.InputCmd, &RestoredFrame.SyncState, &RestoredFrame.AuxState);
 		View->UpdateInterpolationTime(&RestoredFrame.InterpolationTimeMS);
 		View->LatestInterpTimeMS = PreviousFrame.InterpolationTimeMS;
 	}

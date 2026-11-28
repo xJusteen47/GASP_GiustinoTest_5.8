@@ -970,7 +970,8 @@ float UNpAbilitySystemComponent::GetFixedStepMs() const
 {
 	if (CachedManager.IsValid(false))
 	{
-		return CachedManager->GetFixedTickState().FixedStepMS;
+		// GAS-NPP fork (exact fixed tick rate): the exact step (16.666.. at 60 Hz), not the rounded whole ms
+		return (float)CachedManager->GetFixedTickState().FixedStepRealTimeMS;
 	}
 	return CurrentCachedTimeStep.StepMs;
 }
@@ -1007,7 +1008,8 @@ void UNpAbilitySystemComponent::InternalSimulationTick(const FAbilitySystemTimeS
 	//ToDo @Kai : Add stat counter for this.
 	//Tick Active Gameplay Effects.
 	const uint32 BaseSimTimeMS = FMath::FloorToInt32(TimeStep.BaseSimTimeMs);
-	const uint32 StepMs = FMath::FloorToInt32(TimeStep.StepMs);
+	// GAS-NPP fork (exact fixed tick rate): whole ms steps that telescope (16, 17, 17 at 60 Hz); flooring 16.67 lost 4% per period
+	const uint32 StepMs = TimeStep.StepMsWhole > 0 ? (uint32)TimeStep.StepMsWhole : (uint32)FMath::FloorToInt32(TimeStep.StepMs);
 	ActiveGameplayEffects.TickActiveEffects(BaseSimTimeMS,StepMs);
 	//ToDo @Kai : Need to tick attribute sets that want to
 	//Tick Montage PLayer

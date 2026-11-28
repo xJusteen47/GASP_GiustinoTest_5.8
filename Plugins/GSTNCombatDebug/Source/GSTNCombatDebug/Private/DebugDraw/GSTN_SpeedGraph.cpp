@@ -17,7 +17,7 @@ namespace GSTNSpeedGraph
 		TEXT("Seconds of history shown by gstn.Debug.SpeedGraph."), ECVF_Default);
 
 	constexpr float RestSpeed = 10.f;
-	/** Speed is measured over at least this many seconds: the simulation ticks at 62.5 Hz, so a 60 fps frame now and then shows two
+	/** Speed is measured over at least this many seconds: the simulation ticks at 60 Hz, but not in step with rendering, so a frame now and then shows two
 	 *  ticks of movement and a per-frame delta reads a double-speed spike (capture 2026-11-24: peak 1152 at a 576 run, t50 = t90 = 0.75 s). */
 	constexpr double SpeedWindow = 0.1;
 

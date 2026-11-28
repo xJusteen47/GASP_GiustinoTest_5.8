@@ -68,7 +68,7 @@ struct TInstanceData
 
 // Frames of history each instance keeps (ring indexed by frame number). It bounds the deepest rollback (see
 // TFixedRollbackService::QueryRollback) and the oldest frame the server may use as a delta serialization base:
-// 64 frames are ~1 s at 62.5 Hz.
+// 64 frames are ~1 s at 60 Hz.
 inline constexpr int32 NpInstanceFrameBufferSize = 64;
 
 // GAS-NPP fork (M7-15): where the rollback service injects a server state older than the whole client history (its late
@@ -144,7 +144,7 @@ struct TClientRecvData
 // Size of the ring in which the server keeps a remote client's fixed tick inputs (power of two). It bounds how far the client
 // may get ahead of the server's consumption (UNetworkPredictionPlayerControllerComponent::AdvanceLastConsumedFrame): any
 // further and the ring has overwritten inputs not consumed yet. After a hitch the client's catch-up ticks pile up here and
-// time dilation drains them; 64 frames (~1 s at 62.5 Hz) lets a hitch that long recover without skipping inputs.
+// time dilation drains them; 64 frames (~1 s at 60 Hz) lets a hitch that long recover without skipping inputs.
 inline constexpr int32 NpFixedTickServerInputBufferSize = 64;
 
 // Data the server receives from a fixed ticking AP client

@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "AnimPipeline"))
 import ue_builtin  # noqa: E402
 
 PROJECT_CONTEXT = ("Project GASP_Giustino2: UE 5.9, Game Animation Sample based; locomotion in an AnimBlueprint with "
-                   "Motion Matching and Choosers; Mover + Network Prediction fixed tick 62.5 Hz; GAS fork; UAF not enabled. "
+                   "Motion Matching and Choosers; Mover + Network Prediction fixed tick 60 Hz; GAS fork; UAF not enabled. "
                    "Answer for this setup, name exact classes, settings and cvars.")
 
 # Runs inside the editor. %(...)r values are filled in by the caller.

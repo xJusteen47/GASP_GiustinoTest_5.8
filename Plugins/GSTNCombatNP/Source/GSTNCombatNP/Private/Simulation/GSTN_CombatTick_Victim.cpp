@@ -16,6 +16,7 @@
 #include "Rules/GSTN_CombatRules.h"
 #include "Simulation/GSTN_CombatAttacker.h"
 #include "Simulation/GSTN_CombatTimelineLogic.h"
+#include "Sim/GSTN_SimRate.h"
 
 namespace
 {
@@ -635,8 +636,8 @@ void FGSTN_CombatVictim::StepDefaultSurfaceBounce(const FGSTN_ImpactStepInput& I
 	else
 	{
 		// The bump: a small push off the face and a clip, no tech bounce, no damage. One at a time: a contact inside the clip's window slides
-		// The simulation step (62.5 Hz, untouchable): the push speed that covers the bump's distance under its drag
-		constexpr double SimFrameSeconds = 1.0 / 62.5;
+		// The simulation step (60 Hz): the push speed that covers the bump's distance under its drag
+		constexpr double SimFrameSeconds = FGSTN_SimRate::StepSeconds;
 		const double BumpSpeed = Rules.BumpSpeed(JudgedSpeed, SimFrameSeconds);
 		if (BumpSpeed <= 0.0 || (Rules.bBumpOnlyDuringHitstun && HitstunLeft <= 0) || Core.Hit.BumpEndFrame > Frame)
 		{

@@ -149,7 +149,7 @@ struct GSTNPRESENTATIONCORE_API FGSTN_PresentationTagRule
 	FGameplayTag HeldWhileTag;
 };
 
-/** Thresholds of the derivation (component data; the defaults fit the 62.5 Hz fighters of this project) */
+/** Thresholds of the derivation (component data; the defaults fit the 60 Hz fighters of this project) */
 USTRUCT(BlueprintType)
 struct GSTNPRESENTATIONCORE_API FGSTN_PresentationDeriveRules
 {
