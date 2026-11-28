@@ -5935,7 +5935,7 @@ def scenario_impact_wall(client=1, shot_time=5.5):
         face_gap = IMPACT_FACE - max((p[1] for p in s['path']), default=0.0)
         # the state is sampled once per editor tick, which is slower than the 60 Hz simulation: the first and last frames can fall between two ticks
         ok = 17 <= n <= 21 and end == 0 and face_gap < 80.0
-        return ok, f"frames in Splat {n} (want 20, sampled per editor tick so up to 2 short), final action state {end}, closest approach to the face {face_gap:.0f} cm (the capsule radius is about 35)"
+        return ok, f"frames in Splat {n} (want 20, sampled per editor tick so up to 2 short), final action state {end}, closest approach to the face {face_gap:.0f} cm (the capsule radius is about 35); victim path (ms, x ahead, z, speed ahead, mode, combat states) every 3rd tick from the hit {[(p[0] - s['path'][0][0], round(p[1]), round(p[2]), round(p[3]), p[4], p[5]) for p in s['path'][::3][:20]] if s['path'] else []}"
 
     def pinned_check():
         s = st['shots']['splat']
@@ -6133,20 +6133,23 @@ def scenario_impact_wall_mode(client=1, tap_delay=2.0):
                 # the tap fell at 255-261 cm and failed at 242-255 cm (a late editor tick on a faster slide: the climber reached the floor before the spin).
                 # So the tap is velocity-aware: issued once the height predicted at the spin (now + IMPACT_TAP_LEAD_S, linear in the vertical speed) is at
                 # IMPACT_SPIN_HEIGHT or below, wherever the editor tick falls
-                # 2026-11-28: the slide now starts from about 480 cm and is still speeding up at 570 cm/s when the linear prediction calls the tap, so
-                # the climber was on the floor before the spin opened (hits []). The prediction adds the downward acceleration measured between the
-                # last two editor ticks (constant acceleration over the lead; an upward one is ignored, it only delays the tap)
+                # 2026-11-28: the climber now runs up the wall to about 720 cm and slides down speeding up (-2500 cm/s^2) to a steady -600 cm/s, so
+                # neither a linear nor a constant-acceleration prediction holds while it speeds up (the first tapped 270 cm late, the second 80 cm
+                # early). The tap waits for the steady slide (the vertical speed changed less than 30 cm/s over the last 50 ms or more), where the
+                # linear prediction is exact
                 vz = snap(worlds()[0])[key]['velocity'][2]
-                prev = st.get('vz_prev')
-                acc = (vz - prev[1]) / (now - prev[0]) if prev and now - prev[0] > 1e-3 else 0.0
-                st['vz_prev'] = (now, vz)
-                predicted = loc.z + vz * IMPACT_TAP_LEAD_S + 0.5 * min(acc, 0.0) * IMPACT_TAP_LEAD_S ** 2
-                if now - st['tw'] > 0.2 and mode == wm and vz < -20.0 and predicted <= IMPACT_SPIN_HEIGHT and 'F' not in st:
+                hist = st.setdefault('vz_hist', [])
+                hist.append((now, vz))
+                old = [e for e in hist if now - e[0] >= 0.05]
+                acc = (vz - old[-1][1]) / (now - old[-1][0]) if old else None
+                steady = acc is not None and abs(vz - old[-1][1]) < 30.0
+                predicted = loc.z + vz * IMPACT_TAP_LEAD_S
+                if now - st['tw'] > 0.2 and mode == wm and vz < -20.0 and steady and predicted <= IMPACT_SPIN_HEIGHT and 'F' not in st:
                     st['F'] = _latest_frame(0, akey)
                     st['t_tap'] = now
                     st['d0'] = (damage_of(0, key), damage_of(client, key))
                     st['c0'] = (_impact_counts(0, key), _impact_counts(client, key))
-                    st['p_tap'] = (round(frame_x((loc.x, loc.y)), 1), round(loc.z, 1), mode, round(vz, 1), round(predicted, 1), round(acc, 1))
+                    st['p_tap'] = (round(frame_x((loc.x, loc.y)), 1), round(loc.z, 1), mode, round(vz, 1), round(predicted, 1), round(acc or 0.0, 1))
                     combat_tap(att, attack)
                 if hits() and 'backed' not in st:
                     # the first hit landed: the attacker steps back so the rest of its move (the spin, 20 frames in) does not hit the splatted climber again
