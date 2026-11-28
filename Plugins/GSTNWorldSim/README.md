@@ -21,3 +21,33 @@ The load travels in the model's input, so every machine simulates the same work;
 so a machine that computed anything differently is reconciled. Force corrections with `np.ForceReconcile` to measure the worst case.
 
 Allowed edges: engine and NetworkPrediction only. Enabled in the project, inert unless `gstn.WorldSim.Spawn` is 1.
+
+## Input-only replay (rollback plan F8)
+
+`FGSTN_Replay` (`Replay/`) records a match as inputs and replays it, comparing a state hash of every instance and frame. It is the
+Network Prediction fork's frame hook (`INetworkPredictionFrameHook`, `Plugins/GASNPP/PATCHES.md` section 3), installed only while it
+records or plays: it sees every authority tick (never a re-simulation) of every model, writes the input the tick consumed with the
+model's own `NetSerialize`, and an FNV-1a hash of the sync and aux state the tick produced.
+
+| Console | Meaning |
+|---|---|
+| `gstn.Replay.Record <name>` | record the next non-client world that ticks (server or host) to `Saved/GSTNReplay/<name>.gstnrep` |
+| `gstn.Replay.Play <name>` | feed the recorded inputs to the next non-client world and compare every state hash |
+| `gstn.Replay.Stop` | save the recording, or end the playback; the world ending does the same |
+| `gstn.Replay.Info <name>` / `gstn.Replay.Status` | header and stream table of a file / what the replay is doing |
+| `gstn.Replay.MaxMismatchLogs N` | mismatches logged one by one (default 10) |
+
+A playback ends with `GSTN Replay: RESULT OK|DIVERGED hashes=… mismatches=… first=<frame> stream=<key> …`: OK means every compared
+hash matched, so the simulation computed the same state from the same inputs (on another machine: cross-machine determinism).
+
+- Run both commands before the match starts (`-ExecCmds`) so recording and playback start at the same frame.
+- Recording is bit exact: the host's own pawn consumes its input as read back from the recorded bits.
+- Streams match by a stable key (model, owner class, driver class and name, order of appearance). A stream that starts later in the
+  playback (a client joined later) is replayed from its own first frame and counted in `offsetStreams`; spawn events (type 3) are not
+  replayed by v1, so streams with different offsets may diverge where they interact.
+- Object references are written as paths: assets and native types resolve, actors of the recorded world read as null (v1).
+- File: magic `GSRP`, version, map, step ms, start frame, stream table, then frames of records `{stream u16, type u8, bits u32, bytes}`.
+  Types: 1 input, 2 state hash, 3 event (reserved), 4 SimQuery frame hash (Jolt plan, world stream `0xFFFF`, through
+  `FGSTN_Replay::SubmitWorldValue`).
+
+Tests: `GSTNWorldSim.Replay.*` (archive, file, stream keys).

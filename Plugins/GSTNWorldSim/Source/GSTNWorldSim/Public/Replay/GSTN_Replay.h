@@ -1,0 +1,102 @@
+// Rollback plan F8: input-only replay (record a match as inputs, replay it, compare a state hash per frame).
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "NetworkPredictionFrameHook.h"
+#include "Replay/GSTN_ReplayFile.h"
+#include "UObject/ObjectKey.h"
+#include "UObject/WeakObjectPtr.h"
+
+class UWorld;
+
+/**
+ * Records every authority tick of one world (inputs and a state hash per instance and frame) and plays a recording back into another
+ * run of the same setup. It is the Network Prediction fork's frame hook (INetworkPredictionFrameHook), installed only while recording or
+ * playing, so the simulation code is the one a match runs: a replay feeds the recorded inputs to the same models and compares the hash
+ * of what they produce. Equal hashes on another machine mean the simulation is deterministic across machines, which is what an
+ * inputs-only network mode needs (bandwidth plan).
+ *
+ * Bound to the first non-client world that ticks an authority instance after the command (the server in a PIE harness run, the host in
+ * a listen match). Frames are counted from that world's first tick seen; run the command before the match starts (ExecCmds) so both
+ * runs start from frame 1.
+ *
+ * Recording is bit exact: the recorder reads every input back from the bits it wrote, so the host's own pawn consumes the same quantized
+ * input a remote client's does, and a replay can reproduce it.
+ *
+ * Streams are matched by a stable key (model, owner class, driver class and name, order of first appearance), not by object name. A
+ * stream that starts at a different frame in the replay (a client joined later) is replayed from its own first frame and reported:
+ * interactions between streams with different offsets are expected to diverge (spawn events, record type 3, are not replayed by v1).
+ */
+class GSTNWORLDSIM_API FGSTN_Replay : public INetworkPredictionFrameHook
+{
+public:
+	static FGSTN_Replay& Get();
+
+	bool StartRecording(const FString& Name);
+	bool StartPlayback(const FString& Name, FString& OutError);
+
+	/** Saves a recording, or ends a playback and logs its result. Also called when the bound world is cleaned up */
+	void Stop();
+
+	bool IsRecording(const UWorld* World) const;
+	bool IsPlaying(const UWorld* World) const;
+
+	/**
+	 * A per-frame value of the world, not of an instance (type 4: the SimQuery frame hash). Recording: stored on the world stream.
+	 * Playback: compared with the recorded value, a difference counts as a divergence of the world stream. Frame is the absolute frame.
+	 */
+	void SubmitWorldValue(const UWorld* World, int32 Frame, EGSTN_ReplayRecord Type, uint32 Value);
+
+	FString DescribeStatus() const;
+
+	/** Key of an instance's stream; Occurrences counts the keys already given, so equal drivers get #0, #1... in order of appearance */
+	static FString MakeStreamKey(const TCHAR* ModelName, const UObject* Driver, TMap<FString, int32>& Occurrences);
+
+	// INetworkPredictionFrameHook
+	virtual void PreTick(const TCHAR* ModelName, UObject* Driver, int32 Frame, TFunctionRef<void(FArchive&)> SerializeInput) override;
+	virtual void PostTick(const TCHAR* ModelName, UObject* Driver, int32 Frame, TFunctionRef<void(FArchive&)> SerializeState) override;
+
+private:
+	enum class EMode : uint8 { None, Record, Play };
+
+	struct FLiveStream
+	{
+		int32 Index = INDEX_NONE;	// recording: index in File.Streams; playback: index of the matched recorded stream, or INDEX_NONE
+		int32 FrameOffset = 0;		// playback: relative replay frame minus relative recorded frame
+	};
+
+	/** Binds the world on the first call and returns the live stream of Driver, or null when the driver is not of the bound world */
+	FLiveStream* ResolveStream(const TCHAR* ModelName, UObject* Driver, int32 Frame);
+	const FGSTN_ReplayRecordData* FindRecord(int32 RelFrame, EGSTN_ReplayRecord Type, uint16 Stream) const;
+	void BuildPlaybackIndex();
+	void ReportMismatch(int32 RelFrame, uint16 Stream, const TCHAR* What, uint32 Expected, uint32 Got);
+	void LogPlaybackResult();
+	void OnWorldCleanup(UWorld* World, bool bSessionEnded, bool bCleanupResources);
+	void Reset();
+
+	EMode Mode = EMode::None;
+	FString FilePath;
+	FGSTN_ReplayFile File;
+	TWeakObjectPtr<UWorld> BoundWorld;
+	int32 StartFrame = INDEX_NONE;
+	TMap<TObjectKey<UObject>, FLiveStream> LiveStreams;
+	TMap<FString, int32> KeyOccurrences;
+	FDelegateHandle CleanupHandle;
+
+	// Playback
+	TMap<uint64, const FGSTN_ReplayRecordData*> RecordIndex;
+	TMap<FString, int32> RecordedStreamByKey;
+	TSet<int32> MatchedRecordedStreams;
+	int32 LastRecordedFrame = 0;
+	int64 InputsApplied = 0;
+	int64 InputsMissing = 0;
+	int64 InputReadErrors = 0;
+	int64 HashesCompared = 0;
+	int64 HashMismatches = 0;
+	int32 UnmatchedReplayStreams = 0;
+	int32 OffsetStreams = 0;
+	int32 FirstMismatchFrame = INDEX_NONE;
+	FString FirstMismatchStream;
+	TMap<int32, int64> MismatchesPerStream;
+};

@@ -1,0 +1,36 @@
+// GSTN fork (rollback plan F8, input-only replay): one global hook called around every authority tick of the fixed tick service.
+// It lets a project-side recorder write each instance's input and the state it produced, and lets a player overwrite the input of the
+// same instance with a recorded one, without knowing the model types: the hook receives serialize callbacks that use the model's own
+// NetSerialize (FNetworkPredictionDriver<ModelDef>::NetSerialize, no package map, no delta base).
+//
+// Called only for ROLE_Authority instances and never in a re-simulation, so a recording is the confirmed history of the authority and
+// a replay drives the same simulation code a match ran. Inert when no hook is set (one pointer read per instance tick).
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Templates/Function.h"
+
+class UObject;
+
+class INetworkPredictionFrameHook
+{
+public:
+	virtual ~INetworkPredictionFrameHook() = default;
+
+	/**
+	 * Before the tick of Frame (the output frame), with the input the tick is about to consume. SerializeInput saves the input into a
+	 * saving archive, or loads it from a loading archive (the replay overwrites it). Driver is the model's driver when it is a UObject,
+	 * else null.
+	 */
+	virtual void PreTick(const TCHAR* ModelName, UObject* Driver, int32 Frame, TFunctionRef<void(FArchive&)> SerializeInput) = 0;
+
+	/** After the tick of Frame. SerializeState writes the sync then the aux state the tick produced (saving archives only) */
+	virtual void PostTick(const TCHAR* ModelName, UObject* Driver, int32 Frame, TFunctionRef<void(FArchive&)> SerializeState) = 0;
+};
+
+namespace UE::NetworkPrediction
+{
+	/** The hook, or null. Set it from the game thread, outside a tick; the caller owns the object and clears it before destroying it */
+	extern NETWORKPREDICTION_API INetworkPredictionFrameHook* GFrameHook;
+	NETWORKPREDICTION_API void SetFrameHook(INetworkPredictionFrameHook* Hook);
+}

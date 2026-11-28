@@ -1,0 +1,83 @@
+// Rollback plan F8: the input-only replay file (.gstnrep).
+
+#pragma once
+
+#include "CoreMinimal.h"
+
+/**
+ * Record types. Each owner adds its own and never reuses a number: 1-3 are the replay's, 4 is the SimQuery frame hash
+ * (FGSTN_SimQuery::GetFrameHash, Jolt plan), on the world stream.
+ */
+enum class EGSTN_ReplayRecord : uint8
+{
+	/** The input the authority tick consumed, written by the model's NetSerialize (replayed bit for bit) */
+	Input = 1,
+	/** FNV-1a 32 of the sync then aux state the tick produced, written the same way (compared on replay) */
+	StateHash = 2,
+	/** Reserved: a spawn or other world event the replay must reproduce (not written by v1) */
+	Event = 3,
+	/** Reserved for the Jolt plan: hash of the frame's FGSTN_SimQuery queries */
+	SimQueryHash = 4,
+};
+
+/** Stream id of records that belong to the world and not to one simulation instance (type 4) */
+inline constexpr uint16 GSTN_ReplayWorldStream = 0xFFFF;
+
+/** One simulation instance of the recording */
+struct FGSTN_ReplayStream
+{
+	/** Model name (ModelDef::GetName) */
+	FString Model;
+	/** Stable key of the driver: model, owner class, driver name and the order the key first appeared in. See FGSTN_Replay::MakeStreamKey */
+	FString Key;
+	/** Frame of its first record, relative to the recording's start frame */
+	int32 FirstFrame = 0;
+};
+
+struct FGSTN_ReplayRecordData
+{
+	uint16 Stream = 0;
+	uint8 Type = 0;
+	uint32 NumBits = 0;
+	TArray<uint8> Bytes;
+
+	/** The record as a 32 bit value (hash records) or 0 when it is not 32 bits long */
+	uint32 AsUInt32() const;
+	static FGSTN_ReplayRecordData MakeUInt32(uint16 Stream, EGSTN_ReplayRecord Type, uint32 Value);
+};
+
+struct FGSTN_ReplayFrame
+{
+	/** Frame relative to the recording's start frame */
+	int32 Frame = 0;
+	TArray<FGSTN_ReplayRecordData> Records;
+};
+
+/**
+ * Header (magic GSRP, version, map, step ms, absolute start frame, stream table), then the frames in order, each with its records.
+ * Byte archive, little endian. A recording is written whole when it stops, so the stream table is complete.
+ */
+struct GSTNWORLDSIM_API FGSTN_ReplayFile
+{
+	static constexpr uint32 Magic = 0x50525347;	// "GSRP"
+	static constexpr uint32 Version = 1;
+
+	FString Map;
+	int32 StepMS = 0;
+	int32 StartFrame = 0;
+	TArray<FGSTN_ReplayStream> Streams;
+	TArray<FGSTN_ReplayFrame> Frames;
+
+	/** Adds a record to Frame (relative), adding the frame in order when it is not there yet */
+	void AddRecord(int32 Frame, FGSTN_ReplayRecordData&& Record);
+
+	void Serialize(FArchive& Ar);
+	bool SaveToFile(const FString& Path);
+	bool LoadFromFile(const FString& Path, FString& OutError);
+
+	/** Saved/GSTNReplay/<Name>.gstnrep (Name may already be a full path) */
+	static FString PathForName(const FString& Name);
+
+	/** Count of records of one type, for the info command */
+	int32 CountRecords(EGSTN_ReplayRecord Type) const;
+};

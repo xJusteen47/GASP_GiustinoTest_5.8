@@ -6,6 +6,8 @@
 
 #include "NetworkPredictionCVars.h"
 #include "NetworkPredictionDriver.h"
+#include "NetworkPredictionFrameHook.h"
+#include "NetworkPredictionReplicationProxy.h"
 #include "NetworkPredictionInstanceData.h"
 #include "NetworkPredictionTickState.h"
 #include "NetworkPredictionTrace.h"
@@ -144,6 +146,19 @@ protected:
 
 			UE_NP_TRACE_SIM_TICK(It.Value.TraceID);
 
+			// GSTN fork (F8 replay): the recorder saves, or the player overwrites, the input this authority tick consumes. Before the copy
+			// below so the overwritten input is also the one stored in the output frame.
+			INetworkPredictionFrameHook* FrameHook = !bIsResim && Instance.NetRole == ROLE_Authority ? UE::NetworkPrediction::GFrameHook : nullptr;
+			UObject* FrameHookDriver = FrameHook ? GetFrameHookDriver(Instance) : nullptr;
+			if (FrameHook)
+			{
+				FrameHook->PreTick(ModelDef::GetName(), FrameHookDriver, Step.Frame, [&InputFrameData](FArchive& Ar)
+				{
+					FNetSerializeParams P(Ar);
+					FNetworkPredictionDriver<ModelDef>::NetSerialize(InputFrameData.InputCmd, P);
+				});
+			}
+
 			// Copy current input into the output frame. This is redundant in the case where we are polling
 			// local input but is needed in the other cases. Simpler to just copy it always.
 			if (!bIsResim || Instance.NetRole == ROLE_SimulatedProxy)
@@ -161,6 +176,30 @@ protected:
 			}
 			
 			TTickUtil<ModelDef>::DoTick(Instance, InputFrameData, OutputFrameData, Step, EndTime, GetTickContext<bIsResim>(Instance.NetRole));
+
+			if (FrameHook)
+			{
+				FrameHook->PostTick(ModelDef::GetName(), FrameHookDriver, Step.Frame, [&OutputFrameData](FArchive& Ar)
+				{
+					FNetSerializeParams P(Ar);
+					FNetworkPredictionDriver<ModelDef>::NetSerialize(OutputFrameData.SyncState, P);
+					FNetworkPredictionDriver<ModelDef>::NetSerialize(OutputFrameData.AuxState, P);
+				});
+			}
+		}
+	}
+
+	// GSTN fork (F8 replay): the driver the frame hook keys a stream by, when the model's driver is a UObject
+	static UObject* GetFrameHookDriver(TInstanceData<ModelDef>& Instance)
+	{
+		using DriverType = typename TNetworkPredictionModelInfo<ModelDef>::DriverType;
+		if constexpr (std::is_convertible_v<DriverType*, UObject*>)
+		{
+			return Instance.Info.Driver;
+		}
+		else
+		{
+			return nullptr;
 		}
 	}
 
