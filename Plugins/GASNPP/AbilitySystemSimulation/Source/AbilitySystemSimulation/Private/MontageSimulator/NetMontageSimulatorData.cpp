@@ -829,7 +829,9 @@ bool FMontageSimSyncState::ShouldReconcile(const FMontageSimSyncState& Authority
 
 void FMontageSimSyncState::Interpolate(const FMontageSimSyncState& From, const FMontageSimSyncState& To, float Pct)
 {
-	if (From.Montage == To.Montage)
+	// GSTN fork (render decoupling, 2026-11-28): only a forward step of the same montage is blended. Going back (a loop wrap, a section jump,
+	// a restart into itself, a correction) the lerp would play the clip backwards for one tick: show the newer state instead
+	if (From.Montage == To.Montage && To.MontageTime >= From.MontageTime)
 	{
 		Montage = To.Montage;
 		MontageTime = FMath::Lerp(From.MontageTime, To.MontageTime, Pct);

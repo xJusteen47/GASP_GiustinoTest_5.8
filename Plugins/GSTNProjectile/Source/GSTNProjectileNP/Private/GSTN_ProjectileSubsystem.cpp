@@ -127,6 +127,16 @@ void UGSTN_ProjectileSubsystem::HandlePostFixedTick(int32 ServerFrame, int32 End
 	}
 }
 
+float UGSTN_ProjectileSubsystem::GetPresentationAlpha() const
+{
+	const UNetworkPredictionWorldManager* Manager = GetWorld() ? GetWorld()->GetSubsystem<UNetworkPredictionWorldManager>() : nullptr;
+	if (!Manager || LastFrame == INDEX_NONE)
+	{
+		return 1.f;
+	}
+	return Manager->GetFixedTickState().GetPresentationAlpha();
+}
+
 int32 UGSTN_ProjectileSubsystem::FindEntityIdOf(const AActor* Actor) const
 {
 	const UGSTN_CombatWorldSubsystem* Combat = Actor ? UGSTN_CombatWorldSubsystem::Get(GetWorld()) : nullptr;

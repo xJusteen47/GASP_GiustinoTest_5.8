@@ -48,6 +48,14 @@ struct FSyncedMontagePresentationClockInput
 	float Rate = 1.f;
 	/** The real time of this rendered frame */
 	float DeltaSeconds = 0.f;
+	/**
+	 * GSTN fork (render decoupling, 2026-11-28): InterpolatedTime is NP's presentation of this rendered frame (fixed tick smoothing, or the
+	 * interpolation of a simulated proxy): the last two ticks blended by the time left after them. Shown as it is, so the pose moves on every
+	 * rendered frame at any frame rate, one tick behind the simulation like Mover's smoothed root. Rate, DeltaSeconds and MaxLagSeconds are
+	 * then unused; LatestTime still decides whether an anchor is valid and whether a step back is real
+	 */
+	bool bInterpolated = false;
+	float InterpolatedTime = 0.f;
 	/** How far behind the simulation the clock may run: two simulation steps at Rate (one step is too tight for a 60/62.5 cadence) */
 	float MaxLagSeconds = 0.f;
 };
@@ -72,6 +80,11 @@ public:
 	 * takes the latest simulated time from this simulator's own state. False: SyncState is the latest (no smoothing) or all there is (a proxy)
 	 */
 	void FinalizeFrame (const FMontageSimSyncState& SyncState, bool bSmoothedState = false);
+	/**
+	 * GSTN fork (render decoupling, 2026-11-28): a simulated proxy's FinalizeFrame with NP's interpolated state of this rendered frame. Like a
+	 * smoothed state it is shown as it is (the pose moves every rendered frame); the latest time is the state's own, a proxy never simulates
+	 */
+	void FinalizeInterpolatedProxyFrame (const FMontageSimSyncState& InterpolatedState);
 
 	UFUNCTION(BlueprintPure, Category = "MontageSimulator")
 	UNpAbilitySystemComponent* GetNpAbilitySystemComponent() const;
@@ -115,7 +128,10 @@ public:
 	 * not past LatestTime: the anchor (the first frame of a start shows the move's first tick, whatever the number of ticks the frame held). No
 	 * previous frame: LatestTime. LatestTime behind the previous frame (a loop, a section going back, a correction) or more than two lags ahead
 	 * of where the clock gets to (a jump): LatestTime. Otherwise the previous time plus Rate * DeltaSeconds, clamped to
-	 * [LatestTime - MaxLagSeconds, LatestTime]. Pure, for FinalizeFrame and the tests
+	 * [LatestTime - MaxLagSeconds, LatestTime]. Pure, for FinalizeFrame and the tests.
+	 * bInterpolated (GSTN fork, render decoupling, 2026-11-28): a valid anchor first, as above; then InterpolatedTime, never below the previous
+	 * frame unless the simulation itself went back (LatestTime behind it: a loop, a correction), so the frames after a forward restart hold the
+	 * restart's pose until the blend reaches it instead of drawing the skipped span
 	 */
 	static float ComputePresentedTime(const FSyncedMontagePresentationClockInput& Input);
 
@@ -242,6 +258,8 @@ private:
 	FPresentationAnchor ConsumedAnchors[4];
 	int32 NextConsumedAnchor = 0;
 	TWeakObjectPtr<UAnimMontage> PresentedMontage;
+	/** GSTN fork (render decoupling): the frame being finalized is a simulated proxy's interpolated one (FinalizeInterpolatedProxyFrame). Not state */
+	bool bPresentingProxy = false;
 	float PresentedTime = 0.f;
 	/**
 	 * GSTN fork (half-rate montage): the sub-stepper time the presented instance still holds (ComputeLandOnSimTimeStep's CarriedSeconds), and

@@ -137,9 +137,8 @@ public:
 	
 	virtual void FinalizeSmoothingFrame(const FFixedTickState* TickState) final override
 	{
-		const float RemainingTime = TickState->UnspentTimeMS;
-		const float TimeStep = TickState->FixedStepMS;
-		const float Alpha = FMath::Clamp(RemainingTime / TimeStep,0.f,1.f);
+		// GAS-NPP fork (render decoupling, 2026-11-28): the step the tick loop really consumes (dilated), shared with other presentations
+		const float Alpha = TickState->GetPresentationAlpha();
 		
 		if (NetworkPredictionCVars::DisableSmoothing() != 0)
 		{

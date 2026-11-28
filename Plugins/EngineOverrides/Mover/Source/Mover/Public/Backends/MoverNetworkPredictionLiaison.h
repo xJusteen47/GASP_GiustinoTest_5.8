@@ -31,6 +31,13 @@ class UMoverNetworkPredictionLiaisonComponent : public UNetworkPredictionCompone
 	GENERATED_BODY()
 
 public:
+	/**
+	 * GAS-NPP fork (render decoupling, 2026-11-28): presentation only. How far this rendered frame is past the world's latest fixed tick, 0..1
+	 * of a step (FFixedTickState::GetPresentationAlpha, the blend of the fixed tick smoothing). For presentations that draw a body posed once
+	 * per tick (a scripted platform) between its last two poses, at the time the smoothed characters are drawn. 1 without Network Prediction
+	 */
+	static UE_API float GetFixedTickPresentationAlpha(const UWorld* World);
+
 	// Begin NP Driver interface
 	// Get latest local input prior to simulation step. Called by Network Prediction system on owner's instance (autonomous or authority).
 	UE_API void ProduceInput(const int32 DeltaTimeMS, FMoverInputCmdContext* Cmd);

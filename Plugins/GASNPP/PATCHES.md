@@ -90,6 +90,17 @@ Owner rule: rendering may drop, simulation ticks never change, so no patch here 
 | Attribute list cached per set class | `FAttributeSetSyncData` and the modified-attribute types walked the set class by reflection (`GetAttributesFromSetClass`) for every set, every step and every serialize. A locked per-class cache of shared immutable lists, weak-keyed so an unloaded or recompiled class drops its entry. | `ASC/Private/DataTypes/EffectsDataTypes.cpp` |
 | `np.ASC.Stats` | Logs per ability system the counts its sync state scales with (specs, instances, effects, tags, cues, attribute sets). | `ASC/Private/Abilities/NpAbilitySystemComponent.cpp` |
 
+## 7. Render decoupling (render thread "Interpolare la grafica tra i tick", 2026-11-28)
+
+Owner rule: graphics fully decoupled from gameplay. At 105 fps against the 62.5 Hz tick the synced montage pose stood still on ~30-40 % of
+the rendered frames. Everything a character shows now sits at the same time: the last two ticks blended by the leftover time.
+
+| Patch | Why | Where |
+|---|---|---|
+| Synced montage shows NP's presentation state | `PresentMontageTime` ran a render-speed clock clamped to the latest tick. The latest tick is never ahead of real time, so the clock always sat on it and the pose moved only on frames that ran a tick (and was a tick ahead of the smoothed root). With a smoothed state (and now a proxy's interpolated one, `FinalizeInterpolatedProxyFrame`) `ComputePresentedTime` returns the interpolated time (`bInterpolated`): anchors as before, never back while the simulation goes forward (a forward restart holds until the blend reaches it). The old clock stays for a raw state (smoothing off). | `ASC/Private/MontageSimulator/NetMontageSimulator.cpp/.h`, `ASC/Private/Abilities/NpAbilitySystemComponent.cpp` |
+| Montage blend never plays backwards | `FMontageSimSyncState::Interpolate` lerped any two times of the same montage: a loop wrap, a section jump or a restart into itself played the clip backwards for a tick. Only a forward step is blended. | `ASC/Private/MontageSimulator/NetMontageSimulatorData.cpp` |
+| `FFixedTickState::GetPresentationAlpha()` | The smoothing alpha divided the accumulator by the int `FixedStepMS`; the tick loop consumes the dilated real-time step, so with time dilation the blend did not reach 1 (or clamped early). One helper, used by the smoothing service and by projectiles. | `NP/Public/NetworkPredictionTickState.h`, `NP/Public/Services/NetworkPredictionService_Smooth.inl` |
+
 ## Verifying a change to the fork
 
 Run the PIE harness (`Tools/GASNPPTest/gasnpp_test.py`, dedicated server + 2 clients, `m.net(60, 15, 2)`) with scenarios

@@ -112,6 +112,18 @@ struct FFixedTickState
 
 	FTimeDilationState TimeDilationState;
 
+	/**
+	 * GAS-NPP fork (render decoupling, 2026-11-28): how far this rendered frame is past the latest fixed tick, 0..1 of one step: the real time
+	 * the accumulator holds over the real time one step consumes (the dilated step, the one the tick loop subtracts). Fixed tick smoothing
+	 * blends the last two ticks by it, and any presentation that draws between two ticks (projectiles) uses the same value, so everything on
+	 * screen sits at the same time. The int FixedStepMS is not the consumed step when time dilation (client catch-up) is active
+	 */
+	float GetPresentationAlpha() const
+	{
+		const float StepRealMS = TimeDilationState.FixedStepDilatedTimeMS > UE_KINDA_SMALL_NUMBER ? TimeDilationState.FixedStepDilatedTimeMS : static_cast<float>(FixedStepMS);
+		return StepRealMS > UE_KINDA_SMALL_NUMBER ? FMath::Clamp(UnspentTimeMS / StepRealMS, 0.f, 1.f) : 1.f;
+	}
+
 	FNetSimTimeStep GetNextTimeStep() const
 	{
 		return FNetSimTimeStep{FixedStepMS, GetTotalSimTimeMS(),  PendingFrame+1 + Offset};

@@ -97,7 +97,15 @@ void UNetMontageSimulator::RestoreFrame(const FMontageSimSyncState& AuthoritySta
 
 void UNetMontageSimulator::FinalizeFrame(const FMontageSimSyncState& SyncState, bool bSmoothedState)
 {
+	bPresentingProxy = false;
 	FinalizeMontageFrame(SyncState, bSmoothedState);
+}
+
+void UNetMontageSimulator::FinalizeInterpolatedProxyFrame(const FMontageSimSyncState& InterpolatedState)
+{
+	bPresentingProxy = true;
+	FinalizeMontageFrame(InterpolatedState, true);
+	bPresentingProxy = false;
 }
 
 UNpAbilitySystemComponent* UNetMontageSimulator::GetNpAbilitySystemComponent() const
@@ -320,6 +328,14 @@ float UNetMontageSimulator::ComputePresentedTime(const FSyncedMontagePresentatio
 	{
 		return Input.AnchorTime;
 	}
+	if (Input.bInterpolated)
+	{
+		if (!Input.bHasPrevious || Input.LatestTime < Input.PreviousTime - Tolerance)
+		{
+			return Input.InterpolatedTime;
+		}
+		return FMath::Min(FMath::Max(Input.InterpolatedTime, Input.PreviousTime), FMath::Max(Input.LatestTime, Input.InterpolatedTime));
+	}
 	if (!Input.bHasPrevious || Input.LatestTime < Input.PreviousTime - Tolerance)
 	{
 		return Input.LatestTime;
@@ -337,8 +353,16 @@ float UNetMontageSimulator::PresentMontageTime(const UAnimInstance& AnimInstance
 	bool bSmoothedState, float RateMultiplier)
 {
 	FSyncedMontagePresentationClockInput Clock;
-	// The latest simulated time: this simulator's own state when NP hands an interpolated one (it holds the last tick of the local simulation)
-	Clock.LatestTime = bSmoothedState && SimulationState.GetPlayingMontage() == DesiredMontage ? SimulationState.GetCurrentTime() : SyncState.GetCurrentTime();
+	// GSTN fork (render decoupling, 2026-11-28): with bSmoothedState the state is NP's presentation of this rendered frame, the last two ticks
+	// blended by the time left over after them (the same blend that places Mover's smoothed root). It moves every rendered frame and is shown as
+	// it is (ComputePresentedTime, bInterpolated). Before, the clock ran at render speed up to the latest tick and waited there: the latest tick
+	// is never ahead of real time, so the clock always sat on it and the pose moved only on frames that ran a tick (105 fps vs 62.5 Hz: ~40 %
+	// frozen frames, and the pose a tick ahead of the smoothed root). The clock stays for a raw latest state (smoothing off).
+	// The latest simulated time: this simulator's own state on a machine that simulates the pawn; a proxy has only the interpolated state
+	const bool bOwnLatest = bSmoothedState && !bPresentingProxy && SimulationState.GetPlayingMontage() == DesiredMontage;
+	Clock.LatestTime = bOwnLatest ? SimulationState.GetCurrentTime() : SyncState.GetCurrentTime();
+	Clock.bInterpolated = bSmoothedState;
+	Clock.InterpolatedTime = SyncState.GetCurrentTime();
 	Clock.bHasPrevious = PresentedMontage.Get() == DesiredMontage;
 	Clock.PreviousTime = PresentedTime;
 	const bool bAnchor = bAnchorPending && PendingAnchor.Montage.Get() == DesiredMontage;
