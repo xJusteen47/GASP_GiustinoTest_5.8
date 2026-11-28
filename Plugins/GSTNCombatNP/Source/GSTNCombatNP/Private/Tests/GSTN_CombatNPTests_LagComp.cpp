@@ -201,21 +201,21 @@ bool FGSTN_LagCompDelayFromCommandTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// Owner decision 5A: a delay past the PvP cap is clamped to it (200 ms), the PvE ring keeps 400 ms
+// Owner decision (5A, raised 2026-11-28): a delay past the PvP cap is clamped to it (350 ms), the PvE ring keeps 400 ms
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_LagCompDelayOverCapTest, "GSTNCombat.NP.Hits.LagComp.DelayOverCapClamped", GSTN_NP_TEST_FLAGS)
 bool FGSTN_LagCompDelayOverCapTest::RunTest(const FString& Parameters)
 {
 	UGSTN_CombatRules* Rules = NewObject<UGSTN_CombatRules>(GetTransientPackage());
 	TestEqual(TEXT("standard PvE cap and ring: 400 ms"), Rules->MaxRewindMs, 400);
-	TestEqual(TEXT("standard PvP cap: 200 ms"), Rules->MaxRewindMsPvP, 200);
-	TestEqual(TEXT("the fighters' cap is the PvP one"), Rules->GetFighterRewindCapMs(), 200);
+	TestEqual(TEXT("standard PvP cap: 350 ms"), Rules->MaxRewindMsPvP, 350);
+	TestEqual(TEXT("the fighters' cap is the PvP one"), Rules->GetFighterRewindCapMs(), 350);
 
-	const FGSTN_InputViewContext Claimed = FGSTN_InputViewContext::FromDelayMs(350);
-	TestEqual(TEXT("350 ms claimed, 200 ms applied"), GSTNLagComp::RewindTimeOfCommand(2000.f, Claimed, Rules->GetFighterRewindCapMs()), 1800.f);
+	const FGSTN_InputViewContext Claimed = FGSTN_InputViewContext::FromDelayMs(380);
+	TestEqual(TEXT("380 ms claimed, 350 ms applied"), GSTNLagComp::RewindTimeOfCommand(2000.f, Claimed, Rules->GetFighterRewindCapMs()), 1650.f);
 	const FGSTN_InputViewContext Huge = FGSTN_InputViewContext::FromDelayMs(60000);
-	TestEqual(TEXT("a saturated delay is still only the cap"), GSTNLagComp::RewindTimeOfCommand(2000.f, Huge, Rules->GetFighterRewindCapMs()), 1800.f);
-	const FGSTN_InputViewContext Inside = FGSTN_InputViewContext::FromDelayMs(150);
-	TestEqual(TEXT("inside the cap the delay stands"), GSTNLagComp::RewindTimeOfCommand(2000.f, Inside, Rules->GetFighterRewindCapMs()), 1850.f);
+	TestEqual(TEXT("a saturated delay is still only the cap"), GSTNLagComp::RewindTimeOfCommand(2000.f, Huge, Rules->GetFighterRewindCapMs()), 1650.f);
+	const FGSTN_InputViewContext Inside = FGSTN_InputViewContext::FromDelayMs(309);
+	TestEqual(TEXT("inside the cap the delay stands (309 ms, measured at 60 ms of RTT)"), GSTNLagComp::RewindTimeOfCommand(2000.f, Inside, Rules->GetFighterRewindCapMs()), 1691.f);
 
 	// The PvP cap never reaches past the ring the overlay reads
 	Rules->MaxRewindMsPvP = 600;

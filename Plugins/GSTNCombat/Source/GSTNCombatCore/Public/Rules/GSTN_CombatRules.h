@@ -131,11 +131,12 @@ public:
 
 	/**
 	 * The most the host rewinds the other fighters (PvP, the 1v1) for a remote player's attack; never above MaxRewindMs, which sizes the ring
-	 * it reads (owner decision 5A, 2026-11-28: 200 ms). Lower than the PvE cap because here the victim is a person: a long rewind is a hit
-	 * "behind the wall" on their screen. Up to ~120 ms of RTT needs no more (60 ms of RTT asks for about 100-110 ms)
+	 * it reads (owner decision 2026-11-28: 350 ms, raised from 200 after measuring). Lower than the PvE cap because here the victim is a person:
+	 * a long rewind is a hit "behind the wall" on their screen. The view delay is RTT/2 plus the interpolation and input buffers: 60 ms of RTT
+	 * with 15 ms of jitter measured 309 ms (harness hit_lagcomp), so 200 ms clipped hits already at a normal ping
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Rules|Network", meta = (ClampMin = "0", ForceUnits = "ms"))
-	int32 MaxRewindMsPvP = 200;
+	int32 MaxRewindMsPvP = 350;
 
 	/** The cap of a rewind of the other fighters: MaxRewindMsPvP, never past the ring (MaxRewindMs) */
 	int32 GetFighterRewindCapMs() const { return FMath::Max(FMath::Min(MaxRewindMsPvP, MaxRewindMs), 0); }
