@@ -12,6 +12,15 @@
 #include "Animation/AnimMontage.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "MontageSimulator/SyncedNotifyInterface.h"
+#include "HAL/IConsoleManager.h"
+
+namespace NetMontageSimulatorCVars
+{
+	// GSTN fork (render decoupling, 2026-11-28): one log line per rendered frame and synced montage with the time shown, the interpolated and
+	// the latest simulated time and the frame delta. The capture check counts frames whose shown time did not change while a montage played
+	static TAutoConsoleVariable<int32> CVarLogPresented(TEXT("np.Montage.LogPresented"), 0,
+		TEXT("1: log every rendered frame's presented synced montage time (LogTemp, 'MontagePresented')"), ECVF_Default);
+}
 
 
 UNetMontageSimulator::UNetMontageSimulator(const FObjectInitializer& ObjectInitializer)
@@ -384,6 +393,12 @@ float UNetMontageSimulator::PresentMontageTime(const UAnimInstance& AnimInstance
 	PendingAnchor = FPresentationAnchor();
 	PresentedMontage = DesiredMontage;
 	PresentedTime = Shown;
+	if (NetMontageSimulatorCVars::CVarLogPresented.GetValueOnGameThread() != 0)
+	{
+		UE_LOG(LogTemp, Log, TEXT("MontagePresented frame=%llu actor=%s montage=%s shown=%.5f interp=%.5f latest=%.5f dt=%.5f proxy=%d smoothed=%d"),
+			static_cast<unsigned long long>(GFrameCounter), *GetNameSafe(GetAvatarActor()), *GetNameSafe(DesiredMontage), Shown, Clock.InterpolatedTime,
+			Clock.LatestTime, Clock.DeltaSeconds, bPresentingProxy ? 1 : 0, bSmoothedState ? 1 : 0);
+	}
 	return Shown;
 }
 
