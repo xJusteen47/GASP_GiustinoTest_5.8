@@ -1,6 +1,6 @@
 # NP 60 Hz: build, test e harness sul fisso (2026-11-28)
 
-Branch `claude/project-thread-igwt8a`, worktree `GASP_Giustino2_wt60hz` sul fisso. Il codice 60 Hz (2f5f3f5a, PATCHES.md §6) era scritto nel cloud e mai compilato.
+Branch `claude/project-thread-igwt8a`, worktree `GASP_Giustino2_wt60hz` sul fisso. Il codice 60 Hz (2f5f3f5a, PATCHES.md §7) era scritto nel cloud e mai compilato.
 
 - Build: 2 errori corretti e pushati. f5bbf3c7: UHT accetta solo un letterale come default di UFUNCTION (`GSTN_SDIMath.h`), quindi c'è un letterale 1/60 più uno static_assert uguale a `FGSTN_SimRate::StepSeconds`. 1eddcc9b: `ServerFrame` non dichiarato nella trace di NetRecv SP (`NetworkPredictionSerialization.h`). Poi `ESITO: OK` (`Saved/Logs/ci/build.log`, `Run-Timed.ps1 -Preset Build`); restano solo i vecchi warning C4996 del fork.
 - Test (`Saved/Logs/ci/test.log.ue.log`, `Check-TestLog.ps1`): 1978 ok e 7 fail, tutti test con le attese a 62.5 Hz. e08a16fa (coordinatore) li aggiorna. Il rerun dei 6 gruppi dà 13/13 PASS (`Saved/Logs/ci/test2.log.ue.log`). SimClock, LagComp e Editor.Settings erano già PASS.
