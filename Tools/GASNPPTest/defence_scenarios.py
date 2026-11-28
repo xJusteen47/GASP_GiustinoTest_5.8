@@ -770,7 +770,7 @@ def _tech_scenario(name, client, wall):
 
     def prep():
         if wall:
-            g.set_tuning(push_back_threshold=50.0, launch_threshold=100.0, tumble_threshold=200.0)
+            g.set_tuning(**g.IMPACT_TUNING)
             st['rows'] = unreal.GSTN_ImpactTestLibrary.configure_impact_table(g.IMPACT_ROWS)
             unreal.GSTN_ImpactTestLibrary.set_hit_impact_profile(0, 0, False, 1.0)
         else:

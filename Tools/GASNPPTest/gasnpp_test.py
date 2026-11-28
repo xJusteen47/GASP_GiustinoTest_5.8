@@ -4129,6 +4129,15 @@ def probe_rows(compact=True):
 # by every pawn of the process, so a change is the same on all machines; make it between hits, never while one is in flight. The standard rules ship no
 # damage effect (the pending GSTN_CombatRules_Standard asset): the harness sets the native one.
 TUNING_DEFAULT = {'push_back_threshold': 540.0, 'launch_threshold': 1080.0, 'tumble_threshold': 1800.0, 'min_hitstun_frames': 31}
+# The launch flight fields of the tuning (owner 2026-11-24, 1A: knocked gravity x4 and the launch fade, PR #42). Their values are the rules asset's, read
+# the first time hit_rules_setup runs and put back by every later call, so a scenario that pins them (IMPACT_TUNING) does not leak into the next one
+FLIGHT_TUNING_KEYS = ('knockback_gravity_scale', 'launch_deceleration')
+_flight_tuning_base = {}
+# The tuning of the surface impact scenarios (impact_wall, impact_wall_mode, the trampoline's tumbling shot, the defence wall tech): a tumble from the
+# test move's hit, and the flight the impact geometry (IMPACT_DISTANCE, IMPACT_FACE) was measured with, the jump's own phase gravities and no fade.
+# Under the knocked gravity x4 that launch (about 370 cm/s up) peaks under 20 cm, so Mover's falling mode grounds it at once (floor within 40 cm) and
+# the victim stops 180 cm short of the face: every impact check failed from PR #42 on. These scenarios test what the impact does, not the flight
+IMPACT_TUNING = {'push_back_threshold': 50.0, 'launch_threshold': 100.0, 'tumble_threshold': 200.0, 'knockback_gravity_scale': 0.0, 'launch_deceleration': 0.0}
 
 
 def hit_rules(wi=0):
@@ -4142,7 +4151,10 @@ def hit_rules_setup():
     r.set_editor_property('damage_effect', unreal.GSTN_GE_Damage)
     r.set_editor_property('damage_mode', unreal.GSTN_DamageMode.PERCENT)
     r.set_editor_property('max_health', 100.0)
-    set_tuning(**TUNING_DEFAULT)
+    if not _flight_tuning_base:
+        t = r.get_editor_property('knockback_model').get_editor_property('tuning')
+        _flight_tuning_base.update({k: t.get_editor_property(k) for k in FLIGHT_TUNING_KEYS})
+    set_tuning(**TUNING_DEFAULT, **_flight_tuning_base)
     set_hurtbox(stagger=-1.0, infinite=False, max_reaction=unreal.GSTN_HitReaction.LAUNCH)
     return 'rules ready'
 
@@ -5567,7 +5579,7 @@ def scenario_trampoline(client=1, shot_time=5.0):
 
     def bounce_setup():
         hit_rules_setup()
-        set_tuning(push_back_threshold=50.0, launch_threshold=100.0, tumble_threshold=200.0)
+        set_tuning(**IMPACT_TUNING)
         B['rows'] = unreal.GSTN_ImpactTestLibrary.configure_impact_table(IMPACT_ROWS)
         unreal.GSTN_ImpactTestLibrary.set_hit_impact_profile(0, 0, False, 1.0)
         return 'impact table on', B['rows']
@@ -5828,7 +5840,7 @@ def scenario_impact_wall(client=1, shot_time=5.5):
     def setup():
         hit_rules_setup()
         # a tumble from a hit of the test move (500 base knockback + damage scaling): thresholds low enough for it, and an impact damage to see
-        set_tuning(push_back_threshold=50.0, launch_threshold=100.0, tumble_threshold=200.0)
+        set_tuning(**IMPACT_TUNING)
         hit_rules().set_editor_property('base_impact_damage', 7.0)
         st['rows'] = unreal.GSTN_ImpactTestLibrary.configure_impact_table(IMPACT_ROWS)
         unreal.GSTN_ImpactTestLibrary.set_hit_impact_profile(0, 0, False, 1.0)
@@ -6053,7 +6065,7 @@ def scenario_impact_wall_mode(client=1, tap_delay=2.0):
 
     def setup():
         hit_rules_setup()
-        set_tuning(push_back_threshold=50.0, launch_threshold=100.0, tumble_threshold=200.0)
+        set_tuning(**IMPACT_TUNING)
         hit_rules().set_editor_property('base_impact_damage', 7.0)
         st['rows'] = unreal.GSTN_ImpactTestLibrary.configure_impact_table(IMPACT_ROWS)
         unreal.GSTN_ImpactTestLibrary.set_hit_impact_profile(0, 0, False, 1.0)
@@ -6119,14 +6131,20 @@ def scenario_impact_wall_mode(client=1, tap_delay=2.0):
                 # the tap fell at 255-261 cm and failed at 242-255 cm (a late editor tick on a faster slide: the climber reached the floor before the spin).
                 # So the tap is velocity-aware: issued once the height predicted at the spin (now + IMPACT_TAP_LEAD_S, linear in the vertical speed) is at
                 # IMPACT_SPIN_HEIGHT or below, wherever the editor tick falls
+                # 2026-11-28: the slide now starts from about 480 cm and is still speeding up at 570 cm/s when the linear prediction calls the tap, so
+                # the climber was on the floor before the spin opened (hits []). The prediction adds the downward acceleration measured between the
+                # last two editor ticks (constant acceleration over the lead; an upward one is ignored, it only delays the tap)
                 vz = snap(worlds()[0])[key]['velocity'][2]
-                predicted = loc.z + vz * IMPACT_TAP_LEAD_S
+                prev = st.get('vz_prev')
+                acc = (vz - prev[1]) / (now - prev[0]) if prev and now - prev[0] > 1e-3 else 0.0
+                st['vz_prev'] = (now, vz)
+                predicted = loc.z + vz * IMPACT_TAP_LEAD_S + 0.5 * min(acc, 0.0) * IMPACT_TAP_LEAD_S ** 2
                 if now - st['tw'] > 0.2 and mode == wm and vz < -20.0 and predicted <= IMPACT_SPIN_HEIGHT and 'F' not in st:
                     st['F'] = _latest_frame(0, akey)
                     st['t_tap'] = now
                     st['d0'] = (damage_of(0, key), damage_of(client, key))
                     st['c0'] = (_impact_counts(0, key), _impact_counts(client, key))
-                    st['p_tap'] = (round(frame_x((loc.x, loc.y)), 1), round(loc.z, 1), mode, round(vz, 1), round(predicted, 1))
+                    st['p_tap'] = (round(frame_x((loc.x, loc.y)), 1), round(loc.z, 1), mode, round(vz, 1), round(predicted, 1), round(acc, 1))
                     combat_tap(att, attack)
                 if hits() and 'backed' not in st:
                     # the first hit landed: the attacker steps back so the rest of its move (the spin, 20 frames in) does not hit the splatted climber again
@@ -6151,7 +6169,7 @@ def scenario_impact_wall_mode(client=1, tap_delay=2.0):
         hs = hits()
         # the mode the climber is in when the hit freezes it: the first simulation tick with the hitstop tag
         stop = next((s for s in run._win('srv', st['t_tap'], st['t_tap'] + 1.5, sim=True) if 'Combat.State.Hitstop' in s['tags']), None) if st.get('t_tap') is not None else None
-        return st['reached'] and len(hs) == 1 and stop is not None and stop['mode'] == wm, f"reached the wall {st['reached']}, hits {hs} (group 0 is the Root box, 3 the spin), climber at the tap (x ahead of the attacker, z, mode, vertical speed, z predicted at the spin) {st.get('p_tap')}, mode when the hitstop opened {stop['mode'] if stop else None}"
+        return st['reached'] and len(hs) == 1 and stop is not None and stop['mode'] == wm, f"reached the wall {st['reached']}, hits {hs} (group 0 is the Root box, 3 the spin), climber at the tap (x ahead of the attacker, z, mode, vertical speed, z predicted at the spin, measured vertical acceleration) {st.get('p_tap')}, mode when the hitstop opened {stop['mode'] if stop else None}"
 
     def impact_check():
         c1 = (_impact_counts(0, key), _impact_counts(client, key))
