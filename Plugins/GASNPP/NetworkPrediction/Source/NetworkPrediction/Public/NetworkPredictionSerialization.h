@@ -809,7 +809,7 @@ public:
 
 		TickState->Interpolation.LatestRecvFrameSP = FMath::Max(TickState->Interpolation.LatestRecvFrameSP, ClientRecvState.ServerFrame);
 
-		UE_NP_TRACE_NET_RECV(ClientRecvState.ServerFrame, ClientRecvState.TickState->FrameToMS(ServerFrame));
+		UE_NP_TRACE_NET_RECV(ClientRecvState.ServerFrame, TickState->FrameToMS(ClientRecvState.ServerFrame));
 		
 		TCommonReplicator_SP<ModelDef>::NetRecv(P, ClientRecvState, DataStore, BaseDeltaFrame); // 5. Common
 		// Add Acked frame to Tick state acked frames , auto proxy is in his RPC responsible for sending it to server
