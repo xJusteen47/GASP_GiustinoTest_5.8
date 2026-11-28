@@ -48,6 +48,7 @@ hash matched, so the simulation computed the same state from the same inputs (on
 - Object references are written as paths: assets and native types resolve, actors of the recorded world read as null (v1).
 - File: magic `GSRP`, version, map, step ms, start frame, stream table, then frames of records `{stream u16, type u8, bits u32, bytes}`.
   Types: 1 input, 2 state hash, 3 event (reserved), 4 SimQuery frame hash (Jolt plan, world stream `0xFFFF`, through
-  `FGSTN_Replay::SubmitWorldValue`).
+  `FGSTN_Replay::SubmitWorldValue`). Type 4 is sent by `UGSTN_WorldSimComponent::SimulationTick` for the frame before, only with
+  `gstn.SimQuery.Hash 1` and `gstn.WorldSim.Spawn 1` on both runs; a replay then also compares every collision answer of the frame.
 
 Tests: `GSTNWorldSim.Replay.*` (archive, file, stream keys).
