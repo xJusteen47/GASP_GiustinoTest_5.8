@@ -120,8 +120,10 @@ struct FFixedTickState
 	 */
 	float GetPresentationAlpha() const
 	{
-		const float StepRealMS = TimeDilationState.FixedStepDilatedTimeMS > UE_KINDA_SMALL_NUMBER ? TimeDilationState.FixedStepDilatedTimeMS : static_cast<float>(FixedStepMS);
-		return StepRealMS > UE_KINDA_SMALL_NUMBER ? FMath::Clamp(UnspentTimeMS / StepRealMS, 0.f, 1.f) : 1.f;
+		// Computed in double whatever the field types (the 60 Hz thread makes them double)
+		const double DilatedMS = static_cast<double>(TimeDilationState.FixedStepDilatedTimeMS);
+		const double StepRealMS = DilatedMS > UE_KINDA_SMALL_NUMBER ? DilatedMS : static_cast<double>(FixedStepMS);
+		return StepRealMS > UE_KINDA_SMALL_NUMBER ? static_cast<float>(FMath::Clamp(static_cast<double>(UnspentTimeMS) / StepRealMS, 0.0, 1.0)) : 1.f;
 	}
 
 	FNetSimTimeStep GetNextTimeStep() const
