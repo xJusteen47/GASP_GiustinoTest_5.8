@@ -42,10 +42,10 @@ CHAIN_TAG = 'Test.State.OverlordJabChain'
 BLEND_IN_SECONDS = 0.0
 # PROVISIONAL, the owner decides. The engine default (0.25 s) mixes the last 15 frames of each animation with the idle and hides the authored recovery
 BLEND_OUT_SECONDS = 4.0 / 60.0
-# A timeline frame is one simulation tick (16 ms, 62.5 Hz); the cards and the animations count frames at 60 fps. At this rate the montage
-# advances one animation frame per simulation tick, so timeline frame N shows animation frame N (at 1.0 frame 9 showed a8.64: with a one-frame
-# arrival that is the hand 40 cm short of the target for the whole hitstop). Every move authored at 60 fps needs it, redone animations included
-SIM_HZ, ANIM_FPS = 62.5, 60.0
+# A timeline frame is one simulation tick (60 Hz); the cards and the animations count frames at 60 fps, so the montage advances one animation
+# frame per simulation tick at rate 1.0 and timeline frame N shows animation frame N. (At the old 62.5 Hz tick this was 62.5 / 60: at 1.0 frame
+# 9 showed a8.64, the hand 40 cm short of the target for the whole hitstop. Owner 2026-11-28: exact 60 Hz, rate back to 1.0)
+SIM_HZ, ANIM_FPS = 60.0, 60.0
 MONTAGE_PLAY_RATE = SIM_HZ / ANIM_FPS
 # root_motion: off for both (owner, round 1): jab 2's 18 cm step is authored in pose space (pelvis and feet) and the clip ends on the idle at
 # the origin, so the capsule never moves (the v3 root motion dropped the capsule 12 cm, see docs/notes/handovers/anim-jab-5.md)

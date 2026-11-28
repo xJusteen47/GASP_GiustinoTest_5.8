@@ -3,7 +3,9 @@
 #   AS_OverlordFThrowV1   game copy of /Game/AnimPipeline/Rig/Overlord/FThrow/AS_OverlordFThrowV1_Build
 #   AM_OverlordFThrowV1   one-segment montage, blend in 2 / out 4 anim frames (as the dropkick)
 #   GA_Overlord_FThrowV1  Blueprint child of GSTN_GA_LinkThrowForward (keeps its aim policy: instant turn) with the owner's 1C frame data:
-#                         throw key (impact) game frame 20, FAF 46, total = the clip (52 game frames), hitstop 8 on the victim
+#                         throw key (impact) frame 19, FAF 44, total = the clip (51 frames), hitstop 8 on the victim. Since the
+#                         exact 60 Hz tick (owner 2026-11-28, option B) a game frame is an animation frame: these are the card's a19 / a44
+#                         (they were g20 / g46 at 62.5 Hz)
 # Damage, knockback and angle stay the placeholders of the common F. throw (the owner sets them). The kit is NOT edited: the capture gives
 # the class to the project's FallbackThrows.Forward and the matching HoldPointCm in memory only (Tools/GASNPPTest/fthrow_capture_pre.py).
 # Run in the editor. Writes Saved/FThrow/setup_fthrow_variant.txt, prints at most 5 lines.
@@ -15,8 +17,8 @@ import unreal
 V = os.environ.get('FTHROW_VERSION', 'V1')
 SRC = f'/Game/AnimPipeline/Rig/Overlord/FThrow/AS_OverlordFThrow{V}_Build'
 DIR = '/Game/GSTN/Characters/Overlord/Moves/FThrow'
-IMPACT_G, FAF_G, HITSTOP = 20, 46, 8
-GAME_HZ, ANIM_FPS = 62.5, 60.0
+IMPACT_G, FAF_G, HITSTOP = 19, 44, 8
+GAME_HZ, ANIM_FPS = 60.0, 60.0
 OUT = os.path.join(unreal.Paths.project_saved_dir(), 'FThrow', 'setup_fthrow_variant.txt')
 lib = unreal.EditorAssetLibrary
 _lines = []

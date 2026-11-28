@@ -16,7 +16,7 @@ import unreal
 PROFILES = set(n.strip() for n in os.environ.get('STEPS_PROFILES', 'DA_Locomotion_Default,DA_Locomotion_BirdKnight,DA_Locomotion_FlameFury,'
                                                  'DA_Locomotion_Voyager').split(',') if n.strip())
 ANIM_SET = '/Game/GSTN/Animation/Layers/DA_AnimSet_Locomotion_Default'
-# stage index (0 = run) -> readable step fields. Frames at 62.5 Hz. Burst multipliers sized so ~90% -> 100% of the next top speed takes the
+# stage index (0 = run) -> readable step fields. Frames at 60 Hz. Burst multipliers sized so ~90% -> 100% of the next top speed takes the
 # burst's frames with the default accelerations (stage 2: 405 -> 650 cm/s in 3 f needs ~5100 cm/s^2 = 1400 x ~4; x6 leaves margin, Mover stops at MaxSpeed)
 STEPS = {
     1: {'entry_burst_frames': 3, 'entry_accel_multiplier': 6.0, 'tell_frames': 20, 'charge_frames': 6},

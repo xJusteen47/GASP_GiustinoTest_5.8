@@ -53,7 +53,7 @@ BLEND_OUT_SECONDS = float(os.environ.get('OVERLORD_DAIR_BLEND_OUT_FRAMES', '4'))
 # the jump (the jump follows the end of the timeline, not the blend), so the default stays -1
 BLEND_OUT_TRIGGER = float(os.environ.get('OVERLORD_DAIR_BLEND_OUT_TRIGGER', '-1'))
 # Same reason as the jab kit: the montage advances one animation frame per simulation tick, so timeline frame N shows animation frame N
-SIM_HZ, ANIM_FPS = 62.5, 60.0
+SIM_HZ, ANIM_FPS = 60.0, 60.0                  # 60 Hz tick (owner 2026-11-28): rate 1.0, one animation frame per tick
 MONTAGE_PLAY_RATE = SIM_HZ / ANIM_FPS
 # Frame data from the card (0-based animation frames at 60 fps): NOT to be changed
 TOTAL_FRAMES, FAF, ACTIVE = 43, 42, (15, 17)
