@@ -30,5 +30,8 @@ public:
 	 * evenly over the hitstop instead of letting a long hitstop reach it early.
 	 */
 	UFUNCTION(BlueprintPure, Category = "GSTN|Defence")
-	static FGSTN_SDIStep NextDisplacement(const FGSTN_SDIRules& Rules, const FVector& StickOnPlane, double AccumulatedDistanceCm, bool bArmored, bool bStaggerInPlace, bool bThrow, const FGameplayTagContainer& VictimTags, int32 HitstopFrames, double FrameSeconds = FGSTN_SimRate::StepSeconds);
+	static FGSTN_SDIStep NextDisplacement(const FGSTN_SDIRules& Rules, const FVector& StickOnPlane, double AccumulatedDistanceCm, bool bArmored, bool bStaggerInPlace, bool bThrow, const FGameplayTagContainer& VictimTags, int32 HitstopFrames, double FrameSeconds = 0.016666666666666666);
 };
+
+// UHT only takes a literal as a UFUNCTION default: keep the one above equal to the sim step.
+static_assert(0.016666666666666666 == FGSTN_SimRate::StepSeconds, "UGSTN_SDIMath::NextDisplacement default FrameSeconds must equal FGSTN_SimRate::StepSeconds");
