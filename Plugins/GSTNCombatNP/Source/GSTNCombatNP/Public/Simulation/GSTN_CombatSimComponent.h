@@ -1191,6 +1191,12 @@ private:
 	FFrameAim FrameAim;
 
 	/**
+	 * The view context of the frame's command (FGSTN_InputViewContext: context, not device input), for the lag compensation of the same
+	 * frame (ResolveAttackerSnapshot). Written at the top of every combat tick like FrameAim; never a source of state
+	 */
+	FGSTN_InputViewContext FrameViewContext;
+
+	/**
 	 * The pushbox move of the frame the simulation is on (ReadFramePush). Written by every combat tick before Mover's tick of the same frame
 	 * reads it, a resimulated frame included; never a source of state, so it needs no rollback (as FrameAim)
 	 */
@@ -1402,8 +1408,9 @@ private:
 	void RunAttackerStep(const FNetSimTimeStep& TimeStep, FGSTN_CombatSyncCore& Core, const FGSTN_StepSnapshot* Snapshot, const FGSTN_HitGroupMask& GroupMask);
 
 	/**
-	 * The snapshot this attacker hits against: the shared one, or for a remote player's pawn on the authority (rules with lag compensation) an
-	 * overlay of it rewound to the interpolation time of the input being simulated (GSTN_LagCompensation.cpp). Never writes the shared snapshot
+	 * The snapshot this attacker hits against: the shared one, or for a player the handshake marked as remote (FGSTN_LoadoutInputProfileExt::
+	 * bRemoteView, read from the frame's table set) on rules with lag compensation an overlay of it rewound by the view delay of the command
+	 * being simulated (FrameViewContext, GSTN_LagCompensation.cpp). Never writes the shared snapshot
 	 */
 	const FGSTN_StepSnapshot* ResolveAttackerSnapshot(const FNetSimTimeStep& TimeStep, const FGSTN_StepSnapshot* Shared);
 

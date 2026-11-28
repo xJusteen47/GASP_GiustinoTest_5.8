@@ -688,6 +688,50 @@ bool FGSTN_NPCommandAimTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// The view context (lag compensation, owner decision 4A) is context of the command, not device input: it rides in the command, costs one bit
+// at the present, and is kept by a repeated input
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_NPCommandViewContextTest, "GSTNInput.NP.Command.ViewContext", GSTN_NP_TEST_FLAGS)
+bool FGSTN_NPCommandViewContextTest::RunTest(const FString& Parameters)
+{
+	auto RoundTrip = [](const FGSTN_InputCmd& Cmd, int64& OutBits)
+	{
+		FBitWriter Writer(1024, true);
+		FGSTN_InputCmd(Cmd).NetSerialize(FNetSerializeParams(Writer));
+		OutBits = Writer.GetNumBits();
+		FBitReader Reader(Writer.GetData(), Writer.GetNumBits());
+		FGSTN_InputCmd Loaded;
+		Loaded.NetSerialize(FNetSerializeParams(Reader));
+		return Loaded;
+	};
+
+	FGSTN_InputCmd Present;
+	Present.HeldButtons = 1;
+	int64 BitsPresent = 0;
+	const FGSTN_InputCmd LoadedPresent = RoundTrip(Present, BitsPresent);
+	TestTrue(TEXT("no view delay reads as the present"), LoadedPresent.ViewContext.IsPresent());
+
+	FGSTN_InputCmd Behind = Present;
+	Behind.ViewContext = FGSTN_InputViewContext::FromDelayMs(112);
+	int64 BitsBehind = 0;
+	const FGSTN_InputCmd LoadedBehind = RoundTrip(Behind, BitsBehind);
+	TestEqual(TEXT("the view delay round trips in ms"), static_cast<int32>(LoadedBehind.ViewContext.ViewDelayMs), 112);
+	TestEqual(TEXT("the view delay costs two bytes"), BitsBehind - BitsPresent, static_cast<int64>(16));
+	TestEqual(TEXT("the device input is untouched by the context"), static_cast<int32>(LoadedBehind.HeldButtons), 1);
+
+	FGSTN_InputCmd Repeated = Behind;
+	Repeated.PrepareRepeatedInput();
+	TestEqual(TEXT("a repeated input keeps the view context"), static_cast<int32>(Repeated.ViewContext.ViewDelayMs), 112);
+
+	TestEqual(TEXT("a negative delay is the present"), static_cast<int32>(FGSTN_InputViewContext::FromDelayMs(-5).ViewDelayMs), 0);
+	TestEqual(TEXT("a delay past 16 bits saturates"), static_cast<int32>(FGSTN_InputViewContext::FromDelayMs(100000).ViewDelayMs), FGSTN_InputViewContext::MaxViewDelayMs);
+
+	// The sampler's rule: frame time minus interpolation time on a client, the present on the authority or before any interpolated view
+	TestEqual(TEXT("client: frame time minus interpolation time"), static_cast<int32>(FGSTN_InputViewSampler::FromClocks(false, 16000, 15872).ViewDelayMs), 128);
+	TestTrue(TEXT("authority: the present"), FGSTN_InputViewSampler::FromClocks(true, 16000, 15872).IsPresent());
+	TestTrue(TEXT("no interpolated view yet: the present"), FGSTN_InputViewSampler::FromClocks(false, 16000, 0).IsPresent());
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_NPSourceFilterTest, "GSTNInput.NP.Table.SourceFilterActiveOnly", GSTN_NP_TEST_FLAGS)
 bool FGSTN_NPSourceFilterTest::RunTest(const FString& Parameters)
 {

@@ -6,6 +6,7 @@
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "EnhancedPlayerInput.h"
+#include "Engine/World.h"
 #include "Engine/LocalPlayer.h"
 #include "Input/GSTN_InputOptionsSubsystem.h"
 #include "GameFramework/Pawn.h"
@@ -14,6 +15,21 @@
 #include "Input/GSTN_InputConfig.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
+#include "NetworkPredictionWorldManager.h"
+
+FGSTN_InputViewContext FGSTN_InputViewSampler::Sample(const AActor* Owner)
+{
+	const UWorld* World = Owner ? Owner->GetWorld() : nullptr;
+	const UNetworkPredictionWorldManager* Manager = World ? World->GetSubsystem<UNetworkPredictionWorldManager>() : nullptr;
+	if (!Manager)
+	{
+		return FGSTN_InputViewContext();
+	}
+	// Called from the fork's ProduceInput, before the frame is ticked: PendingFrame is the frame this command is for, exactly what the
+	// fork itself pairs with the interpolation time it sends
+	const FFixedTickState& TickState = Manager->GetFixedTickState();
+	return FromClocks(World->GetNetMode() != NM_Client, TickState.GetTotalSimTimeMS(), TickState.Interpolation.InterpolatedTimeMS);
+}
 
 void UGSTN_PlayerInputSource::ProduceInput(const FGSTN_InputSourceContext& Context, int32 DeltaTimeMS, FGSTN_InputCmd& Out)
 {
@@ -94,6 +110,10 @@ void UGSTN_PlayerInputSource::ProduceInput(const FGSTN_InputSourceContext& Conte
 		Out.AimYaw = FGSTN_DirectionClassifier::QuantizeAim(static_cast<float>(ControlRotation.Yaw));
 		Out.AimPitch = FGSTN_DirectionClassifier::QuantizeAim(static_cast<float>(ControlRotation.Pitch));
 	}
+
+	// Not device input: the context the buttons above were pressed in (how far back the player saw the other pawns). AI sources leave it at
+	// the present, which is what they see
+	Out.ViewContext = FGSTN_InputViewSampler::Sample(Context.Owner);
 }
 
 void UGSTN_PlayerInputSource::EnsureBound(UEnhancedInputComponent& InputComponent, const UGSTN_InputConfig& Config)

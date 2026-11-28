@@ -10,13 +10,14 @@
 #include "World/GSTN_CombatWorldSubsystem.h"
 #include "World/GSTN_StepSnapshot.h"
 
-bool GSTNLagComp::ShouldRewind(ENetRole LocalRole, ENetRole RemoteRole, const UGSTN_CombatRules* Rules)
+bool GSTNLagComp::ShouldRewind(bool bRemoteView, const UGSTN_CombatRules* Rules)
 {
-	if (!Rules || !Rules->bUseLagCompensation || Rules->MaxRewindMs <= 0)
-	{
-		return false;
-	}
-	return LocalRole == ROLE_Authority && RemoteRole == ROLE_AutonomousProxy;
+	return bRemoteView && Rules && Rules->bUseLagCompensation && Rules->GetFighterRewindCapMs() > 0;
+}
+
+float GSTNLagComp::RewindTimeOfCommand(float CurrentMs, const FGSTN_InputViewContext& ViewContext, int32 CapMs)
+{
+	return ClampRewindTime(CurrentMs, CurrentMs - static_cast<float>(ViewContext.ViewDelayMs), CapMs);
 }
 
 float GSTNLagComp::ClampRewindTime(float CurrentMs, float RequestedMs, int32 MaxRewindMs)
@@ -89,9 +90,12 @@ const FGSTN_StepSnapshot* UGSTN_CombatSimComponent::ResolveAttackerSnapshot(cons
 {
 	AActor* Owner = GetOwner();
 	UGSTN_CombatWorldSubsystem* World = WorldSubsystem.Get();
-	// A pawn that is not a remote player's on the authority hits the present, which is what it shows. No interpolation time means the input
-	// carried none (the first frames of a connection): rewinding to 0 would put every victim as far back as the cap
-	if (!Shared || !Owner || !World || !GSTNLagComp::ShouldRewind(Owner->GetLocalRole(), Owner->GetRemoteRole(), CombatRules) || TimeStep.InterpolationTimeMS <= 0.f)
+	// A player the handshake did not mark as remote (the host's own, AI) hits the present, which is what it shows. A command at the present
+	// (no interpolated view yet, the first frames of a connection) does too. The flag comes from the frame's table set, never from a role.
+	// The remote player's own client has the same flag (the loadout replicates) but keeps no ring: its step snapshot already holds the
+	// interpolated proxies it shows, so only the machine that records the history (the one that judges hits) rewinds
+	if (!Shared || !Owner || !World || !World->IsRecordingHistory() || !GSTNLagComp::ShouldRewind(Tables().bRemoteView, CombatRules)
+		|| FrameViewContext.IsPresent())
 	{
 		return Shared;
 	}
@@ -101,8 +105,10 @@ const FGSTN_StepSnapshot* UGSTN_CombatSimComponent::ResolveAttackerSnapshot(cons
 		return Shared;
 	}
 
-	const float Current = Manager->GetCurrentLagCompensationTimeMS(Owner);
-	const float Applied = GSTNLagComp::ClampRewindTime(Current, TimeStep.InterpolationTimeMS, CombatRules->MaxRewindMs);
+	// The step starts at the end stamp of the previous frame, which is what the history holds as the newest and what the fork's
+	// GetCurrentLagCompensationTimeMS gives on the authority during the tick: taken from the step, so it is a function of the frame only
+	const float Current = static_cast<float>(TimeStep.TotalSimulationTime);
+	const float Applied = GSTNLagComp::RewindTimeOfCommand(Current, FrameViewContext, CombatRules->GetFighterRewindCapMs());
 	{
 		// The actors are back in the present when the scope ends, before the overlay is used
 		FGSTN_LagCompRewindScope Scope(Manager, Owner, Applied);
@@ -119,7 +125,7 @@ const FGSTN_StepSnapshot* UGSTN_CombatSimComponent::ResolveAttackerSnapshot(cons
 			}, LagCompOverlay);
 	}
 	++LagCompRewinds;
-	LagCompLastRequestedMs = TimeStep.InterpolationTimeMS;
+	LagCompLastRequestedMs = Current - static_cast<float>(FrameViewContext.ViewDelayMs);
 	LagCompLastAppliedMs = Applied;
 	LagCompLastCurrentMs = Current;
 	return &LagCompOverlay;

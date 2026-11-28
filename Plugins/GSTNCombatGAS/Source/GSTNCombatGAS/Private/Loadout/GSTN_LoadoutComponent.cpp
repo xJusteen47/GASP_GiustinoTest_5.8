@@ -447,17 +447,22 @@ bool UGSTN_LoadoutComponent::AcceptLoadout(const FGSTN_LoadoutData& Requested, T
 		OutErrors.Add(TEXT("A loadout is accepted on the server only."));
 		return false;
 	}
-	if (HasLoadout() && Requested == Applied)
+	// The host's view of the player's connection (lag compensation, owner decision 4A) is stamped here, on every accept path (a request, an
+	// input profile, a kit taken from the ground), so a loadout never carries the client's own claim and the flag changes only with a revision
+	FGSTN_LoadoutData Stamped = Requested;
+	FGSTN_LoadoutInputProfileExt::StampHostView(Stamped.Extensions, IsRemotePlayer());
+
+	if (HasLoadout() && Stamped == Applied)
 	{
 		return true;
 	}
 
-	if (!ValidateLoadout(Requested, OutErrors))
+	if (!ValidateLoadout(Stamped, OutErrors))
 	{
 		return false;
 	}
 
-	Applied = Requested;
+	Applied = Stamped;
 	++Revision;
 	// Called here and not left to OnRep_Applied: the server (a listen host included) never receives the OnRep of its own write
 	ApplyAppliedLoadout();
@@ -563,6 +568,22 @@ void UGSTN_LoadoutComponent::ApplyAppliedLoadout()
 
 	OnLoadoutApplied.Broadcast(this, Revision);
 	SyncLocalInputFeel();
+}
+
+bool UGSTN_LoadoutComponent::IsRemotePlayer() const
+{
+	// A player controller that is not local to the host is a remote client's; AI has no player controller, the listen host's is local
+	const AActor* Owner = GetOwner();
+	const APlayerController* PlayerController = nullptr;
+	if (const APlayerState* PlayerState = Cast<APlayerState>(Owner))
+	{
+		PlayerController = PlayerState->GetPlayerController();
+	}
+	else if (const APawn* Pawn = Cast<APawn>(Owner))
+	{
+		PlayerController = Cast<APlayerController>(Pawn->GetController());
+	}
+	return PlayerController && !PlayerController->IsLocalController();
 }
 
 void UGSTN_LoadoutComponent::SyncLocalInputFeel()
