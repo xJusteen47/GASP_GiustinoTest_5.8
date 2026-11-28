@@ -2283,6 +2283,45 @@ def _field_is(run, field, want, label, span=1.0):
     return run.at(label, f)
 
 
+def _tap_on_descent(run, client, key, mask, store, label, up=(0.0, 0.0, 1.0), timeout=1.5, speed=100.0):
+    """Timeline step: taps `mask` on client `client` at the first editor tick where its own copy of the pawn descends (velocity along `up`
+    below -speed), at most `timeout` s after the step. 2026-11-28: the kit jumps fall on the kit's heavy fall gravity, the whole descent of
+    a 0.3 s held jump lasts about 0.29 s, and a fast fall tapped at a fixed time arrived after the landing. store[label] = scenario time of the
+    tap (None when the pawn never descended in time)"""
+    def f():
+        t0 = run.now()
+        h = {'h': None}
+        store[label] = None
+
+        def tick(_dt):
+            try:
+                v = snap(worlds()[client])[key]['velocity']
+                along = sum(v[i] * up[i] for i in range(3))
+                done = run.now() - t0 > timeout
+                if along < -speed and not done:
+                    combat_tap(client, mask)
+                    store[label] = run.now()
+                if store[label] is not None or done:
+                    unreal.unregister_slate_post_tick_callback(h['h'])
+            except Exception as e:
+                unreal.log_error(f'GASNPP {label} tap on descent: {e}')
+                unreal.unregister_slate_post_tick_callback(h['h'])
+        h['h'] = unreal.register_slate_post_tick_callback(tick)
+        return label, 'armed'
+    return f
+
+
+def _field_never_before(run, field, bad, label, t0, store, key):
+    """_field_never from t0 to the time a later tap stored in store[key] (the end of the window is known only when the check runs)"""
+    def f():
+        t1 = store.get(key) or run.now()
+        def side(sd):
+            hit = [s['t'] for s in run.samples if t0 <= s['t'] <= t1 and s.get(sd) and s[sd].get('jump', {}).get(field) == bad]
+            return not hit, f'{field} == {bad} at {hit[:1]} (window up to the descent tap at {t1})'
+        return _both(run, side)
+    return run.at(label, f)
+
+
 def _field_never(run, field, bad, label, t0, t1):
     """Timeline check: a field of the jump state was never `bad` on either side in [t0, t1] (scenario time, so mind the authority's delay)."""
     def f():
@@ -2401,7 +2440,7 @@ def scenario_air_jump_fastfall(client=1):
     request), one while falling sets the fast fall and the descent is faster than A. C: a jump and an air jump (one used, higher than A), and
     a second air jump request is refused (none left). Authority and owner agree within 1 cm on every apex."""
     run = _Run('air_jump_fastfall', client)
-    key, apex = run.key, {}
+    key, apex, taps = run.key, {}, {}
     jump, crouch = button_mask('Jump'), button_mask('Crouch')
     TA, TB, TC = 1.5, 5.0, 8.5
 
@@ -2442,9 +2481,9 @@ def scenario_air_jump_fastfall(client=1):
         (TB, lambda: ('B: jump', _jump_tap(client, 0.3))),
         (TB + 0.3, lambda: ('release', combat_clear(client))),
         (TB + 0.2, lambda: ('B: fast fall while rising (refused)', combat_tap(client, crouch))),
-        (TB + 0.55, _field_never(run, 'fastFalling', True, 'B: no fast fall while rising', TB, TB + 0.55)),
-        (TB + 0.66, lambda: ('B: fast fall while falling', combat_tap(client, crouch))),
-        (TB + 1.6, _field_is(run, 'fastFalling', True, 'B: fast falling', span=1.0)),
+        (TB + 0.25, _tap_on_descent(run, client, key, crouch, taps, 'B: fast fall while falling')),
+        (TB + 1.6, _field_never_before(run, 'fastFalling', True, 'B: no fast fall while rising', TB, taps, 'B: fast fall while falling')),
+        (TB + 1.6, _field_is(run, 'fastFalling', True, 'B: fast falling', span=1.35)),
         (TB + 3.0, run.at('B: the fast fall descent is faster than the plain one', faster_fall)),
         # C: an air jump, and a second one refused
         (TC, lambda: ('C: jump', _jump_tap(client, 0.3))),
@@ -2492,7 +2531,7 @@ def scenario_tilted_gravity_jump(client=1, tilt_deg=30.0):
     gravity = (980.0 * math.sin(t), 0.0, -980.0 * math.cos(t))
     up = _unit(tuple(-g for g in gravity))
     run = _Run('tilted_gravity_jump', client)
-    key, apex = run.key, {}
+    key, apex, taps = run.key, {}, {}
     jump, crouch = button_mask('Jump'), button_mask('Crouch')
     T = 3.0
 
@@ -2519,7 +2558,7 @@ def scenario_tilted_gravity_jump(client=1, tilt_deg=30.0):
 
     def descent_along_up():
         def f(side):
-            fast = fast_samples(side, T + 1.35, T + 2.6, 400.0)
+            fast = fast_samples(side, taps.get('fast fall') or T + 1.35, T + 2.6, 400.0)
             if not fast:
                 return False, 'no fast descent sample'
             a = _angle_deg(fast[0], tuple(-x for x in up))
@@ -2541,8 +2580,8 @@ def scenario_tilted_gravity_jump(client=1, tilt_deg=30.0):
         (T + 0.8, run.at("the launch goes along local up", launch_direction)),
         (T + 0.45, lambda: ('air jump', combat_tap(client, jump))),
         (T + 1.0, _field_is(run, 'airJumpsUsed', 1, 'one air jump used')),
-        (T + 1.3, lambda: ('fast fall', combat_tap(client, crouch))),
-        (T + 1.9, _field_is(run, 'fastFalling', True, 'fast falling')),
+        (T + 0.75, _tap_on_descent(run, client, key, crouch, taps, 'fast fall', up=up)),
+        (T + 1.9, _field_is(run, 'fastFalling', True, 'fast falling', span=1.15)),
         (T + 3.5, _apex_pair(run, apex, 'tilted jump', T - 0.05, T, T + 2.0, up)),
         (T + 3.5, run.at('the displacement at the apex is along local up', displacement_along_up)),
         (T + 3.5, run.at('the fast fall descends along local up', descent_along_up)),
@@ -3172,7 +3211,8 @@ def _c18_apply(key, st, label, kit, supers=''):
 
 def _c18_state(run, key, client, kit, revision, label, bindings=None):
     """The kit is the loadout on both machines, the simulation swapped to its table (table revision == loadout revision), same table checksum
-    and binding count on both (`bindings`: and that count)."""
+    and binding count on both (`bindings`: at least that count, the kit's own commands. Since the owner's rule of 2026-11-17 the shared systems
+    (dodge, shield, grab...) are on every test kit too, so KIT_Test_Sigma's table had 17 bindings on 2026-11-28 for its own 5)."""
     def f():
         out, ok, crcs, counts = [], True, [], []
         for i, side in ((0, 'srv'), (client, 'cli')):
@@ -3182,8 +3222,8 @@ def _c18_state(run, key, client, kit, revision, label, bindings=None):
             crcs.append(co.get('tableCrc'))
             counts.append(co.get('tableBindings'))
             out.append(f"{side}: kit {lo.get('kit')} rev {lo.get('revision')} table rev {co.get('tableRevision')} bindings {co.get('tableBindings')}")
-        ok &= bool(crcs[0]) and crcs[0] == crcs[1] and counts[0] == counts[1] and (bindings is None or counts[0] == bindings)
-        return ok, '; '.join(out) + f' table checksums {crcs} (want equal; kit {kit}, revision {revision}' + (f', {bindings} bindings)' if bindings is not None else ')')
+        ok &= bool(crcs[0]) and crcs[0] == crcs[1] and counts[0] == counts[1] and (bindings is None or (counts[0] or 0) >= bindings)
+        return ok, '; '.join(out) + f' table checksums {crcs} (want equal; kit {kit}, revision {revision}' + (f', at least {bindings} bindings)' if bindings is not None else ')')
     return run.at(label, f)
 
 
@@ -3764,8 +3804,18 @@ def scenario_hit_on_wall_hit(client=1, wall_x=1010.0, wall_y=-880.0, tap_delay=1
                 # move plus the attacker's latency), and the lag-compensated hit sees the climber where the attacker saw it, some frames earlier
                 # (higher): at 200 cm/s down (about 20 cm under the top) the spin falls in the middle of the frames that are both in its reach as seen
                 # and still on the wall. The legacy slide comes down slower and taps at tap_delay
-                vz = snap(worlds()[0])[key]['velocity'][2]
-                if 'moved' in st and 'F' not in st and (now - st['tw'] > tap_delay or (now - st['tw'] > 0.6 and vz < -200.0)):
+                # 2026-11-28: the v2 slide now runs up to about 720 cm and comes down at a steady -600 cm/s (impact_wall_mode's path), so the tap
+                # at tap_delay fell at about 400 cm and the spin opened on the landing. Same rule as impact_wall_mode: wait for the steady slide and
+                # tap when the height predicted at the spin is IMPACT_SPIN_HEIGHT (same test move and spin)
+                cur = snap(worlds()[0])[key]
+                vz, z = cur['velocity'][2], cur['location'][2]
+                hist = st.setdefault('vz_hist', [])
+                hist.append((now, vz))
+                old = [e for e in hist if now - e[0] >= 0.05]
+                steady = bool(old) and abs(vz - old[-1][1]) < 30.0
+                predicted = z + vz * IMPACT_TAP_LEAD_S
+                if 'moved' in st and 'F' not in st and now - st['tw'] > 0.3 and vz < -20.0 and steady and predicted <= IMPACT_SPIN_HEIGHT:
+                    st['t_tap'] = now
                     st['F'] = _latest_frame(0, akey)
                     st['d0'] = (damage_of(0, key), damage_of(client, key))
                     v = snap(worlds()[0])
@@ -3798,7 +3848,11 @@ def scenario_hit_on_wall_hit(client=1, wall_x=1010.0, wall_y=-880.0, tap_delay=1
     def landed_on_wall():
         hs, w = hits(), win()
         if not st['reached'] or len(hs) != 1 or not w:
-            return False, f"reached the wall {st['reached']}, hits {hs}, (climber, attacker) at the tap {st.get('p_tap')}, 0.3 s later {st.get('p_late')}"
+            path = []
+            if st.get('t_tap') is not None:
+                w = run._win('srv', st['t_tap'], st['t_tap'] + 0.8, sim=True)
+                path = [(int(e['ms'] - w[0]['ms']), round(e['loc'][2]), round(e['vel'][2]), e['mode']) for e in w[::4]] if w else []
+            return False, f"reached the wall {st['reached']}, hits {hs}, (climber, attacker) at the tap {st.get('p_tap')}, 0.3 s later {st.get('p_late')}, climber after the tap (ms, z, vz, mode) {path}"
         t0 = st['tw']
         modes = {sd: sorted({s['mode'] for s in run._win(sd, t0, t0 + 0.2, sim=True)}) for sd in ('srv', 'cli')}
         return hs[0][2] == 3, f'hit {hs[0]}, climber modes right after the attack {modes}'
