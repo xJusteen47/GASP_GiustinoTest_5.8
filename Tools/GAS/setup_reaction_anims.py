@@ -143,9 +143,14 @@ def character_component(rset):
     if not comp:
         log('ERROR: could not add the reaction component')
         return
-    if comp.get_editor_property('reaction_set') != rset:
+    # Only an empty slot gets this script's set: the character may run another one on purpose (DA_ReactionAnims_HitAdd from
+    # set_hit_additives_only.py), which a re-run must not swap back (60 Hz regeneration, 2026-11-28)
+    current = comp.get_editor_property('reaction_set')
+    if current is None:
         comp.set_editor_property('reaction_set', rset)
         added = True
+    elif current != rset:
+        log(f'SandboxCharacter_Mover keeps its reaction set {current.get_name()} (not {SET_NAME})')
     if added:
         unreal.BlueprintEditorLibrary.compile_blueprint(bp)
         unreal.EditorAssetLibrary.save_loaded_asset(bp, False)
