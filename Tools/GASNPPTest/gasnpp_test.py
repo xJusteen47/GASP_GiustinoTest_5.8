@@ -2484,6 +2484,10 @@ def scenario_air_jump_fastfall(client=1):
         (TB + 0.25, _tap_on_descent(run, client, key, crouch, taps, 'B: fast fall while falling')),
         (TB + 1.6, _field_never_before(run, 'fastFalling', True, 'B: no fast fall while rising', TB, taps, 'B: fast fall while falling')),
         (TB + 1.6, _field_is(run, 'fastFalling', True, 'B: fast falling', span=1.35)),
+        # diagnosis 2026-11-28 (fast fall refused even when tapped on the way down): which bindings the tap requested, and the jump phase there
+        (TB + 1.6, lambda: ('B: requests after the descent tap', run.note(f"descent tap at {taps.get('B: fast fall while falling')}: requests srv "
+            f"{run.new_bindings(taps.get('B: fast fall while falling') or TB, TB + 1.6, 'srv')} cli {run.new_bindings(taps.get('B: fast fall while falling') or TB, TB + 1.6, 'cli')}, "
+            f"jump phases srv {sorted({str(x['srv'].get('jump', {}).get('phase')) for x in run.samples if x.get('srv') and (taps.get('B: fast fall while falling') or TB) <= x['t'] <= (taps.get('B: fast fall while falling') or TB) + 0.2})}"))),
         (TB + 3.0, run.at('B: the fast fall descent is faster than the plain one', faster_fall)),
         # C: an air jump, and a second one refused
         (TC, lambda: ('C: jump', _jump_tap(client, 0.3))),
@@ -2836,8 +2840,10 @@ def scenario_air_dodge(client=1):
         (0.3, lambda: ('grant the movement and jump kits', (_kit(key), _srv(key).server_set_jump_kit(True)))),
         (T, lambda: ('jump', _jump_tap(client, 0.3))),
         (T + 0.3, lambda: ('release', combat_clear(client))),
-        (T + 0.55, lambda: ('air dodge', combat_tap(client, dodge))),
-        (T + 0.9, _in_timeline_seen(run, 'the air dodge timeline ran', T + 0.55, T + 0.9)),
+        # 2026-11-28: the kit jump lands about 0.45 s after its apex on the kit's heavy fall gravity, and the dodge at a fixed T + 0.55 came on the
+        # floor on the laptop (no timeline): pressed on the way down instead, like the fast falls (_tap_on_descent)
+        (T + 0.25, _tap_on_descent(run, client, key, dodge, st, 'air dodge')),
+        (T + 1.6, lambda: _in_timeline_seen(run, 'the air dodge timeline ran', st.get('air dodge') or T + 0.55, (st.get('air dodge') or T + 0.55) + 0.35)()),
         (T + 4.0, _landing_pair(run, st, 'air dodge', T - 0.05, T + 4.0, floor=100.0)),
         (T + 4.0, _standing_after(run, 'landed, actionable again', T)),
         (T + 4.1, lambda: ('cleanup', (combat_clear(client), _kit(key, False, False, False), _srv(key).server_set_jump_kit(False)))),
@@ -3804,17 +3810,11 @@ def scenario_hit_on_wall_hit(client=1, wall_x=1010.0, wall_y=-880.0, tap_delay=1
                 # move plus the attacker's latency), and the lag-compensated hit sees the climber where the attacker saw it, some frames earlier
                 # (higher): at 200 cm/s down (about 20 cm under the top) the spin falls in the middle of the frames that are both in its reach as seen
                 # and still on the wall. The legacy slide comes down slower and taps at tap_delay
-                # 2026-11-28: the v2 slide now runs up to about 720 cm and comes down at a steady -600 cm/s (impact_wall_mode's path), so the tap
-                # at tap_delay fell at about 400 cm and the spin opened on the landing. Same rule as impact_wall_mode: wait for the steady slide and
-                # tap when the height predicted at the spin is IMPACT_SPIN_HEIGHT (same test move and spin)
+                # 2026-11-28: the v2 slide now runs up high and comes down speeding up to a steady -600 cm/s, so the tap at tap_delay put the spin on
+                # the landing. Same rule as impact_wall_mode (same test move and spin): _slide_tap, while the pawn is still wall sliding
                 cur = snap(worlds()[0])[key]
-                vz, z = cur['velocity'][2], cur['location'][2]
-                hist = st.setdefault('vz_hist', [])
-                hist.append((now, vz))
-                old = [e for e in hist if now - e[0] >= 0.05]
-                steady = bool(old) and abs(vz - old[-1][1]) < 30.0
-                predicted = z + vz * IMPACT_TAP_LEAD_S
-                if 'moved' in st and 'F' not in st and now - st['tw'] > 0.3 and vz < -20.0 and steady and predicted <= IMPACT_SPIN_HEIGHT:
+                tap, _, _ = _slide_tap(st, now, cur['location'][2], cur['velocity'][2])
+                if 'moved' in st and 'F' not in st and now - st['tw'] > 0.3 and mode == wm and tap:
                     st['t_tap'] = now
                     st['F'] = _latest_frame(0, akey)
                     st['d0'] = (damage_of(0, key), damage_of(client, key))
@@ -4192,6 +4192,22 @@ _flight_tuning_base = {}
 # Under the knocked gravity x4 that launch (about 370 cm/s up) peaks under 20 cm, so Mover's falling mode grounds it at once (floor within 40 cm) and
 # the victim stops 180 cm short of the face: every impact check failed from PR #42 on. These scenarios test what the impact does, not the flight
 IMPACT_TUNING = {'push_back_threshold': 50.0, 'launch_threshold': 100.0, 'tumble_threshold': 200.0, 'knockback_gravity_scale': 0.0, 'launch_deceleration': 0.0}
+# The test move's base knockback (UGSTN_GA_TestHitMove, cm/s, growth 0) and the one the impact geometry needs: 740 cm/s at 30 degrees, what the old
+# weight curve made of 500 on a victim at 80 %. The Smash percent formula (no growth on the move) keeps it at 500: the victim left at 450 cm/s
+# along the facing and stopped 55 cm short of the face (laptop run 26hd7a, 2026-11-28)
+TEST_HIT_BASE_KNOCKBACK = 500.0
+IMPACT_BASE_KNOCKBACK = 740.0
+
+
+def _set_test_hit_knockback(value):
+    lib = unreal.GSTN_ImpactTestLibrary
+    return lib.set_hit_base_knockback(value) if hasattr(lib, 'set_hit_base_knockback') else None
+
+
+def impact_tuning():
+    """The impact scenarios' tuning and launch (IMPACT_TUNING, IMPACT_BASE_KNOCKBACK); hit_rules_setup puts both back"""
+    _set_test_hit_knockback(IMPACT_BASE_KNOCKBACK)
+    return set_tuning(**IMPACT_TUNING)
 
 
 def hit_rules(wi=0):
@@ -4209,6 +4225,7 @@ def hit_rules_setup():
         t = r.get_editor_property('knockback_model').get_editor_property('tuning')
         _flight_tuning_base.update({k: t.get_editor_property(k) for k in FLIGHT_TUNING_KEYS})
     set_tuning(**TUNING_DEFAULT, **_flight_tuning_base)
+    _set_test_hit_knockback(TEST_HIT_BASE_KNOCKBACK)
     set_hurtbox(stagger=-1.0, infinite=False, max_reaction=unreal.GSTN_HitReaction.LAUNCH)
     return 'rules ready'
 
@@ -5633,7 +5650,7 @@ def scenario_trampoline(client=1, shot_time=5.0):
 
     def bounce_setup():
         hit_rules_setup()
-        set_tuning(**IMPACT_TUNING)
+        impact_tuning()
         B['rows'] = unreal.GSTN_ImpactTestLibrary.configure_impact_table(IMPACT_ROWS)
         unreal.GSTN_ImpactTestLibrary.set_hit_impact_profile(0, 0, False, 1.0)
         return 'impact table on', B['rows']
@@ -5757,12 +5774,10 @@ IMPACT_ROWS = ('Wall,1,100,0.5,20,1,0,7,0.7;'          # splat (20 frames), boun
                'Glass,3,100,0.6,30,1,0,4,0.7;'         # breaks, allows only that
                'Trampoline,2,0,1.2,30,1,1,7,0.7')      # forced bounce
 IMPACT_DISTANCE = 205.0   # the victim stands here ahead of the attacker: only the Root box reaches it
-IMPACT_FACE = 455.0       # the face of the surface ahead of the attacker. The victim carries IMPACT_DAMAGE percent, so the hit launches it at about 740 cm/s
+IMPACT_FACE = 455.0       # the face of the surface ahead of the attacker. With IMPACT_BASE_KNOCKBACK the hit launches the victim at about 740 cm/s
                           # at 30 degrees: it reaches the face (250 cm past it) in the air, 70 cm above where it stood, under IMPACT_TUNING's flight. A launch
                           # that stays within 40 cm of the floor lands at once instead (Mover's Falling mode grounds it)
-# 80 % until 2026-11-28. The Smash percent formula (PercentScaling, linear weight curve) replaced the weight curve that 80 % lightened the victim with,
-# and the same hit flew out at only 475 cm/s along the facing: the victim stopped at 400 cm, 55 cm short of the face, even on the old flight
-IMPACT_DAMAGE = 150.0
+IMPACT_DAMAGE = 80.0   # the percent no longer changes the launch (the move has no growth): IMPACT_BASE_KNOCKBACK does
 
 
 def _impact_counts(wi, key):
@@ -5896,7 +5911,7 @@ def scenario_impact_wall(client=1, shot_time=5.5):
     def setup():
         hit_rules_setup()
         # a tumble from a hit of the test move (500 base knockback + damage scaling): thresholds low enough for it, and an impact damage to see
-        set_tuning(**IMPACT_TUNING)
+        impact_tuning()
         hit_rules().set_editor_property('base_impact_damage', 7.0)
         st['rows'] = unreal.GSTN_ImpactTestLibrary.configure_impact_table(IMPACT_ROWS)
         unreal.GSTN_ImpactTestLibrary.set_hit_impact_profile(0, 0, False, 1.0)
@@ -6089,6 +6104,23 @@ def scenario_impact_wall(client=1, shot_time=5.5):
 # frames plus about one editor tick and the attacker client's input delay)
 IMPACT_SPIN_HEIGHT = 230.0
 IMPACT_TAP_LEAD_S = 0.45
+IMPACT_SLIDE_MAX_SPEED = 600.0   # the v2 wall slide's steady downward speed (laptop run 26hd7a, 2026-11-28)
+
+
+def _slide_tap(st, now, z, vz):
+    """(tap now?, predicted height at the spin, measured acceleration) for a climber sliding down a wall, from its AUTHORITY copy (the owner's
+    own copy runs ahead by the latency: tapping on it opened the spin 170 cm too high). The height at now + IMPACT_TAP_LEAD_S is integrated with
+    the vertical acceleration of the last 50 ms or more and the speed capped at the slide's steady IMPACT_SLIDE_MAX_SPEED: the slide speeds up
+    (about -2500 cm/s^2) and then holds -600 cm/s, so neither a linear nor a constant-acceleration guess holds over the lead"""
+    hist = st.setdefault('vz_hist', [])
+    hist.append((now, vz))
+    old = [e for e in hist if now - e[0] >= 0.05]
+    acc = min((vz - old[-1][1]) / (now - old[-1][0]), 0.0) if old else 0.0
+    h, v, dt = z, vz, IMPACT_TAP_LEAD_S / 30.0
+    for _ in range(30):
+        v = max(v + acc * dt, -IMPACT_SLIDE_MAX_SPEED)
+        h += v * dt
+    return bool(old) and vz < -20.0 and h <= IMPACT_SPIN_HEIGHT, h, acc
 
 
 def scenario_impact_wall_mode(client=1, tap_delay=2.0):
@@ -6121,7 +6153,7 @@ def scenario_impact_wall_mode(client=1, tap_delay=2.0):
 
     def setup():
         hit_rules_setup()
-        set_tuning(**IMPACT_TUNING)
+        impact_tuning()
         hit_rules().set_editor_property('base_impact_damage', 7.0)
         st['rows'] = unreal.GSTN_ImpactTestLibrary.configure_impact_table(IMPACT_ROWS)
         unreal.GSTN_ImpactTestLibrary.set_hit_impact_profile(0, 0, False, 1.0)
@@ -6187,23 +6219,16 @@ def scenario_impact_wall_mode(client=1, tap_delay=2.0):
                 # the tap fell at 255-261 cm and failed at 242-255 cm (a late editor tick on a faster slide: the climber reached the floor before the spin).
                 # So the tap is velocity-aware: issued once the height predicted at the spin (now + IMPACT_TAP_LEAD_S, linear in the vertical speed) is at
                 # IMPACT_SPIN_HEIGHT or below, wherever the editor tick falls
-                # 2026-11-28: the climber now runs up the wall to about 720 cm and slides down speeding up (-2500 cm/s^2) to a steady -600 cm/s, so
-                # neither a linear nor a constant-acceleration prediction holds while it speeds up (the first tapped 270 cm late, the second 80 cm
-                # early). The tap waits for the steady slide (the vertical speed changed less than 30 cm/s over the last 50 ms or more), where the
-                # linear prediction is exact
-                vz = snap(worlds()[0])[key]['velocity'][2]
-                hist = st.setdefault('vz_hist', [])
-                hist.append((now, vz))
-                old = [e for e in hist if now - e[0] >= 0.05]
-                acc = (vz - old[-1][1]) / (now - old[-1][0]) if old else None
-                steady = acc is not None and abs(vz - old[-1][1]) < 30.0
-                predicted = loc.z + vz * IMPACT_TAP_LEAD_S
-                if now - st['tw'] > 0.2 and mode == wm and vz < -20.0 and steady and predicted <= IMPACT_SPIN_HEIGHT and 'F' not in st:
+                # 2026-11-28: the climber now runs up the wall to about 720 cm and slides down speeding up to a steady -600 cm/s: _slide_tap
+                srv = snap(worlds()[0])[key]
+                vz = srv['velocity'][2]
+                tap, predicted, acc = _slide_tap(st, now, srv['location'][2], vz)
+                if now - st['tw'] > 0.2 and mode == wm and tap and 'F' not in st:
                     st['F'] = _latest_frame(0, akey)
                     st['t_tap'] = now
                     st['d0'] = (damage_of(0, key), damage_of(client, key))
                     st['c0'] = (_impact_counts(0, key), _impact_counts(client, key))
-                    st['p_tap'] = (round(frame_x((loc.x, loc.y)), 1), round(loc.z, 1), mode, round(vz, 1), round(predicted, 1), round(acc or 0.0, 1))
+                    st['p_tap'] = (round(frame_x((loc.x, loc.y)), 1), round(srv['location'][2], 1), mode, round(vz, 1), round(predicted, 1), round(acc, 1))
                     combat_tap(att, attack)
                 if hits() and 'backed' not in st:
                     # the first hit landed: the attacker steps back so the rest of its move (the spin, 20 frames in) does not hit the splatted climber again

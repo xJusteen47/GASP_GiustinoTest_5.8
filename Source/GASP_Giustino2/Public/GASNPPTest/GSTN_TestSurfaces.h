@@ -97,4 +97,12 @@ public:
 	/** Rewrites the impact profile of every hit of the test move (UGSTN_GA_TestHitMove): force outcome, forbid mask (bit 0 splat, 1 bounce, 2 break), flags */
 	UFUNCTION(BlueprintCallable, Category = "GASNPP Test|Impacts")
 	static bool SetHitImpactProfile(int32 Force, int32 ForbidMask, bool bForceIgnoresSurface, float SpeedScale);
+
+	/**
+	 * Rewrites the base knockback (cm/s with the standard rules) of every hit of the test move; returns the previous one. The impact scenarios
+	 * need the 740 cm/s their geometry was measured with: under the Smash percent formula the move's 500 (growth 0) no longer grows with the
+	 * victim's percent as the old weight curve made it. In memory only, on the class default object every combat component reads
+	 */
+	UFUNCTION(BlueprintCallable, Category = "GASNPP Test|Impacts")
+	static float SetHitBaseKnockback(float BaseKnockback);
 };
