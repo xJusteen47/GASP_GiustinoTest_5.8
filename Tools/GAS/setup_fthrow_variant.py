@@ -40,24 +40,34 @@ def run():
     del _lines[:]
     try:
         clip_path = f'{DIR}/AS_OverlordFThrow{V}'
-        if lib.does_asset_exist(clip_path):
-            lib.delete_asset(clip_path)
-        if not lib.duplicate_asset(SRC, clip_path):
-            raise RuntimeError(f'could not copy {SRC}')
-        clip = unreal.load_asset(clip_path)
-        total_g = int(round(clip.get_play_length() * GAME_HZ))
         mpath = f'{DIR}/AM_OverlordFThrow{V}'
-        if lib.does_asset_exist(mpath):
-            lib.delete_asset(mpath)
-        factory = unreal.AnimMontageFactory()
-        factory.set_editor_property('source_animation', clip)
-        factory.set_editor_property('target_skeleton', clip.get_editor_property('skeleton'))
-        montage = unreal.AssetToolsHelpers.get_asset_tools().create_asset(f'AM_OverlordFThrow{V}', DIR, unreal.AnimMontage, factory)
-        for prop, seconds in (('blend_in', 2.0 / ANIM_FPS), ('blend_out', 4.0 / ANIM_FPS)):
-            blend = montage.get_editor_property(prop)
-            blend.set_editor_property('blend_time', seconds)
-            montage.set_editor_property(prop, blend)
+        # Retime only: on a machine without the animpipe build (it lives only where the move was authored) the game copy and its montage
+        # are kept as they are and only the ability's frame data is rewritten. Nothing is deleted before it can be rebuilt
+        retime_only = not lib.does_asset_exist(SRC) and lib.does_asset_exist(clip_path) and lib.does_asset_exist(mpath)
+        if retime_only:
+            clip = unreal.load_asset(clip_path)
+            montage = unreal.load_asset(mpath)
+            log(f'{SRC} missing: kept {clip_path} and {mpath}, frame data only')
+        else:
+            if lib.does_asset_exist(clip_path):
+                lib.delete_asset(clip_path)
+            if not lib.duplicate_asset(SRC, clip_path):
+                raise RuntimeError(f'could not copy {SRC}')
+            clip = unreal.load_asset(clip_path)
+            if lib.does_asset_exist(mpath):
+                lib.delete_asset(mpath)
+            factory = unreal.AnimMontageFactory()
+            factory.set_editor_property('source_animation', clip)
+            factory.set_editor_property('target_skeleton', clip.get_editor_property('skeleton'))
+            montage = unreal.AssetToolsHelpers.get_asset_tools().create_asset(f'AM_OverlordFThrow{V}', DIR, unreal.AnimMontage, factory)
+            for prop, seconds in (('blend_in', 2.0 / ANIM_FPS), ('blend_out', 4.0 / ANIM_FPS)):
+                blend = montage.get_editor_property(prop)
+                blend.set_editor_property('blend_time', seconds)
+                montage.set_editor_property(prop, blend)
+        if abs(montage.get_editor_property('rate_scale') - 1.0) > 1e-6:
+            montage.set_editor_property('rate_scale', 1.0)      # one 60 fps clip frame per 60 Hz tick
         lib.save_loaded_asset(montage, False)
+        total_g = int(round(clip.get_play_length() * GAME_HZ))
         bpath = f'{DIR}/GA_Overlord_FThrow{V}'
         if not lib.does_asset_exist(bpath):
             f = unreal.BlueprintFactory()
@@ -73,7 +83,8 @@ def run():
         text = _sub(text, 'TotalFrames', total_g)
         text = _sub(text, 'FirstActionableFrame', FAF_G)
         text = _sub(text, 'EndFrame', total_g)
-        text = re.sub(r'\bFrame=8\b', f'Frame={IMPACT_G}', text)
+        # The throw key: 8 in the parent's timeline, 20 where the 62.5 Hz version of this script already ran
+        text = re.sub(r'\bFrame=(?:8|20)\b', f'Frame={IMPACT_G}', text)
         text = _sub(text, 'HitstopFramesOverride', HITSTOP)
         tl.import_text(text)
         tl.set_editor_property('montage', montage)
@@ -83,7 +94,8 @@ def run():
             if need not in back:
                 raise RuntimeError(f'timeline did not take {need}')
         lib.save_loaded_asset(bp, False)
-        lib.save_loaded_asset(clip, False)
+        if not retime_only:
+            lib.save_loaded_asset(clip, False)
         log(f'GA_Overlord_FThrow{V}: total {total_g} g, FAF {FAF_G}, impact {IMPACT_G}, hitstop {HITSTOP}, montage {montage.get_play_length() * ANIM_FPS:.1f} anim frames')
         log('timeline: ' + re.sub(r'\s+', ' ', back)[:400])
         log('saved: ' + ', '.join(a.get_name() for a in (clip, montage, bp)))
