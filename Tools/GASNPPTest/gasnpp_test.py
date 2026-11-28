@@ -5703,10 +5703,12 @@ IMPACT_ROWS = ('Wall,1,100,0.5,20,1,0,7,0.7;'          # splat (20 frames), boun
                'Glass,3,100,0.6,30,1,0,4,0.7;'         # breaks, allows only that
                'Trampoline,2,0,1.2,30,1,1,7,0.7')      # forced bounce
 IMPACT_DISTANCE = 205.0   # the victim stands here ahead of the attacker: only the Root box reaches it
-IMPACT_FACE = 455.0       # the face of the surface ahead of the attacker. The victim carries IMPACT_DAMAGE percent, which lightens it (the standard weight
-                          # curve): the hit launches it at about 740 cm/s at 30 degrees, so it reaches the face (250 cm past it) in the air, 70 cm above
-                          # where it stood. A launch that stays within 40 cm of the floor lands at once instead (Mover's Falling mode grounds it)
-IMPACT_DAMAGE = 80.0
+IMPACT_FACE = 455.0       # the face of the surface ahead of the attacker. The victim carries IMPACT_DAMAGE percent, so the hit launches it at about 740 cm/s
+                          # at 30 degrees: it reaches the face (250 cm past it) in the air, 70 cm above where it stood, under IMPACT_TUNING's flight. A launch
+                          # that stays within 40 cm of the floor lands at once instead (Mover's Falling mode grounds it)
+# 80 % until 2026-11-28. The Smash percent formula (PercentScaling, linear weight curve) replaced the weight curve that 80 % lightened the victim with,
+# and the same hit flew out at only 475 cm/s along the facing: the victim stopped at 400 cm, 55 cm short of the face, even on the old flight
+IMPACT_DAMAGE = 150.0
 
 
 def _impact_counts(wi, key):
@@ -6169,7 +6171,12 @@ def scenario_impact_wall_mode(client=1, tap_delay=2.0):
         hs = hits()
         # the mode the climber is in when the hit freezes it: the first simulation tick with the hitstop tag
         stop = next((s for s in run._win('srv', st['t_tap'], st['t_tap'] + 1.5, sim=True) if 'Combat.State.Hitstop' in s['tags']), None) if st.get('t_tap') is not None else None
-        return st['reached'] and len(hs) == 1 and stop is not None and stop['mode'] == wm, f"reached the wall {st['reached']}, hits {hs} (group 0 is the Root box, 3 the spin), climber at the tap (x ahead of the attacker, z, mode, vertical speed, z predicted at the spin, measured vertical acceleration) {st.get('p_tap')}, mode when the hitstop opened {stop['mode'] if stop else None}"
+        # the climber's authority path from the tap on (ms after the tap, z, vertical speed, mode), every 4th tick: where it was when the spin opened
+        path = []
+        if st.get('t_tap') is not None:
+            w = run._win('srv', st['t_tap'], st['t_tap'] + 0.8, sim=True)
+            path = [(int(e['ms'] - w[0]['ms']), round(e['loc'][2]), round(e['vel'][2]), e['mode']) for e in w[::4]] if w else []
+        return st['reached'] and len(hs) == 1 and stop is not None and stop['mode'] == wm, f"reached the wall {st['reached']}, hits {hs} (group 0 is the Root box, 3 the spin), climber at the tap (x ahead of the attacker, z, mode, vertical speed, z predicted at the spin, measured vertical acceleration) {st.get('p_tap')}, mode when the hitstop opened {stop['mode'] if stop else None}, climber after the tap {path}"
 
     def impact_check():
         c1 = (_impact_counts(0, key), _impact_counts(client, key))
