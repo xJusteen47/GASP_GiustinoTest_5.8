@@ -3,7 +3,7 @@
 Branch `claude/project-thread-1xhodw`. Full write-up: `docs/notes/perf-step-audit-2026-11-28.md`; fork patches: `Plugins/GASNPP/PATCHES.md` section 6.
 
 - Flicker: not rendering. Lossless desktop capture had no frame-to-frame change; the 144 Hz HDR monitor turns PIE's ~22 irregular fps into
-  brightness flicker (owner: gone with HDR off). Rendering settings are lighter than stock GASP.
+  brightness flicker (owner confirmed 11-28: HDR is the cause, gone with HDR off). Rendering settings are lighter than stock GASP.
 - Lag: game thread, NP fixed step 8.1 ms with 11 pawns and growing ~90 us/s, almost all the ability system copying its sync state.
   Fixed in the fork (in place step, montage-only smoothing, cached synced vars and attribute lists, abilities written in place).
 - Result (PIE hub, 11 pawns, foreground): 52 -> 108 fps, p95 25.8 -> 11.8 ms, step 8.1 -> 2.0 ms, no drift; 0.17 -> ~0.15 ms per pawn per step.

@@ -9,7 +9,7 @@ Windows recordings, other UE projects and stock GASP do not do it, and it starts
   alternation**: the editor UI outside the viewport had zero variance, the viewport only changed with the camera. The image Unreal hands
   to Windows is stable, so the flicker happens after composition.
 - Main monitor: OMEN 27u 4K **144 Hz with HDR on**. The PIE viewport was updating at **~22 fps, irregular (16-100 ms)**. A VRR/HDR panel
-  shifts brightness when the frame interval swings like that; it never reaches a capture. The owner confirmed: no flicker with HDR off.
+  shifts brightness when the frame interval swings like that; it never reaches a capture. The owner confirmed (11-28): HDR is the cause, no flicker with HDR off.
 - Why only this project: the others run fast. So the real fix is the frame rate, below.
 
 Rendering settings vs stock GASP: ours are **lighter** (no Lumen GI or reflections, no VSM, no Nanite); scalability, VSync, max fps, screen
