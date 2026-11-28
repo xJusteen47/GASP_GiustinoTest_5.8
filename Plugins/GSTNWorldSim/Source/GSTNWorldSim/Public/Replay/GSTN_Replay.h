@@ -24,6 +24,10 @@ class UWorld;
  * Recording is bit exact: the recorder reads every input back from the bits it wrote, so the host's own pawn consumes the same quantized
  * input a remote client's does, and a replay can reproduce it.
  *
+ * Writes to the authority state made outside the simulation are caught (the state a tick starts from differs from what the previous
+ * tick produced) and recorded as a state snapshot (type 3) that the playback loads before the same tick. The playback run itself must
+ * make no such writes (no scenario actions, only the players): it counts them as live writes.
+ *
  * Streams are matched by a stable key (model, owner class, driver class and name, order of first appearance), not by object name. A
  * stream that starts at a different frame in the replay (a client joined later) is replayed from its own first frame and reported:
  * interactions between streams with different offsets are expected to diverge (spawn events, record type 3, are not replayed by v1).
@@ -54,7 +58,8 @@ public:
 	static FString MakeStreamKey(const TCHAR* ModelName, const UObject* Driver, TMap<FString, int32>& Occurrences);
 
 	// INetworkPredictionFrameHook
-	virtual void PreTick(const TCHAR* ModelName, UObject* Driver, int32 Frame, TFunctionRef<void(FArchive&)> SerializeInput) override;
+	virtual void PreTick(const TCHAR* ModelName, UObject* Driver, int32 Frame, TFunctionRef<void(FArchive&)> SerializeInput,
+		TFunctionRef<void(FArchive&)> SerializeStartState) override;
 	virtual void PostTick(const TCHAR* ModelName, UObject* Driver, int32 Frame, TFunctionRef<void(FArchive&)> SerializeState) override;
 
 private:
@@ -64,6 +69,8 @@ private:
 	{
 		int32 Index = INDEX_NONE;	// recording: index in File.Streams; playback: index of the matched recorded stream, or INDEX_NONE
 		int32 FrameOffset = 0;		// playback: relative replay frame minus relative recorded frame
+		uint32 LastStateHash = 0;	// hash of the state the stream's previous tick produced
+		bool bHasLastState = false;
 	};
 
 	/** Binds the world on the first call and returns the live stream of Driver, or null when the driver is not of the bound world */
@@ -93,6 +100,9 @@ private:
 	int64 InputsMissing = 0;
 	int64 InputReadErrors = 0;
 	int64 HashesCompared = 0;
+	int64 EventsRecorded = 0;
+	int64 EventsApplied = 0;
+	int64 LiveWrites = 0;
 	int64 HashMismatches = 0;
 	int32 UnmatchedReplayStreams = 0;
 	int32 OffsetStreams = 0;

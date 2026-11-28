@@ -19,10 +19,13 @@ public:
 
 	/**
 	 * Before the tick of Frame (the output frame), with the input the tick is about to consume. SerializeInput saves the input into a
-	 * saving archive, or loads it from a loading archive (the replay overwrites it). Driver is the model's driver when it is a UObject,
-	 * else null.
+	 * saving archive, or loads it from a loading archive (the replay overwrites it). SerializeStartState does the same with the sync then
+	 * aux state the tick starts from: it differs from what the previous tick produced when something wrote the authority state outside
+	 * the simulation (a teleport, a server-only effect, a test harness), and a replay must apply the same write. Driver is the model's
+	 * driver when it is a UObject, else null.
 	 */
-	virtual void PreTick(const TCHAR* ModelName, UObject* Driver, int32 Frame, TFunctionRef<void(FArchive&)> SerializeInput) = 0;
+	virtual void PreTick(const TCHAR* ModelName, UObject* Driver, int32 Frame, TFunctionRef<void(FArchive&)> SerializeInput,
+		TFunctionRef<void(FArchive&)> SerializeStartState) = 0;
 
 	/** After the tick of Frame. SerializeState writes the sync then the aux state the tick produced (saving archives only) */
 	virtual void PostTick(const TCHAR* ModelName, UObject* Driver, int32 Frame, TFunctionRef<void(FArchive&)> SerializeState) = 0;

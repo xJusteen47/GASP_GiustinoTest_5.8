@@ -42,12 +42,16 @@ hash matched, so the simulation computed the same state from the same inputs (on
 
 - Run both commands before the match starts (`-ExecCmds`) so recording and playback start at the same frame.
 - Recording is bit exact: the host's own pawn consumes its input as read back from the recorded bits.
+- Writes to the authority state made outside the simulation (teleports, server-only effects, test harness actions) are caught: the
+  state a tick starts from is not what the previous tick produced. The recorder stores that start state (type 3, also on each stream's
+  first tick) and the playback loads it before the same tick. The recording log counts them: each one is a place where the match still
+  mixes simulation and outside writes. Run the playback with the same players but **no scenario actions**: a write the playback makes
+  itself is counted as `liveWrites` and fails the result (a write at the frame of a recorded one is replaced by it).
 - Streams match by a stable key (model, owner class, driver class and name, order of appearance). A stream that starts later in the
-  playback (a client joined later) is replayed from its own first frame and counted in `offsetStreams`; spawn events (type 3) are not
-  replayed by v1, so streams with different offsets may diverge where they interact.
+  playback (a client joined later) is replayed from its own first frame and counted in `offsetStreams`.
 - Object references are written as paths: assets and native types resolve, actors of the recorded world read as null (v1).
 - File: magic `GSRP`, version, map, step ms, start frame, stream table, then frames of records `{stream u16, type u8, bits u32, bytes}`.
-  Types: 1 input, 2 state hash, 3 event (reserved), 4 SimQuery frame hash (Jolt plan, world stream `0xFFFF`, through
+  Types: 1 input, 2 state hash, 3 start state snapshot, 4 SimQuery frame hash (Jolt plan, world stream `0xFFFF`, through
   `FGSTN_Replay::SubmitWorldValue`). Type 4 is sent by `UGSTN_WorldSimComponent::SimulationTick` for the frame before, only with
   `gstn.SimQuery.Hash 1` and `gstn.WorldSim.Spawn 1` on both runs; a replay then also compares every collision answer of the frame.
 

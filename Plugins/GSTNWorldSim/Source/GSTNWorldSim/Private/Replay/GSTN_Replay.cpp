@@ -94,9 +94,10 @@ void FGSTN_Replay::Stop()
 	if (Mode == EMode::Record)
 	{
 		const bool bSaved = File.SaveToFile(FilePath);
-		UE_LOGFMT(LogGSTNReplay, Display, "GSTN Replay: recording {Result} {Path}: {Streams} streams, {Frames} frames, {Inputs} inputs, {Hashes} state hashes",
+		UE_LOGFMT(LogGSTNReplay, Display, "GSTN Replay: recording {Result} {Path}: {Streams} streams, {Frames} frames, {Inputs} inputs, {Hashes} state hashes, {Events} state snapshots ({Writes} outside writes, the rest first ticks)",
 			bSaved ? TEXT("saved") : TEXT("NOT saved"), FilePath, File.Streams.Num(), File.Frames.Num(),
-			File.CountRecords(EGSTN_ReplayRecord::Input), File.CountRecords(EGSTN_ReplayRecord::StateHash));
+			File.CountRecords(EGSTN_ReplayRecord::Input), File.CountRecords(EGSTN_ReplayRecord::StateHash),
+			File.CountRecords(EGSTN_ReplayRecord::Event), EventsRecorded);
 	}
 	else
 	{
@@ -119,6 +120,7 @@ void FGSTN_Replay::Reset()
 	MatchedRecordedStreams.Reset();
 	LastRecordedFrame = 0;
 	InputsApplied = InputsMissing = InputReadErrors = HashesCompared = HashMismatches = 0;
+	EventsRecorded = EventsApplied = LiveWrites = 0;
 	UnmatchedReplayStreams = OffsetStreams = 0;
 	FirstMismatchFrame = INDEX_NONE;
 	FirstMismatchStream.Reset();
@@ -244,7 +246,8 @@ FGSTN_Replay::FLiveStream* FGSTN_Replay::ResolveStream(const TCHAR* ModelName, U
 	return &New;
 }
 
-void FGSTN_Replay::PreTick(const TCHAR* ModelName, UObject* Driver, int32 Frame, TFunctionRef<void(FArchive&)> SerializeInput)
+void FGSTN_Replay::PreTick(const TCHAR* ModelName, UObject* Driver, int32 Frame, TFunctionRef<void(FArchive&)> SerializeInput,
+	TFunctionRef<void(FArchive&)> SerializeStartState)
 {
 	FLiveStream* Stream = Mode != EMode::None ? ResolveStream(ModelName, Driver, Frame) : nullptr;
 	if (!Stream || Stream->Index == INDEX_NONE)
@@ -253,8 +256,33 @@ void FGSTN_Replay::PreTick(const TCHAR* ModelName, UObject* Driver, int32 Frame,
 	}
 	const int32 RelFrame = Frame - StartFrame;
 
+	// The state this tick starts from: equal to what the previous tick produced unless something wrote it outside the simulation
+	FGSTN_ReplayBitWriter StartWriter;
+	SerializeStartState(StartWriter);
+	const uint32 StartHash = GSTNReplay::Fnv1a(StartWriter.GetData(), static_cast<int32>(StartWriter.GetNumBytes()));
+	const bool bOutsideWrite = Stream->bHasLastState && StartHash != Stream->LastStateHash;
+
 	if (Mode == EMode::Record)
 	{
+		if (!Stream->bHasLastState || bOutsideWrite)
+		{
+			// Bit exact like the input: the tick starts from the state as read back from the recorded bits
+			FGSTN_ReplayBitReader StartReader(StartWriter.GetData(), StartWriter.GetNumBits());
+			SerializeStartState(StartReader);
+
+			FGSTN_ReplayRecordData Event;
+			Event.Stream = static_cast<uint16>(Stream->Index);
+			Event.Type = static_cast<uint8>(EGSTN_ReplayRecord::Event);
+			Event.NumBits = static_cast<uint32>(StartWriter.GetNumBits());
+			Event.Bytes = StartWriter.CopyBytes();
+			File.AddRecord(RelFrame, MoveTemp(Event));
+			if (bOutsideWrite && ++EventsRecorded <= GSTNReplay::MaxMismatchLogs)
+			{
+				UE_LOGFMT(LogGSTNReplay, Display, "GSTN Replay: outside write to {Key} before frame {Frame}: recorded as a state snapshot",
+					File.Streams[Stream->Index].Key, RelFrame);
+			}
+		}
+
 		FGSTN_ReplayBitWriter Writer;
 		SerializeInput(Writer);
 		if (Writer.IsError())
@@ -287,6 +315,27 @@ void FGSTN_Replay::PreTick(const TCHAR* ModelName, UObject* Driver, int32 Frame,
 		return;
 	}
 
+	// A write the playback makes at the frame of a recorded one is the same write (spawn setup, granted effects): the snapshot replaces it
+	const FGSTN_ReplayRecordData* Event = RecordedFrame >= 0 ? FindRecord(RecordedFrame, EGSTN_ReplayRecord::Event, static_cast<uint16>(Stream->Index)) : nullptr;
+	if (bOutsideWrite && !Event && ++LiveWrites <= GSTNReplay::MaxMismatchLogs)
+	{
+		UE_LOGFMT(LogGSTNReplay, Warning, "GSTN Replay: the playback itself wrote {Key} outside the simulation before frame {Frame} (run the playback without scenario actions)",
+			File.Streams[Stream->Index].Key, RelFrame);
+	}
+	if (Event)
+	{
+		FGSTN_ReplayBitReader EventReader(Event->Bytes.GetData(), Event->NumBits);
+		SerializeStartState(EventReader);
+		if (EventReader.IsError())
+		{
+			++InputReadErrors;
+		}
+		else
+		{
+			++EventsApplied;
+		}
+	}
+
 	const FGSTN_ReplayRecordData* Record = RecordedFrame >= 0 ? FindRecord(RecordedFrame, EGSTN_ReplayRecord::Input, static_cast<uint16>(Stream->Index)) : nullptr;
 	if (!Record)
 	{
@@ -315,6 +364,8 @@ void FGSTN_Replay::PostTick(const TCHAR* ModelName, UObject* Driver, int32 Frame
 	FGSTN_ReplayBitWriter Writer;
 	SerializeState(Writer);
 	const uint32 Hash = GSTNReplay::Fnv1a(Writer.GetData(), static_cast<int32>(Writer.GetNumBytes()));
+	Stream->LastStateHash = Hash;
+	Stream->bHasLastState = true;
 
 	if (Mode == EMode::Record)
 	{
@@ -380,11 +431,11 @@ void FGSTN_Replay::ReportMismatch(int32 RelFrame, uint16 Stream, const TCHAR* Wh
 void FGSTN_Replay::LogPlaybackResult()
 {
 	const int32 UnmatchedRecorded = File.Streams.Num() - MatchedRecordedStreams.Num();
-	const bool bOk = HashesCompared > 0 && HashMismatches == 0 && InputReadErrors == 0;
+	const bool bOk = HashesCompared > 0 && HashMismatches == 0 && InputReadErrors == 0 && LiveWrites == 0;
 	UE_LOGFMT(LogGSTNReplay, Display,
-		"GSTN Replay: RESULT {Result} hashes={Hashes} mismatches={Mismatches} first={First} stream={Stream} inputs={Inputs} missing={Missing} readErrors={ReadErrors} unmatchedRecorded={UnmatchedRecorded} unmatchedReplay={UnmatchedReplay} offsetStreams={Offset}",
+		"GSTN Replay: RESULT {Result} hashes={Hashes} mismatches={Mismatches} first={First} stream={Stream} inputs={Inputs} missing={Missing} readErrors={ReadErrors} events={Events} liveWrites={LiveWrites} unmatchedRecorded={UnmatchedRecorded} unmatchedReplay={UnmatchedReplay} offsetStreams={Offset}",
 		bOk ? TEXT("OK") : TEXT("DIVERGED"), HashesCompared, HashMismatches, FirstMismatchFrame, FirstMismatchStream.IsEmpty() ? FString(TEXT("-")) : FirstMismatchStream,
-		InputsApplied, InputsMissing, InputReadErrors, UnmatchedRecorded, UnmatchedReplayStreams, OffsetStreams);
+		InputsApplied, InputsMissing, InputReadErrors, EventsApplied, LiveWrites, UnmatchedRecorded, UnmatchedReplayStreams, OffsetStreams);
 	for (const TPair<int32, int64>& Pair : MismatchesPerStream)
 	{
 		const FString StreamName = Pair.Key == GSTN_ReplayWorldStream ? FString(TEXT("world")) : File.Streams[Pair.Key].Key;
@@ -450,9 +501,10 @@ namespace GSTNReplay
 				UE_LOGFMT(LogGSTNReplay, Error, "GSTN Replay: {Error}", Error);
 				return;
 			}
-			UE_LOGFMT(LogGSTNReplay, Display, "GSTN Replay: {Path}: map {Map}, step {Step} ms, start frame {Start}, {Frames} frames, {Inputs} inputs, {Hashes} state hashes, {Queries} query hashes",
+			UE_LOGFMT(LogGSTNReplay, Display, "GSTN Replay: {Path}: map {Map}, step {Step} ms, start frame {Start}, {Frames} frames, {Inputs} inputs, {Hashes} state hashes, {Events} state snapshots, {Queries} query hashes",
 				Path, Replay.Map, Replay.StepMS, Replay.StartFrame, Replay.Frames.Num(), Replay.CountRecords(EGSTN_ReplayRecord::Input),
-				Replay.CountRecords(EGSTN_ReplayRecord::StateHash), Replay.CountRecords(EGSTN_ReplayRecord::SimQueryHash));
+				Replay.CountRecords(EGSTN_ReplayRecord::StateHash), Replay.CountRecords(EGSTN_ReplayRecord::Event),
+				Replay.CountRecords(EGSTN_ReplayRecord::SimQueryHash));
 			for (int32 i = 0; i < Replay.Streams.Num(); ++i)
 			{
 				UE_LOGFMT(LogGSTNReplay, Display, "GSTN Replay:   [{Index}] {Key} from frame {First}", i, Replay.Streams[i].Key, Replay.Streams[i].FirstFrame);

@@ -156,6 +156,12 @@ protected:
 				{
 					FNetSerializeParams P(Ar);
 					FNetworkPredictionDriver<ModelDef>::NetSerialize(InputFrameData.InputCmd, P);
+				},
+				[&InputFrameData](FArchive& Ar)
+				{
+					FNetSerializeParams P(Ar);
+					FNetworkPredictionDriver<ModelDef>::NetSerialize(InputFrameData.SyncState, P);
+					FNetworkPredictionDriver<ModelDef>::NetSerialize(InputFrameData.AuxState, P);
 				});
 			}
 

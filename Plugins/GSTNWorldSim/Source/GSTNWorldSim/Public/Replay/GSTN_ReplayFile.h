@@ -14,7 +14,12 @@ enum class EGSTN_ReplayRecord : uint8
 	Input = 1,
 	/** FNV-1a 32 of the sync then aux state the tick produced, written the same way (compared on replay) */
 	StateHash = 2,
-	/** Reserved: a spawn or other world event the replay must reproduce (not written by v1) */
+	/**
+	 * The sync then aux state a tick started from, when it is not what the previous tick of the stream produced (and on the stream's
+	 * first tick): something wrote the authority state outside the simulation (a teleport, a server-only effect, a test harness). The
+	 * replay loads it before the same tick, so it reproduces the write; the count shows how much the match still mixes simulation and
+	 * outside writes (owner decision B wants none besides the first)
+	 */
 	Event = 3,
 	/** Reserved for the Jolt plan: hash of the frame's FGSTN_SimQuery queries */
 	SimQueryHash = 4,
