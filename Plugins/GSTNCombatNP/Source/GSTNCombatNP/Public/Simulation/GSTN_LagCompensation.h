@@ -16,7 +16,8 @@ struct FGSTN_StepSnapshot;
  * shown a little in the past. The authority simulates the attacker's frame against the present, so without this the hit would land on
  * the victim where it is now, not where the attacker aimed. The authority therefore resolves such an attacker against a per-attacker view
  * of the victims rewound by the view delay the attacker's command carries (FGSTN_InputViewContext: context of the command, not device
- * input), capped at the rules' fighter cap (UGSTN_CombatRules::GetFighterRewindCapMs, 200 ms in the 1v1, owner decision 5A).
+ * input), capped at the rules' fighter cap (UGSTN_CombatRules::GetFighterRewindCapMs, 200 ms in the 1v1, owner decision 5A) for registered entities
+ * (fighters) and at MaxRewindMs (400 ms, PvE) for a provider's entities (minions).
  *
  * "Time of view in the input" (jolt-piano 2026-11-28 section 13, owner decision 4A): who rewinds is a flag the host decided at the input
  * profile handshake (FGSTN_LoadoutInputProfileExt::bRemoteView, copied into the revision's table set), how far is a field of the command,
@@ -71,6 +72,12 @@ namespace GSTNLagComp
 	 * time, and the provider's pose (else the ring's blended pose). An entity with no history stays as it is in Source. Source is not modified
 	 */
 	GSTNCOMBATNP_API void BuildOverlay(const FGSTN_StepSnapshot& Source, int32 AttackerId, float RewindMs, const UGSTN_CombatWorldSubsystem& World, FPoseProvider Pose, FGSTN_StepSnapshot& Out);
+
+	/** The time each victim is seen at: fighters and a provider's entities (minions) have different caps (owner decision 5A) */
+	using FRewindTimeOfEntity = TFunctionRef<float(int32 EntityId)>;
+
+	/** BuildOverlay with a rewind time per entity instead of one for all */
+	GSTNCOMBATNP_API void BuildOverlay(const FGSTN_StepSnapshot& Source, int32 AttackerId, FRewindTimeOfEntity RewindMsOf, const UGSTN_CombatWorldSubsystem& World, FPoseProvider Pose, FGSTN_StepSnapshot& Out);
 }
 
 /**

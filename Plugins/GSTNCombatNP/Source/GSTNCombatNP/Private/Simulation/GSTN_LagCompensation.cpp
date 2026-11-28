@@ -28,6 +28,11 @@ float GSTNLagComp::ClampRewindTime(float CurrentMs, float RequestedMs, int32 Max
 
 void GSTNLagComp::BuildOverlay(const FGSTN_StepSnapshot& Source, int32 AttackerId, float RewindMs, const UGSTN_CombatWorldSubsystem& World, FPoseProvider Pose, FGSTN_StepSnapshot& Out)
 {
+	BuildOverlay(Source, AttackerId, [RewindMs](int32) { return RewindMs; }, World, Pose, Out);
+}
+
+void GSTNLagComp::BuildOverlay(const FGSTN_StepSnapshot& Source, int32 AttackerId, FRewindTimeOfEntity RewindMsOf, const UGSTN_CombatWorldSubsystem& World, FPoseProvider Pose, FGSTN_StepSnapshot& Out)
+{
 	Out = Source;
 	for (FGSTN_SnapshotEntry& Entry : Out.Entries)
 	{
@@ -36,7 +41,7 @@ void GSTNLagComp::BuildOverlay(const FGSTN_StepSnapshot& Source, int32 AttackerI
 			continue;
 		}
 		FGSTN_EntityHistoryRecord Record;
-		if (!World.SampleHistory(Entry.EntityId, RewindMs, Record, true))
+		if (!World.SampleHistory(Entry.EntityId, RewindMsOf(Entry.EntityId), Record, true))
 		{
 			continue;
 		}
@@ -108,11 +113,15 @@ const FGSTN_StepSnapshot* UGSTN_CombatSimComponent::ResolveAttackerSnapshot(cons
 	// The step starts at the end stamp of the previous frame, which is what the history holds as the newest and what the fork's
 	// GetCurrentLagCompensationTimeMS gives on the authority during the tick: taken from the step, so it is a function of the frame only
 	const float Current = static_cast<float>(TimeStep.TotalSimulationTime);
+	// Fighters (registered entities, the 1v1) are rewound at most the PvP cap; a provider's entities (minions, PvE) up to the ring, MaxRewindMs
+	// (owner decision 5A). One command, two caps: a minion hit at the edge of a slow view is not denied by the fighters' tighter cap
 	const float Applied = GSTNLagComp::RewindTimeOfCommand(Current, FrameViewContext, CombatRules->GetFighterRewindCapMs());
+	const float AppliedProvider = GSTNLagComp::RewindTimeOfCommand(Current, FrameViewContext, CombatRules->MaxRewindMs);
 	{
 		// The actors are back in the present when the scope ends, before the overlay is used
 		FGSTN_LagCompRewindScope Scope(Manager, Owner, Applied);
-		GSTNLagComp::BuildOverlay(*Shared, RegisteredEntityId, Applied, *World,
+		GSTNLagComp::BuildOverlay(*Shared, RegisteredEntityId,
+			[World, Applied, AppliedProvider](int32 EntityId) { return World->IsRegisteredEntity(EntityId) ? Applied : AppliedProvider; }, *World,
 			[World](int32 EntityId, FTransform& OutPose)
 			{
 				const AActor* Victim = World->FindOwnerActor(EntityId);
