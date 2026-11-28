@@ -3813,7 +3813,7 @@ def scenario_hit_on_wall_hit(client=1, wall_x=1010.0, wall_y=-880.0, tap_delay=1
                 # 2026-11-28: the v2 slide now runs up high and comes down speeding up to a steady -600 cm/s, so the tap at tap_delay put the spin on
                 # the landing. Same rule as impact_wall_mode (same test move and spin): _slide_tap, while the pawn is still wall sliding
                 cur = snap(worlds()[0])[key]
-                tap, _, _ = _slide_tap(st, now, cur['location'][2], cur['velocity'][2])
+                tap, _, _ = _slide_tap(st, now, cur['location'][2], cur['velocity'][2], HIT_ON_WALL_TAP_HEIGHT)
                 if 'moved' in st and 'F' not in st and now - st['tw'] > 0.3 and mode == wm and tap:
                     st['t_tap'] = now
                     st['F'] = _latest_frame(0, akey)
@@ -5988,11 +5988,17 @@ def scenario_impact_wall(client=1, shot_time=5.5):
     def delta(s, side):
         return tuple(b - a for a, b in zip(s['counts0'][side], s['counts1'][side]))
 
-    def counts_check(name, want):
+    def counts_check(name, want, bounces_at_least=False):
+        """want = (splat, bounce, break) on the authority. bounces_at_least: the bounce count is a minimum. Since the surface bounce rules
+        (owner 2026-11-17, FGSTN_SurfaceBounceRules) a wall that does not splat still answers, with a hard bounce or the bump, both counted as
+        bounces, and a forced hard bounce can meet the face again on the rebound: these shots judge the splat and the break, not the chain"""
         def f():
             s = st['shots'][name]
             auth, own = delta(s, 0), delta(s, 1)
-            ok = auth == want and all(o >= a for o, a in zip(own, auth)) and sum(own) >= sum(want)
+            if bounces_at_least:
+                ok = auth[0] == want[0] and auth[2] == want[2] and auth[1] >= want[1] and all(o >= a for o, a in zip(own, auth))
+            else:
+                ok = auth == want and all(o >= a for o, a in zip(own, auth)) and sum(own) >= sum(want)
             outcome_eq = want == (0, 0, 0) or (s['info'][0][1:3] == s['info'][1][1:3])
             return ok and outcome_eq, f"impacts (splat, bounce, break) authority {auth}, owner {own} (re-simulated frames count there), wanted {want}; last impact authority {s['info'][0]}, owner {s['info'][1]}, hits {s.get('hits')}"
         return f
@@ -6089,10 +6095,10 @@ def scenario_impact_wall(client=1, shot_time=5.5):
         (t_end, run.at('Glass: one break, on the authority, outside the simulation', counts_check('break', (0, 0, 1)))),
         (t_end, run.at('Glass: broken once (BreakSurface called once) and the victim went through', break_check)),
         (t_end, run.at('Glass: no impact damage for a break (the hit only)', damage_check('break', 8.0))),
-        (t_end, run.at('Wall with a hit that forces a bounce: bounce, not splat', counts_check('force_bounce', (0, 1, 0)))),
-        (t_end, run.at('Wall with a hit that forbids a splat: no impact', counts_check('forbid_splat', (0, 0, 0)))),
+        (t_end, run.at('Wall with a hit that forces a bounce: bounce, not splat', counts_check('force_bounce', (0, 1, 0), True))),
+        (t_end, run.at('Wall with a hit that forbids a splat: no splat (the wall bump or a bounce instead)', counts_check('forbid_splat', (0, 0, 0), True))),
         (t_end, run.at('Wall with a hit that forbids a splat: never in the Splat state', slid_check('forbid_splat'))),
-        (t_end, run.at('Wall with a victim that forbids a splat: no impact', counts_check('victim_forbids', (0, 0, 0)))),
+        (t_end, run.at('Wall with a victim that forbids a splat: no splat (the wall bump or a bounce instead)', counts_check('victim_forbids', (0, 0, 0), True))),
         (t_end, run.at('Wall with a victim that forbids a splat: never in the Splat state', slid_check('victim_forbids'))),
         (t_end + 0.2, end),
         (t_end + 0.4, run.finish()),
@@ -6102,12 +6108,15 @@ def scenario_impact_wall(client=1, shot_time=5.5):
 
 # impact_wall_mode's tap (HANDOVER 59 OPEN 2): the climber's height wanted when the spin opens, and how far ahead of the tap that is (the spin's 20
 # frames plus about one editor tick and the attacker client's input delay)
-IMPACT_SPIN_HEIGHT = 230.0
+# 2026-11-28 round 3: aimed at 230 the climber was there 0.45 s after the tap but no box met it. The spin (140 cm around the attacker's centre, the
+# climber about 103 cm ahead) reaches a capsule centre up to about 270 cm, and the slide ends at the floor about 115: 190 is the middle of that window
+IMPACT_SPIN_HEIGHT = 190.0
+HIT_ON_WALL_TAP_HEIGHT = 230.0   # hit_on_wall_hit's Root box: passed at 230 in round 3, kept
 IMPACT_TAP_LEAD_S = 0.45
 IMPACT_SLIDE_MAX_SPEED = 600.0   # the v2 wall slide's steady downward speed (laptop run 26hd7a, 2026-11-28)
 
 
-def _slide_tap(st, now, z, vz):
+def _slide_tap(st, now, z, vz, target=None):
     """(tap now?, predicted height at the spin, measured acceleration) for a climber sliding down a wall, from its AUTHORITY copy (the owner's
     own copy runs ahead by the latency: tapping on it opened the spin 170 cm too high). The height at now + IMPACT_TAP_LEAD_S is integrated with
     the vertical acceleration of the last 50 ms or more and the speed capped at the slide's steady IMPACT_SLIDE_MAX_SPEED: the slide speeds up
@@ -6120,7 +6129,7 @@ def _slide_tap(st, now, z, vz):
     for _ in range(30):
         v = max(v + acc * dt, -IMPACT_SLIDE_MAX_SPEED)
         h += v * dt
-    return bool(old) and vz < -20.0 and h <= IMPACT_SPIN_HEIGHT, h, acc
+    return bool(old) and vz < -20.0 and h <= (IMPACT_SPIN_HEIGHT if target is None else target), h, acc
 
 
 def scenario_impact_wall_mode(client=1, tap_delay=2.0):
@@ -6140,9 +6149,14 @@ def scenario_impact_wall_mode(client=1, tap_delay=2.0):
     rec = []
     dist = 135.0   # the face of the wall ahead of the attacker: the climber slides at about 100, inside the 140 cm radius of the spin
 
+    arec = []
+
     def vsampler(_dt):
         try:
             rec.append((run.now(), victim_info(0, key), victim_info(client, key)))
+            if st.get('t_tap') is not None and run.now() - st['t_tap'] < 1.0:
+                # the attacker's authority copy after the tap (frame, action state): when its move started, against where the climber was
+                arec.append((round(run.now() - st['t_tap'], 3), victim_info(0, akey)[:2], round(snap(worlds()[0])[key]['location'][2])))
         except Exception:
             pass
 
@@ -6258,7 +6272,7 @@ def scenario_impact_wall_mode(client=1, tap_delay=2.0):
         if st.get('t_tap') is not None:
             w = run._win('srv', st['t_tap'], st['t_tap'] + 0.8, sim=True)
             path = [(int(e['ms'] - w[0]['ms']), round(e['loc'][2]), round(e['vel'][2]), e['mode']) for e in w[::4]] if w else []
-        return st['reached'] and len(hs) == 1 and stop is not None and stop['mode'] == wm, f"reached the wall {st['reached']}, hits {hs} (group 0 is the Root box, 3 the spin), climber at the tap (x ahead of the attacker, z, mode, vertical speed, z predicted at the spin, measured vertical acceleration) {st.get('p_tap')}, mode when the hitstop opened {stop['mode'] if stop else None}, climber after the tap {path}"
+        return st['reached'] and len(hs) == 1 and stop is not None and stop['mode'] == wm, f"reached the wall {st['reached']}, hits {hs} (group 0 is the Root box, 3 the spin), climber at the tap (x ahead of the attacker, z, mode, vertical speed, z predicted at the spin, measured vertical acceleration) {st.get('p_tap')}, mode when the hitstop opened {stop['mode'] if stop else None}, climber after the tap {path}; attacker after the tap (s, (frame, action), climber z) {[e for e in arec if e[1][1] != 0][:3] or arec[-1:]} first of {len(arec)}"
 
     def impact_check():
         c1 = (_impact_counts(0, key), _impact_counts(client, key))
