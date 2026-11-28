@@ -49,7 +49,8 @@ struct GSTNCOMBATCORE_API FGSTN_CombatRulesValidation
 	 *  - HealthWeight and PartResolve both present (warning: two weights)
 	 *  - a step listed twice (warning)
 	 *  - the model's tuning (threshold order, weights) and a percent term model next to a non flat health curve
-	 *  - MaxHealth not positive, a non positive MaxRewindMs with lag compensation on (error)
+	 *  - MaxHealth not positive, a non positive MaxRewindMs with lag compensation on (error); a MaxRewindMsPvP of 0 or above MaxRewindMs
+	 *    with lag compensation on (warning)
 	 */
 	static void Validate(const UGSTN_CombatRules& Rules, TArray<FGSTN_ReactionMessage>& OutMessages);
 

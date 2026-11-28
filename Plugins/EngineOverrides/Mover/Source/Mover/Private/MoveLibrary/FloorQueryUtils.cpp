@@ -1,6 +1,7 @@
 ﻿// Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "MoveLibrary/FloorQueryUtils.h"
+#include "MoveLibrary/MoverSceneQueryHook.h"
 
 #include "Engine/World.h"
 #include "Components/CapsuleComponent.h"
@@ -77,7 +78,7 @@ void UFloorQueryUtils::FindFloor(const FMovingComponentSet& MovingComps, const F
 			const FVector SweepEnd = SweepStart + UpDirection * -(PerchSweepDist + ShrinkHeight);
 
 			FHitResult PerchHit(1.f);
-			const bool bPerchHit = MovingComps.UpdatedComponent->GetWorld()->SweepSingleByChannel(
+			const bool bPerchHit = UE::Mover::GetSceneQueryHook().SweepSingleByChannel(*MovingComps.UpdatedComponent->GetWorld(),
 				PerchHit, SweepStart, SweepEnd,
 				FRotationMatrix::MakeFromZX(UpDirection, FVector::ForwardVector).ToQuat(),
 				CollisionChannel, PerchCapsuleShape, QueryParams, ResponseParam);
@@ -198,7 +199,7 @@ void UFloorQueryUtils::ComputeFloorDist(const FMovingComponentSet& MovingComps, 
 		QueryParams.TraceTag = SCENE_QUERY_STAT_NAME_ONLY(FloorLineTrace);
 
 		FHitResult Hit(1.f);
-		bBlockingHit = MovingComps.UpdatedComponent->GetWorld()->LineTraceSingleByChannel(Hit, LineTraceStart, LineTraceStart + Down, CollisionChannel, QueryParams, ResponseParam);
+		bBlockingHit = UE::Mover::GetSceneQueryHook().LineTraceSingleByChannel(*MovingComps.UpdatedComponent->GetWorld(), Hit, LineTraceStart, LineTraceStart + Down, CollisionChannel, QueryParams, ResponseParam);
 		
 		if (bBlockingHit && Hit.Time > 0.f)
 		{
@@ -257,18 +258,18 @@ bool UFloorQueryUtils::FloorSweepTest(const FMovingComponentSet& MovingComps, FH
 		// First test with the box rotated so the corners are along the major axes (ie rotated 45 degrees).
 		const FQuat Rotate45LocalYaw = FQuat::MakeFromEuler(FVector(0.0f, 0.0f, 45.0f));
 
-		bBlockingHit = World->SweepSingleByChannel(OutHit, Start, End, UpDirOrientation * Rotate45LocalYaw, TraceChannel, BoxShape, Params, ResponseParam);
+		bBlockingHit = UE::Mover::GetSceneQueryHook().SweepSingleByChannel(*World, OutHit, Start, End, UpDirOrientation * Rotate45LocalYaw, TraceChannel, BoxShape, Params, ResponseParam);
 
 		if (!bBlockingHit)
 		{
 			// Test again with the same box, not rotated.
 			OutHit.Reset(1.f, false);
-			bBlockingHit = World->SweepSingleByChannel(OutHit, Start, End, UpDirOrientation, TraceChannel, BoxShape, Params, ResponseParam);
+			bBlockingHit = UE::Mover::GetSceneQueryHook().SweepSingleByChannel(*World, OutHit, Start, End, UpDirOrientation, TraceChannel, BoxShape, Params, ResponseParam);
 		}
 	}
 	else
 	{
-		bBlockingHit = World->SweepSingleByChannel(OutHit, Start, End, UpDirOrientation, TraceChannel, CollisionShape, Params, ResponseParam);
+		bBlockingHit = UE::Mover::GetSceneQueryHook().SweepSingleByChannel(*World, OutHit, Start, End, UpDirOrientation, TraceChannel, CollisionShape, Params, ResponseParam);
 	}
 
 	return bBlockingHit;

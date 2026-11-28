@@ -24,15 +24,34 @@ struct GSTNCOMBATCORE_API FGSTN_LoadoutInputProfileExt : public FGSTN_LoadoutExt
 
 	static const FName WireId;
 
-	/** Payload layout written by SerializePayload */
-	static constexpr uint8 PayloadVersion = 1;
+	/** Payload layout written by SerializePayload. 2 added bRemoteView; a version 1 payload still reads, as a local view */
+	static constexpr uint8 PayloadVersion = 2;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Input Profile")
 	FGSTN_InputProfile Profile;
+
+	/**
+	 * The player sees the other pawns through a remote, interpolated view, so the authority judges their attacks against that view (lag
+	 * compensation, jolt-piano 2026-11-28 section 13, owner decision 4A). Decided by the host at the handshake (StampHostView), never by the
+	 * client and never per frame: true for a remote client's player, false for the host's own player and AI. Kept outside FGSTN_InputProfile
+	 * because the profile is what the client asks for and compares against; this is what the host concluded about the connection.
+	 * The simulation reads it from the table set of the revision it runs, so no network role is read in the tick
+	 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Input Profile")
+	bool bRemoteView = false;
 
 	virtual bool SerializePayload(FArchive& Ar) override;
 	virtual bool StaysWithPlayerOnKitSwap() const override { return true; }
 
 	/** The profile a loadout asks for, sanitized against the active button layout; the default profile when there is no entry */
 	static FGSTN_InputProfile Resolve(const TArray<FInstancedStruct>& Extensions);
+
+	/** bRemoteView of a loadout; false when there is no entry (AI, or a loadout built before the handshake) */
+	static bool ResolveRemoteView(const TArray<FInstancedStruct>& Extensions);
+
+	/**
+	 * Host only: writes bRemoteView into Extensions, adding an entry with the default profile when the player is remote and has none yet (a
+	 * client that never changed its options sends no profile). A local player without an entry stays without one, so nothing changes for it
+	 */
+	static void StampHostView(TArray<FInstancedStruct>& Extensions, bool bRemoteView);
 };

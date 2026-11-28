@@ -2,6 +2,8 @@
 
 #include "Sim/GSTN_SimQuery.h"
 
+#include "Components/PrimitiveComponent.h"
+#include "Components/SceneComponent.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/ScopeLock.h"
@@ -18,7 +20,7 @@ namespace GSTNSimQuery
 	enum class EKind : uint32
 	{
 		LineTest = 1, LineSingle, LineMulti, LineSingleObject, SweepTest, SweepSingle, SweepMulti, SweepSingleObject, OverlapTest,
-		OverlapMulti, OverlapMultiObject,
+		OverlapMulti, OverlapMultiObject, SweepTestObject, ComponentOverlapMulti, Move,
 	};
 
 	constexpr int32 RingSize = 256;
@@ -138,9 +140,101 @@ namespace GSTNSimQuery
 				}
 			}
 		}));
+
+	/** Default backend: the world's own Chaos scene, the same calls the simulation made before the facade existed */
+	class FChaosBackend final : public IGSTN_SimQueryBackend
+	{
+	public:
+		virtual const TCHAR* GetName() const override { return TEXT("Chaos"); }
+
+		virtual bool LineTraceTestByChannel(const UWorld& World, const FVector& Start, const FVector& End, ECollisionChannel Channel,
+			const FCollisionQueryParams& Params, const FCollisionResponseParams& Response) override
+		{
+			return World.LineTraceTestByChannel(Start, End, Channel, Params, Response);
+		}
+		virtual bool LineTraceSingleByChannel(const UWorld& World, FHitResult& OutHit, const FVector& Start, const FVector& End, ECollisionChannel Channel,
+			const FCollisionQueryParams& Params, const FCollisionResponseParams& Response) override
+		{
+			return World.LineTraceSingleByChannel(OutHit, Start, End, Channel, Params, Response);
+		}
+		virtual bool LineTraceMultiByChannel(const UWorld& World, TArray<FHitResult>& OutHits, const FVector& Start, const FVector& End, ECollisionChannel Channel,
+			const FCollisionQueryParams& Params, const FCollisionResponseParams& Response) override
+		{
+			return World.LineTraceMultiByChannel(OutHits, Start, End, Channel, Params, Response);
+		}
+		virtual bool LineTraceSingleByObjectType(const UWorld& World, FHitResult& OutHit, const FVector& Start, const FVector& End,
+			const FCollisionObjectQueryParams& ObjectParams, const FCollisionQueryParams& Params) override
+		{
+			return World.LineTraceSingleByObjectType(OutHit, Start, End, ObjectParams, Params);
+		}
+		virtual bool SweepTestByChannel(const UWorld& World, const FVector& Start, const FVector& End, const FQuat& Rot, ECollisionChannel Channel,
+			const FCollisionShape& Shape, const FCollisionQueryParams& Params, const FCollisionResponseParams& Response) override
+		{
+			return World.SweepTestByChannel(Start, End, Rot, Channel, Shape, Params, Response);
+		}
+		virtual bool SweepTestByObjectType(const UWorld& World, const FVector& Start, const FVector& End, const FQuat& Rot,
+			const FCollisionObjectQueryParams& ObjectParams, const FCollisionShape& Shape, const FCollisionQueryParams& Params) override
+		{
+			return World.SweepTestByObjectType(Start, End, Rot, ObjectParams, Shape, Params);
+		}
+		virtual bool SweepSingleByChannel(const UWorld& World, FHitResult& OutHit, const FVector& Start, const FVector& End, const FQuat& Rot,
+			ECollisionChannel Channel, const FCollisionShape& Shape, const FCollisionQueryParams& Params, const FCollisionResponseParams& Response) override
+		{
+			return World.SweepSingleByChannel(OutHit, Start, End, Rot, Channel, Shape, Params, Response);
+		}
+		virtual bool SweepMultiByChannel(const UWorld& World, TArray<FHitResult>& OutHits, const FVector& Start, const FVector& End, const FQuat& Rot,
+			ECollisionChannel Channel, const FCollisionShape& Shape, const FCollisionQueryParams& Params, const FCollisionResponseParams& Response) override
+		{
+			return World.SweepMultiByChannel(OutHits, Start, End, Rot, Channel, Shape, Params, Response);
+		}
+		virtual bool SweepSingleByObjectType(const UWorld& World, FHitResult& OutHit, const FVector& Start, const FVector& End, const FQuat& Rot,
+			const FCollisionObjectQueryParams& ObjectParams, const FCollisionShape& Shape, const FCollisionQueryParams& Params) override
+		{
+			return World.SweepSingleByObjectType(OutHit, Start, End, Rot, ObjectParams, Shape, Params);
+		}
+		virtual bool OverlapBlockingTestByChannel(const UWorld& World, const FVector& Pos, const FQuat& Rot, ECollisionChannel Channel,
+			const FCollisionShape& Shape, const FCollisionQueryParams& Params, const FCollisionResponseParams& Response) override
+		{
+			return World.OverlapBlockingTestByChannel(Pos, Rot, Channel, Shape, Params, Response);
+		}
+		virtual bool OverlapMultiByChannel(const UWorld& World, TArray<FOverlapResult>& OutOverlaps, const FVector& Pos, const FQuat& Rot,
+			ECollisionChannel Channel, const FCollisionShape& Shape, const FCollisionQueryParams& Params, const FCollisionResponseParams& Response) override
+		{
+			return World.OverlapMultiByChannel(OutOverlaps, Pos, Rot, Channel, Shape, Params, Response);
+		}
+		virtual bool OverlapMultiByObjectType(const UWorld& World, TArray<FOverlapResult>& OutOverlaps, const FVector& Pos, const FQuat& Rot,
+			const FCollisionObjectQueryParams& ObjectParams, const FCollisionShape& Shape, const FCollisionQueryParams& Params) override
+		{
+			return World.OverlapMultiByObjectType(OutOverlaps, Pos, Rot, ObjectParams, Shape, Params);
+		}
+		virtual bool ComponentOverlapMultiByChannel(const UWorld& World, TArray<FOverlapResult>& OutOverlaps, const UPrimitiveComponent* Component,
+			const FVector& Pos, const FQuat& Rot, ECollisionChannel Channel, const FComponentQueryParams& Params) override
+		{
+			return World.ComponentOverlapMultiByChannel(OutOverlaps, Component, Pos, Rot, Channel, Params);
+		}
+		virtual bool MoveComponent(USceneComponent& Component, const FVector& Delta, const FQuat& NewRotation, bool bSweep, FHitResult* OutHit,
+			EMoveComponentFlags MoveFlags, ETeleportType Teleport) override
+		{
+			return Component.MoveComponent(Delta, NewRotation, bSweep, OutHit, MoveFlags, Teleport);
+		}
+	};
+
+	static FChaosBackend ChaosBackend;
+	static IGSTN_SimQueryBackend* ActiveBackend = nullptr;
 }
 
 using namespace GSTNSimQuery;
+
+void FGSTN_SimQuery::SetBackend(IGSTN_SimQueryBackend* Backend)
+{
+	ActiveBackend = Backend;
+	UE_LOG(LogGSTNSimQuery, Log, TEXT("Simulation queries now answered by %s"), GetBackend().GetName());
+}
+
+IGSTN_SimQueryBackend& FGSTN_SimQuery::GetBackend()
+{
+	return ActiveBackend ? *ActiveBackend : static_cast<IGSTN_SimQueryBackend&>(ChaosBackend);
+}
 
 bool FGSTN_SimQuery::IsHashEnabled()
 {
@@ -191,7 +285,7 @@ bool FGSTN_SimQuery::GetFrameHash(const UWorld* World, int32 Frame, uint32& OutH
 bool FGSTN_SimQuery::LineTraceTestByChannel(const UWorld* World, const FVector& Start, const FVector& End, ECollisionChannel Channel,
 	const FCollisionQueryParams& Params, const FCollisionResponseParams& Response)
 {
-	const bool bResult = World && World->LineTraceTestByChannel(Start, End, Channel, Params, Response);
+	const bool bResult = World && GetBackend().LineTraceTestByChannel(*World, Start, End, Channel, Params, Response);
 	Record(World, EKind::LineTest, [&](FQueryHasher& H) { H.Add(Start); H.Add(End); H.Add((uint8)Channel); H.Add((uint8)bResult); });
 	return bResult;
 }
@@ -199,7 +293,7 @@ bool FGSTN_SimQuery::LineTraceTestByChannel(const UWorld* World, const FVector& 
 bool FGSTN_SimQuery::LineTraceSingleByChannel(const UWorld* World, FHitResult& OutHit, const FVector& Start, const FVector& End, ECollisionChannel Channel,
 	const FCollisionQueryParams& Params, const FCollisionResponseParams& Response)
 {
-	const bool bResult = World && World->LineTraceSingleByChannel(OutHit, Start, End, Channel, Params, Response);
+	const bool bResult = World && GetBackend().LineTraceSingleByChannel(*World, OutHit, Start, End, Channel, Params, Response);
 	Record(World, EKind::LineSingle, [&](FQueryHasher& H) { H.Add(Start); H.Add(End); H.Add((uint8)Channel); H.Add((uint8)bResult); H.Add(OutHit); });
 	return bResult;
 }
@@ -207,7 +301,7 @@ bool FGSTN_SimQuery::LineTraceSingleByChannel(const UWorld* World, FHitResult& O
 bool FGSTN_SimQuery::LineTraceMultiByChannel(const UWorld* World, TArray<FHitResult>& OutHits, const FVector& Start, const FVector& End, ECollisionChannel Channel,
 	const FCollisionQueryParams& Params, const FCollisionResponseParams& Response)
 {
-	const bool bResult = World && World->LineTraceMultiByChannel(OutHits, Start, End, Channel, Params, Response);
+	const bool bResult = World && GetBackend().LineTraceMultiByChannel(*World, OutHits, Start, End, Channel, Params, Response);
 	Record(World, EKind::LineMulti, [&](FQueryHasher& H)
 	{
 		H.Add(Start); H.Add(End); H.Add((uint8)Channel); H.Add((uint8)bResult); H.Add(OutHits.Num());
@@ -219,7 +313,7 @@ bool FGSTN_SimQuery::LineTraceMultiByChannel(const UWorld* World, TArray<FHitRes
 bool FGSTN_SimQuery::LineTraceSingleByObjectType(const UWorld* World, FHitResult& OutHit, const FVector& Start, const FVector& End,
 	const FCollisionObjectQueryParams& ObjectParams, const FCollisionQueryParams& Params)
 {
-	const bool bResult = World && World->LineTraceSingleByObjectType(OutHit, Start, End, ObjectParams, Params);
+	const bool bResult = World && GetBackend().LineTraceSingleByObjectType(*World, OutHit, Start, End, ObjectParams, Params);
 	Record(World, EKind::LineSingleObject, [&](FQueryHasher& H) { H.Add(Start); H.Add(End); H.Add(ObjectParams.GetQueryBitfield()); H.Add((uint8)bResult); H.Add(OutHit); });
 	return bResult;
 }
@@ -227,7 +321,7 @@ bool FGSTN_SimQuery::LineTraceSingleByObjectType(const UWorld* World, FHitResult
 bool FGSTN_SimQuery::SweepTestByChannel(const UWorld* World, const FVector& Start, const FVector& End, const FQuat& Rot, ECollisionChannel Channel,
 	const FCollisionShape& Shape, const FCollisionQueryParams& Params, const FCollisionResponseParams& Response)
 {
-	const bool bResult = World && World->SweepTestByChannel(Start, End, Rot, Channel, Shape, Params, Response);
+	const bool bResult = World && GetBackend().SweepTestByChannel(*World, Start, End, Rot, Channel, Shape, Params, Response);
 	Record(World, EKind::SweepTest, [&](FQueryHasher& H) { H.Add(Start); H.Add(End); H.Add(Rot); H.Add((uint8)Channel); H.Add(Shape); H.Add((uint8)bResult); });
 	return bResult;
 }
@@ -235,7 +329,7 @@ bool FGSTN_SimQuery::SweepTestByChannel(const UWorld* World, const FVector& Star
 bool FGSTN_SimQuery::SweepSingleByChannel(const UWorld* World, FHitResult& OutHit, const FVector& Start, const FVector& End, const FQuat& Rot,
 	ECollisionChannel Channel, const FCollisionShape& Shape, const FCollisionQueryParams& Params, const FCollisionResponseParams& Response)
 {
-	const bool bResult = World && World->SweepSingleByChannel(OutHit, Start, End, Rot, Channel, Shape, Params, Response);
+	const bool bResult = World && GetBackend().SweepSingleByChannel(*World, OutHit, Start, End, Rot, Channel, Shape, Params, Response);
 	Record(World, EKind::SweepSingle, [&](FQueryHasher& H) { H.Add(Start); H.Add(End); H.Add(Rot); H.Add((uint8)Channel); H.Add(Shape); H.Add((uint8)bResult); H.Add(OutHit); });
 	return bResult;
 }
@@ -243,7 +337,7 @@ bool FGSTN_SimQuery::SweepSingleByChannel(const UWorld* World, FHitResult& OutHi
 bool FGSTN_SimQuery::SweepMultiByChannel(const UWorld* World, TArray<FHitResult>& OutHits, const FVector& Start, const FVector& End, const FQuat& Rot,
 	ECollisionChannel Channel, const FCollisionShape& Shape, const FCollisionQueryParams& Params, const FCollisionResponseParams& Response)
 {
-	const bool bResult = World && World->SweepMultiByChannel(OutHits, Start, End, Rot, Channel, Shape, Params, Response);
+	const bool bResult = World && GetBackend().SweepMultiByChannel(*World, OutHits, Start, End, Rot, Channel, Shape, Params, Response);
 	Record(World, EKind::SweepMulti, [&](FQueryHasher& H)
 	{
 		H.Add(Start); H.Add(End); H.Add(Rot); H.Add((uint8)Channel); H.Add(Shape); H.Add((uint8)bResult); H.Add(OutHits.Num());
@@ -255,7 +349,7 @@ bool FGSTN_SimQuery::SweepMultiByChannel(const UWorld* World, TArray<FHitResult>
 bool FGSTN_SimQuery::SweepSingleByObjectType(const UWorld* World, FHitResult& OutHit, const FVector& Start, const FVector& End, const FQuat& Rot,
 	const FCollisionObjectQueryParams& ObjectParams, const FCollisionShape& Shape, const FCollisionQueryParams& Params)
 {
-	const bool bResult = World && World->SweepSingleByObjectType(OutHit, Start, End, Rot, ObjectParams, Shape, Params);
+	const bool bResult = World && GetBackend().SweepSingleByObjectType(*World, OutHit, Start, End, Rot, ObjectParams, Shape, Params);
 	Record(World, EKind::SweepSingleObject, [&](FQueryHasher& H) { H.Add(Start); H.Add(End); H.Add(Rot); H.Add(ObjectParams.GetQueryBitfield()); H.Add(Shape); H.Add((uint8)bResult); H.Add(OutHit); });
 	return bResult;
 }
@@ -263,7 +357,7 @@ bool FGSTN_SimQuery::SweepSingleByObjectType(const UWorld* World, FHitResult& Ou
 bool FGSTN_SimQuery::OverlapBlockingTestByChannel(const UWorld* World, const FVector& Pos, const FQuat& Rot, ECollisionChannel Channel,
 	const FCollisionShape& Shape, const FCollisionQueryParams& Params, const FCollisionResponseParams& Response)
 {
-	const bool bResult = World && World->OverlapBlockingTestByChannel(Pos, Rot, Channel, Shape, Params, Response);
+	const bool bResult = World && GetBackend().OverlapBlockingTestByChannel(*World, Pos, Rot, Channel, Shape, Params, Response);
 	Record(World, EKind::OverlapTest, [&](FQueryHasher& H) { H.Add(Pos); H.Add(Rot); H.Add((uint8)Channel); H.Add(Shape); H.Add((uint8)bResult); });
 	return bResult;
 }
@@ -271,7 +365,7 @@ bool FGSTN_SimQuery::OverlapBlockingTestByChannel(const UWorld* World, const FVe
 bool FGSTN_SimQuery::OverlapMultiByChannel(const UWorld* World, TArray<FOverlapResult>& OutOverlaps, const FVector& Pos, const FQuat& Rot,
 	ECollisionChannel Channel, const FCollisionShape& Shape, const FCollisionQueryParams& Params, const FCollisionResponseParams& Response)
 {
-	const bool bResult = World && World->OverlapMultiByChannel(OutOverlaps, Pos, Rot, Channel, Shape, Params, Response);
+	const bool bResult = World && GetBackend().OverlapMultiByChannel(*World, OutOverlaps, Pos, Rot, Channel, Shape, Params, Response);
 	Record(World, EKind::OverlapMulti, [&](FQueryHasher& H)
 	{
 		H.Add(Pos); H.Add(Rot); H.Add((uint8)Channel); H.Add(Shape); H.Add((uint8)bResult); H.Add(OutOverlaps.Num());
@@ -283,11 +377,48 @@ bool FGSTN_SimQuery::OverlapMultiByChannel(const UWorld* World, TArray<FOverlapR
 bool FGSTN_SimQuery::OverlapMultiByObjectType(const UWorld* World, TArray<FOverlapResult>& OutOverlaps, const FVector& Pos, const FQuat& Rot,
 	const FCollisionObjectQueryParams& ObjectParams, const FCollisionShape& Shape, const FCollisionQueryParams& Params)
 {
-	const bool bResult = World && World->OverlapMultiByObjectType(OutOverlaps, Pos, Rot, ObjectParams, Shape, Params);
+	const bool bResult = World && GetBackend().OverlapMultiByObjectType(*World, OutOverlaps, Pos, Rot, ObjectParams, Shape, Params);
 	Record(World, EKind::OverlapMultiObject, [&](FQueryHasher& H)
 	{
 		H.Add(Pos); H.Add(Rot); H.Add(ObjectParams.GetQueryBitfield()); H.Add(Shape); H.Add((uint8)bResult); H.Add(OutOverlaps.Num());
 		for (const FOverlapResult& Overlap : OutOverlaps) { H.Add(Overlap); }
+	});
+	return bResult;
+}
+
+bool FGSTN_SimQuery::SweepTestByObjectType(const UWorld* World, const FVector& Start, const FVector& End, const FQuat& Rot,
+	const FCollisionObjectQueryParams& ObjectParams, const FCollisionShape& Shape, const FCollisionQueryParams& Params)
+{
+	const bool bResult = World && GetBackend().SweepTestByObjectType(*World, Start, End, Rot, ObjectParams, Shape, Params);
+	Record(World, EKind::SweepTestObject, [&](FQueryHasher& H) { H.Add(Start); H.Add(End); H.Add(Rot); H.Add(ObjectParams.GetQueryBitfield()); H.Add(Shape); H.Add((uint8)bResult); });
+	return bResult;
+}
+
+bool FGSTN_SimQuery::ComponentOverlapMultiByChannel(const UWorld* World, TArray<FOverlapResult>& OutOverlaps, const UPrimitiveComponent* Component,
+	const FVector& Pos, const FQuat& Rot, ECollisionChannel Channel, const FComponentQueryParams& Params)
+{
+	const bool bResult = World && GetBackend().ComponentOverlapMultiByChannel(*World, OutOverlaps, Component, Pos, Rot, Channel, Params);
+	Record(World, EKind::ComponentOverlapMulti, [&](FQueryHasher& H)
+	{
+		H.Add(Pos); H.Add(Rot); H.Add((uint8)Channel); H.Add((uint8)bResult); H.Add(OutOverlaps.Num());
+		if (Component) { H.Add(Component->GetCollisionShape()); }
+		for (const FOverlapResult& Overlap : OutOverlaps) { H.Add(Overlap); }
+	});
+	return bResult;
+}
+
+bool FGSTN_SimQuery::MoveComponent(USceneComponent& Component, const FVector& Delta, const FQuat& NewRotation, bool bSweep, FHitResult* OutHit,
+	EMoveComponentFlags MoveFlags, ETeleportType Teleport)
+{
+	const UWorld* World = Component.GetWorld();
+	const FVector StartLocation = Component.GetComponentLocation();
+	const bool bResult = GetBackend().MoveComponent(Component, Delta, NewRotation, bSweep, OutHit, MoveFlags, Teleport);
+	Record(World, EKind::Move, [&](FQueryHasher& H)
+	{
+		// Where the component started and where it ended: a sweep answered differently shows up in the end location even without a hit
+		H.Add(StartLocation); H.Add(Delta); H.Add(NewRotation); H.Add((uint8)bSweep); H.Add((uint32)MoveFlags); H.Add((uint8)bResult);
+		H.Add(Component.GetComponentLocation());
+		if (OutHit) { H.Add(*OutHit); }
 	});
 	return bResult;
 }

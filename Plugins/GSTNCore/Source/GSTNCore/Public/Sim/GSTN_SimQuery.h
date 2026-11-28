@@ -9,7 +9,61 @@
 #include "Engine/HitResult.h"
 #include "Engine/OverlapResult.h"
 
+class UPrimitiveComponent;
+class USceneComponent;
 class UWorld;
+
+/**
+ * Who answers the simulation's queries. The default (no backend set) is the world's Chaos scene. A deterministic backend (the
+ * GSTNSimPhysics plugin with Jolt, plan project files fisica/jolt-piano-2026-11-28.md) registers itself with FGSTN_SimQuery::SetBackend
+ * and answers every query of every game world; it must return exactly what UWorld would for the same scene (same FHitResult fields, same
+ * order of multi results, sorted by time then by a stable key), so call sites never know which backend ran.
+ * Methods are called on the game thread from the fixed simulation tick, and may be called again for a re-simulated frame.
+ */
+class GSTNCORE_API IGSTN_SimQueryBackend
+{
+public:
+	virtual ~IGSTN_SimQueryBackend() = default;
+
+	/** Short name for logs and the determinism dump ("Chaos", "Jolt") */
+	virtual const TCHAR* GetName() const = 0;
+
+	virtual bool LineTraceTestByChannel(const UWorld& World, const FVector& Start, const FVector& End, ECollisionChannel Channel,
+		const FCollisionQueryParams& Params, const FCollisionResponseParams& Response) = 0;
+	virtual bool LineTraceSingleByChannel(const UWorld& World, FHitResult& OutHit, const FVector& Start, const FVector& End, ECollisionChannel Channel,
+		const FCollisionQueryParams& Params, const FCollisionResponseParams& Response) = 0;
+	virtual bool LineTraceMultiByChannel(const UWorld& World, TArray<FHitResult>& OutHits, const FVector& Start, const FVector& End, ECollisionChannel Channel,
+		const FCollisionQueryParams& Params, const FCollisionResponseParams& Response) = 0;
+	virtual bool LineTraceSingleByObjectType(const UWorld& World, FHitResult& OutHit, const FVector& Start, const FVector& End,
+		const FCollisionObjectQueryParams& ObjectParams, const FCollisionQueryParams& Params) = 0;
+
+	virtual bool SweepTestByChannel(const UWorld& World, const FVector& Start, const FVector& End, const FQuat& Rot, ECollisionChannel Channel,
+		const FCollisionShape& Shape, const FCollisionQueryParams& Params, const FCollisionResponseParams& Response) = 0;
+	virtual bool SweepTestByObjectType(const UWorld& World, const FVector& Start, const FVector& End, const FQuat& Rot,
+		const FCollisionObjectQueryParams& ObjectParams, const FCollisionShape& Shape, const FCollisionQueryParams& Params) = 0;
+	virtual bool SweepSingleByChannel(const UWorld& World, FHitResult& OutHit, const FVector& Start, const FVector& End, const FQuat& Rot,
+		ECollisionChannel Channel, const FCollisionShape& Shape, const FCollisionQueryParams& Params, const FCollisionResponseParams& Response) = 0;
+	virtual bool SweepMultiByChannel(const UWorld& World, TArray<FHitResult>& OutHits, const FVector& Start, const FVector& End, const FQuat& Rot,
+		ECollisionChannel Channel, const FCollisionShape& Shape, const FCollisionQueryParams& Params, const FCollisionResponseParams& Response) = 0;
+	virtual bool SweepSingleByObjectType(const UWorld& World, FHitResult& OutHit, const FVector& Start, const FVector& End, const FQuat& Rot,
+		const FCollisionObjectQueryParams& ObjectParams, const FCollisionShape& Shape, const FCollisionQueryParams& Params) = 0;
+
+	virtual bool OverlapBlockingTestByChannel(const UWorld& World, const FVector& Pos, const FQuat& Rot, ECollisionChannel Channel,
+		const FCollisionShape& Shape, const FCollisionQueryParams& Params, const FCollisionResponseParams& Response) = 0;
+	virtual bool OverlapMultiByChannel(const UWorld& World, TArray<FOverlapResult>& OutOverlaps, const FVector& Pos, const FQuat& Rot,
+		ECollisionChannel Channel, const FCollisionShape& Shape, const FCollisionQueryParams& Params, const FCollisionResponseParams& Response) = 0;
+	virtual bool OverlapMultiByObjectType(const UWorld& World, TArray<FOverlapResult>& OutOverlaps, const FVector& Pos, const FQuat& Rot,
+		const FCollisionObjectQueryParams& ObjectParams, const FCollisionShape& Shape, const FCollisionQueryParams& Params) = 0;
+	virtual bool ComponentOverlapMultiByChannel(const UWorld& World, TArray<FOverlapResult>& OutOverlaps, const UPrimitiveComponent* Component,
+		const FVector& Pos, const FQuat& Rot, ECollisionChannel Channel, const FComponentQueryParams& Params) = 0;
+
+	/**
+	 * Sweep Component by Delta and place it where the sweep stops (USceneComponent::MoveComponent semantics: OutHit, pull-back, overlap
+	 * updates). Chaos calls the component's own MoveComponent; a deterministic backend sweeps its own scene and then teleports
+	 */
+	virtual bool MoveComponent(USceneComponent& Component, const FVector& Delta, const FQuat& NewRotation, bool bSweep, FHitResult* OutHit,
+		EMoveComponentFlags MoveFlags, ETeleportType Teleport) = 0;
+};
 
 /**
  * Every collision query a simulation tick makes (Mover modes and layered moves, combat attacker sweeps, the world sim, minion movement
@@ -42,6 +96,8 @@ struct GSTNCORE_API FGSTN_SimQuery
 	static bool SweepTestByChannel(const UWorld* World, const FVector& Start, const FVector& End, const FQuat& Rot, ECollisionChannel Channel,
 		const FCollisionShape& Shape, const FCollisionQueryParams& Params = FCollisionQueryParams::DefaultQueryParam,
 		const FCollisionResponseParams& Response = FCollisionResponseParams::DefaultResponseParam);
+	static bool SweepTestByObjectType(const UWorld* World, const FVector& Start, const FVector& End, const FQuat& Rot,
+		const FCollisionObjectQueryParams& ObjectParams, const FCollisionShape& Shape, const FCollisionQueryParams& Params = FCollisionQueryParams::DefaultQueryParam);
 	static bool SweepSingleByChannel(const UWorld* World, FHitResult& OutHit, const FVector& Start, const FVector& End, const FQuat& Rot,
 		ECollisionChannel Channel, const FCollisionShape& Shape, const FCollisionQueryParams& Params = FCollisionQueryParams::DefaultQueryParam,
 		const FCollisionResponseParams& Response = FCollisionResponseParams::DefaultResponseParam);
@@ -60,6 +116,24 @@ struct GSTNCORE_API FGSTN_SimQuery
 		const FCollisionResponseParams& Response = FCollisionResponseParams::DefaultResponseParam);
 	static bool OverlapMultiByObjectType(const UWorld* World, TArray<FOverlapResult>& OutOverlaps, const FVector& Pos, const FQuat& Rot,
 		const FCollisionObjectQueryParams& ObjectParams, const FCollisionShape& Shape, const FCollisionQueryParams& Params = FCollisionQueryParams::DefaultQueryParam);
+
+	// Component queries (Mover's encroachment test and the move of its updated component, through Mover's scene query hook)
+	static bool ComponentOverlapMultiByChannel(const UWorld* World, TArray<FOverlapResult>& OutOverlaps, const UPrimitiveComponent* Component,
+		const FVector& Pos, const FQuat& Rot, ECollisionChannel Channel, const FComponentQueryParams& Params = FComponentQueryParams::DefaultComponentQueryParams);
+	static bool MoveComponent(USceneComponent& Component, const FVector& Delta, const FQuat& NewRotation, bool bSweep, FHitResult* OutHit,
+		EMoveComponentFlags MoveFlags = MOVECOMP_NoFlags, ETeleportType Teleport = ETeleportType::None);
+
+	// Backend
+
+	/**
+	 * Route every query to Backend from now on; nullptr goes back to the Chaos scene. The backend must outlive its registration (a module
+	 * sets it on startup and clears it on shutdown). Switching mid-match changes answers: only do it before a match starts, the same way on
+	 * every machine
+	 */
+	static void SetBackend(IGSTN_SimQueryBackend* Backend);
+
+	/** The backend answering now (never null: the Chaos one when none is set) */
+	static IGSTN_SimQueryBackend& GetBackend();
 
 	// Determinism hash (gstn.SimQuery.Hash). Outside the simulation's state: nothing simulated ever reads it
 

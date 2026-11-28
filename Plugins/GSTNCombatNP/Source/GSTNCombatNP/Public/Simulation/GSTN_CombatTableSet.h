@@ -142,6 +142,13 @@ public:
 	/** The player's stick zones and flick window of this revision (FGSTN_LoadoutInputFeelExt), what the input simulation classifies with */
 	FGSTN_StickThresholds StickThresholds;
 
+	/**
+	 * The host's handshake verdict for this player (FGSTN_LoadoutInputProfileExt::bRemoteView): it sees the other pawns through a remote,
+	 * interpolated view, so its attacks are judged against the view context of its commands. Copied when the set is built, so the lag
+	 * compensation reads the revision the frame runs and never a network role
+	 */
+	bool bRemoteView = false;
+
 	UPROPERTY(Transient)
 	FGSTN_AirCrouchKitExtension KitAirCrouch;
 

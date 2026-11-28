@@ -247,6 +247,12 @@ private:
 	FGSTN_LoadoutData WithPlayerEntries(const FGSTN_LoadoutData& Requested) const;
 
 	/**
+	 * Server: the owner is a remote client's player (its player controller is not local to the host). Read once per accepted loadout to stamp
+	 * FGSTN_LoadoutInputProfileExt::bRemoteView, never by the simulation
+	 */
+	bool IsRemotePlayer() const;
+
+	/**
 	 * Owning machine: sends the player's stick thresholds and input profile (UGSTN_InputOptionsSubsystem) when the applied loadout carries
 	 * others
 	 */

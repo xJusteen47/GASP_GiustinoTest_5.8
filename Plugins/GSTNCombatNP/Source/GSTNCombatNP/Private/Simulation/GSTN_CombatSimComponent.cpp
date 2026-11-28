@@ -4,6 +4,7 @@
 
 #include "Timeline/GSTN_ChargeHold.h"
 #include "Loadout/GSTN_LoadoutInputFeel.h"
+#include "Loadout/GSTN_LoadoutInputProfile.h"
 #include "Layout/GSTN_ButtonLayout.h"
 #include "Input/GSTN_CombatButtonTags.h"
 
@@ -609,6 +610,7 @@ void UGSTN_CombatSimComponent::HandleLoadoutApplied(UGSTN_LoadoutComponent* Comp
 		const FGSTN_DodgeLandingKitExtension* DodgeLanding = Kit ? Kit->Extensions.Find<FGSTN_DodgeLandingKitExtension>() : nullptr;
 		Set->KitDodgeLanding = DodgeLanding ? *DodgeLanding : FGSTN_DodgeLandingKitExtension();
 		Set->StickThresholds = FGSTN_LoadoutInputFeelExt::Resolve(Component->GetApplied().Extensions);
+		Set->bRemoteView = FGSTN_LoadoutInputProfileExt::ResolveRemoteView(Component->GetApplied().Extensions);
 	}
 	RegisterTableSet(Set);
 	DemandAppliedRevision(Revision);
@@ -1559,6 +1561,7 @@ void UGSTN_CombatSimComponent::SimulationTick(const FNetSimTimeStep& TimeStep, c
 	FrameAim.StickY = Input.Cmd->StickY;
 	FrameAim.CameraYaw = Input.Cmd->CameraYaw;
 	FrameAim.bPrecisionAim = Input.Cmd->bPrecisionAim;
+	FrameViewContext = Input.Cmd->ViewContext;
 
 	// Requests older than this frame are dead (the ability system executed them in their own frame's pre-tick)
 	OutSync.Core.Requests.PruneBefore(Frame);
