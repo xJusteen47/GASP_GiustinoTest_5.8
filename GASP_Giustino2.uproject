@@ -234,10 +234,6 @@
 			"Enabled": true
 		},
 		{
-			"Name": "GSTNSimPhysics",
-			"Enabled": true
-		},
-		{
 			"Name": "GSTNDefence",
 			"Enabled": true
 		},
