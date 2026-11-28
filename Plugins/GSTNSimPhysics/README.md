@@ -28,6 +28,17 @@ reflection). Queries collide with back faces in J0, because the winding flips wi
 Each test logs `GSTNJOLT <name> 0x<hash>`. The J0 pass is the same lines in the logs of the desktop and the laptop (and of a Development
 and a DebugGame build): `grep GSTNJOLT` both logs and compare.
 
+Reference values, laptop, Development editor, 2026-11-28 (two runs, identical):
+
+```
+GSTNJOLT QueryHash 0xd97569d4
+GSTNJOLT QueryHits 6072
+GSTNJOLT SimHash60 0x390eb034
+GSTNJOLT SimHash300 0x77f88e7d
+GSTNJOLT SaveRestore 0xc8c1d569
+GSTNJOLT StateBytes 6993
+```
+
 ## Not yet
 
 - Use from the simulation (J1-J4: the SimQuery backend on Jolt, the level's static colliders mirrored into Jolt), dynamic bodies in the

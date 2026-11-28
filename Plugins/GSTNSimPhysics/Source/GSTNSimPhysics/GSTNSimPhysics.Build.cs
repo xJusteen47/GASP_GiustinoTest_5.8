@@ -20,8 +20,8 @@ public class GSTNSimPhysics : ModuleRules
 		CppStandard = CppStandardVersion.Cpp20;
 
 		// Jolt is clean at its own warning level; Unreal's stricter set (undefined macros in #if, shadowing) is not its contract
-		UndefinedIdentifierWarningLevel = WarningLevel.Off;
-		ShadowVariableWarningLevel = WarningLevel.Off;
+		CppCompileWarningSettings.UndefinedIdentifierWarningLevel = WarningLevel.Off;
+		CppCompileWarningSettings.ShadowVariableWarningLevel = WarningLevel.Off;
 		bEnableExceptions = false;
 
 		PublicIncludePaths.Add(Path.Combine(ModuleDirectory, "ThirdParty", "JoltPhysics"));

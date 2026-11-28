@@ -4,7 +4,7 @@
 
 #include "CoreMinimal.h"
 
-/** Where a query stopped, in Unreal units and axes. Body is the index AddStatic*/AddDynamic* returned, INDEX_NONE for no hit */
+/** Where a query stopped, in Unreal units and axes. Body is the index AddStaticX / AddDynamicX returned, INDEX_NONE for no hit */
 struct GSTNSIMPHYSICS_API FGSTN_JoltHit
 {
 	int32 Body = INDEX_NONE;
