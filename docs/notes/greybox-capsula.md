@@ -200,7 +200,7 @@ COSTO: not measured (one thread, ~45 min, captures 144 s + 90 s).
 
 ### Playtest jab, owner 2A (same day)
 `Tools/GAS/greybox/set_playtest_jab_montage.py` (Save-Assets, backup in Saved/Backups/GAS) copies TL_Overlord_Jab1's montage into
-GA_Playtest_GroundHit's timeline: `AM_OverlordJab1V3`, no section, rate 1.0417 (62.5/60). Montage 0.467 s = 0.448 s at that rate =
+GA_Playtest_GroundHit's timeline: `AM_OverlordJab1V3`, no section, rate 1.0417 (62.5/60; 1.0 since the 60 Hz tick, 2026-11-28). Montage 0.467 s = 0.448 s at that rate =
 28.0 sim frames against the ability's TotalFrames 32 (0.512 s): the montage ends 4 frames before the move. Hitboxes, frames and cancel
 window unchanged. The capsule override for AM_OverlordJab1V3 already existed (no make_capsule_clips rerun).
 Capture `Saved/Greybox/r3_jab` (jab1_long, Base 2): the driver plays AM_OverlordJab1V3 from v22 (frames.jsonl), the capsule tilts back
