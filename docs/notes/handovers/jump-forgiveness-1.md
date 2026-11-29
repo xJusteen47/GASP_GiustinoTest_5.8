@@ -39,3 +39,14 @@ ledge correction, wall jump reach, squash and stretch + dust) we have. Owner cho
 
 ## Not checked
 Compile, the in-game feel, the default numbers (owner: "va tarato il tutto meglio dopo"), the Unreal Assistant on the stock way.
+
+## Desktop result (2026-11-29 15:25 UTC)
+Built in a separate worktree `GASP_Giustino2_2an5mh` (the _ue59 copy had 41 uncommitted changes of locomotion-ereditarieta, left untouched).
+First build failed: a `protected:` added before the existing public test helpers of UGSTN_FallingMode; fixed in edd11b53. Rebuild OK.
+Tests GSTNCombat: 767/768 pass; the one fail is `GSTNCombat.Editor.Preview.Spike.MontageSampling` (no untracked sample content in a fresh
+worktree, same as before this branch). BP_MovementMode_Falling's parent is UGSTN_FallingMode; BP_Locomotion_Default shows Jump > Apex Hang
+(200 cm/s, x0.5). Owner playtest of the feel still to do.
+
+ESITO: PARZIALE compilato e testato sul fisso (767/768, il fail non è di questo branch), manca la prova del feel in gioco dell'owner
+SUBAGENTI: 0
+COSTO: ~5 $ | ~25 min desktop | 0
