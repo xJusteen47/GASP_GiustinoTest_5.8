@@ -50,7 +50,7 @@ hash matched, so the simulation computed the same state from the same inputs (on
 - A change queued on the authority outside the tick and applied by a later tick (a Mover instant movement effect: the harness resets
   pawns this way) is neither input nor start state: Mover calls `UE::NetworkPrediction::NotifyExternalWrite` and the next
   `gstn.Replay.EndStateTicks` (4) ticks of that actor's streams keep their end state (type 5), loaded by the playback after the same
-  ticks. Effects queued inside the tick (abilities, layered moves) are simulation and are not recorded.
+  ticks. Effects queued inside the tick (abilities, layered moves) are simulation and are not recorded. A loaded state goes through the driver's `RestoreFrame` (Mover moves its updated component), as on a rollback. The world values (type 4) of a frame whose end state was loaded differ by construction and are skipped (`excusedWorld`).
 - Streams match by a stable key (model, owner class, driver class and name, order of appearance). Clients join a few frames later from
   run to run, so the playback holds the server's fixed clock (`HoldFixedTick`, logged as `held frame N`) before a frame where recorded
   streams started until their components exist: every stream starts at its recorded frame and the simulation times in the states stay

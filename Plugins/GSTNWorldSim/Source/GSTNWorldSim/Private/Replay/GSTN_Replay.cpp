@@ -131,7 +131,8 @@ void FGSTN_Replay::Reset()
 	LastRecordedFrame = 0;
 	InputsApplied = InputsMissing = InputReadErrors = HashesCompared = HashMismatches = 0;
 	EventsRecorded = EventsApplied = LiveWrites = 0;
-	EndStatesRecorded = EndStatesApplied = ExternalWritesRecorded = 0;
+	EndStatesRecorded = EndStatesApplied = ExternalWritesRecorded = ExcusedWorldValues = 0;
+	EndStateFrames.Reset();
 	UnmatchedReplayStreams = OffsetStreams = 0;
 	FirstMismatchFrame = INDEX_NONE;
 	FirstMismatchStream.Reset();
@@ -388,33 +389,41 @@ void FGSTN_Replay::PostTick(const TCHAR* ModelName, UObject* Driver, int32 Frame
 			else
 			{
 				++EndStatesApplied;
+				EndStateFrames.Add(RecordedFrame);
 			}
 		}
 	}
 
 	FGSTN_ReplayBitWriter Writer;
 	SerializeState(Writer);
-	const uint32 Hash = GSTNReplay::Fnv1a(Writer.GetData(), static_cast<int32>(Writer.GetNumBytes()));
+	uint32 Hash = GSTNReplay::Fnv1a(Writer.GetData(), static_cast<int32>(Writer.GetNumBytes()));
+
+	if (Mode == EMode::Record && Stream->EndStateTicks > 0)
+	{
+		--Stream->EndStateTicks;
+		// Bit exact: the next tick starts from the state as read back from the recorded bits, as the playback's does
+		FGSTN_ReplayBitReader EndReader(Writer.GetData(), Writer.GetNumBits());
+		SerializeState(EndReader);
+
+		FGSTN_ReplayRecordData EndState;
+		EndState.Stream = static_cast<uint16>(Stream->Index);
+		EndState.Type = static_cast<uint8>(EGSTN_ReplayRecord::EndState);
+		EndState.NumBits = static_cast<uint32>(Writer.GetNumBits());
+		EndState.Bytes = Writer.CopyBytes();
+		File.AddRecord(RelFrame, MoveTemp(EndState));
+		++EndStatesRecorded;
+
+		// A state read back does not always write the same bits again (lossy fields): hash what the read-back state writes, which is
+		// what the next tick starts from and what the playback hashes after loading the same record
+		FGSTN_ReplayBitWriter Rewriter;
+		SerializeState(Rewriter);
+		Hash = GSTNReplay::Fnv1a(Rewriter.GetData(), static_cast<int32>(Rewriter.GetNumBytes()));
+	}
 	Stream->LastStateHash = Hash;
 	Stream->bHasLastState = true;
 
 	if (Mode == EMode::Record)
 	{
-		if (Stream->EndStateTicks > 0)
-		{
-			--Stream->EndStateTicks;
-			// Bit exact: the next tick starts from the state as read back from the recorded bits
-			FGSTN_ReplayBitReader EndReader(Writer.GetData(), Writer.GetNumBits());
-			SerializeState(EndReader);
-
-			FGSTN_ReplayRecordData EndState;
-			EndState.Stream = static_cast<uint16>(Stream->Index);
-			EndState.Type = static_cast<uint8>(EGSTN_ReplayRecord::EndState);
-			EndState.NumBits = static_cast<uint32>(Writer.GetNumBits());
-			EndState.Bytes = Writer.CopyBytes();
-			File.AddRecord(RelFrame, MoveTemp(EndState));
-			++EndStatesRecorded;
-		}
 		File.AddRecord(RelFrame, FGSTN_ReplayRecordData::MakeUInt32(static_cast<uint16>(Stream->Index), EGSTN_ReplayRecord::StateHash, Hash));
 		return;
 	}
@@ -585,6 +594,13 @@ void FGSTN_Replay::SubmitWorldValue(const UWorld* World, int32 Frame, EGSTN_Repl
 		File.AddRecord(RelFrame, FGSTN_ReplayRecordData::MakeUInt32(GSTN_ReplayWorldStream, Type, Value));
 		return;
 	}
+	// The queries of a tick whose end state the playback loads ran from the unchanged state (the queued change it cannot reproduce):
+	// that frame's world values differ by construction
+	if (EndStateFrames.Contains(RelFrame))
+	{
+		++ExcusedWorldValues;
+		return;
+	}
 	if (const FGSTN_ReplayRecordData* Record = FindRecord(RelFrame, Type, GSTN_ReplayWorldStream))
 	{
 		++HashesCompared;
@@ -617,9 +633,9 @@ void FGSTN_Replay::LogPlaybackResult()
 	const int32 UnmatchedRecorded = File.Streams.Num() - MatchedRecordedStreams.Num();
 	const bool bOk = HashesCompared > 0 && HashMismatches == 0 && InputReadErrors == 0 && LiveWrites == 0;
 	UE_LOGFMT(LogGSTNReplay, Display,
-		"GSTN Replay: RESULT {Result} hashes={Hashes} mismatches={Mismatches} first={First} stream={Stream} inputs={Inputs} missing={Missing} readErrors={ReadErrors} events={Events} endStates={EndStates} liveWrites={LiveWrites} unmatchedRecorded={UnmatchedRecorded} unmatchedReplay={UnmatchedReplay} offsetStreams={Offset} heldFrames={Held}",
+		"GSTN Replay: RESULT {Result} hashes={Hashes} mismatches={Mismatches} first={First} stream={Stream} inputs={Inputs} missing={Missing} readErrors={ReadErrors} events={Events} endStates={EndStates} excusedWorld={Excused} liveWrites={LiveWrites} unmatchedRecorded={UnmatchedRecorded} unmatchedReplay={UnmatchedReplay} offsetStreams={Offset} heldFrames={Held}",
 		bOk ? TEXT("OK") : TEXT("DIVERGED"), HashesCompared, HashMismatches, FirstMismatchFrame, FirstMismatchStream.IsEmpty() ? FString(TEXT("-")) : FirstMismatchStream,
-		InputsApplied, InputsMissing, InputReadErrors, EventsApplied, EndStatesApplied, LiveWrites, UnmatchedRecorded, UnmatchedReplayStreams, OffsetStreams, HeldFrames);
+		InputsApplied, InputsMissing, InputReadErrors, EventsApplied, EndStatesApplied, ExcusedWorldValues, LiveWrites, UnmatchedRecorded, UnmatchedReplayStreams, OffsetStreams, HeldFrames);
 	for (const TPair<int32, int64>& Pair : MismatchesPerStream)
 	{
 		const FString StreamName = Pair.Key == GSTN_ReplayWorldStream ? FString(TEXT("world")) : File.Streams[Pair.Key].Key;

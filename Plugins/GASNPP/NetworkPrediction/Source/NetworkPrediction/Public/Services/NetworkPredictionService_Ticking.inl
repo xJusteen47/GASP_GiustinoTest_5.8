@@ -159,11 +159,16 @@ protected:
 					FNetSerializeParams P(Ar);
 					FNetworkPredictionDriver<ModelDef>::NetSerialize(InputFrameData.InputCmd, P);
 				},
-				[&InputFrameData](FArchive& Ar)
+				[&InputFrameData, &Instance](FArchive& Ar)
 				{
 					FNetSerializeParams P(Ar);
 					FNetworkPredictionDriver<ModelDef>::NetSerialize(InputFrameData.SyncState, P);
 					FNetworkPredictionDriver<ModelDef>::NetSerialize(InputFrameData.AuxState, P);
+					if (Ar.IsLoading())
+					{
+						// A loaded state must also reach the components the tick queries (Mover's updated component), as on a rollback
+						FNetworkPredictionDriver<ModelDef>::RestoreFrame(Instance.Info.Driver, InputFrameData.SyncState.Get(), InputFrameData.AuxState.Get());
+					}
 				});
 			}
 
@@ -187,11 +192,15 @@ protected:
 
 			if (FrameHook)
 			{
-				FrameHook->PostTick(ModelDef::GetName(), FrameHookDriver, Step.Frame, [&OutputFrameData](FArchive& Ar)
+				FrameHook->PostTick(ModelDef::GetName(), FrameHookDriver, Step.Frame, [&OutputFrameData, &Instance](FArchive& Ar)
 				{
 					FNetSerializeParams P(Ar);
 					FNetworkPredictionDriver<ModelDef>::NetSerialize(OutputFrameData.SyncState, P);
 					FNetworkPredictionDriver<ModelDef>::NetSerialize(OutputFrameData.AuxState, P);
+					if (Ar.IsLoading())
+					{
+						FNetworkPredictionDriver<ModelDef>::RestoreFrame(Instance.Info.Driver, OutputFrameData.SyncState.Get(), OutputFrameData.AuxState.Get());
+					}
 				});
 			}
 		}

@@ -118,6 +118,8 @@ private:
 	int64 EndStatesRecorded = 0;
 	int64 EndStatesApplied = 0;
 	int64 ExternalWritesRecorded = 0;
+	int64 ExcusedWorldValues = 0;
+	TSet<int32> EndStateFrames;	// playback: recorded frames where an end state was loaded
 	int64 HashMismatches = 0;
 	int32 UnmatchedReplayStreams = 0;
 	int32 OffsetStreams = 0;
