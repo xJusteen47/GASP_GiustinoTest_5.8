@@ -14,6 +14,8 @@
 #include "GSTN_HeldObjectActor.h"
 #include "GSTN_HeldGrant.h"
 #include "Grants/GSTN_GrantSet.h"
+#include "Grants/GSTN_GrantSlots.h"
+#include "GSTN_CombatCoreTags.h"
 #include "GSTN_HeldObjectComponent.h"
 #include "GSTN_HeldSim.h"
 #include "Attributes/GSTN_CombatAttributeSet.h"
@@ -820,6 +822,19 @@ void UGSTN_HeldSubsystem::LogReport() const
 				AbilitySystem && AbilitySystem->HasMatchingGameplayTag(GSTNHeldTags::Held_Carrying) ? 1 : 0,
 				AbilitySystem && AbilitySystem->HasMatchingGameplayTag(GSTNHeldTags::Interact_Target_Pickup) ? 1 : 0, SizeIndex, bFound ? Walk : -1.f,
 				WalkBase, Loads, LoadMagnitude);
+			// Grant sets G2: the holder's Held grant slot (from its predicted or corrected fragment), any Grant.* tag projected, and the two
+			// movement attributes the starter grant effect changes
+			const AActor* Owner = Combat->FindOwnerActor(Id);
+			const UGSTN_CombatSimComponent* Sim = Owner ? Owner->FindComponentByClass<UGSTN_CombatSimComponent>() : nullptr;
+			const FGSTN_CombatSyncState* Sync = Sim ? Sim->GetSyncState() : nullptr;
+			const FGSTN_GrantSlot* Slot = Sync ? FGSTN_GrantSlots::Find(Sync->Fragments, GSTNGrantSources::Held) : nullptr;
+			bool bJumps = false;
+			bool bFall = false;
+			const float AirJumps = AbilitySystem ? AbilitySystem->GetGameplayAttributeValue(UGSTN_CombatAttributeSet::GetAirJumpCountAttribute(), bJumps) : -1.f;
+			const float Fall = AbilitySystem ? AbilitySystem->GetGameplayAttributeValue(UGSTN_CombatAttributeSet::GetFallGravityScaleAttribute(), bFall) : -1.f;
+			UE_LOG(LogGSTNHeld, Log, TEXT("HeldGrantReport world=%s entity=%d set=%d serial=%d granted=%d airJumps=%.2f fall=%.3f"), *GetNameSafe(GetWorld()), Id,
+				Slot ? static_cast<int32>(Slot->SetIndex) : 0, Slot ? static_cast<int32>(Slot->Serial) : 0,
+				AbilitySystem && AbilitySystem->HasMatchingGameplayTag(GSTNCombatTags::Root_Grant) ? 1 : 0, bJumps ? AirJumps : -1.f, bFall ? Fall : -1.f);
 		}
 	}
 }

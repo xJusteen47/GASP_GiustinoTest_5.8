@@ -13,11 +13,12 @@ import unreal
 import gasnpp_test as g
 import defence_scenarios as ds
 
-SUITE_HELD = ['held_pickup_throw_hit', 'held_drop_and_break', 'held_carry_load', 'held_throw_break', 'held_throw_explode', 'held_throw_ghost', 'held_throw_enemy', 'held_throw_windup']
+SUITE_HELD = ['held_pickup_throw_hit', 'held_drop_and_break', 'held_carry_load', 'held_throw_break', 'held_throw_explode', 'held_throw_ghost', 'held_throw_enemy', 'held_throw_windup', 'held_grant_jetbox']
 _marks = {}
 
 _HAND = re.compile(r'HeldHandReport world=(\S+) entity=(\d+) carrying=(\d) target=(\d)')
 _LOAD = re.compile(r'HeldHandReport world=(\S+) entity=(\d+) carrying=(\d) target=(\d) size=(-?\d+) walk=(-?[\d.]+)')
+_GRANT = re.compile(r'HeldGrantReport world=(\S+) entity=(\d+) set=(\d+) serial=(\d+) granted=(\d) airJumps=(-?[\d.]+) fall=(-?[\d.]+)')
 _REPORT = re.compile(r'HeldObjectReport world=(\S+) name=(\S+) state=(\d) holderEntity=(-?\d+) holderDistCm=(-?[\d.]+) loc=(-?[\d.]+),(-?[\d.]+),(-?[\d.]+)')
 
 
@@ -589,3 +590,74 @@ def scenario_held_bytes_perf(client=1):
 def run_batch(names=None, lag=60, jitter=15, loss=0, report=None):
     """Each scenario in a fresh PIE (as the editor's play settings say); poll ds.defence_batch_report()"""
     return ds.defence_batch(names or SUITE_HELD, lag=lag, jitter=jitter, loss=loss, report=report, module=__import__(__name__))
+
+
+def _grants():
+    """Per world: {entity id: (set index, serial, Grant.* projected 0/1, AirJumpCount, FallGravityScale)} from HeldGrantReport"""
+    out = []
+    for wi in range(len(g.worlds())):
+        before = len(_GRANT.findall(_log()))
+        _cmd('gstn.Held.Report', wi)
+        rows = _GRANT.findall(_log())[before:]
+        out.append({int(r[1]): (int(r[2]), int(r[3]), int(r[4]), float(r[5]), float(r[6])) for r in rows})
+    return out
+
+
+def scenario_held_grant_jetbox(client=1):
+    """Grant sets G2: an object whose definition names GS_Test_JetBox (Grant=Grant.Test.JetBox, Tools/GAS/setup_grant_test_content.py) gives
+    its holder the set while held and nothing after. Pawn 0 picks it up: on every world the holder's Held slot names the set, Grant.* is
+    projected, AirJumpCount is its base + 3 and FallGravityScale half its base; pawn 0 throws it: on every world the slot is empty, no Grant.*
+    tag, both attributes back to the base. Every other pawn is untouched throughout. Reconciles are not judged (server-only pickup and throw)"""
+    run = g._Run('held_grant_jetbox', client, judge_reconciles=False, sample=False)
+    st = {}
+
+    def capture(name):
+        st[name] = _grants()
+        return f'{name} {st[name]}'
+
+    def holder():
+        m = re.findall(r'HeldPickup entity (\d+) holds object (\d+)', _log())
+        return int(m[0][0]) if m else None
+
+    def registered():
+        text = _log()
+        bad = 'no registered grant set has the tag' in text or 'is not listed in the GSTN Grant Sets' in text
+        return not bad and bool(holder()), f'holder {holder()} warning {bad}'
+
+    def granted():
+        base, held, h = st.get('base', []), st.get('held', []), holder()
+        if not base or not held or h is None:
+            return False, f'holder {h} base {base} held {held}'
+        ok = True
+        for b, w in zip(base, held):
+            for entity, row in w.items():
+                b0 = b.get(entity)
+                if b0 is None:
+                    ok = False
+                elif entity == h:
+                    ok &= row[0] > 0 and row[2] == 1 and abs(row[3] - (b0[3] + 3.0)) < 0.01 and abs(row[4] - b0[4] * 0.5) < 0.001
+                else:
+                    ok &= row[0] == 0 and row[2] == 0 and abs(row[3] - b0[3]) < 0.01 and abs(row[4] - b0[4]) < 0.001
+        return ok, f'holder {h} base {base} held {held}'
+
+    def ended():
+        base, after = st.get('base', []), st.get('after', [])
+        ok = bool(base) and bool(after) and all(
+            all(row[0] == 0 and row[2] == 0 and entity in b and abs(row[3] - b[entity][3]) < 0.01 and abs(row[4] - b[entity][4]) < 0.001
+                for entity, row in w.items()) for b, w in zip(base, after))
+        return ok, f'base {base} after {after}'
+
+    steps = [
+        (0.0, lambda: ('setup', _setup())),
+        (0.5, lambda: ('base', capture('base'))),
+        (0.6, lambda: ('spawn', _cmd('gstn.Held.Spawn 0 120 Grant=Grant.Test.JetBox'))),
+        (1.0, lambda: ('pickup', _cmd('gstn.Held.Pickup 0'))),
+        (2.0, lambda: ('held', capture('held'))),
+        (2.1, run.at('the set is registered and pawn 0 holds the object', registered)),
+        (2.1, run.at('every world: the holder has the set (slot, Grant tag, air jumps +3, fall gravity x0.5), the others nothing', granted)),
+        (2.5, lambda: ('throw', _cmd('gstn.Held.Throw 0 1'))),
+        (5.0, lambda: ('after', capture('after'))),
+        (5.1, run.at('every world: the throw ended what the object gave (no slot, no tag, attributes at base)', ended)),
+        (5.2, run.finish()),
+    ]
+    run.run(steps)
