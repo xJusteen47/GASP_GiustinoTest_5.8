@@ -2028,7 +2028,8 @@ def scenario_spike_stats(client_a=1, client_b=2):
             same = close((sv['probe']['stats'] or {}).get('maxSpeed'), (ov['probe']['stats'] or {}).get('maxSpeed'), 0.01) and \
                 close((sv['probe']['stats'] or {}).get('gravityZ'), (ov['probe']['stats'] or {}).get('gravityZ'), 0.01)
             ok &= not d and same
-            out.append(f"{name}: diff {d or 'none'}, MaxSpeed/gravity {'same' if same else 'DIFFERENT'}")
+            out.append(f"{name}: diff {d or 'none'}, MaxSpeed/gravity {'same' if same else 'DIFFERENT'}, mode {sv.get('mode')}/{ov.get('mode')}, "
+                       f"velocity {sv.get('velocity')}/{ov.get('velocity')}")
         return ok, '; '.join(out)
 
     def force(index, extra):
@@ -2045,7 +2046,10 @@ def scenario_spike_stats(client_a=1, client_b=2):
         (3.0, run.at('the scales are what the presets say, on the server and the owners', scales)),
         (3.0, run.at('MaxSpeed and gravity were written from the scales, owner = server', written)),
         (3.0, _mark(run, marks, 'steady')),
-        (3.2, lambda: ('walk', (hold(client_a, 'move', (0, 1, 0)), hold(client_b, 'move', (0, 1, 0))))),
+        # Sideways, across the lanes' axis (laptop round 10, 2026-11-29): walking forward, A (x -2300) ran into the host's pawn standing in its lane
+        # (x -800); on A's client the host is an interpolated proxy at an older position, so the contact pushed differently on the two machines and
+        # every server update reconciled. This scenario tests the stats, not contacts with remote pawns
+        (3.2, lambda: ('walk', (hold(client_a, 'move', (1, 0, 0)), hold(client_b, 'move', (1, 0, 0))))),
         (5.7, run.at('the pawns move at their own speeds', speeds)),
         (5.8, lambda: ('stop', (release(client_a, 'move'), release(client_b, 'move')))),
         (6.5, lambda: ('jump', (press(client_a, 'jump'), press(client_b, 'jump')))),
@@ -2053,11 +2057,13 @@ def scenario_spike_stats(client_a=1, client_b=2):
         (7.5, force(client_a, 10)),
         (10.5, run.at('the pawns jump to different heights', lambda: (lambda a, b: (b > 5.0 and a > 1.8 * b, f'apex A {a:.0f} cm, B {b:.0f} cm (want A > 1.8 B)'))(
             _apex(run, 'srv', 6.5, 6.5, 10.0), _apex(run, 'srvB', 6.5, 6.5, 10.0)))),
-        (10.6, run.at('server and owner agree at the end', agree)),
-        (10.6, _reconcile_check(run, marks, 'steady', 'no reconcile after the change besides the forced ones and offset resyncs', 0, 0, 'unexplained')),
-        (10.7, lambda: ('cleanup', (_srv(key_a).server_set_stats_preset(0), _srv(key_b).server_set_stats_preset(0)))),
-        (12.2, lambda: ('stats probe off', _set_stats_probe([key_a, key_b], False))),
-        (12.8, run.finish()),
+        # Compared once both pawns are back on the ground (laptop round 12): A's jump at gravity x0.5 peaks near 18 m and is still falling at
+        # 10.6 s, and the owner runs ahead of the server by the latency, so a mid-air comparison at one wall time measured the fall (339 cm)
+        (13.0, run.at('server and owner agree at the end', agree)),
+        (13.0, _reconcile_check(run, marks, 'steady', 'no reconcile after the change besides the forced ones and offset resyncs', 0, 0, 'unexplained')),
+        (13.1, lambda: ('cleanup', (_srv(key_a).server_set_stats_preset(0), _srv(key_b).server_set_stats_preset(0)))),
+        (14.6, lambda: ('stats probe off', _set_stats_probe([key_a, key_b], False))),
+        (15.2, run.finish()),
     ]
     run.note('pawn B runs on the same Mover settings class as A but on its own component instance; L5 (modifier queued from outside) is not covered')
     run.run(steps)
@@ -2283,6 +2289,45 @@ def _field_is(run, field, want, label, span=1.0):
     return run.at(label, f)
 
 
+def _tap_on_descent(run, client, key, mask, store, label, up=(0.0, 0.0, 1.0), timeout=1.5, speed=100.0, ready=None):
+    """Timeline step: taps `mask` on client `client` at the first editor tick where its own copy of the pawn descends (velocity along `up`
+    below -speed), at most `timeout` s after the step. 2026-11-28: the kit jumps fall on the kit's heavy fall gravity, the whole descent of
+    a 0.3 s held jump lasts about 0.29 s, and a fast fall tapped at a fixed time arrived after the landing. store[label] = scenario time of the
+    tap (None when the pawn never descended in time)"""
+    def f():
+        t0 = run.now()
+        h = {'h': None}
+        store[label] = None
+
+        def tick(_dt):
+            try:
+                v = snap(worlds()[client])[key]['velocity']
+                along = sum(v[i] * up[i] for i in range(3))
+                done = run.now() - t0 > timeout
+                if along < -speed and not done and (ready is None or ready()):
+                    combat_tap(client, mask)
+                    store[label] = run.now()
+                if store[label] is not None or done:
+                    unreal.unregister_slate_post_tick_callback(h['h'])
+            except Exception as e:
+                unreal.log_error(f'GASNPP {label} tap on descent: {e}')
+                unreal.unregister_slate_post_tick_callback(h['h'])
+        h['h'] = unreal.register_slate_post_tick_callback(tick)
+        return label, 'armed'
+    return f
+
+
+def _field_never_before(run, field, bad, label, t0, store, key):
+    """_field_never from t0 to the time a later tap stored in store[key] (the end of the window is known only when the check runs)"""
+    def f():
+        t1 = store.get(key) or run.now()
+        def side(sd):
+            hit = [s['t'] for s in run.samples if t0 <= s['t'] <= t1 and s.get(sd) and s[sd].get('jump', {}).get(field) == bad]
+            return not hit, f'{field} == {bad} at {hit[:1]} (window up to the descent tap at {t1})'
+        return _both(run, side)
+    return run.at(label, f)
+
+
 def _field_never(run, field, bad, label, t0, t1):
     """Timeline check: a field of the jump state was never `bad` on either side in [t0, t1] (scenario time, so mind the authority's delay)."""
     def f():
@@ -2401,7 +2446,7 @@ def scenario_air_jump_fastfall(client=1):
     request), one while falling sets the fast fall and the descent is faster than A. C: a jump and an air jump (one used, higher than A), and
     a second air jump request is refused (none left). Authority and owner agree within 1 cm on every apex."""
     run = _Run('air_jump_fastfall', client)
-    key, apex = run.key, {}
+    key, apex, taps = run.key, {}, {}
     jump, crouch = button_mask('Jump'), button_mask('Crouch')
     TA, TB, TC = 1.5, 5.0, 8.5
 
@@ -2416,16 +2461,22 @@ def scenario_air_jump_fastfall(client=1):
         return 'judge window starts after the grant', True
 
     def descent(label, t0):
-        """Seconds of sim time from the apex to the landing (z back within 2 cm of the take-off height), on the sim ticks of the authority."""
+        """(seconds of sim time from the apex to the landing, peak downward speed on the way down) on the sim ticks of the authority; the
+        landing is z back within 2 cm of the take-off height"""
         w = [x['srv'] for x in run.sim if t0 <= x['t'] <= t0 + 3.0 and x.get('srv')]
         z0, top = w[0]['loc'][2], max(range(len(w)), key=lambda i: w[i]['loc'][2])
-        land = next((x['ms'] for x in w[top:] if x['loc'][2] <= z0 + 2.0), None)
-        return None if land is None else (land - w[top]['ms']) / 1000.0
+        land = next((i for i in range(top, len(w)) if w[i]['loc'][2] <= z0 + 2.0), None)
+        if land is None:
+            return None, None
+        return (w[land]['ms'] - w[top]['ms']) / 1000.0, max(-x['vel'][2] for x in w[top:land + 1])
 
     def faster_fall():
-        a, b = descent('A', TA), descent('B', TB)
-        ok = a is not None and b is not None and b < a - 0.03
-        return ok, f'apex-to-landing time: A {a}, B (fast fall requested while falling) {b} (B must be at least 0.03 s shorter: a time is exact on the sim tick, a landing speed is not)'
+        # 2026-11-29 (laptop round 4): under the jump designer's fall gravity the plain descent of this jump lasts about 0.24 s, and the fast
+        # fall (a gravity scale up to FastFallSpeed) took 0.016 s off it, one sim tick: the time no longer separates the two. The peak downward
+        # speed does, on the same authority sim ticks: the fast fall must reach a clearly higher one (its cap is FastFallSpeed)
+        (a, va), (b, vb) = descent('A', TA), descent('B', TB)
+        ok = va is not None and vb is not None and vb > va + 150.0 and b <= a
+        return ok, f'peak fall speed A {va}, B (fast fall requested while falling) {vb} (B > A + 150 cm/s); apex-to-landing time A {a}, B {b} (B no longer)'
 
     def air_higher():
         a, c = apex['A'][0], apex['C'][0]
@@ -2442,10 +2493,14 @@ def scenario_air_jump_fastfall(client=1):
         (TB, lambda: ('B: jump', _jump_tap(client, 0.3))),
         (TB + 0.3, lambda: ('release', combat_clear(client))),
         (TB + 0.2, lambda: ('B: fast fall while rising (refused)', combat_tap(client, crouch))),
-        (TB + 0.55, _field_never(run, 'fastFalling', True, 'B: no fast fall while rising', TB, TB + 0.55)),
-        (TB + 0.66, lambda: ('B: fast fall while falling', combat_tap(client, crouch))),
-        (TB + 1.6, _field_is(run, 'fastFalling', True, 'B: fast falling', span=1.0)),
-        (TB + 3.0, run.at('B: the fast fall descent is faster than the plain one', faster_fall)),
+        (TB + 0.25, _tap_on_descent(run, client, key, crouch, taps, 'B: fast fall while falling')),
+        (TB + 1.6, _field_never_before(run, 'fastFalling', True, 'B: no fast fall while rising', TB, taps, 'B: fast fall while falling')),
+        (TB + 1.6, _field_is(run, 'fastFalling', True, 'B: fast falling', span=1.35)),
+        # diagnosis 2026-11-28 (fast fall refused even when tapped on the way down): which bindings the tap requested, and the jump phase there
+        (TB + 1.6, lambda: ('B: requests after the descent tap', run.note(f"descent tap at {taps.get('B: fast fall while falling')}: requests srv "
+            f"{run.new_bindings(taps.get('B: fast fall while falling') or TB, TB + 1.6, 'srv')} cli {run.new_bindings(taps.get('B: fast fall while falling') or TB, TB + 1.6, 'cli')}, "
+            f"jump phases srv {sorted({str(x['srv'].get('jump', {}).get('phase')) for x in run.samples if x.get('srv') and (taps.get('B: fast fall while falling') or TB) <= x['t'] <= (taps.get('B: fast fall while falling') or TB) + 0.2})}"))),
+        (TB + 3.0, run.at('B: the fast fall descends faster than the plain one', faster_fall)),
         # C: an air jump, and a second one refused
         (TC, lambda: ('C: jump', _jump_tap(client, 0.3))),
         (TC + 0.3, lambda: ('release', combat_clear(client))),
@@ -2492,7 +2547,7 @@ def scenario_tilted_gravity_jump(client=1, tilt_deg=30.0):
     gravity = (980.0 * math.sin(t), 0.0, -980.0 * math.cos(t))
     up = _unit(tuple(-g for g in gravity))
     run = _Run('tilted_gravity_jump', client)
-    key, apex = run.key, {}
+    key, apex, taps = run.key, {}, {}
     jump, crouch = button_mask('Jump'), button_mask('Crouch')
     T = 3.0
 
@@ -2519,7 +2574,9 @@ def scenario_tilted_gravity_jump(client=1, tilt_deg=30.0):
 
     def descent_along_up():
         def f(side):
-            fast = fast_samples(side, T + 1.35, T + 2.6, 400.0)
+            # descending samples only: the tap is timed on the owner's copy, and the authority runs that frame later in wall time, so its first
+            # fast samples after the tap can still be the air jump's rise (desktop round 7: 180 deg on the authority, 0 on the owner, same run)
+            fast = [v for v in fast_samples(side, taps.get('fast fall') or T + 1.35, T + 3.0, 400.0) if sum(v[i] * up[i] for i in range(3)) < 0.0]
             if not fast:
                 return False, 'no fast descent sample'
             a = _angle_deg(fast[0], tuple(-x for x in up))
@@ -2541,8 +2598,14 @@ def scenario_tilted_gravity_jump(client=1, tilt_deg=30.0):
         (T + 0.8, run.at("the launch goes along local up", launch_direction)),
         (T + 0.45, lambda: ('air jump', combat_tap(client, jump))),
         (T + 1.0, _field_is(run, 'airJumpsUsed', 1, 'one air jump used')),
-        (T + 1.3, lambda: ('fast fall', combat_tap(client, crouch))),
-        (T + 1.9, _field_is(run, 'fastFalling', True, 'fast falling')),
+        # Armed after the air jump is in (desktop round 5, 2026-11-29: armed at T + 0.75 the tap could fall on the first jump's way down just before
+        # the air jump took off, and the air jump's take-off clears the fast fall; the first fast sample after the tap was then the air jump's rise)
+        # Round 6: armed at T + 1.0 the pawn had already landed (the air jump's descent under the heavy fall gravity is short). So it is armed
+        # with the air jump and fires on the first descent the owner's copy shows after its air jump is counted
+        (T + 0.5, _tap_on_descent(run, client, key, crouch, taps, 'fast fall', up=up,
+                                  ready=lambda: (run.latest('cli') or {}).get('jump', {}).get('airJumpsUsed') == 1)),
+        (T + 2.0, _field_is(run, 'fastFalling', True, 'fast falling', span=1.5)),
+        (T + 2.0, lambda: ('fast fall tap', run.note(f"descent tap at {taps.get('fast fall')} (scenario s; armed at {T + 0.5})"))),
         (T + 3.5, _apex_pair(run, apex, 'tilted jump', T - 0.05, T, T + 2.0, up)),
         (T + 3.5, run.at('the displacement at the apex is along local up', displacement_along_up)),
         (T + 3.5, run.at('the fast fall descends along local up', descent_along_up)),
@@ -2797,8 +2860,10 @@ def scenario_air_dodge(client=1):
         (0.3, lambda: ('grant the movement and jump kits', (_kit(key), _srv(key).server_set_jump_kit(True)))),
         (T, lambda: ('jump', _jump_tap(client, 0.3))),
         (T + 0.3, lambda: ('release', combat_clear(client))),
-        (T + 0.55, lambda: ('air dodge', combat_tap(client, dodge))),
-        (T + 0.9, _in_timeline_seen(run, 'the air dodge timeline ran', T + 0.55, T + 0.9)),
+        # 2026-11-28: the kit jump lands about 0.45 s after its apex on the kit's heavy fall gravity, and the dodge at a fixed T + 0.55 came on the
+        # floor on the laptop (no timeline): pressed on the way down instead, like the fast falls (_tap_on_descent)
+        (T + 0.25, _tap_on_descent(run, client, key, dodge, st, 'air dodge')),
+        (T + 1.6, lambda: _in_timeline_seen(run, 'the air dodge timeline ran', st.get('air dodge') or T + 0.55, (st.get('air dodge') or T + 0.55) + 0.35)()),
         (T + 4.0, _landing_pair(run, st, 'air dodge', T - 0.05, T + 4.0, floor=100.0)),
         (T + 4.0, _standing_after(run, 'landed, actionable again', T)),
         (T + 4.1, lambda: ('cleanup', (combat_clear(client), _kit(key, False, False, False), _srv(key).server_set_jump_kit(False)))),
@@ -3172,7 +3237,8 @@ def _c18_apply(key, st, label, kit, supers=''):
 
 def _c18_state(run, key, client, kit, revision, label, bindings=None):
     """The kit is the loadout on both machines, the simulation swapped to its table (table revision == loadout revision), same table checksum
-    and binding count on both (`bindings`: and that count)."""
+    and binding count on both (`bindings`: at least that count, the kit's own commands. Since the owner's rule of 2026-11-17 the shared systems
+    (dodge, shield, grab...) are on every test kit too, so KIT_Test_Sigma's table had 17 bindings on 2026-11-28 for its own 5)."""
     def f():
         out, ok, crcs, counts = [], True, [], []
         for i, side in ((0, 'srv'), (client, 'cli')):
@@ -3182,8 +3248,8 @@ def _c18_state(run, key, client, kit, revision, label, bindings=None):
             crcs.append(co.get('tableCrc'))
             counts.append(co.get('tableBindings'))
             out.append(f"{side}: kit {lo.get('kit')} rev {lo.get('revision')} table rev {co.get('tableRevision')} bindings {co.get('tableBindings')}")
-        ok &= bool(crcs[0]) and crcs[0] == crcs[1] and counts[0] == counts[1] and (bindings is None or counts[0] == bindings)
-        return ok, '; '.join(out) + f' table checksums {crcs} (want equal; kit {kit}, revision {revision}' + (f', {bindings} bindings)' if bindings is not None else ')')
+        ok &= bool(crcs[0]) and crcs[0] == crcs[1] and counts[0] == counts[1] and (bindings is None or (counts[0] or 0) >= bindings)
+        return ok, '; '.join(out) + f' table checksums {crcs} (want equal; kit {kit}, revision {revision}' + (f', at least {bindings} bindings)' if bindings is not None else ')')
     return run.at(label, f)
 
 
@@ -3764,8 +3830,12 @@ def scenario_hit_on_wall_hit(client=1, wall_x=1010.0, wall_y=-880.0, tap_delay=1
                 # move plus the attacker's latency), and the lag-compensated hit sees the climber where the attacker saw it, some frames earlier
                 # (higher): at 200 cm/s down (about 20 cm under the top) the spin falls in the middle of the frames that are both in its reach as seen
                 # and still on the wall. The legacy slide comes down slower and taps at tap_delay
-                vz = snap(worlds()[0])[key]['velocity'][2]
-                if 'moved' in st and 'F' not in st and (now - st['tw'] > tap_delay or (now - st['tw'] > 0.6 and vz < -200.0)):
+                # 2026-11-28: the v2 slide now runs up high and comes down speeding up to a steady -600 cm/s, so the tap at tap_delay put the spin on
+                # the landing. Same rule as impact_wall_mode (same test move and spin): _slide_tap, while the pawn is still wall sliding
+                cur = snap(worlds()[0])[key]
+                tap, _, _ = _slide_tap(st, now, cur['location'][2], cur['velocity'][2], HIT_ON_WALL_TAP_HEIGHT)
+                if 'moved' in st and 'F' not in st and now - st['tw'] > 0.3 and mode == wm and tap:
+                    st['t_tap'] = now
                     st['F'] = _latest_frame(0, akey)
                     st['d0'] = (damage_of(0, key), damage_of(client, key))
                     v = snap(worlds()[0])
@@ -3798,7 +3868,11 @@ def scenario_hit_on_wall_hit(client=1, wall_x=1010.0, wall_y=-880.0, tap_delay=1
     def landed_on_wall():
         hs, w = hits(), win()
         if not st['reached'] or len(hs) != 1 or not w:
-            return False, f"reached the wall {st['reached']}, hits {hs}, (climber, attacker) at the tap {st.get('p_tap')}, 0.3 s later {st.get('p_late')}"
+            path = []
+            if st.get('t_tap') is not None:
+                w = run._win('srv', st['t_tap'], st['t_tap'] + 0.8, sim=True)
+                path = [(int(e['ms'] - w[0]['ms']), round(e['loc'][2]), round(e['vel'][2]), e['mode']) for e in w[::4]] if w else []
+            return False, f"reached the wall {st['reached']}, hits {hs}, (climber, attacker) at the tap {st.get('p_tap')}, 0.3 s later {st.get('p_late')}, climber after the tap (ms, z, vz, mode) {path}"
         t0 = st['tw']
         modes = {sd: sorted({s['mode'] for s in run._win(sd, t0, t0 + 0.2, sim=True)}) for sd in ('srv', 'cli')}
         return hs[0][2] == 3, f'hit {hs[0]}, climber modes right after the attack {modes}'
@@ -4129,6 +4203,31 @@ def probe_rows(compact=True):
 # by every pawn of the process, so a change is the same on all machines; make it between hits, never while one is in flight. The standard rules ship no
 # damage effect (the pending GSTN_CombatRules_Standard asset): the harness sets the native one.
 TUNING_DEFAULT = {'push_back_threshold': 540.0, 'launch_threshold': 1080.0, 'tumble_threshold': 1800.0, 'min_hitstun_frames': 31}
+# The launch flight fields of the tuning (owner 2026-11-24, 1A: knocked gravity x4 and the launch fade, PR #42). Their values are the rules asset's, read
+# the first time hit_rules_setup runs and put back by every later call, so a scenario that pins them (IMPACT_TUNING) does not leak into the next one
+FLIGHT_TUNING_KEYS = ('knockback_gravity_scale', 'launch_deceleration')
+_flight_tuning_base = {}
+# The tuning of the surface impact scenarios (impact_wall, impact_wall_mode, the trampoline's tumbling shot, the defence wall tech): a tumble from the
+# test move's hit, and the flight the impact geometry (IMPACT_DISTANCE, IMPACT_FACE) was measured with, the jump's own phase gravities and no fade.
+# Under the knocked gravity x4 that launch (about 370 cm/s up) peaks under 20 cm, so Mover's falling mode grounds it at once (floor within 40 cm) and
+# the victim stops 180 cm short of the face: every impact check failed from PR #42 on. These scenarios test what the impact does, not the flight
+IMPACT_TUNING = {'push_back_threshold': 50.0, 'launch_threshold': 100.0, 'tumble_threshold': 200.0, 'knockback_gravity_scale': 0.0, 'launch_deceleration': 0.0}
+# The test move's base knockback (UGSTN_GA_TestHitMove, cm/s, growth 0) and the one the impact geometry needs: 740 cm/s at 30 degrees, what the old
+# weight curve made of 500 on a victim at 80 %. The Smash percent formula (no growth on the move) keeps it at 500: the victim left at 450 cm/s
+# along the facing and stopped 55 cm short of the face (laptop run 26hd7a, 2026-11-28)
+TEST_HIT_BASE_KNOCKBACK = 500.0
+IMPACT_BASE_KNOCKBACK = 740.0
+
+
+def _set_test_hit_knockback(value):
+    lib = unreal.GSTN_ImpactTestLibrary
+    return lib.set_hit_base_knockback(value) if hasattr(lib, 'set_hit_base_knockback') else None
+
+
+def impact_tuning():
+    """The impact scenarios' tuning and launch (IMPACT_TUNING, IMPACT_BASE_KNOCKBACK); hit_rules_setup puts both back"""
+    _set_test_hit_knockback(IMPACT_BASE_KNOCKBACK)
+    return set_tuning(**IMPACT_TUNING)
 
 
 def hit_rules(wi=0):
@@ -4142,7 +4241,11 @@ def hit_rules_setup():
     r.set_editor_property('damage_effect', unreal.GSTN_GE_Damage)
     r.set_editor_property('damage_mode', unreal.GSTN_DamageMode.PERCENT)
     r.set_editor_property('max_health', 100.0)
-    set_tuning(**TUNING_DEFAULT)
+    if not _flight_tuning_base:
+        t = r.get_editor_property('knockback_model').get_editor_property('tuning')
+        _flight_tuning_base.update({k: t.get_editor_property(k) for k in FLIGHT_TUNING_KEYS})
+    set_tuning(**TUNING_DEFAULT, **_flight_tuning_base)
+    _set_test_hit_knockback(TEST_HIT_BASE_KNOCKBACK)
     set_hurtbox(stagger=-1.0, infinite=False, max_reaction=unreal.GSTN_HitReaction.LAUNCH)
     return 'rules ready'
 
@@ -5379,7 +5482,10 @@ TRAMPOLINE_KINDS = (
     # name, lean of the launch face towards the pawn's facing (degrees from world up), size (depth, width, height) in cm, launch speed cm/s,
     # height of the capsule centre above the face the pawn is dropped from. The wall one is a face 70 degrees from the horizontal: running into a vertical
     # face needs a stick direction relative to a camera the harness cannot rely on, so the pawn is dropped on a steep face instead
-    ('flat', 0.0, (400.0, 400.0, 60.0), 1100.0, 220.0),
+    # The pawn is dropped by a server teleport, which the owner learns only from a correction (laptop round 14: about 23 frames after it). From
+    # 220 cm the flat pad launched 18 frames after the drop, before the owner had any post-teleport state, so it could not predict the launch.
+    # 700 cm falls for about half a second
+    ('flat', 0.0, (400.0, 400.0, 60.0), 1100.0, 700.0),
     ('tilted', 20.0, (300.0, 300.0, 80.0), 1000.0, 240.0),
     ('wall', 70.0, (500.0, 260.0, 60.0), 900.0, 260.0),
 )
@@ -5569,7 +5675,7 @@ def scenario_trampoline(client=1, shot_time=5.0):
 
     def bounce_setup():
         hit_rules_setup()
-        set_tuning(push_back_threshold=50.0, launch_threshold=100.0, tumble_threshold=200.0)
+        impact_tuning()
         B['rows'] = unreal.GSTN_ImpactTestLibrary.configure_impact_table(IMPACT_ROWS)
         unreal.GSTN_ImpactTestLibrary.set_hit_impact_profile(0, 0, False, 1.0)
         return 'impact table on', B['rows']
@@ -5693,10 +5799,10 @@ IMPACT_ROWS = ('Wall,1,100,0.5,20,1,0,7,0.7;'          # splat (20 frames), boun
                'Glass,3,100,0.6,30,1,0,4,0.7;'         # breaks, allows only that
                'Trampoline,2,0,1.2,30,1,1,7,0.7')      # forced bounce
 IMPACT_DISTANCE = 205.0   # the victim stands here ahead of the attacker: only the Root box reaches it
-IMPACT_FACE = 455.0       # the face of the surface ahead of the attacker. The victim carries IMPACT_DAMAGE percent, which lightens it (the standard weight
-                          # curve): the hit launches it at about 740 cm/s at 30 degrees, so it reaches the face (250 cm past it) in the air, 70 cm above
-                          # where it stood. A launch that stays within 40 cm of the floor lands at once instead (Mover's Falling mode grounds it)
-IMPACT_DAMAGE = 80.0
+IMPACT_FACE = 455.0       # the face of the surface ahead of the attacker. With IMPACT_BASE_KNOCKBACK the hit launches the victim at about 740 cm/s
+                          # at 30 degrees: it reaches the face (250 cm past it) in the air, 70 cm above where it stood, under IMPACT_TUNING's flight. A launch
+                          # that stays within 40 cm of the floor lands at once instead (Mover's Falling mode grounds it)
+IMPACT_DAMAGE = 80.0   # the percent no longer changes the launch (the move has no growth): IMPACT_BASE_KNOCKBACK does
 
 
 def _impact_counts(wi, key):
@@ -5830,7 +5936,7 @@ def scenario_impact_wall(client=1, shot_time=5.5):
     def setup():
         hit_rules_setup()
         # a tumble from a hit of the test move (500 base knockback + damage scaling): thresholds low enough for it, and an impact damage to see
-        set_tuning(push_back_threshold=50.0, launch_threshold=100.0, tumble_threshold=200.0)
+        impact_tuning()
         hit_rules().set_editor_property('base_impact_damage', 7.0)
         st['rows'] = unreal.GSTN_ImpactTestLibrary.configure_impact_table(IMPACT_ROWS)
         unreal.GSTN_ImpactTestLibrary.set_hit_impact_profile(0, 0, False, 1.0)
@@ -5907,11 +6013,17 @@ def scenario_impact_wall(client=1, shot_time=5.5):
     def delta(s, side):
         return tuple(b - a for a, b in zip(s['counts0'][side], s['counts1'][side]))
 
-    def counts_check(name, want):
+    def counts_check(name, want, bounces_at_least=False):
+        """want = (splat, bounce, break) on the authority. bounces_at_least: the bounce count is a minimum. Since the surface bounce rules
+        (owner 2026-11-17, FGSTN_SurfaceBounceRules) a wall that does not splat still answers, with a hard bounce or the bump, both counted as
+        bounces, and a forced hard bounce can meet the face again on the rebound: these shots judge the splat and the break, not the chain"""
         def f():
             s = st['shots'][name]
             auth, own = delta(s, 0), delta(s, 1)
-            ok = auth == want and all(o >= a for o, a in zip(own, auth)) and sum(own) >= sum(want)
+            if bounces_at_least:
+                ok = auth[0] == want[0] and auth[2] == want[2] and auth[1] >= want[1] and all(o >= a for o, a in zip(own, auth))
+            else:
+                ok = auth == want and all(o >= a for o, a in zip(own, auth)) and sum(own) >= sum(want)
             outcome_eq = want == (0, 0, 0) or (s['info'][0][1:3] == s['info'][1][1:3])
             return ok and outcome_eq, f"impacts (splat, bounce, break) authority {auth}, owner {own} (re-simulated frames count there), wanted {want}; last impact authority {s['info'][0]}, owner {s['info'][1]}, hits {s.get('hits')}"
         return f
@@ -5923,7 +6035,7 @@ def scenario_impact_wall(client=1, shot_time=5.5):
         face_gap = IMPACT_FACE - max((p[1] for p in s['path']), default=0.0)
         # the state is sampled once per editor tick, which is slower than the 60 Hz simulation: the first and last frames can fall between two ticks
         ok = 17 <= n <= 21 and end == 0 and face_gap < 80.0
-        return ok, f"frames in Splat {n} (want 20, sampled per editor tick so up to 2 short), final action state {end}, closest approach to the face {face_gap:.0f} cm (the capsule radius is about 35)"
+        return ok, f"frames in Splat {n} (want 20, sampled per editor tick so up to 2 short), final action state {end}, closest approach to the face {face_gap:.0f} cm (the capsule radius is about 35); victim path (ms, x ahead, z, speed ahead, mode, combat states) every 3rd tick from the hit {[(p[0] - s['path'][0][0], round(p[1]), round(p[2]), round(p[3]), p[4], p[5]) for p in s['path'][::3][:20]] if s['path'] else []}"
 
     def pinned_check():
         s = st['shots']['splat']
@@ -6008,10 +6120,10 @@ def scenario_impact_wall(client=1, shot_time=5.5):
         (t_end, run.at('Glass: one break, on the authority, outside the simulation', counts_check('break', (0, 0, 1)))),
         (t_end, run.at('Glass: broken once (BreakSurface called once) and the victim went through', break_check)),
         (t_end, run.at('Glass: no impact damage for a break (the hit only)', damage_check('break', 8.0))),
-        (t_end, run.at('Wall with a hit that forces a bounce: bounce, not splat', counts_check('force_bounce', (0, 1, 0)))),
-        (t_end, run.at('Wall with a hit that forbids a splat: no impact', counts_check('forbid_splat', (0, 0, 0)))),
+        (t_end, run.at('Wall with a hit that forces a bounce: bounce, not splat', counts_check('force_bounce', (0, 1, 0), True))),
+        (t_end, run.at('Wall with a hit that forbids a splat: no splat (the wall bump or a bounce instead)', counts_check('forbid_splat', (0, 0, 0), True))),
         (t_end, run.at('Wall with a hit that forbids a splat: never in the Splat state', slid_check('forbid_splat'))),
-        (t_end, run.at('Wall with a victim that forbids a splat: no impact', counts_check('victim_forbids', (0, 0, 0)))),
+        (t_end, run.at('Wall with a victim that forbids a splat: no splat (the wall bump or a bounce instead)', counts_check('victim_forbids', (0, 0, 0), True))),
         (t_end, run.at('Wall with a victim that forbids a splat: never in the Splat state', slid_check('victim_forbids'))),
         (t_end + 0.2, end),
         (t_end + 0.4, run.finish()),
@@ -6021,8 +6133,35 @@ def scenario_impact_wall(client=1, shot_time=5.5):
 
 # impact_wall_mode's tap (HANDOVER 59 OPEN 2): the climber's height wanted when the spin opens, and how far ahead of the tap that is (the spin's 20
 # frames plus about one editor tick and the attacker client's input delay)
-IMPACT_SPIN_HEIGHT = 230.0
+# 2026-11-28 round 3: aimed at 230 the climber was there 0.45 s after the tap but no box met it. The spin (140 cm around the attacker's centre, the
+# climber about 103 cm ahead) reaches a capsule centre up to about 270 cm, and the slide ends at the floor about 115: 190 is the middle of that window
+IMPACT_SPIN_HEIGHT = 190.0
+HIT_ON_WALL_TAP_HEIGHT = 230.0
+# Round 4 (laptop, 2026-11-29): the attacker's move started on the authority 0.286 s after the tap and its spin hit about 19 frames later, 0.6 s in
+# all, so the climber aimed for at 0.45 s was already on the floor. hit_on_wall_hit keeps IMPACT_TAP_LEAD_S, with which it passed in round 3
+IMPACT_WALL_MODE_LEAD_S = 0.62
+# Desktop round 5: the spin opened (move start 0.30 s + 20 frames) with the authority climber at about 178 cm and missed; in round 4 it hit with the
+# authority at about 100. The hit is judged where the attacker client saw the climber (lag compensation), higher than the authority by the delay times
+# 600 cm/s, so the authority must be low when the spin opens: aim at 120, just above where the slide ends (about 95)
+IMPACT_WALL_MODE_SPIN_HEIGHT = 120.0   # hit_on_wall_hit's Root box: passed at 230 in round 3, kept
 IMPACT_TAP_LEAD_S = 0.45
+IMPACT_SLIDE_MAX_SPEED = 600.0   # the v2 wall slide's steady downward speed (laptop run 26hd7a, 2026-11-28)
+
+
+def _slide_tap(st, now, z, vz, target=None, lead=None):
+    """(tap now?, predicted height at the spin, measured acceleration) for a climber sliding down a wall, from its AUTHORITY copy (the owner's
+    own copy runs ahead by the latency: tapping on it opened the spin 170 cm too high). The height at now + IMPACT_TAP_LEAD_S is integrated with
+    the vertical acceleration of the last 50 ms or more and the speed capped at the slide's steady IMPACT_SLIDE_MAX_SPEED: the slide speeds up
+    (about -2500 cm/s^2) and then holds -600 cm/s, so neither a linear nor a constant-acceleration guess holds over the lead"""
+    hist = st.setdefault('vz_hist', [])
+    hist.append((now, vz))
+    old = [e for e in hist if now - e[0] >= 0.05]
+    acc = min((vz - old[-1][1]) / (now - old[-1][0]), 0.0) if old else 0.0
+    h, v, dt = z, vz, (IMPACT_TAP_LEAD_S if lead is None else lead) / 30.0
+    for _ in range(30):
+        v = max(v + acc * dt, -IMPACT_SLIDE_MAX_SPEED)
+        h += v * dt
+    return bool(old) and vz < -20.0 and h <= (IMPACT_SPIN_HEIGHT if target is None else target), h, acc
 
 
 def scenario_impact_wall_mode(client=1, tap_delay=2.0):
@@ -6040,11 +6179,19 @@ def scenario_impact_wall_mode(client=1, tap_delay=2.0):
     ia_move, attack = unreal.load_asset(IA['move']), button_mask('Attack')
     st, h = {'phase': 'idle', 'tw': None, 'reached': False}, {'h': None, 'v': None}
     rec = []
-    dist = 135.0   # the face of the wall ahead of the attacker: the climber slides at about 100, inside the 140 cm radius of the spin
+    # the face of the wall ahead of the attacker. Rounds 5 and 6 (desktop, 2026-11-29): with the face at 135 the climber slid at 103 cm ahead and
+    # the spin met it at no height; hit_on_wall_hit, same move, hits a climber about 80 cm from the attacker. With the face at 110 (rounds 12-14,
+    # laptop) the climber, placed 70 cm ahead, starts 40 cm from the face and never gets onto the wall. Back to 135: the climber must reach it
+    dist = 135.0
+
+    arec = []
 
     def vsampler(_dt):
         try:
             rec.append((run.now(), victim_info(0, key), victim_info(client, key)))
+            if st.get('t_tap') is not None and run.now() - st['t_tap'] < 1.0:
+                # the attacker's authority copy after the tap (frame, action state): when its move started, against where the climber was
+                arec.append((round(run.now() - st['t_tap'], 3), victim_info(0, akey)[:2], round(snap(worlds()[0])[key]['location'][2])))
         except Exception:
             pass
 
@@ -6055,7 +6202,7 @@ def scenario_impact_wall_mode(client=1, tap_delay=2.0):
 
     def setup():
         hit_rules_setup()
-        set_tuning(push_back_threshold=50.0, launch_threshold=100.0, tumble_threshold=200.0)
+        impact_tuning()
         hit_rules().set_editor_property('base_impact_damage', 7.0)
         st['rows'] = unreal.GSTN_ImpactTestLibrary.configure_impact_table(IMPACT_ROWS)
         unreal.GSTN_ImpactTestLibrary.set_hit_impact_profile(0, 0, False, 1.0)
@@ -6121,14 +6268,16 @@ def scenario_impact_wall_mode(client=1, tap_delay=2.0):
                 # the tap fell at 255-261 cm and failed at 242-255 cm (a late editor tick on a faster slide: the climber reached the floor before the spin).
                 # So the tap is velocity-aware: issued once the height predicted at the spin (now + IMPACT_TAP_LEAD_S, linear in the vertical speed) is at
                 # IMPACT_SPIN_HEIGHT or below, wherever the editor tick falls
-                vz = snap(worlds()[0])[key]['velocity'][2]
-                predicted = loc.z + vz * IMPACT_TAP_LEAD_S
-                if now - st['tw'] > 0.2 and mode == wm and vz < -20.0 and predicted <= IMPACT_SPIN_HEIGHT and 'F' not in st:
+                # 2026-11-28: the climber now runs up the wall to about 720 cm and slides down speeding up to a steady -600 cm/s: _slide_tap
+                srv = snap(worlds()[0])[key]
+                vz = srv['velocity'][2]
+                tap, predicted, acc = _slide_tap(st, now, srv['location'][2], vz, IMPACT_WALL_MODE_SPIN_HEIGHT, IMPACT_WALL_MODE_LEAD_S)
+                if now - st['tw'] > 0.2 and mode == wm and tap and 'F' not in st:
                     st['F'] = _latest_frame(0, akey)
                     st['t_tap'] = now
                     st['d0'] = (damage_of(0, key), damage_of(client, key))
                     st['c0'] = (_impact_counts(0, key), _impact_counts(client, key))
-                    st['p_tap'] = (round(frame_x((loc.x, loc.y)), 1), round(loc.z, 1), mode, round(vz, 1), round(predicted, 1))
+                    st['p_tap'] = (round(frame_x((loc.x, loc.y)), 1), round(srv['location'][2], 1), mode, round(vz, 1), round(predicted, 1), round(acc, 1))
                     combat_tap(att, attack)
                 if hits() and 'backed' not in st:
                     # the first hit landed: the attacker steps back so the rest of its move (the spin, 20 frames in) does not hit the splatted climber again
@@ -6153,7 +6302,12 @@ def scenario_impact_wall_mode(client=1, tap_delay=2.0):
         hs = hits()
         # the mode the climber is in when the hit freezes it: the first simulation tick with the hitstop tag
         stop = next((s for s in run._win('srv', st['t_tap'], st['t_tap'] + 1.5, sim=True) if 'Combat.State.Hitstop' in s['tags']), None) if st.get('t_tap') is not None else None
-        return st['reached'] and len(hs) == 1 and stop is not None and stop['mode'] == wm, f"reached the wall {st['reached']}, hits {hs} (group 0 is the Root box, 3 the spin), climber at the tap (x ahead of the attacker, z, mode, vertical speed, z predicted at the spin) {st.get('p_tap')}, mode when the hitstop opened {stop['mode'] if stop else None}"
+        # the climber's authority path from the tap on (ms after the tap, z, vertical speed, mode), every 4th tick: where it was when the spin opened
+        path = []
+        if st.get('t_tap') is not None:
+            w = run._win('srv', st['t_tap'], st['t_tap'] + 0.8, sim=True)
+            path = [(int(e['ms'] - w[0]['ms']), round(e['loc'][2]), round(e['vel'][2]), e['mode']) for e in w[::4]] if w else []
+        return st['reached'] and len(hs) == 1 and stop is not None and stop['mode'] == wm, f"reached the wall {st['reached']}, hits {hs} (group 0 is the Root box, 3 the spin), climber at the tap (x ahead of the attacker, z, mode, vertical speed, z predicted at the spin, measured vertical acceleration) {st.get('p_tap')}, mode when the hitstop opened {stop['mode'] if stop else None}, climber after the tap {path}; attacker after the tap (s, (frame, action), climber z) {[e for e in arec if e[1][1] != 0][:3] or arec[-1:]} first of {len(arec)}"
 
     def impact_check():
         c1 = (_impact_counts(0, key), _impact_counts(client, key))
