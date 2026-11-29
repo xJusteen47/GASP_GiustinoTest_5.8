@@ -137,7 +137,7 @@ public:
 
 	/**
 	 * Apex hang (owner 2026-11-29): lower gravity around the top of the kit's own jumps (FGSTN_JumpApexHang). Kit data like the coyote time;
-	 * a locomotion profile with the jump designer on replaces it with its own (DA_Locomotion_* > Jump > Apex Hang)
+	 * a locomotion profile with the jump designer on replaces it with its own (BP_Locomotion_* Class Defaults > Jump > Apex Hang (Content/GSTN/Data/Locomotion, since PR #82))
 	 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Jump|Kit Data")
 	FGSTN_JumpApexHang ApexHang;

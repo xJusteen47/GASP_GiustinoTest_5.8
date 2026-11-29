@@ -19,7 +19,7 @@ ledge correction, wall jump reach, squash and stretch + dust) we have. Owner cho
   (take-off frame set, Rising or Falling), never walk-off, launch, knocked, fast fall, glide. Stateless: the tracker's speed at the
   start of the step decides. `FGSTN_JumpParams::ApexHang` is Off by default, so plain params (tests, kits without jump data) keep
   the old arc.
-- Tuning: kit data `UGSTN_GA_PlatformJump::ApexHang` (Jump|Kit Data); with the designer on, `DA_Locomotion_* > Jump > Apex Hang`
+- Tuning: kit data `UGSTN_GA_PlatformJump::ApexHang` (Jump|Kit Data); with the designer on, `BP_Locomotion_* Class Defaults > Jump > Apex Hang (Content/GSTN/Data/Locomotion, since PR #82)`
   replaces it and Refresh solves the take-off speed with the hang in, so `FullJumpHeight` is still exact (apex frames grow a little,
   shown in ResultFullApexFrames). Default ON on both: designer kits keep their height; kits with the designer off jump ~5-10 cm higher.
 - `FGSTN_AirNudgeSettings` on `UGSTN_FallingMode::AirNudges` (BP_MovementMode_Falling details, Mover|Forgiveness): corner correction
