@@ -1,6 +1,7 @@
 // Combat simulation (GAS-NPP fork).
 
 #include "Movement/GSTN_StatsMovementModifier.h"
+#include "Movement/GSTN_LandingSyncState.h"
 
 #include "AbilitySystemComponent.h"
 #include "AbilitySystemGlobals.h"
@@ -109,6 +110,8 @@ void FGSTN_StatsMovementModifier::OnPostMovement(UMoverComponent* MoverComp, con
 	{
 		return;
 	}
+	// The landing time first, whatever the stats: BP_MovementMode_Walking reads it (UGSTN_LandingUtils::IsJustLanded)
+	FGSTN_LandingSyncState::StepFromMovement(TimeStep, const_cast<FMoverSyncState&>(SyncState));
 	const UAbilitySystemComponent* ASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(MoverComp->GetOwner());
 	float Factor = 1.f;
 	if (ASC && ResolveSpeedFactor(*ASC, Factor))
