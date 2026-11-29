@@ -226,25 +226,29 @@ bool FGSTN_LagCompDelayOverCapTest::RunTest(const FString& Parameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_LagCompTimeRoundTripTest, "GSTNCombat.NP.Hits.LagComp.TimeRoundTrip", GSTN_NP_TEST_FLAGS)
 bool FGSTN_LagCompTimeRoundTripTest::RunTest(const FString& Parameters)
 {
-	// The steps the spike measured (33, 16, 17 ms): every frame maps to its stamp and back, and a time anywhere between two stamps
-	// maps to a frame at most half a step away
-	for (const int32 StepMs : { 33, 16, 17 })
+	// The rates the project uses or used (30, 60 and 62.5 Hz, in milli-Hz): every frame maps to its stamp and back, and a time anywhere
+	// between two stamps maps to a frame at most half a step away (plus the sub-ms floor of the stamps)
+	for (const int32 RateMilliHz : { 30000, 60000, 62500 })
 	{
+		const float StepMs = static_cast<float>(FNetworkPredictionSimClock::StepMSExact(RateMilliHz));
 		int32 Mismatch = 0;
 		float WorstFrames = 0.f;
 		for (int32 Frame = 0; Frame < 3600; ++Frame)
 		{
-			const int32 Stamp = FGSTN_LagCompTime::TimeOfFrame(Frame, StepMs);
-			Mismatch += FGSTN_LagCompTime::FrameOfTime(static_cast<float>(Stamp), StepMs) != Frame ? 1 : 0;
-			const float Between = static_cast<float>(Stamp) + 0.37f * static_cast<float>(StepMs);
-			const int32 Mapped = FGSTN_LagCompTime::FrameOfTime(Between, StepMs);
-			WorstFrames = FMath::Max(WorstFrames, FMath::Abs(Between - static_cast<float>(FGSTN_LagCompTime::TimeOfFrame(Mapped, StepMs))) / static_cast<float>(StepMs));
+			const int32 Stamp = FGSTN_LagCompTime::TimeOfFrame(Frame, RateMilliHz);
+			Mismatch += FGSTN_LagCompTime::FrameOfTime(static_cast<float>(Stamp), RateMilliHz) != Frame ? 1 : 0;
+			const float Between = static_cast<float>(Stamp) + 0.37f * StepMs;
+			const int32 Mapped = FGSTN_LagCompTime::FrameOfTime(Between, RateMilliHz);
+			WorstFrames = FMath::Max(WorstFrames, FMath::Abs(Between - static_cast<float>(FGSTN_LagCompTime::TimeOfFrame(Mapped, RateMilliHz))) / StepMs);
 		}
-		TestEqual(*FString::Printf(TEXT("step %d: every frame round trips"), StepMs), Mismatch, 0);
-		TestTrue(*FString::Printf(TEXT("step %d: a time between stamps is within half a frame"), StepMs), WorstFrames <= 0.5f);
+		TestEqual(*FString::Printf(TEXT("rate %d mHz: every frame round trips"), RateMilliHz), Mismatch, 0);
+		TestTrue(*FString::Printf(TEXT("rate %d mHz: a time between stamps is within half a frame"), RateMilliHz), WorstFrames <= 0.5f + 1.f / StepMs);
 	}
-	TestEqual(TEXT("frame 30 of a 33 ms step ends at 990 ms"), FGSTN_LagCompTime::TimeOfFrame(30, 33), 990);
-	TestEqual(TEXT("a step of 0 maps to no frame"), FGSTN_LagCompTime::FrameOfTime(990.f, 0), static_cast<int32>(INDEX_NONE));
+	TestEqual(TEXT("frame 30 at 62.5 Hz ends at 480 ms (16 ms steps, the old clock)"), FGSTN_LagCompTime::TimeOfFrame(30, 62500), 480);
+	TestEqual(TEXT("frame 60 at 60 Hz ends at exactly 1000 ms"), FGSTN_LagCompTime::TimeOfFrame(60, 60000), 1000);
+	TestEqual(TEXT("frame 1 at 60 Hz ends at 16 ms (floor of 16.67)"), FGSTN_LagCompTime::TimeOfFrame(1, 60000), 16);
+	TestEqual(TEXT("an hour at 60 Hz has no drift"), FGSTN_LagCompTime::TimeOfFrame(216000, 60000), 3600000);
+	TestEqual(TEXT("a rate of 0 maps to no frame"), FGSTN_LagCompTime::FrameOfTime(990.f, 0), static_cast<int32>(INDEX_NONE));
 	return true;
 }
 

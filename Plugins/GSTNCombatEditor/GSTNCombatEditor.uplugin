@@ -24,6 +24,10 @@
 	],
 	"Plugins": [
 		{
+			"Name": "GSTNCore",
+			"Enabled": true
+		},
+		{
 			"Name": "GSTNCombat",
 			"Enabled": true
 		},

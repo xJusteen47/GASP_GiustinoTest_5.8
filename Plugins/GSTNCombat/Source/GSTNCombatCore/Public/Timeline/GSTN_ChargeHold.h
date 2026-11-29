@@ -50,7 +50,7 @@ struct GSTNCOMBATCORE_API FGSTN_TimelineTrack_ChargeHold : public FGSTN_Timeline
 	FName LayoutFunction = TEXT("Combat.Attack");
 
 	/**
-	 * Longest hold, in simulation frames (62.5 per second) spent standing on StartFrame; then the move goes on by itself, as a fully charged smash
+	 * Longest hold, in simulation frames (60 per second) spent standing on StartFrame; then the move goes on by itself, as a fully charged smash
 	 * attack does in Smash Ultimate (60 of its frames, about 1 s). 0 = the track is off
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Charge Hold", meta = (ClampMin = "0", ForceUnits = "Frames"))

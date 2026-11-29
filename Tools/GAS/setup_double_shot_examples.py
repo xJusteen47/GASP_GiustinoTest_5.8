@@ -37,7 +37,7 @@ MONTAGE_RATE = 1.3
 # The shot (PLACEHOLDERS for the playtest): a 15 cm ball at 1800 cm/s for 1.5 s, a light hit
 SHOT = dict(speed=1800.0, lifetime_frames=90, radius=15.0, damage=5.0, base_knockback=250.0, angle_deg=25.0, muzzle=(80.0, 0.0, 30.0))
 SECOND_SHOT_SPEED = 1.5
-# Timelines in simulation frames (62.5 Hz). fire = the Event key, chain/cancel = (first, last) frame of the windows
+# Timelines in simulation frames (60 Hz). fire = the Event key, chain/cancel = (first, last) frame of the windows
 TIMELINES = {
     'A1': dict(total=32, faf=24, fire=8, chain=(8, 20), cancel=(9, 20), adjust=1.0),
     'A2': dict(total=30, faf=22, fire=6, adjust=SECOND_SHOT_SPEED),

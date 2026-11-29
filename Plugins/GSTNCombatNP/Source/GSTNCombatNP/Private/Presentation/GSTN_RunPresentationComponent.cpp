@@ -22,11 +22,12 @@
 #include "MoverTypes.h"
 #include "MoverDataModelTypes.h"
 #include "MoverTypes.h"
+#include "Sim/GSTN_SimRate.h"
 
 namespace GSTNRunPresentation
 {
-	/** The fixed simulation step (62.5 Hz, owner: untouchable): the presentation only needs it to turn frames into speeds */
-	constexpr float StepSeconds = 0.016f;
+	/** The fixed simulation step (60 Hz): the presentation only needs it to turn frames into speeds */
+	constexpr float StepSeconds = FGSTN_SimRate::StepSecondsF;
 
 	static TAutoConsoleVariable<float> CVarLean(TEXT("a.GSTN.LocomotionLean"), 1.f,
 		TEXT("Additive locomotion lean: 1 = as the profile says (default), 0 = off, other values scale it (2 = double, to judge it)."));

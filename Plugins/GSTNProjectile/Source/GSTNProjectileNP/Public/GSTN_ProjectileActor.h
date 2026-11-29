@@ -59,7 +59,7 @@ protected:
 	UPROPERTY(Replicated)
 	FGSTN_BallisticSegment Segment;
 
-	/** Frames after StartFrame (16 bits on the wire: up to ~17 minutes at 62.5 Hz) */
+	/** Frames after StartFrame (16 bits on the wire: up to ~18 minutes at 60 Hz) */
 	UPROPERTY(Replicated)
 	uint16 LifetimeFrames = 0;
 

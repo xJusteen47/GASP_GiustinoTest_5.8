@@ -213,7 +213,7 @@ struct GSTNHELDCORE_API FGSTN_HeldSizeClass
  * The throw's wind-up (owner's request 2026-11-11): the combat frames between the throw's start (the button's release, or the activation without
  * a button) and the frame the object leaves the hand, with a montage played from the start. ReleaseFrames 0 = it leaves at once with no montage,
  * the throw as it was before slice 10. The frame count decides the release, the montage is only its picture: place the montage's release moment
- * at ReleaseFrames (seconds into the montage = ReleaseFrames / 62.5 x MontagePlayRate). The combat clock stands still in hitstop, so does the
+ * at ReleaseFrames (seconds into the montage = ReleaseFrames / 60 x MontagePlayRate). The combat clock stands still in hitstop, so does the
  * wind-up. TEST VALUES
  */
 USTRUCT(BlueprintType)

@@ -13,6 +13,7 @@ public class GSTNDefenceCore : ModuleRules
 		PublicDependencyModuleNames.AddRange(new string[]
 		{
 			"Core",
+			"GSTNCore", // FGSTN_SimRate: the fixed tick step (60 Hz)
 			"CoreUObject",
 			"Engine",
 			"GameplayTags",

@@ -73,7 +73,7 @@ void FGSTN_MoveCosmeticTracker::Update(int32 Entry, int32 RunStartFrame, int32 T
 		OutDelta.Began.Add(Key);
 	}
 
-	// Windows crossed between two presented frames (the game draws slower than the 62.5 Hz simulation): a one-shot on a frame the screen never
+	// Windows crossed between two presented frames (the game can draw slower than the 60 Hz simulation): a one-shot on a frame the screen never
 	// showed still plays, and ends at once
 	const bool bSameRunAsLast = bRunLive && Entry == LastEntry && RunStartFrame == LastRunStartFrame && LastFrame != INDEX_NONE;
 	if (bSameRunAsLast && TimelineFrame > LastFrame)

@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "LOD/GSTN_MinionLOD.h"
+#include "Sim/GSTN_SimRate.h"
 
 struct FGSTN_MinionNetWireItem;
 
@@ -11,7 +12,7 @@ struct FGSTN_MinionNetWireItem;
  * Per-item replication rates (combat-m8-minions.md 7 "Replication rate is per item", 8.1): an item is re-sent at most at its own
  * tier's rate (T0 15 Hz, T1 5 Hz, T2 1 Hz, T3 never) and the pack's NetUpdateFrequency is only a ceiling, the best member's rate.
  *
- * Time is the fixed simulation frame (62.5 Hz, 16 ms), never the wall clock, so the server, a replay and a test agree. The frame does
+ * Time is the fixed simulation frame (60 Hz, 16.7 ms), never the wall clock, so the server, a replay and a test agree. The frame does
  * not divide the periods (66.7 ms is 4.17 frames), so the limiter keeps time in thousandths of a frame and is a GCRA (the "virtual
  * scheduling" form of a leaky bucket) with a tolerance just under one frame: the tolerance absorbs only the rounding of a period to
  * whole frames, never a burst. Guarantee, tested: in any span of S frames between two sends an item (or a pack) sends at most
@@ -20,8 +21,8 @@ struct FGSTN_MinionNetWireItem;
  */
 namespace GSTNMinionNetRate
 {
-	/** Fixed simulation rate in milli-hertz: 62.5 Hz */
-	constexpr int32 FixedTickMilliHz = 62500;
+	/** Fixed simulation rate in milli-hertz: the project rate (FGSTN_SimRate, 60 Hz) */
+	constexpr int32 FixedTickMilliHz = FGSTN_SimRate::MilliHz;
 
 	/** Thousandths of a frame the limiter tolerates early: the rounding of a period to whole frames, never a whole frame */
 	constexpr int32 ToleranceMilliFrames = 999;
@@ -33,7 +34,7 @@ namespace GSTNMinionNetRate
 	GSTNMINIONCORE_API int32 RateHz(EGSTN_MinionLODTier Tier);
 
 	constexpr int32 DefaultCombatRateHz = 15;
-	/** Ceiling of the T0 rate (G12b): above the table, for hosts that can afford smoother near minions; at most half the 62.5 Hz fixed tick */
+	/** Ceiling of the T0 rate (G12b): above the table, for hosts that can afford smoother near minions; at most half the 60 Hz fixed tick */
 	constexpr int32 MaxCombatRateHz = 30;
 
 	/**

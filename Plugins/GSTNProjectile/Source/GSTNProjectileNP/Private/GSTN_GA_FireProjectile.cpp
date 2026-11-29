@@ -35,7 +35,7 @@ UGSTN_GA_AimedHitscanShot::UGSTN_GA_AimedHitscanShot(const FObjectInitializer& O
 	Delivery = EGSTN_ShotDelivery::Hitscan;
 	Aim = EGSTN_ProjectileAim::Reticle;
 	ReticleOffAim = EGSTN_ProjectileAim::Facing;
-	// 5 combat frames (80 ms at 62.5 Hz): the press reads as a trigger pull, not an instant beam
+	// 5 combat frames (83 ms at 60 Hz): the press reads as a trigger pull, not an instant beam
 	FireDelayFrames = 5;
 	Hitscan.RangeCm = 5000.f;
 	Hitscan.RadiusCm = 5.f;

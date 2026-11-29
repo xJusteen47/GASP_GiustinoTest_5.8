@@ -10,6 +10,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Sim/GSTN_SimRate.h"
 #include "GSTN_AirMomentumTypes.generated.h"
 
 /** How the player channel behaves with a neutral stick in the air (owner 2026-11-18: both, per kit; default less inertia) */
@@ -26,7 +27,7 @@ enum class EGSTN_AirInertiaStyle : uint8
 
 /**
  * Air momentum tuning of a kit (part of the locomotion profile, FGSTN_RunAirTuning::Momentum). Accelerations in cm/s2, at the sim rate
- * of 62.5 Hz one frame is 16 ms: 1000 cm/s2 changes the speed by 16 cm/s per frame. The player-side accelerations are multiplied by
+ * of 60 Hz one frame is 16.7 ms: 1000 cm/s2 changes the speed by 16.7 cm/s per frame. The player-side accelerations are multiplied by
  * the air control of the frame (AirControl stat x takeoff stage AirControlScale, or a move's own air control), so the existing per-stage
  * and per-move steering keeps working.
  */
@@ -108,7 +109,7 @@ struct GSTNCOMBATCORE_API FGSTN_AirMomentumInput
 	float Control = 1.f;
 	/** Extra per-frame fraction of the external channel lost (a knockback move's own drag, FGSTN_LayeredMove_Knockback::DecayPerFrame) */
 	float ExternalDragPerFrame = 0.f;
-	float DeltaSeconds = 0.016f;
+	float DeltaSeconds = FGSTN_SimRate::StepSecondsF;
 	/** Hitstun drift DI frame: the stick steers the player channel only (Control and TopSpeed already scaled), the external channel just decays */
 	bool bDriftDI = false;
 };

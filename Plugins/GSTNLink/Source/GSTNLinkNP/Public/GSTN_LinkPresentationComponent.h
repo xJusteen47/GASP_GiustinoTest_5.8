@@ -7,6 +7,7 @@
 #include "Engine/EngineBaseTypes.h"
 #include "GameplayTagContainer.h"
 #include "Sim/GSTN_LinkPartnerWindow.h"
+#include "Sim/GSTN_SimRate.h"
 #include "GSTN_LinkPresentationComponent.generated.h"
 
 class UAnimInstance;
@@ -207,7 +208,7 @@ private:
 	TWeakObjectPtr<AActor> PredictedPartner;
 	TWeakObjectPtr<UGSTN_LinkPresentationComponent> PredictedPartnerComp;
 	TWeakObjectPtr<USkeletalMeshComponent> PredictedPartnerMesh;
-	float PredictStepSeconds = 0.016f;
+	float PredictStepSeconds = FGSTN_SimRate::StepSecondsF;
 	bool bPredictStarted = false;
 	bool bAbortSeen = false;
 	bool bPartnerSeenPlaying = false;

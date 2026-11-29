@@ -144,7 +144,7 @@ by reparenting (a Python helper `Tools/Build/reparent_abilities.py` plus `CoreRe
   lives in the component's `FGSTN_CombatState` (rule 4 of combat.md §5.5 holds, the storage differs).
 - **`UGSTN_GA_BaseCombat`**: as M3; the timeline frame comes from the component.
 - **`UGSTN_StockCombatComponent : UActorComponent`** (replicated): owns `FGSTN_CombatState`, runs the stepper in a fixed step
-  (62.5 Hz, accumulator, at most 4 catch-up steps per engine frame, `TG_PrePhysics`, prerequisite of the movement
+  (60 Hz, accumulator, at most 4 catch-up steps per engine frame, `TG_PrePhysics`, prerequisite of the movement
   component), on **the owning client (autonomous) and the server**; simulated proxies run nothing (they replay presentation
   from replicated state). Implements `IGSTN_CombatEnvironment`: activations go through `ASC->TryActivateAbility` (client:
   new prediction key; server: from the validated payload, section 8).

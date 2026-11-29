@@ -21,6 +21,7 @@
 #include "Timeline/GSTN_TimelinePlayer.h"
 #include "Tokens/GSTN_MinionAttackTokens.h"
 #include "World/GSTN_StepSnapshot.h"
+#include "Sim/GSTN_SimRate.h"
 #include "GSTN_MinionCombatSubsystem.generated.h"
 
 class AActor;
@@ -380,11 +381,11 @@ public:
 	/**
 	 * The minions a rewound hitbox could touch: candidates from the current position hash inside Bounds inflated by
 	 * gstn.Minion.LagComp.MaxSpeed x the rewind age, rejected by the swept bound of the rewind frame (FGSTN_LagCompTime::FrameOfTime of
-	 * RewindMs), and the survivors sampled at that frame. Ascending slot order. Only for a remote player's attack on the authority
+	 * RewindMs), and the survivors sampled at that frame. RateMilliHz is the fixed tick rate (FFixedTickState::FixedTickRateMilliHz). Ascending slot order. Only for a remote player's attack on the authority
 	 * (GSTNLagComp::ShouldRewind): the host and AI attackers, minions included, hit the present and never call it. The caller caps RewindMs
 	 * at the rules' MaxRewindMs (the PvE cap, 400 ms), not at MaxRewindMsPvP, which is for rewinding fighters (owner decision 5A).
 	 */
-	void GatherRewoundCandidates(const FBox& Bounds, float RewindMs, int32 FixedStepMS, TArray<FGSTN_MinionRewoundPose>& OutPoses);
+	void GatherRewoundCandidates(const FBox& Bounds, float RewindMs, int32 RateMilliHz, TArray<FGSTN_MinionRewoundPose>& OutPoses);
 
 	const FGSTN_MinionHistory& GetHistory() const { return History; }
 
@@ -866,7 +867,7 @@ private:
 
 	FGSTN_MinionLODParams DefaultLODParams;
 	int32 ForcedLODTier = INDEX_NONE;
-	float FixedStepSeconds = 1.f / 62.5f;
+	float FixedStepSeconds = FGSTN_SimRate::StepSecondsF;
 	int32 LastBatchFrame = INDEX_NONE;
 	/** Frame of the batch being run (equals LastBatchFrame between batches): the frame LOD log lines carry */
 	int32 CurrentBatchFrame = INDEX_NONE;

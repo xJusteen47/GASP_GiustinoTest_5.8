@@ -1,7 +1,7 @@
 """Move card: the one data file per move (brief §4.1). Versions are cards, not scripts.
 
 Schema (cards/<kit>/<kit>_<move>_vN.json, see cards/README.md):
-  move, class (jab|tilt|smash -> move_sheets _classes), anim (UE asset the build writes), rig, fps (60 or 62.5)
+  move, class (jab|tilt|smash -> move_sheets _classes), anim (UE asset the build writes), rig, fps (60; 62.5 only for old cards)
   timing_csv   frame data CSV (refs/ufd/*_timing.csv: frame,extension_pct,reach_px,active; 1-based game frames).
                The ONLY source of the windows: startup/active/hold/FAF are derived here, never typed.
   faf_game     0-based game frame of FAF when the CSV ends before it (owner rule: "fai 19 se parti da 0")
@@ -38,7 +38,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.path.dirname(HERE)
 from animpipe import config as _cfg
 REFS = _cfg.DATA
-GAME_HZ = 62.5
+GAME_HZ = 60.0     # the fixed simulation tick (exact 60 Hz since 2026-11-28; it was 62.5): game frames = 60 fps anim frames
 PROFILES = {"charge_long", "arrive_1_2", "hold_recoil", "limb_led_recovery", "ease_from", "ease_into"}
 CURVES = {"tangents", "spline"}
 REQUIRED = ("move", "class", "anim", "fps", "timing_csv", "poses")
@@ -101,7 +101,7 @@ def holds_without_reason(c):
 
 
 def g2k(c, g):
-    """0-based game frame -> anim frame (the clip at c.fps samples the 62.5 Hz game; at 62.5 the map is identity)."""
+    """0-based game frame -> anim frame (the clip at c.fps samples the 60 Hz game; at 60 fps the map is identity)."""
     return int(round(g * float(c["fps"]) / GAME_HZ))
 
 

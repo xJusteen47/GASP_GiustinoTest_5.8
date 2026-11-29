@@ -67,7 +67,7 @@ private:
 	TWeakObjectPtr<UAnimMontage> Montage;
 	FName Section = NAME_None;
 	float PlayRate = 1.f;
-	float TickRate = 62.5f;
+	float TickRate = 60.f;
 	double LastPosition = 0.0;
 
 	/** The preview instance has been given the current montage (a new montage or a new mesh component needs it again) */

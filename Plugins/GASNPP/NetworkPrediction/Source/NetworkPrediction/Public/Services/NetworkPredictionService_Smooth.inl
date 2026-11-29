@@ -137,8 +137,9 @@ public:
 	
 	virtual void FinalizeSmoothingFrame(const FFixedTickState* TickState) final override
 	{
-		const float RemainingTime = TickState->UnspentTimeMS;
-		const float TimeStep = TickState->FixedStepMS;
+		// GAS-NPP fork (exact fixed tick rate): the accumulator is paced by the exact step, so the alpha uses it too
+		const float RemainingTime = (float)TickState->UnspentTimeMS;
+		const float TimeStep = (float)TickState->FixedStepRealTimeMS;
 		const float Alpha = FMath::Clamp(RemainingTime / TimeStep,0.f,1.f);
 		
 		if (NetworkPredictionCVars::DisableSmoothing() != 0)

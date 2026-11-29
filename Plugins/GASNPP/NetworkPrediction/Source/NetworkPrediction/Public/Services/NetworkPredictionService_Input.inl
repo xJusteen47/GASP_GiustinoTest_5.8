@@ -190,7 +190,7 @@ public:
 				// Trace what we received
 				const int32 ExpectedFrameDelay = ClientFrame - RPCHandler->LastConsumedFrame;
 				const int32 ExpectedConsumeFrame = TickState->PendingFrame + ExpectedFrameDelay - 1;
-				UE_NP_TRACE_NET_RECV(ExpectedConsumeFrame, ExpectedConsumeFrame * TickState->FixedStepMS);
+				UE_NP_TRACE_NET_RECV(ExpectedConsumeFrame, TickState->FrameToMS(ExpectedConsumeFrame));
 				UE_NP_TRACE_USER_STATE_INPUT(ModelDef, ServerRecvData.InputBuffer[ClientFrame].Value.Get());
 			}
 		}

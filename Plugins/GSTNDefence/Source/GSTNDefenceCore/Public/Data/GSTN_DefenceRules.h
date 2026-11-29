@@ -42,7 +42,7 @@ enum class EGSTN_TechType : uint8
 /**
  * The shield bubble: a sphere of FIXED size around the body, as in Rivals of Aether 2 (owner decision 2026-10-26). There is no
  * stick tilt, no shrink with the shield's health, no arc and no poke: the shield's health only decides when it breaks and how
- * hard a blocked hit stuns and pushes. Frames are fixed-tick frames (62.5 Hz).
+ * hard a blocked hit stuns and pushes. Frames are fixed-tick frames (60 Hz).
  */
 USTRUCT(BlueprintType)
 struct GSTNDEFENCECORE_API FGSTN_ShieldRules

@@ -25,7 +25,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_FiveParams(FGSTN_OnSurfaceResponse, FGameplay
  *   HandleFoleyEventOn) before it plays its own sound, and skips its own sound when this returns true. No row, or a row with no sound,
  *   returns false: the stock sound plays exactly as before (Clay = stock, project rule 14; divergence row in docs/notes/gasp-divergenze.md).
  * - Presentation events: UGSTN_PresentationComponent forwards every accepted event (Land, Hit, Shield.Hit...), so a hit rumbles from the
- *   same table, on the 62.5 Hz simulation event and after its rollback dedupe.
+ *   same table, on the 60 Hz simulation event and after its rollback dedupe.
  *
  * Presentation only, per machine, nothing replicated: no sound and no rumble on a dedicated server; the rumble only on the pad of the local
  * player that controls this character. Switches: gstn.Audio.* and gstn.Haptics.* (GSTN Debug Options, one control each).

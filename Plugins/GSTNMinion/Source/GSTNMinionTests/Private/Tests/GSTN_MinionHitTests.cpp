@@ -811,12 +811,12 @@ bool FGSTN_MinionHitsLagCompTest::RunTest(const FString& Parameters)
 	const FVector Now = PositionAt.FindRef(12);
 	TestTrue(TEXT("the minion moved"), FVector::Dist(At5, Now) > 40.0);
 
-	constexpr int32 StepMs = 16;
-	const float RewindMs = static_cast<float>(FGSTN_LagCompTime::TimeOfFrame(5, StepMs));
+	constexpr int32 RateMilliHz = 62500; // 62.5 Hz: the 0.016 s step set above
+	const float RewindMs = static_cast<float>(FGSTN_LagCompTime::TimeOfFrame(5, RateMilliHz));
 	TArray<FGSTN_MinionRewoundPose> Poses;
 
 	// Sample: a box around where the minion was at frame 5 finds it there
-	Rig.Minions->GatherRewoundCandidates(FBox(At5 - FVector(10.0), At5 + FVector(10.0)), RewindMs, StepMs, Poses);
+	Rig.Minions->GatherRewoundCandidates(FBox(At5 - FVector(10.0), At5 + FVector(10.0)), RewindMs, RateMilliHz, Poses);
 	if (TestEqual(TEXT("the rewound query finds the minion"), Poses.Num(), 1))
 	{
 		TestEqual(TEXT("at the rewind frame"), Poses[0].Frame, 5);
@@ -826,17 +826,17 @@ bool FGSTN_MinionHitsLagCompTest::RunTest(const FString& Parameters)
 
 	// Reject: a box around where it is now is a candidate (the inflated hash finds it) but its swept bound at frame 5 is far from it
 	const int64 RejectedBefore = Rig.Minions->GetBenchTotals().LagCompRejected;
-	Rig.Minions->GatherRewoundCandidates(FBox(Now - FVector(10.0), Now + FVector(10.0)), RewindMs, StepMs, Poses);
+	Rig.Minions->GatherRewoundCandidates(FBox(Now - FVector(10.0), Now + FVector(10.0)), RewindMs, RateMilliHz, Poses);
 	TestEqual(TEXT("the present position is not a rewound hit"), Poses.Num(), 0);
 	TestEqual(TEXT("the swept bound rejected the candidate"), Rig.Minions->GetBenchTotals().LagCompRejected, RejectedBefore + 1);
 
 	// The present (no rewind): the box around now finds it
-	Rig.Minions->GatherRewoundCandidates(FBox(Now - FVector(10.0), Now + FVector(10.0)), static_cast<float>(FGSTN_LagCompTime::TimeOfFrame(12, StepMs)), StepMs, Poses);
+	Rig.Minions->GatherRewoundCandidates(FBox(Now - FVector(10.0), Now + FVector(10.0)), static_cast<float>(FGSTN_LagCompTime::TimeOfFrame(12, RateMilliHz)), RateMilliHz, Poses);
 	TestEqual(TEXT("no rewind: the present pose"), Poses.Num(), 1);
 
 	// A freed minion leaves no history behind for the next occupant
 	Rig.Minions->Despawn(Handle);
-	Rig.Minions->GatherRewoundCandidates(FBox(At5 - FVector(10.0), At5 + FVector(10.0)), RewindMs, StepMs, Poses);
+	Rig.Minions->GatherRewoundCandidates(FBox(At5 - FVector(10.0), At5 + FVector(10.0)), RewindMs, RateMilliHz, Poses);
 	TestEqual(TEXT("a despawned minion is never rewound"), Poses.Num(), 0);
 	return true;
 }

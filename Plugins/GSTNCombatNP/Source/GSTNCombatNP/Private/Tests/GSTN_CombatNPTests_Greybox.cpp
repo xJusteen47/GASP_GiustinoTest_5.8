@@ -1,6 +1,7 @@
 // Automation tests of the greybox capsule and the simple locomotion graph (greybox-capsula, 2026-11-24). Pure: no world.
 
 #include "Misc/AutomationTest.h"
+#include "Sim/GSTN_SimRate.h"
 #include "Presentation/GSTN_GreyboxAnimInstance.h"
 #include "Presentation/GSTN_SimpleLocoAnimInstance.h"
 
@@ -177,7 +178,7 @@ bool FGSTN_GreyboxDiveTest::RunTest(const FString& Parameters)
 {
 	// Owner 2026-11-25: Mario 64 dive on the capsule. Air tilt, belly on landing, get-up roll round to upright in the last frames of the lag
 	const FGSTN_GreyboxShapeSettings Settings;
-	constexpr float Rate = 62.5f;
+	constexpr float Rate = static_cast<float>(FGSTN_SimRate::Hz);
 	TestTrue(TEXT("take-off: still upright"), FMath::IsNearlyZero(UGSTN_GreyboxAnimInstance::DiveAngle(Settings, 0.f, -1.f, 0.f, 0.f)));
 	TestTrue(TEXT("air: full tilt after the tilt frames"), FMath::IsNearlyEqual(UGSTN_GreyboxAnimInstance::DiveAngle(Settings,
 		Settings.DiveTiltFrames / Rate, -1.f, 0.f, 0.f), Settings.DiveAngleDeg));

@@ -54,7 +54,7 @@ interactor today and in a Network Prediction tick extension later: it reads no w
 Level-placed actors register on both machines from frame 0 with a handle hashed from their stable name (nothing replicates).
 Spawned actors replicate one stamp (`Handle`, `FromFrame`, `ActionableFrom`), set `MinAgeFrames` ahead of the server frame so a client
 has the record before it simulates `FromFrame`; destroying the actor stamps `ToFrame` and leaves a tombstone. Frames come from the
-game state's server world time times `FrameRateHz` (62.5).
+game state's server world time times `FrameRateHz` (60).
 
 ## Presentation (minimal)
 

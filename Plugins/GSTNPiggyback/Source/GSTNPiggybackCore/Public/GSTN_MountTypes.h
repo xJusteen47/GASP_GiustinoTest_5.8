@@ -124,7 +124,7 @@ struct GSTNPIGGYBACKCORE_API FGSTN_CarrierProfile
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Piggyback|Carrier", meta = (ClampMin = "0.0", ForceUnits = "cm"))
 	float ExitDistance = 90.f;
 
-	/** Frames after a mount ends before the same rider may mount again (about 0.5 s at 62.5 Hz) */
+	/** Frames after a mount ends before the same rider may mount again (about 0.5 s at 60 Hz) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Piggyback|Carrier", meta = (ClampMin = "0"))
 	int32 RemountCooldownFrames = 30;
 };

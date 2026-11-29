@@ -79,7 +79,7 @@ namespace GSTNMinionQuant
 }
 
 /**
- * Frame stamps on the wire carry only the low bits of a server frame (8 bits: wrap 4.1 s at 62.5 Hz; 10 bits: wrap 16.4 s).
+ * Frame stamps on the wire carry only the low bits of a server frame (8 bits: wrap 4.3 s at 60 Hz; 10 bits: wrap 17.1 s).
  * The receiver rebuilds the full frame from a reference frame it already knows (its estimate of the server frame). The result
  * is exact as long as the real frame is within half a wrap of the reference (nearest) or within one wrap before it (past).
  */

@@ -64,7 +64,7 @@ struct GSTNCOMBATEDITOR_API FGSTN_MoveKitHookup
 };
 
 /**
- * The choices of the "Combat Move" entry of the Content Browser (and of CreateCombatMove for a script). Frames are simulation frames (62.5 Hz).
+ * The choices of the "Combat Move" entry of the Content Browser (and of CreateCombatMove for a script). Frames are simulation frames (60 Hz).
  * Out-of-order frames are put in order, never refused (SanitizeOptions says what it changed)
  */
 USTRUCT(BlueprintType)

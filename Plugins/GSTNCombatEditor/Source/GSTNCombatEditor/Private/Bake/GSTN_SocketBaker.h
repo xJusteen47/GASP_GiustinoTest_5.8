@@ -36,7 +36,7 @@ struct FGSTN_BakeInputs
 	USkeletalMesh* Mesh = nullptr;
 
 	/** Frames per second of the simulation tick (UGSTN_CombatEditorSettings::GetSimulationTickRate) */
-	float TickRateHz = 62.5f;
+	float TickRateHz = 60.f;
 };
 
 /** The product of a bake. Nothing is written to the timeline until Apply: a failed bake changes nothing */

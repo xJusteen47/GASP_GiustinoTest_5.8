@@ -262,8 +262,10 @@ void UMoverNetworkPredictionLiaisonComponent::SimulationTick(const FNetSimTimeSt
 	FMoverTimeStep MoverTimeStep;
 
 	MoverTimeStep.ServerFrame	= TimeStep.Frame;
+	// GAS-NPP fork (exact fixed tick rate): the base time is NP's ms stamp of the frame (the same stamp abilities, cues and queued
+	// moves use), the step is exact (16.666.. at 60 Hz) because Mover integrates with it. At 62.5 Hz both equal the old values.
 	MoverTimeStep.BaseSimTimeMs = TimeStep.TotalSimulationTime;
-	MoverTimeStep.StepMs		= TimeStep.StepMS;
+	MoverTimeStep.StepMs		= TimeStep.StepMSExact;
 	// GAS-NPP fork: the forked Network Prediction plugin reports re-simulation steps, forward it to Mover.
 	MoverTimeStep.bIsResimulating = TimeStep.IsResimulating;
 

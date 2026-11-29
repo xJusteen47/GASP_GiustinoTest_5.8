@@ -27,7 +27,7 @@ struct GSTNCORE_API FGSTN_PoseSample
  */
 struct GSTNCORE_API FGSTN_PoseHistory
 {
-	/** About 380 ms at 62.5 Hz: enough for one RTT of lag compensation (MaxRewindMs) and for the velocity of any recent frame */
+	/** About 400 ms at 60 Hz: enough for one RTT of lag compensation (MaxRewindMs) and for the velocity of any recent frame */
 	static constexpr int32 Capacity = 24;
 
 	/** Writes the end pose of Frame (scale ignored). Frame must be >= 0 */

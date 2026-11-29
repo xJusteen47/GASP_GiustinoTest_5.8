@@ -178,7 +178,7 @@ private:
 
 public:
 	// GAS-NPP fork (M8 G1): once per fixed sim frame, after every model ticked it and the lag-comp history captured it; also for each
-	// re-simulated frame of a rollback. ServerFrame = the Step.Frame the models saw; EndTimeMS = ServerFrame * FixedStepMS = the history
+	// re-simulated frame of a rollback. ServerFrame = the Step.Frame the models saw; EndTimeMS = FrameToMS(ServerFrame) = the history
 	// stamp RewindActors reads (GetCurrentLagCompensationTimeMS is one frame behind it at this point). Inert when unbound. Services are
 	// locked: do not register instances from a listener. bResimulating is information, like Mover's flag: simulation must not branch on it.
 	DECLARE_MULTICAST_DELEGATE_ThreeParams(FNpOnPostFixedTick, int32 /*ServerFrame*/, int32 /*EndTimeMS*/, bool /*bResimulating*/);
@@ -317,7 +317,7 @@ public:
 
 		
 		// The total number of elapsed frames, as a floating-point value.
-		float TotalFrames = TimeMS / FixedTickState.FixedStepMS;
+		float TotalFrames = (float)FixedTickState.MSToFrames(TimeMS);
 
 		// The frame that has just completed (the integer part).
 		const int32 OutFrameBefore = FMath::FloorToInt(TotalFrames);

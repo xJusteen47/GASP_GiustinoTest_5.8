@@ -132,7 +132,7 @@ void UGSTN_WorldSimComponent::SimulationTick(const FNetSimTimeStep& TimeStep, co
 	// The work of each fake entity reads only the frame and its index and writes only its own result, so it can run on any core in any
 	// order; the results are folded in index order afterwards, so the accumulator is the same with or without threads. This is the shape
 	// the engaged minions of F9 would take: parallel per-entity step, serial pass for what depends on order (hits, contests)
-	const float Dt = TimeStep.StepMS * 0.001f;
+	const float Dt = static_cast<float>(TimeStep.StepSeconds); // exact 1/Hz, the same bits on every machine
 	const int32 Frame = TimeStep.Frame;
 	const int32 EntityCount = Cmd.SyntheticEntities;
 	const int32 TraceCount = Cmd.SyntheticTraces;

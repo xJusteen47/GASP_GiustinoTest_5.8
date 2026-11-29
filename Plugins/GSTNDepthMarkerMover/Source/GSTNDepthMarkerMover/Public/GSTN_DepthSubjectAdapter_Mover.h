@@ -11,7 +11,7 @@ class UMoverComponent;
 /**
  * A pawn moved by a UMoverComponent (SandboxCharacter_Mover and its children). Wins over the Actor adapter.
  *
- * Mover simulates the root at the fixed tick (62.5 Hz) and, with smoothing mode VisualComponentOffset, writes the PRIMARY VISUAL component
+ * Mover simulates the root at the fixed tick (60 Hz) and, with smoothing mode VisualComponentOffset, writes the PRIMARY VISUAL component
  * every frame at BaseVisualComponentTransform * smoothed root (UMoverComponent::FinalizeSmoothingFrame, Network Prediction's
  * OnWorldPreActorTick). The adapter reads the smoothed root back from that component (visual world * base^-1), so the marker sits under
  * the character the player sees, not under the simulated root that runs up to a tick apart from it.

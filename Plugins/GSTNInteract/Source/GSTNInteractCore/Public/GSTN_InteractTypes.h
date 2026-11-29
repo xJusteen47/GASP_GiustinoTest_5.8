@@ -292,7 +292,7 @@ struct GSTNINTERACTCORE_API FGSTN_InteractRules
 
 	// Lifetime
 
-	/** Server stamps a spawned record FromFrame = now + this (640 ms at 62.5 Hz) so a client receives it before it simulates that frame */
+	/** Server stamps a spawned record FromFrame = now + this (667 ms at 60 Hz) so a client receives it before it simulates that frame */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Interact|Lifetime", meta = (ClampMin = 0, ForceUnits = "frames"))
 	int32 MinAgeFrames = 40;
 

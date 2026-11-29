@@ -1,3 +1,4 @@
+#include "Sim/GSTN_SimRate.h"
 #include "GSTN_CombatTags.h"
 #include "Settings/GSTN_CombatEditorSettings.h"
 
@@ -103,8 +104,11 @@ bool FGSTN_EditorTickRateTest::RunTest(const FString& Parameters)
 		}
 	}
 
-	// The helper the editor uses returns the same value (62.5 Hz in this project, set in Config/DefaultNetworkPrediction.ini)
+	// The helper the editor uses returns the same value (60 Hz in this project, set in Config/DefaultNetworkPrediction.ini)
 	TestEqual(TEXT("GetSimulationTickRate reads the same object"), UGSTN_CombatEditorSettings::GetSimulationTickRate(), FromCdo);
+
+	// The constant pure code uses when it has no time step (FGSTN_SimRate) is the rate the fork really ticks at
+	TestEqual(TEXT("FGSTN_SimRate::Hz matches FixedTickFrameRate"), FromCdo, static_cast<float>(FGSTN_SimRate::Hz));
 	return true;
 }
 

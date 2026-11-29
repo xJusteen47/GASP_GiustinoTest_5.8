@@ -344,15 +344,13 @@ private:
 		typename TInstanceFrameState<ModelDef>::FFrame& ToFrameData = Frames.Buffer[ToSourceFrame];
 		typename TInstanceFrameState<ModelDef>::FFrame& DestFrameData = Frames.Buffer[DestFrame];
 
-		const int32 FromMS = FromSourceFrame * FixedStepMS;
-		const int32 ToMS = ToSourceFrame * FixedStepMS;
-		const int32 DestMS = DestFrame * FixedStepMS;
+		// GAS-NPP fork (exact fixed tick rate): frames are evenly spaced in time, so the fraction is taken in frames (the old
+		// Frame * FixedStepMS spread cancelled out the same way). FixedStepMS is kept in the signature for callers.
+		const int32 SpreadFrames = ToSourceFrame - FromSourceFrame;
+		const int32 InterpolateFrames = DestFrame - FromSourceFrame;
 
-		const int32 SpreadMS = ToMS - FromMS;
-		const int32 InterpolateMS = DestMS - FromMS;
-
-		npCheckSlow(SpreadMS != 0);
-		const float PCT = (float)InterpolateMS/(float)SpreadMS;
+		npCheckSlow(SpreadFrames != 0);
+		const float PCT = (float)InterpolateFrames/(float)SpreadFrames;
 
 		FNetworkPredictionDriver<ModelDef>::Interpolate(SyncAuxType{FromFrameData.SyncState, FromFrameData.AuxState}, SyncAuxType{ToFrameData.SyncState, ToFrameData.AuxState}, 
 			PCT, DestFrameData.SyncState, DestFrameData.AuxState);

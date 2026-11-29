@@ -16,6 +16,7 @@
 #include "Timeline/GSTN_HoldUntilLanded.h"
 #include "Timeline/GSTN_Landing.h"
 #include "Timeline/GSTN_Ledge.h"
+#include "Sim/GSTN_SimRate.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogGSTNBaseCombat, Log, All);
 
@@ -1053,7 +1054,7 @@ void UGSTN_GA_BaseCombat::ResolveMontageStop(float& OutBlendOutSeconds, bool& bO
 	}
 	// The fixed step of the simulation turns the data's frames into the blend's seconds
 	const UNpAbilitySystemComponent* AbilitySystem = GetNpAbilitySystemComponent();
-	const float StepMs = AbilitySystem != nullptr ? AbilitySystem->GetFixedStepMs() : 16.f;
+	const float StepMs = AbilitySystem != nullptr ? AbilitySystem->GetFixedStepMs() : static_cast<float>(FGSTN_SimRate::StepMs);
 	OutBlendOutSeconds = static_cast<float>(BlendFrames) * StepMs / 1000.f;
 	bOutHoldPose = Data.bHoldPoseOnEnd;
 }

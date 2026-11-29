@@ -152,7 +152,7 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Defence|Travel")
 	EGSTN_GetupTravelDirection TravelDirection = EGSTN_GetupTravelDirection::Facing;
 
-	/** Ascending frames (simulation frames, 62.5 per second), fractions from 0 to 1. Holds before the first key and after the last */
+	/** Ascending frames (simulation frames, 60 per second), fractions from 0 to 1. Holds before the first key and after the last */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Defence|Travel")
 	TArray<FGSTN_GetupTravelKey> TravelKeys;
 

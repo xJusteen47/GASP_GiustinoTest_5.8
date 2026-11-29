@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Data/GSTN_DefenceRules.h"
+#include "Sim/GSTN_SimRate.h"
 #include "GSTN_DefenceViews.generated.h"
 
 /**
@@ -14,10 +15,10 @@
  * A frame field that is INDEX_NONE means "never happened".
  */
 
-/** Per-frame time of the fixed tick (62.5 Hz) for the functions that integrate a speed */
+/** Per-frame time of the fixed tick (60 Hz) for the functions that integrate a speed */
 namespace GSTNDefenceTiming
 {
-	constexpr double FrameSeconds = 0.016;
+	constexpr double FrameSeconds = FGSTN_SimRate::StepSeconds;
 }
 
 /** The shield's three rates, read from the attribute set at the end of F-1 (or from the rules at load) */

@@ -537,7 +537,7 @@ replicated by asset reference).
   the reaction animation goes on after it as a **cosmetic tail that anything cancels** (any command, movement or jump input), the
   same pattern as the first actionable frame of every timeline (M3 `FirstActionableFrame`). For staggers the owner's reference is
   "about half a second unskippable, then cancellable": *Proposal*: `UGSTN_CombatRules::MinStaggerLockFrames` (default 31 frames,
-  ~0.5 s at 62.5 Hz) is the floor of `HitstunFrames` for `StaggerInPlace` and `PushBack`, overridable per entity or part; the
+  ~0.5 s at 60 Hz) is the floor of `HitstunFrames` for `StaggerInPlace` and `PushBack`, overridable per entity or part; the
   reaction montage is authored longer and its tail is blended out on the first input after `HitstunEndFrame`. The same applies to
   the ricochet recoil (§3b item 3c): `RecoilFrames` is the locked part, the rest of the recoil montage is a cancellable tail; so the
   attacker is punishable only during `RecoilFrames`.

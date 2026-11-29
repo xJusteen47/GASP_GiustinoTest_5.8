@@ -16,11 +16,12 @@
 #include "Presentation/GSTN_RunPresentationComponent.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(GSTN_GreyboxAnimInstance)
+#include "Sim/GSTN_SimRate.h"
 
 namespace GSTNGreyboxDive
 {
 	/** The simulation's fixed tick: the dive's frame settings and the combat view's frames are simulation frames */
-	constexpr float SimRate = 62.5f;
+	constexpr float SimRate = static_cast<float>(FGSTN_SimRate::Hz);
 }
 
 void FGSTN_GreyboxSpring::Step(float Target, float DeltaSeconds, float FrequencyHz, float Damping)
@@ -286,7 +287,7 @@ void UGSTN_GreyboxAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 		Mover = Owner->FindComponentByClass<UMoverComponent>();
 	}
 	const UMoverComponent* MoverComponent = Mover.Get();
-	// The smoothed velocity (2026-11-24): the simulated one changes in 16 ms steps, so a per-frame difference of it is zero on most rendered
+	// The smoothed velocity (2026-11-24): the simulated one changes in per-tick steps, so a per-frame difference of it is zero on most rendered
 	// frames and a spike on the others; the smoothed state's velocity is interpolated like the drawn location and changes every frame
 	const FVector Velocity = MoverComponent ? MoverComponent->GetPresentedVelocity() : Owner->GetVelocity();
 	const FGSTN_CombatStateView Combat = UGSTN_CombatStateLibrary::GetCombatState(Owner);

@@ -36,9 +36,9 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Meanings")
 	TArray<FGSTN_InteractMeaning> Meanings;
 
-	/** Server frames per second used to turn server world time into the frame stamps carry. Matches the 62.5 Hz fixed tick */
+	/** Server frames per second used to turn server world time into the frame stamps carry. Matches the 60 Hz fixed tick */
 	UPROPERTY(Config, EditAnywhere, Category = "Frames", meta = (ClampMin = 1, ForceUnits = "Hz"))
-	float FrameRateHz = 62.5f;
+	float FrameRateHz = 60.f;
 
 	/** Extra room around the sticky reach in the registry's grid cells, for candidate radii */
 	UPROPERTY(Config, EditAnywhere, Category = "Registry", meta = (ClampMin = 0, ForceUnits = "cm"))

@@ -28,7 +28,7 @@ struct GSTNCOMBATCORE_API FGSTN_TimelineTrack_HitBounce : public FGSTN_TimelineT
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hit Bounce", meta = (ClampMin = "0.0", ForceUnits = "cm"))
 	float ApexHeightCm = 150.f;
 
-	/** Frames (62.5 per second) from the launch to the apex; the bounce's own gravity is chosen so both numbers hold */
+	/** Frames (60 per second) from the launch to the apex; the bounce's own gravity is chosen so both numbers hold */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hit Bounce", meta = (ClampMin = "1", ClampMax = "120", ForceUnits = "Frames"))
 	int32 RiseFrames = 18;
 
