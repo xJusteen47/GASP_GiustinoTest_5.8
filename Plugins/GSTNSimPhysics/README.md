@@ -28,7 +28,8 @@ reflection). Queries collide with back faces in J0, because the winding flips wi
 Each test logs `GSTNJOLT <name> 0x<hash>`. The J0 pass is the same lines in the logs of the desktop and the laptop (and of a Development
 and a DebugGame build): `grep GSTNJOLT` both logs and compare.
 
-Reference values, laptop, Development editor, 2026-11-28 (two runs, identical):
+Reference values, Development editor, 2026-11-28/29: identical in two runs on the laptop and two runs on the desktop (AMD Ryzen 9 9900X), so
+J0 passed across machines:
 
 ```
 GSTNJOLT QueryHash 0xd97569d4

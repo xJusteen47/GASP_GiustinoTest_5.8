@@ -13,12 +13,15 @@ project files `fisica/jolt-piano-2026-11-28.md` §9 J0. Previous handover: `jolt
 ## Results (laptop, RC, worktree `GASP_jolt` at 0ff26bf3 + the comment fix, logs in `GASP_jolt/Saved/Logs/ci/`)
 - Jolt itself compiled with no errors; the only error was a `*/` in a header comment (fixed). Incremental build 50 s.
 - `GSTNSimPhysics` 3/3 PASS in two separate processes, `GSTNJOLT` lines identical (values in the plugin README).
-- Not built after the fix: the Build.cs move to `CppCompileWarningSettings.*` (removes the 5.6+ deprecation warning).
+
+- Desktop (RC, worktree `GASP_jolt` at 9cb3541a, Ryzen 9 9900X): build OK in 200 s (Build.cs change included), 3/3 PASS in two
+  processes, all six `GSTNJOLT` values identical to the laptop. J0 pass condition met.
+- The rollback thread found why the type-4 world hash diverged: the GASP Blueprint calls TryFindFloor once per engine frame outside the
+  fixed tick; `FGSTN_SimQuery::EndFrame` (n7diie d68dc68e) now keeps such queries out of every frame.
 
 ## Open
-- Cross-machine: run the same tests on the desktop and compare with the README values (the J0 pass condition).
 - J1-J4 next (SimQuery backend on Jolt, static level mirrored), then J5 dynamic bodies, J6 hitscan walls.
 
-ESITO: PASS J0 built and tested on the laptop (3/3, hashes stable across runs); desktop compare still open
+ESITO: PASS J0 built and tested on laptop and desktop, the same hashes bit for bit
 SUBAGENTI: 0
-COSTO: ~8 $ (estimate) | ~55 min laptop | 0
+COSTO: ~8 $ (estimate) | ~55 min laptop, ~5 min desktop | 0
