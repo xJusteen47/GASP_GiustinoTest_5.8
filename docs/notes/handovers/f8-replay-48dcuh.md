@@ -115,6 +115,40 @@ COSTO: not measured (2 incremental builds, 2 test runs, 2 valid plays; 2 plays o
   snapshot does not cover, left over from the 2 live frames.
 - f8i not recorded (the play is not OK yet).
 
+## Round 6 (bc15f128: clock waits for every player's pawn, file v2), 2026-11-29
+
+ESITO: join aligned (offset/early 0), two plays identical, DIVERGED first=221 on NpAbilitySystem#1: the harness grants abilities on the server outside the tick (ServerSetMoveKit -> GiveAbility), not in the recording.
+- Build OK, tests 5/5. Record f8j: "3 of 3 players present, clock starts at frame 1 after 5.47 s", 1760 frames, 1 outside write.
+- The driver did not read the v2 header (players field): its first two plays raised in read_header and timed out. Fix 0605216c.
+- Plays: RESULT DIVERGED hashes=19339 mismatches=4564 first=221 stream=...NpAbilitySystem#1 ... offsetStreams=0 earlyStreams=0
+  heldFrames=0, identical twice. ASC#1 221-702 and 874-1078, Combat#1/Mover#1/world from 334: dash scenario's `_kit` at T=0.3 s
+  grants GA_Dash etc. on the server (GSTN_GASNPPTestComponent.cpp:766-796); without it the dash at T=2.0 does not run in the play.
+
+## Round 7 (72d15af0: ASC grants outside the tick recorded as unreplayable, type 6), 2026-11-29
+
+ESITO: first OK playback (play 2: 0 mismatches in 25613 hashes); play 1 of the same file DIVERGED at 297 on Mover#1 only (realigned at 556): a non-repeatable divergence, Mover's floor cache state.
+SUBAGENTI: none.
+COSTO: not measured (build 485 s, 1 record, 2 plays, offline diff).
+
+- Scenarios with only input actions (static check of gasnpp_test.py for _kit/server_*/grant calls, then the recording's own count):
+  `combat_main_inputs,combat_activation,timeline_cancel,hitstop`. Without the loadout the pawns have no attack abilities, so all four
+  FAIL their checks (no Attacking state): the recording covers movement, crouch, the buttons and the suite's resets, not abilities.
+- Record f8k: "3 of 3 players present, clock starts at frame 1 after 7.51 s"; 10 streams, 2330 frames, 10 snapshots (0 outside
+  writes), 24 queued outside changes (144 end states), **0 unreplayable writes**.
+- Play 1: `RESULT DIVERGED hashes=25613 mismatches=518 first=297 stream=MoverActor|...|BackendLiaisonComponent#1 inputs=23300
+  missing=0 readErrors=0 events=10 endStates=144 excusedWorld=16 liveWrites=0 unmatchedRecorded=0 unmatchedReplay=0 offsetStreams=0
+  earlyStreams=0 heldFrames=0 firstUnreplayable=-1`; only Mover#1 (259, frames 297-555) and world (259, 297-555).
+- Play 2: `RESULT OK hashes=25613 mismatches=0 first=-1 stream=- inputs=23300 missing=0 readErrors=0 events=10 endStates=144
+  excusedWorld=16 liveWrites=0 unmatchedRecorded=0 unmatchedReplay=0 offsetStreams=0 earlyStreams=0 heldFrames=0 firstUnreplayable=-1`.
+- Play 1 query diff, server frame 298 (recorded 297), pawn #1 crouch-walking at x -1927.03 (same start in both): the record's tick
+  runs Move (delta x 6.5881) then the flat-base floor sweep; play 1 runs a floor sweep FIRST (WalkingMode.cpp:173-176: the
+  blackboard had no LastFloorResult) then Move with delta 6.5092. The Mover sync hash matched at 296, so the difference comes from state
+  outside the hash: the sim blackboard's floor cache was invalid in play 1 and valid in the record (and in play 2). Engine-frame
+  batching does not explain it alone (play 2 also splits 297|298 and is OK).
+- Next diagnostic: log (temporary) every LastFloorResult Set/Invalidate on the authority for pawn #1 with frame and callstack around
+  frames 290-298 in two plays; candidates: something outside the tick invalidating the blackboard (rollback-reason invalidation,
+  a client RPC on the server copy), or the blackboard not saved/restored with RestoreFrame end states.
+
 ## Next (for the coordinator / owner)
 000. (round 5) Early join: the pawn must not exist before its recorded frame (delay the client's spawn/possession on the server to the
    recorded first frame), or start record and play after the full join. Then check ASC#1 at 152 again.
