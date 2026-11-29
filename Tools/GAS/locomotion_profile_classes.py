@@ -74,8 +74,12 @@ def _copy_groups(source, target_cdo, only_if_differs_from=None):
         text = L.get_property_text(source, group)
         if only_if_differs_from is not None and text == L.get_property_text(only_if_differs_from, group):
             continue
-        if not L.set_property_text(target_cdo, group, text):
-            raise RuntimeError('%s: could not write %s' % (target_cdo.get_name(), group))
+        # Written as a Python value, never as text: the export text left out some values (Skid.MinStage 0, desktop 2026-11-29), so
+        # importing it kept the C++ default of the target for those fields. A Python struct value carries every field
+        snake = re.sub(r'(?<!^)(?=[A-Z])', '_', group).lower()
+        target_cdo.set_editor_property(snake, source.get_editor_property(snake))
+        if L.get_property_text(target_cdo, group) != text:
+            raise RuntimeError('%s: %s differs from the source after the copy' % (target_cdo.get_name(), group))
         written.append(group)
     # The run stages live in fixed slots (field-by-field inheritance; a list would be saved whole). Every slot is copied: a slot equal to
     # the parent's is not saved by the child, so it stays inherited. The source asset moved its old list into the slots when it loaded
