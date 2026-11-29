@@ -2568,7 +2568,9 @@ def scenario_tilted_gravity_jump(client=1, tilt_deg=30.0):
 
     def descent_along_up():
         def f(side):
-            fast = fast_samples(side, taps.get('fast fall') or T + 1.35, T + 3.0, 400.0)
+            # descending samples only: the tap is timed on the owner's copy, and the authority runs that frame later in wall time, so its first
+            # fast samples after the tap can still be the air jump's rise (desktop round 7: 180 deg on the authority, 0 on the owner, same run)
+            fast = [v for v in fast_samples(side, taps.get('fast fall') or T + 1.35, T + 3.0, 400.0) if sum(v[i] * up[i] for i in range(3)) < 0.0]
             if not fast:
                 return False, 'no fast descent sample'
             a = _angle_deg(fast[0], tuple(-x for x in up))
