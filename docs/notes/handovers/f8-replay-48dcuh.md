@@ -301,6 +301,16 @@ COSTO: not measured (build, 1 record, 5 plays, static search).
   - The graph/function holding the SetFieldsInStruct node needs an editor export (unreal-mcp / Rider ue_export_blueprint_nodes) of
     SandboxCharacter_Mover: suspect a per-engine-frame write (Event Tick) of the shared settings from the smoothed analog input.
 
+## Round 13 (3aab7692: C++ fresh floor sweep reverted), 2026-11-29: read-only Blueprint export
+
+ESITO: no Blueprint writes CommonLegacyMovementSettings outside the tick; the walking settings are member variables of BP_MovementMode_Walking written in GenerateWalkMove each tick, and one input of them, JustLanded, is driven by a 0.2 s RetriggerableDelay in K2_OnActivated (world time, engine frames): prime suspect for the remaining divergences right after harness resets.
+SUBAGENTI: none.
+COSTO: not measured (incremental build 46 s, one editor session, MCP reads).
+
+Details and the exports (DSL per graph, Set-members nodes, Event Tick subgraphs): `docs/notes/handovers/f8-bp-export-r13/README.md`.
+Editor opened with Tools/AnimPipeline/editor_session.py and closed through its quit file; no asset changed (`git status` clean but the
+export folder).
+
 ## Next (for the coordinator / owner)
 000. (round 5) Early join: the pawn must not exist before its recorded frame (delay the client's spawn/possession on the server to the
    recorded first frame), or start record and play after the full join. Then check ASC#1 at 152 again.

@@ -1,0 +1,31 @@
+(fn `Get_Gait`
+  (returns (ReturnValue :type "/Game/Blueprints/Data/E_Gait Enum"))
+  (bind ((`MoveInput` _moveinput) (`OrientationIntent` _orientationintent)) (break `CharacterDefaultInputs` (`self.MoverDefaultInputs_PreSim`)))
+  (bind (_playerinputstate_wantstosprint_1_840c190d4b23289c5c46e0b5a4c5c936 _playerinputstate_wantstowalk_3_78963b154975e3bde244a3be438473e3) (break `/Game/Blueprints/Data/S_PlayerInputState` (`self.PlayerInputState`)))
+  (if _playerinputstate_wantstosprint_1_840c190d4b23289c5c46e0b5a4c5c936
+    (switch `/Game/Blueprints/Data/E_RotationMode` (`.RotationMode_11_A4BE1D7943913AA41D3A5BB9A6A7B0A9` (break `/Game/Blueprints/Data/S_MoverCustomInputs` (`self.MoverCustomInputs_PreSim`)))
+      (:`NewEnumerator0`
+        (return "NewEnumerator2"))
+      (:`NewEnumerator1`
+        ;[1 1 1] When WantsToSprint is true while in the Strafe rotation mode, we limit sprint to only be possible when the input direction is toward the orientation intent, with a different threshold depending on the StrafeStyle (which determines which directional anims to play when in strafe - controlled by the GameAnimWidget).
+        (bind _returnvalue (`KismetSystemLibrary.GetConsoleVariableIntValue` "DDCvar.StrafeStyle"))
+        (if (> (`KismetMathLibrary.Dot_VectorVector` _moveinput _orientationintent) (select `int` _returnvalue :`0` 0.5 :`1` -0.1 :`2` -0.1))
+          (return "NewEnumerator2")
+          (else
+            (return "NewEnumerator1"))))
+      (:`NewEnumerator2`
+        ;[1 1 1] If WantsToSprint is true but the character is in the Aim rotation mode, limit the gait to Run
+        (return "NewEnumerator1")))
+    (elif _playerinputstate_wantstowalk_3_78963b154975e3bde244a3be438473e3
+      (return "NewEnumerator0")
+      (else
+        (bind _returnvalue_2 (`KismetSystemLibrary.GetConsoleVariableIntValue` "DDCvar.AnalogInputStyle"))
+        (switch `int` _returnvalue_2
+          (:`0`
+            (return "NewEnumerator1"))
+          (:`1`
+            ;[1 1 1] If the AnalogInputStyle (controlled by the GameAnimWidget) is 1, then use the current stick deflection amount to determine whether to Walk or Run.
+            (if (> (`self.SmoothedAnalogInputAmount`) 0.7)
+              (return "NewEnumerator1")
+              (else
+                (return "NewEnumerator0")))))))))

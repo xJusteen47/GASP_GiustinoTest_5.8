@@ -1,0 +1,6 @@
+(fn `Get_PropertiesForTraversal`
+  (returns (ReturnValue :type "/Game/Blueprints/Data/S_CharacterPropertiesForTraversal Structure"))
+  (`self.CharacterMover`
+    (:`then`
+      (return (make `/Game/Blueprints/Data/S_CharacterPropertiesForTraversal` (`self.Capsule`) (`self.SkeletalMesh`) (`self.MotionWarping`) (`self.Get_CurrentMovementMode`) (`.Gait_5_13BB29FB446593C2412547A541C4C00B` (break `/Game/Blueprints/Data/S_MoverCustomInputs` (`self.MoverCustomInputs_PostSim`))) (`KismetMathLibrary.VSizeXY` (`MoverComponent.GetVelocity` (`self.CharacterMover`))))))
+    (:`else`)))

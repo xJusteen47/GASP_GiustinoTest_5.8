@@ -1,0 +1,9 @@
+(fn `Update_TargetedActor`
+  (bind _targetableactors (`self.TargetableActors`))
+  (bind (_distance _returnvalue) (`GameplayStatics.FindNearestActor` (`self.K2_GetActorLocation`) _targetableactors))
+  ;[1 1 1] This is a very simple system made to showcase the flexibility of Mover and how it can rotate the pawn in arbitrary directions, contrary to CMC where there were only 2 rotation modes. This system emulates a basic targeting system where the pawn rotates toward a nearby actor, like in some melee action games. The Targetable Actors Array is set by walking into range of the Target Dummys in the Default Level.
+  (if (`KismetArrayLibrary.Array_IsNotEmpty` _targetableactors)
+    (bind _output_get (set `self.TargetedActor` _returnvalue))
+    (`DrawDebugLibrary.DrawDebugCone` (`DrawDebugLibrary.MakeDebugDrawer`) (+ (`self.K2_GetActorLocation` _output_get) (0.0 0.0 150.0)) (struct :`Roll` 180.0) (struct :`Color` (struct :`R` 1.0 :`A` 1.0) :`Thickness` 1.0) true 20.0 10.0 4)
+    (else
+      (set `self.TargetedActor` null))))

@@ -1,0 +1,69 @@
+(fn `Get_OrientationIntent`
+  (returns (ReturnValue :type "Vector Structure"))
+  (locals (Direction :type "Vector Structure"))
+  (bind (_returnvalue_x _returnvalue_y) (`KismetMathLibrary.BreakVector` (`MoverComponent.GetVelocity` (`self.CharacterMover`))))
+  (bind (_returnvalue_roll _returnvalue_pitch _returnvalue_yaw) (`KismetMathLibrary.BreakRotator` (`KismetMathLibrary.NormalizedDeltaRotator` (`self.K2_GetActorRotation`) (`self.Get_AimingRotation`))))
+  (bind (_returnvalue_roll_2 _returnvalue_pitch_2 _returnvalue_yaw_2) (`KismetMathLibrary.BreakRotator` (`self.Get_AimingRotation`)))
+  (bind (_returnvalue_roll_3 _returnvalue_pitch_3 _returnvalue_yaw_3) (`KismetMathLibrary.BreakRotator` (`self.Get_AimingRotation`)))
+  (bind (_returnvalue_roll_4 _returnvalue_pitch_4 _returnvalue_yaw_4) (`KismetMathLibrary.BreakRotator` (`self.Get_AimingRotation`)))
+  (bind (_returnvalue_roll_5 _returnvalue_pitch_5 _returnvalue_yaw_5) (`KismetMathLibrary.BreakRotator` (`self.Get_AimingRotation`)))
+  (bind (_returnvalue_roll_6 _returnvalue_pitch_6 _returnvalue_yaw_6) (`KismetMathLibrary.BreakRotator` (`self.Get_AimingRotation`)))
+  (bind (_basedmovementdelta_location _basedmovementdelta_rotation) (`KismetMathLibrary.BreakTransform` (`self.BasedMovementDelta`)))
+  (if (`MoverComponent.HasGameplayTag` (`self.CharacterMover`) (struct :`TagName` Mover.AnimRootMotion) false)
+    ;[1 1 1]
+    (return (`KismetMathLibrary.GetForwardVector` (`self.K2_GetActorRotation`)))
+    (else
+      (switch `/Game/Blueprints/Data/E_MovementMode` (`self.Get_CurrentMovementMode`)
+        (:`NewEnumerator4`
+          (if (!= (`.MoveInput` (break `CharacterDefaultInputs` (`self.MoverDefaultInputs_PreSim`))) _)
+            ;[1 1 1] When on the ground WITH movement input applied, the Orientation Intent will be the movement input direction when in OrientToMovement, or the Aiming Rotation when in Strafe or Aim.
+            (switch `/Game/Blueprints/Data/E_RotationMode` (`.RotationMode_11_A4BE1D7943913AA41D3A5BB9A6A7B0A9` (break `/Game/Blueprints/Data/S_MoverCustomInputs` (`self.MoverCustomInputs_PreSim`)))
+              (:`NewEnumerator0`
+                (return (`.MoveInput` (break `CharacterDefaultInputs` (`self.MoverDefaultInputs_PreSim`)))))
+              (:`NewEnumerator1`
+                _)
+              (:`NewEnumerator2`
+                _))
+            (return (`KismetMathLibrary.GetForwardVector` (`KismetMathLibrary.MakeRotator` 0.0 0.0 _returnvalue_yaw_4)))
+            (else
+              (switch `/Game/Blueprints/Data/E_RotationMode` (`.RotationMode_11_A4BE1D7943913AA41D3A5BB9A6A7B0A9` (break `/Game/Blueprints/Data/S_MoverCustomInputs` (`self.MoverCustomInputs_PreSim`)))
+                (:`NewEnumerator0`
+                  _)
+                (:`NewEnumerator1`
+                  _)
+                (:`NewEnumerator2`
+                  ;[1 1 1] When on the ground WITHOUT movmeent input applies while in the Aim mode, then update the OrientationIntent to be the Aiming Rotation whenever the character is rotated 60 degrees or more away from the AimingRotation. This effectively creates a basic turn in place behavior.
+                  (if (> (`KismetMathLibrary.Abs` _returnvalue_yaw) 60.0)
+                    (return (`KismetMathLibrary.GetForwardVector` (`KismetMathLibrary.MakeRotator` 0.0 0.0 _returnvalue_yaw_6)))
+                    (else
+                      (return (`.OrientationIntent` (break `CharacterDefaultInputs` (`self.MoverDefaultInputs_PreSim`))))))))
+              ;[1 1 1] When on the ground WITHOUT movement input applied while in OrientToMovement or Strafe, we simply return last frames values, meaning the OrientationIntent will not change.
+              (return (`KismetMathLibrary.Conv_RotatorToVector` (`KismetMathLibrary.ComposeRotators` (`KismetMathLibrary.Conv_VectorToRotator` (`.OrientationIntent` (break `CharacterDefaultInputs` (`self.MoverDefaultInputs_PreSim`)))) _basedmovementdelta_rotation))))))
+        (:`NewEnumerator5`
+          (switch `/Game/Blueprints/Data/E_RotationMode` (`.RotationMode_11_A4BE1D7943913AA41D3A5BB9A6A7B0A9` (break `/Game/Blueprints/Data/S_MoverCustomInputs` (`self.MoverCustomInputs_PreSim`)))
+            (:`NewEnumerator0`
+              ;[1 1 1] When in the air while NOT in Strafe or Aim, dont change the OrientationIntent
+              (return (`.OrientationIntent` (break `CharacterDefaultInputs` (`self.MoverDefaultInputs_PreSim`)))))
+            (:`NewEnumerator1`
+              _)
+            (:`NewEnumerator2`
+              _))
+          ;[1 1 1] When in the air while in Strafe or Aim, use the AimingRotation as the OrientationIntent
+          (return (`KismetMathLibrary.GetForwardVector` (`KismetMathLibrary.MakeRotator` 0.0 0.0 _returnvalue_yaw_2))))
+        (:`NewEnumerator6`
+          (switch `/Game/Blueprints/Data/E_RotationMode` (`.RotationMode_11_A4BE1D7943913AA41D3A5BB9A6A7B0A9` (break `/Game/Blueprints/Data/S_MoverCustomInputs` (`self.MoverCustomInputs_PreSim`)))
+            (:`NewEnumerator0`
+              ;[1 1 1] When sliding while in OrientToMovement, use the current velocity as the OrientationIntent
+              (return (`KismetMathLibrary.Normal` (`KismetMathLibrary.MakeVector` _returnvalue_x _returnvalue_y))))
+            (:`NewEnumerator1`
+              _)
+            (:`NewEnumerator2`
+              _))
+          ;[1 1 1] When sliding while in Strafe or Aim, use the AimingRotation as the OrientationIntent
+          (return (`KismetMathLibrary.GetForwardVector` (`KismetMathLibrary.MakeRotator` 0.0 0.0 _returnvalue_yaw_5))))
+        (:`NewEnumerator7`
+          ;[1 1 1]
+          (return (`KismetMathLibrary.GetForwardVector` (`self.K2_GetActorRotation`))))
+        (:`NewEnumerator10`
+          ;[1 1 1] Comment
+          (return (`KismetMathLibrary.GetForwardVector` (`KismetMathLibrary.MakeRotator` 0.0 0.0 _returnvalue_yaw_3))))))))

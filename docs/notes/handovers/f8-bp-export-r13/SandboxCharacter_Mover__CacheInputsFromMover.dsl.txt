@@ -1,0 +1,15 @@
+(fn `CacheInputsFromMover`
+  (locals (InputCollection :type "MoverDataCollection Structure"))
+  ;[1 1 1] Oftentimes other systems need to use the inputs used by Mover, such as camera or animation. In order to keep these systems in sync with Mover, its good practice to retrieve the inputs FROM Mover, rather than using the same inputs sent TO Mover. This is because Mover can update at a different tick rate than the pawn, and also due to the fact that Mover will automatically replicate the inputs its given. This simply caches those inputs for ease of use across this BP, so that we dont have to do a long string of functions each time we need the data.
+  ;
+  ; For clarity, there are two sets of input structs. "_PreSim" are the values sent TO Mover in the Produce Input interface function. These values are non replicated and will only be set on locally controlled pawns. "_PostSim" are the values retrieved FROM mover, and are safe to use to control other systems.
+  (set `local.InputCollection` (break `MoverInputCmdContext` (`MoverComponent.GetLastInputCmd` (`self.CharacterMover`))))
+  (`|ExecutionSequence`
+    (:`then_0`
+      (bind (_didsucceed _targetasrawbytes) (`MoverDataCollectionLibrary.K2_GetDataFromCollection` (`local.InputCollection`)))
+      (if _didsucceed
+        (set `self.MoverDefaultInputs_PostSim` _targetasrawbytes)))
+    (:`then_1`
+      (bind (_didsucceed_2 _targetasrawbytes_2) (`MoverDataCollectionLibrary.K2_GetDataFromCollection` (`local.InputCollection`)))
+      (if _didsucceed_2
+        (set `self.MoverCustomInputs_PostSim` _targetasrawbytes_2)))))

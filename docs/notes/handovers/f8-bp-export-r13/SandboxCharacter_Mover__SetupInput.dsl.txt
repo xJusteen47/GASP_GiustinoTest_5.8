@@ -1,0 +1,7 @@
+(fn `SetupInput`
+  (bind _returnvalue (`self.GetController`))
+  ;[1 1 1] This function sets up the character controller to use the Enhanced Input System, which requires a mapping context to be added upon possession.
+  (`/Engine/EditorBlueprintResources/StandardMacros.IsValid` _returnvalue
+    (:`Is Valid`
+      (bind _asplayer_controller (cast `PlayerController` _returnvalue))
+      (message `EnhancedInputSubsystemInterface.AddMappingContext` (pcsubsystem `EnhancedInputLocalPlayerSubsystem` _asplayer_controller) "/Game/Input/IMC_Sandbox.IMC_Sandbox" 0 (struct)))))

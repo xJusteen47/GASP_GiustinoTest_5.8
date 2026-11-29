@@ -1,0 +1,606 @@
+[
+ {
+  "typeId": "Aggiungievento|EventoTick",
+  "node": {
+   "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_Event_1"
+  },
+  "position": {
+   "x": 32,
+   "y": 112
+  },
+  "inputPins": [],
+  "outputPins": [
+   {
+    "name": "OutputDelegate",
+    "typeId": "Delegato",
+    "pinId": {
+     "node": {
+      "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_Event_1"
+     },
+     "indexId": 0,
+     "direction": "EGPD_Output"
+    },
+    "connectedPins": [],
+    "value": ""
+   },
+   {
+    "name": "then",
+    "typeId": "Exec",
+    "pinId": {
+     "node": {
+      "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_Event_1"
+     },
+     "indexId": 1,
+     "direction": "EGPD_Output"
+    },
+    "connectedPins": [
+     {
+      "node": {
+       "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_CallFunction_36"
+      },
+      "indexId": 0,
+      "direction": "EGPD_Input"
+     }
+    ],
+    "value": ""
+   },
+   {
+    "name": "DeltaSeconds",
+    "typeId": "Float (precisione singola)",
+    "pinId": {
+     "node": {
+      "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_Event_1"
+     },
+     "indexId": 2,
+     "direction": "EGPD_Output"
+    },
+    "connectedPins": [],
+    "value": "0.0"
+   }
+  ]
+ },
+ {
+  "typeId": "Traslatore|CacheInputsfromMover",
+  "node": {
+   "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_CallFunction_36"
+  },
+  "position": {
+   "x": 256,
+   "y": 96
+  },
+  "inputPins": [
+   {
+    "name": "execute",
+    "typeId": "Exec",
+    "pinId": {
+     "node": {
+      "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_CallFunction_36"
+     },
+     "indexId": 0,
+     "direction": "EGPD_Input"
+    },
+    "connectedPins": [
+     {
+      "node": {
+       "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_Event_1"
+      },
+      "indexId": 1,
+      "direction": "EGPD_Output"
+     }
+    ],
+    "value": ""
+   },
+   {
+    "name": "self",
+    "typeId": "Self Riferimento Oggetto",
+    "pinId": {
+     "node": {
+      "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_CallFunction_36"
+     },
+     "indexId": 1,
+     "direction": "EGPD_Input"
+    },
+    "connectedPins": [],
+    "value": ""
+   }
+  ],
+  "outputPins": [
+   {
+    "name": "then",
+    "typeId": "Exec",
+    "pinId": {
+     "node": {
+      "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_CallFunction_36"
+     },
+     "indexId": 0,
+     "direction": "EGPD_Output"
+    },
+    "connectedPins": [
+     {
+      "node": {
+       "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_CallFunction_12"
+      },
+      "indexId": 0,
+      "direction": "EGPD_Input"
+     }
+    ],
+    "value": ""
+   }
+  ]
+ },
+ {
+  "typeId": "Funzionedichiamata|UpdateFloorValues",
+  "node": {
+   "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_CallFunction_12"
+  },
+  "position": {
+   "x": 640,
+   "y": 96
+  },
+  "inputPins": [
+   {
+    "name": "execute",
+    "typeId": "Exec",
+    "pinId": {
+     "node": {
+      "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_CallFunction_12"
+     },
+     "indexId": 0,
+     "direction": "EGPD_Input"
+    },
+    "connectedPins": [
+     {
+      "node": {
+       "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_CallFunction_36"
+      },
+      "indexId": 0,
+      "direction": "EGPD_Output"
+     }
+    ],
+    "value": ""
+   },
+   {
+    "name": "self",
+    "typeId": "Self Riferimento Oggetto",
+    "pinId": {
+     "node": {
+      "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_CallFunction_12"
+     },
+     "indexId": 1,
+     "direction": "EGPD_Input"
+    },
+    "connectedPins": [],
+    "value": ""
+   }
+  ],
+  "outputPins": [
+   {
+    "name": "then",
+    "typeId": "Exec",
+    "pinId": {
+     "node": {
+      "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_CallFunction_12"
+     },
+     "indexId": 0,
+     "direction": "EGPD_Output"
+    },
+    "connectedPins": [
+     {
+      "node": {
+       "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_CallFunction_73"
+      },
+      "indexId": 0,
+      "direction": "EGPD_Input"
+     }
+    ],
+    "value": ""
+   }
+  ]
+ },
+ {
+  "typeId": "Funzionedichiamata|UpdateControlRotationRate",
+  "node": {
+   "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_CallFunction_73"
+  },
+  "position": {
+   "x": 1024,
+   "y": 96
+  },
+  "inputPins": [
+   {
+    "name": "execute",
+    "typeId": "Exec",
+    "pinId": {
+     "node": {
+      "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_CallFunction_73"
+     },
+     "indexId": 0,
+     "direction": "EGPD_Input"
+    },
+    "connectedPins": [
+     {
+      "node": {
+       "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_CallFunction_12"
+      },
+      "indexId": 0,
+      "direction": "EGPD_Output"
+     }
+    ],
+    "value": ""
+   },
+   {
+    "name": "self",
+    "typeId": "Self Riferimento Oggetto",
+    "pinId": {
+     "node": {
+      "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_CallFunction_73"
+     },
+     "indexId": 1,
+     "direction": "EGPD_Input"
+    },
+    "connectedPins": [],
+    "value": ""
+   }
+  ],
+  "outputPins": [
+   {
+    "name": "then",
+    "typeId": "Exec",
+    "pinId": {
+     "node": {
+      "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_CallFunction_73"
+     },
+     "indexId": 0,
+     "direction": "EGPD_Output"
+    },
+    "connectedPins": [
+     {
+      "node": {
+       "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_CallFunction_85"
+      },
+      "indexId": 0,
+      "direction": "EGPD_Input"
+     }
+    ],
+    "value": ""
+   }
+  ]
+ },
+ {
+  "typeId": "Funzionedichiamata|UpdateSlidingAudio",
+  "node": {
+   "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_CallFunction_85"
+  },
+  "position": {
+   "x": 1408,
+   "y": 96
+  },
+  "inputPins": [
+   {
+    "name": "execute",
+    "typeId": "Exec",
+    "pinId": {
+     "node": {
+      "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_CallFunction_85"
+     },
+     "indexId": 0,
+     "direction": "EGPD_Input"
+    },
+    "connectedPins": [
+     {
+      "node": {
+       "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_CallFunction_73"
+      },
+      "indexId": 0,
+      "direction": "EGPD_Output"
+     }
+    ],
+    "value": ""
+   },
+   {
+    "name": "self",
+    "typeId": "Self Riferimento Oggetto",
+    "pinId": {
+     "node": {
+      "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_CallFunction_85"
+     },
+     "indexId": 1,
+     "direction": "EGPD_Input"
+    },
+    "connectedPins": [],
+    "value": ""
+   }
+  ],
+  "outputPins": [
+   {
+    "name": "then",
+    "typeId": "Exec",
+    "pinId": {
+     "node": {
+      "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_CallFunction_85"
+     },
+     "indexId": 0,
+     "direction": "EGPD_Output"
+    },
+    "connectedPins": [
+     {
+      "node": {
+       "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_CallFunction_17"
+      },
+      "indexId": 0,
+      "direction": "EGPD_Input"
+     }
+    ],
+    "value": ""
+   }
+  ]
+ },
+ {
+  "typeId": "Funzionedichiamata|UpdateTargetedActor",
+  "node": {
+   "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_CallFunction_17"
+  },
+  "position": {
+   "x": 1792,
+   "y": 96
+  },
+  "inputPins": [
+   {
+    "name": "execute",
+    "typeId": "Exec",
+    "pinId": {
+     "node": {
+      "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_CallFunction_17"
+     },
+     "indexId": 0,
+     "direction": "EGPD_Input"
+    },
+    "connectedPins": [
+     {
+      "node": {
+       "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_CallFunction_85"
+      },
+      "indexId": 0,
+      "direction": "EGPD_Output"
+     }
+    ],
+    "value": ""
+   },
+   {
+    "name": "self",
+    "typeId": "Self Riferimento Oggetto",
+    "pinId": {
+     "node": {
+      "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_CallFunction_17"
+     },
+     "indexId": 1,
+     "direction": "EGPD_Input"
+    },
+    "connectedPins": [],
+    "value": ""
+   }
+  ],
+  "outputPins": [
+   {
+    "name": "then",
+    "typeId": "Exec",
+    "pinId": {
+     "node": {
+      "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_CallFunction_17"
+     },
+     "indexId": 0,
+     "direction": "EGPD_Output"
+    },
+    "connectedPins": [
+     {
+      "node": {
+       "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_CallFunction_46"
+      },
+      "indexId": 0,
+      "direction": "EGPD_Input"
+     }
+    ],
+    "value": ""
+   }
+  ]
+ },
+ {
+  "typeId": "Funzionedichiamata|UpdateTwinStickMode",
+  "node": {
+   "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_CallFunction_46"
+  },
+  "position": {
+   "x": 2176,
+   "y": 96
+  },
+  "inputPins": [
+   {
+    "name": "execute",
+    "typeId": "Exec",
+    "pinId": {
+     "node": {
+      "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_CallFunction_46"
+     },
+     "indexId": 0,
+     "direction": "EGPD_Input"
+    },
+    "connectedPins": [
+     {
+      "node": {
+       "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_CallFunction_17"
+      },
+      "indexId": 0,
+      "direction": "EGPD_Output"
+     }
+    ],
+    "value": ""
+   },
+   {
+    "name": "self",
+    "typeId": "Self Riferimento Oggetto",
+    "pinId": {
+     "node": {
+      "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_CallFunction_46"
+     },
+     "indexId": 1,
+     "direction": "EGPD_Input"
+    },
+    "connectedPins": [],
+    "value": ""
+   }
+  ],
+  "outputPins": [
+   {
+    "name": "then",
+    "typeId": "Exec",
+    "pinId": {
+     "node": {
+      "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_CallFunction_46"
+     },
+     "indexId": 0,
+     "direction": "EGPD_Output"
+    },
+    "connectedPins": [
+     {
+      "node": {
+       "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_CallFunction_13"
+      },
+      "indexId": 0,
+      "direction": "EGPD_Input"
+     }
+    ],
+    "value": ""
+   }
+  ]
+ },
+ {
+  "typeId": "Funzionedichiamata|UpdateSmoothedAnalogInputAmount",
+  "node": {
+   "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_CallFunction_13"
+  },
+  "position": {
+   "x": 2560,
+   "y": 96
+  },
+  "inputPins": [
+   {
+    "name": "execute",
+    "typeId": "Exec",
+    "pinId": {
+     "node": {
+      "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_CallFunction_13"
+     },
+     "indexId": 0,
+     "direction": "EGPD_Input"
+    },
+    "connectedPins": [
+     {
+      "node": {
+       "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_CallFunction_46"
+      },
+      "indexId": 0,
+      "direction": "EGPD_Output"
+     }
+    ],
+    "value": ""
+   },
+   {
+    "name": "self",
+    "typeId": "Self Riferimento Oggetto",
+    "pinId": {
+     "node": {
+      "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_CallFunction_13"
+     },
+     "indexId": 1,
+     "direction": "EGPD_Input"
+    },
+    "connectedPins": [],
+    "value": ""
+   }
+  ],
+  "outputPins": [
+   {
+    "name": "then",
+    "typeId": "Exec",
+    "pinId": {
+     "node": {
+      "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_CallFunction_13"
+     },
+     "indexId": 0,
+     "direction": "EGPD_Output"
+    },
+    "connectedPins": [
+     {
+      "node": {
+       "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_CallFunction_55"
+      },
+      "indexId": 0,
+      "direction": "EGPD_Input"
+     }
+    ],
+    "value": ""
+   }
+  ]
+ },
+ {
+  "typeId": "Debug|DebugDraws",
+  "node": {
+   "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_CallFunction_55"
+  },
+  "position": {
+   "x": 2944,
+   "y": 96
+  },
+  "inputPins": [
+   {
+    "name": "execute",
+    "typeId": "Exec",
+    "pinId": {
+     "node": {
+      "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_CallFunction_55"
+     },
+     "indexId": 0,
+     "direction": "EGPD_Input"
+    },
+    "connectedPins": [
+     {
+      "node": {
+       "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_CallFunction_13"
+      },
+      "indexId": 0,
+      "direction": "EGPD_Output"
+     }
+    ],
+    "value": ""
+   },
+   {
+    "name": "self",
+    "typeId": "Self Riferimento Oggetto",
+    "pinId": {
+     "node": {
+      "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_CallFunction_55"
+     },
+     "indexId": 1,
+     "direction": "EGPD_Input"
+    },
+    "connectedPins": [],
+    "value": ""
+   }
+  ],
+  "outputPins": [
+   {
+    "name": "then",
+    "typeId": "Exec",
+    "pinId": {
+     "node": {
+      "refPath": "/Game/Blueprints/SandboxCharacter_Mover.SandboxCharacter_Mover:EventGraph.K2Node_CallFunction_55"
+     },
+     "indexId": 0,
+     "direction": "EGPD_Output"
+    },
+    "connectedPins": [],
+    "value": ""
+   }
+  ]
+ }
+]
