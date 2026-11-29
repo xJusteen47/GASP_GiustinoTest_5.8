@@ -271,6 +271,36 @@ COSTO: not measured (build, 1 record, 4 plays, 4 smoke runs).
   GSTN_AbilityWallSurfaceModeTransition: 3 on the server, 8 on the client), so the pawn reaches the wall: a scenario layout issue,
   not this change.
 
+## Round 12 (4e92b303: "walking move" trace in UWalkingMode::GenerateMove), 2026-11-29
+
+ESITO: f8o plays 1-4 OK, play 5 DIVERGED at 562 on Mover#1. The "walking move" trace never prints (0 lines in record and plays): the pawns walk with the Blueprint mode BP_MovementMode_Walking, whose GenerateMove does not run UWalkingMode::GenerateMove, so that trace and round 9's fresh floor sweep (also in UWalkingMode::GenerateMove) never execute. Same signature as round 11: at the first moving frame the play applies the next frame's acceleration, with a new engine frame starting there.
+SUBAGENTI: none.
+COSTO: not measured (build, 1 record, 5 plays, static search).
+
+- Record f8o (4 scenarios, REPLAY_PLAYERS 3, trace on): "3 of 3 players present, clock starts at frame 1 after 6.00 s", 10 streams,
+  2457 frames, 10 snapshots (0 outside writes), 28 queued outside changes (168 end states), 0 unreplayable.
+- Plays 1-4: `RESULT OK hashes=27006 mismatches=0 first=-1 stream=- inputs=24570 missing=0 readErrors=0 events=10 endStates=168
+  excusedWorld=20 liveWrites=0 unmatchedRecorded=0 unmatchedReplay=0 offsetStreams=0 earlyStreams=0 heldFrames=0 firstUnreplayable=-1
+  matchedLiveWrites=4`.
+- Play 5: same but `RESULT DIVERGED mismatches=242 first=562 stream=...BackendLiaisonComponent#1`; Mover#1 121, world 121.
+- Query diff at server frame 563, pawn #1 starting to walk from x -1626.80 in both: Move delta record 2.7500 (then 2.7871 at 564),
+  play 2.7871 (then 2.9071): the play is one acceleration step ahead. Engine batching 557-567: record 557-564 in one engine frame
+  (380), play 5 starts a new engine frame at 563 (277/278/279), play 4 (OK) has 557-564 in one engine frame. Round 11 play 1 had the
+  same numbers (2.7500 vs 2.7871) on another frame, also at a new engine frame.
+- Trace kinds in the record: walking set 12797, walking tick 108, invalidate all 103, invalidate 44, advance mode 14, outside queue 6,
+  transitions 4; "walking move" 0.
+- Static search, writers of movement settings (no Blueprint edited, editor not open, so no graph export):
+  - C++: GSTN_RunStageSyncState.cpp:133-135 (Shared->MaxSpeed = TopSpeed), :212, :266 (Shared->TurningRate), :273 (Shared->MaxSpeed)
+    and GSTN_StatsMovementModifier.cpp:60, through MoverComp.FindSharedSettings_Mutable<UCommonLegacyMovementSettings>().
+  - Blueprints: SandboxCharacter_Mover.uasset has a K2Node_SetFieldsInStruct on CommonLegacyMovementSettings next to MaxSpeed,
+    TurningRate, Acceleration, BrakingDeceleration, ReceiveTick (Event Tick), ProduceInput, Update_SmoothedAnalogInputAmount,
+    FInterpTo_Constant, GetWorldDeltaSeconds, and the comment "This is because Mover can update at a different tick rate than the
+    pawn"; SandboxCharacter_Mover_Ragdoll and BP_MovementMode_Slide also reference CommonLegacyMovementSettings. BP_MovementMode_Walking
+    reads RunSpeed/SprintSpeed/CrouchSpeed, RunAcceleration/SprintAcceleration, StoppingDeceleration, GaitChangeDeceleration,
+    MaxSpeedOverride, Gait, HasGameplayTag, IsCrouching, TryGetFloorCheckHitResult, GetMovementModeName on the component.
+  - The graph/function holding the SetFieldsInStruct node needs an editor export (unreal-mcp / Rider ue_export_blueprint_nodes) of
+    SandboxCharacter_Mover: suspect a per-engine-frame write (Event Tick) of the shared settings from the smoothed analog input.
+
 ## Next (for the coordinator / owner)
 000. (round 5) Early join: the pawn must not exist before its recorded frame (delay the client's spawn/possession on the server to the
    recorded first frame), or start record and play after the full join. Then check ASC#1 at 152 again.
