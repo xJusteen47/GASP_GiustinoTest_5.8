@@ -98,10 +98,6 @@ void UWalkingMode::GenerateMove_Implementation(const FMoverSimContext& SimContex
 	Params.Acceleration = CommonLegacySettings->Acceleration;
 	Params.Deceleration = CommonLegacySettings->Deceleration;
 	Params.DeltaSeconds = DeltaSeconds;
-	// GSTN fork, temporary F8 diagnosis: the values this move is generated from, to find one written once per engine frame (settings)
-	UE::Mover::TraceFloorCache(SimBlackboard, *FString::Printf(TEXT("walking move frame %d speed %.3f accel %.3f decel %.3f turn %.3f input %s type %d prior %s"),
-		TimeStep.ServerFrame, Params.MaxSpeed, Params.Acceleration, Params.Deceleration, Params.TurningRate, *Params.MoveInput.ToCompactString(),
-		static_cast<int32>(Params.MoveInputType), *Params.PriorVelocity.ToCompactString()), false);
 	Params.WorldToGravityQuat = MoverComp->GetWorldToGravityTransform();
 	Params.UpDirection = UpDirection;
 	Params.bUseAccelerationForVelocityMove = CommonLegacySettings->bUseAccelerationForVelocityMove;
@@ -176,7 +172,6 @@ void UWalkingMode::SimulationTick_Implementation(const FSimulationTickParams& Pa
 	// If we don't have cached floor information, we need to search for it again
 	if (!SimBlackboard->TryGet(CommonBlackboard::LastFloorResult, CurrentFloor))
 	{
-		UE::Mover::TraceFloorCache(SimBlackboard, TEXT("walking tick found no cache"), false);	// GSTN fork, temporary F8 diagnosis
 		UFloorQueryUtils::FindFloor(MovingComponents, FloorCheckSettings, UpdatedComponent->GetComponentLocation(), CurrentFloor);
 	}
 
@@ -426,7 +421,6 @@ FRelativeBaseInfo UWalkingMode::UpdateFloorAndBaseInfo(const FFloorCheckResult& 
 	UMoverBlackboard* SimBlackboard = MoverComp->GetSimBlackboard_Mutable();
 
 	SimBlackboard->Set(CommonBlackboard::LastFloorResult, FloorResult);
-	UE::Mover::TraceFloorCache(SimBlackboard, TEXT("walking set"), false);	// GSTN fork, temporary F8 diagnosis
 
 	if (FloorResult.IsWalkableFloor() && UBasedMovementUtils::IsADynamicBase(FloorResult.HitResult.GetComponent()))
 	{

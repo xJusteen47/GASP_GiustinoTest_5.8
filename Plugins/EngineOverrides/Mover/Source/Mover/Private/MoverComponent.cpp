@@ -36,8 +36,6 @@
 #include "NetworkPredictionFrameHook.h"
 #include "Serialization/ObjectReader.h"
 #include "Serialization/ObjectWriter.h"
-#include "NetworkPredictionWorldManager.h"
-#include "MoveLibrary/MoverBlackboard.h"
 
 #if WITH_EDITOR
 #include "Misc/DataValidation.h"
@@ -1694,20 +1692,13 @@ DEFINE_FUNCTION(UMoverComponent::execK2_QueueLayeredMove)
 
 // GAS-NPP fork (F8 replay): every way to queue a change into the simulation from outside its tick (a mode, a modifier, a layered move, a
 // cancel) on the authority reaches neither the input nor the state the next tick starts from. Report it to the frame hook (inert outside a
-// replay, ignored inside the tick) and, with mover.Debug.TraceFloorCache, log who did it with a callstack.
+// replay, ignored inside the tick)
 static void GSTN_NotifyOutsideQueue(UMoverComponent* MoverComp, const TCHAR* What)
 {
-	if (!MoverComp || MoverComp->GetOwnerRole() != ROLE_Authority)
+	if (MoverComp && MoverComp->GetOwnerRole() == ROLE_Authority)
 	{
-		return;
+		UE::NetworkPrediction::NotifyExternalWrite(MoverComp->GetWorld(), MoverComp);
 	}
-	const UWorld* World = MoverComp->GetWorld();
-	const UNetworkPredictionWorldManager* Manager = World ? World->GetSubsystem<UNetworkPredictionWorldManager>() : nullptr;
-	if (Manager && !Manager->IsInSimulationTick())
-	{
-		UE::Mover::TraceFloorCache(MoverComp, What, true);
-	}
-	UE::NetworkPrediction::NotifyExternalWrite(World, MoverComp);
 }
 
 void UMoverComponent::ScheduleLayeredMove(TSharedPtr<FLayeredMoveBase> LayeredMove)
