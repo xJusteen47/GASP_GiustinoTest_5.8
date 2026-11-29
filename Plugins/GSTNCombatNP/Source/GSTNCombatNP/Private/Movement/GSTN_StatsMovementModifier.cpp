@@ -127,7 +127,7 @@ void FGSTN_StatsMovementModifier::OnPreMovement(UMoverComponent* MoverComp, cons
 		// The walking Blueprint's sticky landing, from the state of the start of the frame (the tracker follows rollbacks)
 		if (const UGSTN_MoverSimStateTracker* Tracker = Combat->GetMoverTracker())
 		{
-			FGSTN_LandingMover::PreMovement(*MoverComp, Tracker->GetSyncState());
+			FGSTN_LandingMover::PreMovement(*MoverComp, TimeStep, Tracker->GetSyncState());
 		}
 	}
 }

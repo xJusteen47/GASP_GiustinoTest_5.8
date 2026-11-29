@@ -21,8 +21,7 @@ bool FGSTN_LandingSyncState::NetSerialize(FArchive& Ar, UPackageMap* Map, bool& 
 	uint8 bGround = bOnGround ? 1 : 0;
 	Ar.SerializeBits(&bGround, 1);
 	bOnGround = bGround != 0;
-	// Exact: the window compares it against a threshold, so a client resimulating from a corrected state must hold the server's bits
-	Ar << GroundMs;
+	Ar << LandedFrame;
 	bOutSuccess = true;
 	return true;
 }
@@ -30,13 +29,13 @@ bool FGSTN_LandingSyncState::NetSerialize(FArchive& Ar, UPackageMap* Map, bool& 
 void FGSTN_LandingSyncState::ToString(FAnsiStringBuilderBase& Out) const
 {
 	Super::ToString(Out);
-	Out.Appendf("Landing: onGround %d  groundMs %.1f\n", bOnGround ? 1 : 0, GroundMs);
+	Out.Appendf("Landing: onGround %d  landedFrame %d\n", bOnGround ? 1 : 0, LandedFrame);
 }
 
 bool FGSTN_LandingSyncState::ShouldReconcile(const FMoverDataStructBase& AuthorityState) const
 {
 	const FGSTN_LandingSyncState& Authority = static_cast<const FGSTN_LandingSyncState&>(AuthorityState);
-	return bOnGround != Authority.bOnGround || !FMath::IsNearlyEqual(GroundMs, Authority.GroundMs, 0.01f);
+	return bOnGround != Authority.bOnGround || LandedFrame != Authority.LandedFrame;
 }
 
 void FGSTN_LandingSyncState::Interpolate(const FMoverDataStructBase& From, const FMoverDataStructBase& To, float Pct)
@@ -44,7 +43,7 @@ void FGSTN_LandingSyncState::Interpolate(const FMoverDataStructBase& From, const
 	// Discrete state: a simulated proxy shows the newer frame's
 	const FGSTN_LandingSyncState& Newer = static_cast<const FGSTN_LandingSyncState&>(To);
 	bOnGround = Newer.bOnGround;
-	GroundMs = Newer.GroundMs;
+	LandedFrame = Newer.LandedFrame;
 }
 
 void FGSTN_LandingMover::RegisterPersistentState(UMoverComponent& MoverComp)
@@ -61,14 +60,14 @@ const FGSTN_LandingSyncState* FGSTN_LandingMover::Find(const FMoverSyncState& Sy
 	return SyncState.SyncStateCollection.FindDataByType<FGSTN_LandingSyncState>();
 }
 
-bool FGSTN_LandingMover::IsJustLanded(const FGSTN_LandingSyncState* State, float WindowMs)
+bool FGSTN_LandingMover::IsJustLanded(const FGSTN_LandingSyncState* State, int32 Frame, int32 WindowFrames)
 {
-	return State && State->bOnGround && WindowMs > 0.f && State->GroundMs < WindowMs;
+	return State && State->bOnGround && State->LandedFrame != INDEX_NONE && WindowFrames > 0 && Frame - State->LandedFrame <= WindowFrames;
 }
 
-void FGSTN_LandingMover::PreMovement(UMoverComponent& MoverComp, const FMoverSyncState& FrameStart)
+void FGSTN_LandingMover::PreMovement(UMoverComponent& MoverComp, const FMoverTimeStep& TimeStep, const FMoverSyncState& FrameStart)
 {
-	const bool bJustLanded = IsJustLanded(Find(FrameStart), UGSTN_CombatSettings::Get().LandingStickyWindowMs);
+	const bool bJustLanded = IsJustLanded(Find(FrameStart), TimeStep.ServerFrame, UGSTN_CombatSettings::Get().LandingStickyFrames);
 	for (const TPair<FName, TObjectPtr<UBaseMovementMode>>& Entry : MoverComp.MovementModes)
 	{
 		UObject* Mode = Entry.Value;
@@ -85,7 +84,10 @@ void FGSTN_LandingMover::PostMovement(const UMoverComponent& MoverComp, const FM
 	const UBaseMovementMode* Mode = MoverComp.FindMovementModeByName(OutputSyncState.MovementMode);
 	const bool bOnGround = Mode && Mode->HasGameplayTag(Mover_IsOnGround, false);
 	FGSTN_LandingSyncState& State = OutputSyncState.SyncStateCollection.FindOrAddMutableDataByType<FGSTN_LandingSyncState>();
-	// A landing restarts the count with this substep; staying on the ground adds it; the air keeps nothing
-	State.GroundMs = bOnGround ? FMath::Min((State.bOnGround ? State.GroundMs : 0.f) + TimeStep.StepMs, FGSTN_LandingSyncState::MaxTrackedMs) : 0.f;
+	// The substep that ends an air stay on the ground is the landing; a landing before any state (spawned on the ground) counts as one too
+	if (bOnGround && !State.bOnGround)
+	{
+		State.LandedFrame = TimeStep.ServerFrame;
+	}
 	State.bOnGround = bOnGround;
 }

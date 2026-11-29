@@ -10,7 +10,7 @@
 class UMoverComponent;
 
 /**
- * How long the character has been on the ground, in simulation time, carried in Mover's sync state.
+ * Whether the character is on the ground and the frame it landed on, carried in Mover's sync state.
  *
  * Why it exists: the GASP walking mode Blueprint (BP_MovementMode_Walking) raises its Deceleration to make landings sticky while its
  * variable JustLanded is true, and it sets that variable from OnActivated with a RetriggerableDelay. A delay runs on world time, outside
@@ -28,11 +28,13 @@ struct GSTNCOMBATNP_API FGSTN_LandingSyncState : public FMoverDataStructBase
 	UPROPERTY(BlueprintReadOnly, Category = "Landing")
 	bool bOnGround = false;
 
-	/** Simulation time spent on the ground since the last landing, in ms, capped at MaxTrackedMs (only the start of a ground stay matters) */
+	/**
+	 * The simulation frame (server numbering, the same on every machine) of the substep that ended the last air stay; INDEX_NONE before the
+	 * first landing. A frame number, not accumulated milliseconds: substep lengths summed on two machines drift by a fraction of a ms (laptop
+	 * round 14: 30.0 against 29.9 ms, one reconcile), and the frame is the clock of the simulation (owner 2026-11-28)
+	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Landing")
-	float GroundMs = 0.f;
-
-	static constexpr float MaxTrackedMs = 10000.f;
+	int32 LandedFrame = INDEX_NONE;
 
 	virtual FMoverDataStructBase* Clone() const override { return new FGSTN_LandingSyncState(*this); }
 	virtual bool NetSerialize(FArchive& Ar, UPackageMap* Map, bool& bOutSuccess) override;
@@ -55,7 +57,7 @@ struct TStructOpsTypeTraits<FGSTN_LandingSyncState> : public TStructOpsTypeTrait
 /**
  * The landing state inside Mover's tick, called by FGSTN_StatsMovementModifier (the permanent modifier of every combat pawn):
  *   - PreMovement: assigns the bool property named JustLanded, on every mode of the component that has one, from the state of the start
- *     of the frame (the rollback-following tracker): on the ground for less than UGSTN_CombatSettings::LandingStickyWindowMs. Assigned,
+ *     of the frame (the rollback-following tracker): on the ground and landed at most UGSTN_CombatSettings::LandingStickyFrames frames ago. Assigned,
  *     never adjusted, like the stats, so a re-simulated frame reads the same value the server did;
  *   - PostMovement: steps the state from the substep's output mode.
  * The first frame on the ground reads the state of the end of the previous frame (still in the air), so the sticky window starts on the
@@ -69,9 +71,9 @@ struct GSTNCOMBATNP_API FGSTN_LandingMover
 	/** The landing state of SyncState, or null when it has none yet */
 	static const FGSTN_LandingSyncState* Find(const FMoverSyncState& SyncState);
 
-	/** True when State says the character landed less than WindowMs ago */
-	static bool IsJustLanded(const FGSTN_LandingSyncState* State, float WindowMs);
+	/** True when State says the character is on the ground and landed at most WindowFrames frames before Frame */
+	static bool IsJustLanded(const FGSTN_LandingSyncState* State, int32 Frame, int32 WindowFrames);
 
-	static void PreMovement(UMoverComponent& MoverComp, const FMoverSyncState& FrameStart);
+	static void PreMovement(UMoverComponent& MoverComp, const FMoverTimeStep& TimeStep, const FMoverSyncState& FrameStart);
 	static void PostMovement(const UMoverComponent& MoverComp, const FMoverTimeStep& TimeStep, FMoverSyncState& OutputSyncState);
 };

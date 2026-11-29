@@ -5480,7 +5480,10 @@ TRAMPOLINE_KINDS = (
     # name, lean of the launch face towards the pawn's facing (degrees from world up), size (depth, width, height) in cm, launch speed cm/s,
     # height of the capsule centre above the face the pawn is dropped from. The wall one is a face 70 degrees from the horizontal: running into a vertical
     # face needs a stick direction relative to a camera the harness cannot rely on, so the pawn is dropped on a steep face instead
-    ('flat', 0.0, (400.0, 400.0, 60.0), 1100.0, 220.0),
+    # The pawn is dropped by a server teleport, which the owner learns only from a correction (laptop round 14: about 23 frames after it). From
+    # 220 cm the flat pad launched 18 frames after the drop, before the owner had any post-teleport state, so it could not predict the launch.
+    # 700 cm falls for about half a second
+    ('flat', 0.0, (400.0, 400.0, 60.0), 1100.0, 700.0),
     ('tilted', 20.0, (300.0, 300.0, 80.0), 1000.0, 240.0),
     ('wall', 70.0, (500.0, 260.0, 60.0), 900.0, 260.0),
 )

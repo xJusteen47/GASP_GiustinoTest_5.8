@@ -10,22 +10,22 @@
 
 #define GSTN_NP_TEST_FLAGS (EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_LandingWindowTest, "GSTNCombat.NP.Movement.Landing.StickyWindow", GSTN_NP_TEST_FLAGS)
-bool FGSTN_LandingWindowTest::RunTest(const FString& Parameters)
+// The class name differs from the Core landing test's FGSTN_LandingWindowTest: automation registers tests by class name
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_NPLandingStickyWindowTest, "GSTNCombat.NP.Movement.Landing.StickyWindow", GSTN_NP_TEST_FLAGS)
+bool FGSTN_NPLandingStickyWindowTest::RunTest(const FString& Parameters)
 {
 	FGSTN_LandingSyncState State;
-	TestFalse(TEXT("no state: not just landed"), FGSTN_LandingMover::IsJustLanded(nullptr, 100.f));
-	TestFalse(TEXT("in the air: not just landed"), FGSTN_LandingMover::IsJustLanded(&State, 100.f));
+	TestFalse(TEXT("no state: not just landed"), FGSTN_LandingMover::IsJustLanded(nullptr, 100, 6));
+	TestFalse(TEXT("in the air: not just landed"), FGSTN_LandingMover::IsJustLanded(&State, 100, 6));
 
 	State.bOnGround = true;
-	State.GroundMs = 9.2f;
-	TestTrue(TEXT("on the ground inside the window"), FGSTN_LandingMover::IsJustLanded(&State, 100.f));
-	TestFalse(TEXT("window 0: never sticky"), FGSTN_LandingMover::IsJustLanded(&State, 0.f));
-	State.GroundMs = 100.f;
-	TestFalse(TEXT("the window is open on the right"), FGSTN_LandingMover::IsJustLanded(&State, 100.f));
+	TestFalse(TEXT("on the ground with no landing recorded: not sticky"), FGSTN_LandingMover::IsJustLanded(&State, 100, 6));
+	State.LandedFrame = 94;
+	TestTrue(TEXT("the frame after the landing"), FGSTN_LandingMover::IsJustLanded(&State, 95, 6));
+	TestTrue(TEXT("the last frame of the window"), FGSTN_LandingMover::IsJustLanded(&State, 100, 6));
+	TestFalse(TEXT("past the window"), FGSTN_LandingMover::IsJustLanded(&State, 101, 6));
+	TestFalse(TEXT("window 0: never sticky"), FGSTN_LandingMover::IsJustLanded(&State, 95, 0));
 
-	// The server's exact time reaches the client: a client resimulating from a correction compares the same bits against the window
-	State.GroundMs = 99.6f;
 	FBitWriter Writer(256, true);
 	bool bOk = false;
 	State.NetSerialize(Writer, nullptr, bOk);
@@ -34,8 +34,10 @@ bool FGSTN_LandingWindowTest::RunTest(const FString& Parameters)
 	Loaded.NetSerialize(Reader, nullptr, bOk);
 	TestFalse(TEXT("the wire read cleanly"), Reader.IsError());
 	TestTrue(TEXT("on the ground survives the wire"), Loaded.bOnGround);
-	TestEqual(TEXT("the ground time survives the wire exactly"), Loaded.GroundMs, 99.6f);
+	TestEqual(TEXT("the landing frame survives the wire"), Loaded.LandedFrame, 94);
 	TestFalse(TEXT("a loaded copy does not ask for a reconcile"), Loaded.ShouldReconcile(State));
+	Loaded.LandedFrame = 95;
+	TestTrue(TEXT("another landing frame does"), Loaded.ShouldReconcile(State));
 	return true;
 }
 
