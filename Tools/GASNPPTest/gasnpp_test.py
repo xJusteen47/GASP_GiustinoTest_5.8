@@ -2455,16 +2455,22 @@ def scenario_air_jump_fastfall(client=1):
         return 'judge window starts after the grant', True
 
     def descent(label, t0):
-        """Seconds of sim time from the apex to the landing (z back within 2 cm of the take-off height), on the sim ticks of the authority."""
+        """(seconds of sim time from the apex to the landing, peak downward speed on the way down) on the sim ticks of the authority; the
+        landing is z back within 2 cm of the take-off height"""
         w = [x['srv'] for x in run.sim if t0 <= x['t'] <= t0 + 3.0 and x.get('srv')]
         z0, top = w[0]['loc'][2], max(range(len(w)), key=lambda i: w[i]['loc'][2])
-        land = next((x['ms'] for x in w[top:] if x['loc'][2] <= z0 + 2.0), None)
-        return None if land is None else (land - w[top]['ms']) / 1000.0
+        land = next((i for i in range(top, len(w)) if w[i]['loc'][2] <= z0 + 2.0), None)
+        if land is None:
+            return None, None
+        return (w[land]['ms'] - w[top]['ms']) / 1000.0, max(-x['vel'][2] for x in w[top:land + 1])
 
     def faster_fall():
-        a, b = descent('A', TA), descent('B', TB)
-        ok = a is not None and b is not None and b < a - 0.03
-        return ok, f'apex-to-landing time: A {a}, B (fast fall requested while falling) {b} (B must be at least 0.03 s shorter: a time is exact on the sim tick, a landing speed is not)'
+        # 2026-11-29 (laptop round 4): under the jump designer's fall gravity the plain descent of this jump lasts about 0.24 s, and the fast
+        # fall (a gravity scale up to FastFallSpeed) took 0.016 s off it, one sim tick: the time no longer separates the two. The peak downward
+        # speed does, on the same authority sim ticks: the fast fall must reach a clearly higher one (its cap is FastFallSpeed)
+        (a, va), (b, vb) = descent('A', TA), descent('B', TB)
+        ok = va is not None and vb is not None and vb > va + 150.0 and b <= a
+        return ok, f'peak fall speed A {va}, B (fast fall requested while falling) {vb} (B > A + 150 cm/s); apex-to-landing time A {a}, B {b} (B no longer)'
 
     def air_higher():
         a, c = apex['A'][0], apex['C'][0]
@@ -2488,7 +2494,7 @@ def scenario_air_jump_fastfall(client=1):
         (TB + 1.6, lambda: ('B: requests after the descent tap', run.note(f"descent tap at {taps.get('B: fast fall while falling')}: requests srv "
             f"{run.new_bindings(taps.get('B: fast fall while falling') or TB, TB + 1.6, 'srv')} cli {run.new_bindings(taps.get('B: fast fall while falling') or TB, TB + 1.6, 'cli')}, "
             f"jump phases srv {sorted({str(x['srv'].get('jump', {}).get('phase')) for x in run.samples if x.get('srv') and (taps.get('B: fast fall while falling') or TB) <= x['t'] <= (taps.get('B: fast fall while falling') or TB) + 0.2})}"))),
-        (TB + 3.0, run.at('B: the fast fall descent is faster than the plain one', faster_fall)),
+        (TB + 3.0, run.at('B: the fast fall descends faster than the plain one', faster_fall)),
         # C: an air jump, and a second one refused
         (TC, lambda: ('C: jump', _jump_tap(client, 0.3))),
         (TC + 0.3, lambda: ('release', combat_clear(client))),
@@ -6111,12 +6117,15 @@ def scenario_impact_wall(client=1, shot_time=5.5):
 # 2026-11-28 round 3: aimed at 230 the climber was there 0.45 s after the tap but no box met it. The spin (140 cm around the attacker's centre, the
 # climber about 103 cm ahead) reaches a capsule centre up to about 270 cm, and the slide ends at the floor about 115: 190 is the middle of that window
 IMPACT_SPIN_HEIGHT = 190.0
-HIT_ON_WALL_TAP_HEIGHT = 230.0   # hit_on_wall_hit's Root box: passed at 230 in round 3, kept
+HIT_ON_WALL_TAP_HEIGHT = 230.0
+# Round 4 (laptop, 2026-11-29): the attacker's move started on the authority 0.286 s after the tap and its spin hit about 19 frames later, 0.6 s in
+# all, so the climber aimed for at 0.45 s was already on the floor. hit_on_wall_hit keeps IMPACT_TAP_LEAD_S, with which it passed in round 3
+IMPACT_WALL_MODE_LEAD_S = 0.60   # hit_on_wall_hit's Root box: passed at 230 in round 3, kept
 IMPACT_TAP_LEAD_S = 0.45
 IMPACT_SLIDE_MAX_SPEED = 600.0   # the v2 wall slide's steady downward speed (laptop run 26hd7a, 2026-11-28)
 
 
-def _slide_tap(st, now, z, vz, target=None):
+def _slide_tap(st, now, z, vz, target=None, lead=None):
     """(tap now?, predicted height at the spin, measured acceleration) for a climber sliding down a wall, from its AUTHORITY copy (the owner's
     own copy runs ahead by the latency: tapping on it opened the spin 170 cm too high). The height at now + IMPACT_TAP_LEAD_S is integrated with
     the vertical acceleration of the last 50 ms or more and the speed capped at the slide's steady IMPACT_SLIDE_MAX_SPEED: the slide speeds up
@@ -6125,7 +6134,7 @@ def _slide_tap(st, now, z, vz, target=None):
     hist.append((now, vz))
     old = [e for e in hist if now - e[0] >= 0.05]
     acc = min((vz - old[-1][1]) / (now - old[-1][0]), 0.0) if old else 0.0
-    h, v, dt = z, vz, IMPACT_TAP_LEAD_S / 30.0
+    h, v, dt = z, vz, (IMPACT_TAP_LEAD_S if lead is None else lead) / 30.0
     for _ in range(30):
         v = max(v + acc * dt, -IMPACT_SLIDE_MAX_SPEED)
         h += v * dt
@@ -6236,7 +6245,7 @@ def scenario_impact_wall_mode(client=1, tap_delay=2.0):
                 # 2026-11-28: the climber now runs up the wall to about 720 cm and slides down speeding up to a steady -600 cm/s: _slide_tap
                 srv = snap(worlds()[0])[key]
                 vz = srv['velocity'][2]
-                tap, predicted, acc = _slide_tap(st, now, srv['location'][2], vz)
+                tap, predicted, acc = _slide_tap(st, now, srv['location'][2], vz, IMPACT_SPIN_HEIGHT, IMPACT_WALL_MODE_LEAD_S)
                 if now - st['tw'] > 0.2 and mode == wm and tap and 'F' not in st:
                     st['F'] = _latest_frame(0, akey)
                     st['t_tap'] = now
