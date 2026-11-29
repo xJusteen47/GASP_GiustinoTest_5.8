@@ -13,18 +13,7 @@
 #include "MoverLog.h"
 #include "DefaultMovementSet/InstantMovementEffects/BasicInstantMovementEffects.h"
 
-#include "HAL/IConsoleManager.h"
 #include UE_INLINE_GENERATED_CPP_BY_NAME(WalkingMode)
-
-// GSTN fork (F8 replay, rollback determinism): the floor cache (CommonBlackboard::LastFloorResult) lives outside the sync state. The
-// cached floor is the sweep made before the end-of-tick height adjustment, so it is not what a fresh sweep at the start of the next
-// tick finds: a tick that starts with the cache (most ticks) and one that starts without it (after a rollback's RestoreFrame, a mode
-// change, or a sporadic loss seen once per few thousand ticks in the replay) move differently from the same sync state. With this on,
-// GenerateMove sweeps the floor fresh from the start state's location every tick and refreshes the cache, so the tick depends only on
-// the sync state. One extra floor sweep per walking pawn per tick.
-static bool GGSTNFreshFloorEachTick = true;
-static FAutoConsoleVariableRef CVarGSTNFreshFloorEachTick(TEXT("mover.Walking.FreshFloorEachTick"), GGSTNFreshFloorEachTick,
-	TEXT("GSTN fork: 1 (default) sweeps the floor at the start of every walking tick instead of trusting the floor cache, so the tick depends only on the sync state (rollback and replay determinism)"));
 
 
 UWalkingMode::UWalkingMode(const FObjectInitializer& ObjectInitializer)
@@ -60,20 +49,6 @@ void UWalkingMode::GenerateMove_Implementation(const FMoverSimContext& SimContex
 
 	UMoverBlackboard* SimBlackboard = MoverComp->GetSimBlackboard_Mutable();
 	FVector UpDirection = MoverComp->GetUpDirection();
-
-	// GSTN fork: refresh the floor cache from the start state (see GGSTNFreshFloorEachTick); SimulationTick then reads this result
-	if (GGSTNFreshFloorEachTick && SimBlackboard && MoverComp->GetUpdatedComponent())
-	{
-		FFloorCheckSettings FloorCheckSettings;
-		FloorCheckSettings.FloorSweepDistance = CommonLegacySettings->FloorSweepDistance;
-		FloorCheckSettings.MaxWalkSlopeCosine = CommonLegacySettings->MaxWalkSlopeCosine;
-		FloorCheckSettings.bUseFlatBaseForFloorChecks = CommonLegacySettings->bUseFlatBaseForFloorChecks;
-		FloorCheckSettings.PerchRadiusThreshold = CommonLegacySettings->PerchRadiusThreshold;
-
-		FFloorCheckResult FreshFloor;
-		UFloorQueryUtils::FindFloor(FMovingComponentSet(const_cast<UMoverComponent*>(MoverComp)), FloorCheckSettings, StartingSyncState->GetLocation_WorldSpace(), FreshFloor);
-		SimBlackboard->Set(CommonBlackboard::LastFloorResult, FreshFloor);
-	}
 
 	// Try to use the floor as the basis for the intended move direction (i.e. try to walk along slopes, rather than into them)
 	if (SimBlackboard && SimBlackboard->TryGet(CommonBlackboard::LastFloorResult, LastFloorResult) && LastFloorResult.IsWalkableFloor())
