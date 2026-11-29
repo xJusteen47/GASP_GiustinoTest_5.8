@@ -195,4 +195,52 @@ bool FGSTN_SnapshotExtHistoryTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_HistoryRingTest, "GSTNCombat.NP.SnapshotExt.HistoryRingWrapsAndResimulates", GSTN_NP_TEST_FLAGS)
+bool FGSTN_HistoryRingTest::RunTest(const FString& Parameters)
+{
+	// 64 ms at 16 ms steps: capacity 4 + 8 = 12 records. Record 30 frames so the ring wraps more than twice
+	constexpr int32 EntityId = 5;
+	constexpr float StepMs = 16.f;
+	UGSTN_CombatWorldSubsystem* Subsystem = NewObject<UGSTN_CombatWorldSubsystem>(GetTransientPackage());
+	Subsystem->RequestHistory(64);
+	auto Record = [&](int32 Frame, float X)
+	{
+		FGSTN_StepSnapshot Snapshot;
+		Snapshot.Frame = Frame;
+		FGSTN_SnapshotEntry& Entry = Snapshot.Entries.AddDefaulted_GetRef();
+		Entry.EntityId = EntityId;
+		Entry.Transform.SetLocation(FVector(X, 0.0, 0.0));
+		Subsystem->RecordHistory(Snapshot, Frame * StepMs, StepMs);
+	};
+	for (int32 Frame = 1; Frame <= 30; ++Frame)
+	{
+		Record(Frame, Frame);
+	}
+	TestEqual(TEXT("the ring keeps the window"), Subsystem->GetNumHistoryRecords(EntityId), 12);
+	FGSTN_EntityHistoryRecord Out;
+	TestTrue(TEXT("a time inside the window samples"), Subsystem->SampleHistory(EntityId, 25 * StepMs, Out, false));
+	TestEqual(TEXT("the record of that frame"), Out.Frame, 25);
+	Subsystem->SampleHistory(EntityId, 0.f, Out, false);
+	TestEqual(TEXT("a time before the window clamps to the oldest kept"), Out.Frame, 19);
+	// Frames 24 and 25 sit in the last and the first slot of the storage
+	Subsystem->SampleHistory(EntityId, 24.5f * StepMs, Out, true);
+	TestEqual(TEXT("interpolation crosses the wrap point"), Out.Transform.GetLocation().X, 24.5);
+
+	// A re-simulation from frame 27 drops 27..30 and writes new values
+	Record(27, 270.0);
+	TestEqual(TEXT("re-simulated frames replace the newest"), Subsystem->GetNumHistoryRecords(EntityId), 9);
+	Subsystem->SampleHistory(EntityId, 27 * StepMs, Out, false);
+	TestEqual(TEXT("with the re-simulated state"), Out.Transform.GetLocation().X, 270.0);
+	Subsystem->SampleHistory(EntityId, 26.5f * StepMs, Out, true);
+	TestEqual(TEXT("interpolation reads the re-simulated record"), Out.Transform.GetLocation().X, 148.0);
+
+	// A longer window keeps every record and grows from there
+	Subsystem->RequestHistory(400);
+	Record(28, 28.0);
+	TestEqual(TEXT("growing the window keeps the newest records"), Subsystem->GetNumHistoryRecords(EntityId), 10);
+	Subsystem->SampleHistory(EntityId, 0.f, Out, false);
+	TestEqual(TEXT("in order"), Out.Frame, 19);
+	return true;
+}
+
 #endif

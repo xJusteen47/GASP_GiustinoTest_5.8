@@ -128,7 +128,10 @@ bool FSyncedGameplayTagCount::NetDeltaSerialize(const FNetSerializeParams& P)
 
 void FSyncedGameplayTagCount::FillFromGameplayTagCountContainer(const FGameplayTagCountContainer& TagsCountContainer)
 {
-	ExplicitTagCountMap.Empty(TagsCountContainer.GetExplicitTagCountMap().Num());
+	// GAS-NPP fork (step cost): this runs into NP's ring slot every step. Reset keeps the slot's allocation, where Empty + Shrink freed and
+	// reallocated it; a reset sparse array refills from index 0, so the element order is the same as before
+	ExplicitTagCountMap.Reset();
+	ExplicitTagCountMap.Reserve(TagsCountContainer.GetExplicitTagCountMap().Num());
 	for (const auto& Pair : TagsCountContainer.GetExplicitTagCountMap())
 	{
 		if (Pair.Value > 0)
@@ -136,7 +139,6 @@ void FSyncedGameplayTagCount::FillFromGameplayTagCountContainer(const FGameplayT
 			ExplicitTagCountMap.Add(Pair.Key, Pair.Value);
 		}
 	}
-	ExplicitTagCountMap.Shrink();
 }
 
 void FSyncedGameplayTagCount::RemoveTags(const FGameplayTagCountContainer& TagsCountContainer)
