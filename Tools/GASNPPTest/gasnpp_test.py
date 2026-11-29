@@ -1645,6 +1645,56 @@ def scenario_combat_context(client=1, wait_after_jump=0.3):
     run.run(steps)
 
 
+def scenario_jump_attack_together(client=1):
+    """Owner 2026-11-29 (branch claude/project-thread-48pxt1): Jump and Attack pressed on the SAME frame on the ground = the jump, then the AIRBORNE
+    attack (the attack press waits through the jump squat). Needs a kit whose jump is a combat command: KIT_Test_OverlordDropkick (the harness
+    test config jumps through IA_Jump, outside the resolver). Reference: Attack alone on the ground gives the grounded binding. Then the together
+    tap: after the jump binding, the attack binding must differ from the grounded one, be the same on the authority and the owner, and the pawn
+    must not be Walking when it is requested; the run must show no unexplained reconcile. Restart PIE after it (the kit stays on the pawn)."""
+    run = _Run('jump_attack_together', client)
+    key, st = run.key, {}
+    base = (_loadout_view(0, key)[0].get('revision') or 0)
+    attack, jump = button_mask('Attack'), button_mask('Jump')
+    JS, T = 3.0, 4.5
+    got = {}
+
+    def bindings(label, a, b):
+        def f():
+            got[label] = {side: run.new_bindings(a, b, side) for side in ('srv', 'cli')}
+            return all(got[label].values()), f'{got[label]}'
+        return f
+
+    def together():
+        g_ = (got.get('ground') or {}).get('srv') or [None]
+        s, c = got['together']['srv'], got['together']['cli']
+        ok = len(s) == 2 and s == c and s[1] != g_[0]
+        return ok, f'authority {s}, owner {c} (want [jump, aerial], the aerial not the grounded {g_[0]})'
+
+    def mode_at_request(side):
+        def f():
+            want = (got['together'][side] or [None, None])[-1]
+            first = next((x[side] for x in run.samples if T <= x['t'] <= T + 1.5 and x.get(side) and x[side]['req'][0] == want), None)
+            mode = first['mode'] if first else None
+            return first is not None and mode not in (None, 'Walking'), f'{side} mode when the attack binding {want} is requested: {mode}'
+        return f
+
+    steps = [
+        (0.4, lambda: ('clear', combat_clear(client))),
+        (0.6, _c18_apply(key, st, 'K', 'KIT_Test_OverlordDropkick')),
+        (JS - 0.2, _c18_accepted(run, st, 'K')),
+        (JS - 0.1, _c18_state(run, key, client, 'KIT_Test_OverlordDropkick', base + 1, 'Dropkick kit applied on both, same table')),
+        (JS, lambda: ('ground attack', combat_tap(client, attack))),
+        (JS + 1.2, run.at('reference: Attack alone on the ground', bindings('ground', JS, JS + 1.2))),
+        (T, lambda: ('jump + attack on the same frame', combat_tap(client, jump | attack))),
+        (T + 1.5, run.at('together: bindings', bindings('together', T, T + 1.5))),
+        (T + 1.5, run.at('together = jump then the aerial, same on both', together)),
+        (T + 1.5, run.at('airborne when the aerial is requested (authority)', mode_at_request('srv'))),
+        (T + 1.5, run.at('airborne when the aerial is requested (owner)', mode_at_request('cli'))),
+        (T + 2.5, lambda: ('cleanup', combat_clear(client))),
+        (T + 2.6, run.finish()),
+    ]
+    run.run(steps)
+
 def scenario_combat_activation(client=1):
     """Every button of IC_GASNPP_Test that has a command in the standard slot set starts its test ability (activation from the
     InputConfig + SlotBindings): Attack -> Attacking, Special (held) -> Stance and gone after the release, Dash -> Dashing + cooldown +

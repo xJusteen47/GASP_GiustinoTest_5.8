@@ -39,3 +39,22 @@ from the ground jump request until the character is airborne (squat, or a take-o
 (`UGSTN_CombatSimComponent::IsCommandAllowed`) refuses those commands, so their press stays buffered and resolves in the Airborne context as
 the aerial (Smash behaviour). Specials are not held. Test `GSTNCombat.Core.Jump.GroundTakeoffPending`. NOT compiled yet: rebuild and rerun
 the `ja_*` PIE sequences (expect hf+4 aerial with a 3-frame squat).
+
+## Desktop recheck of fix A (2026-11-29, 14:42-14:55 UTC, commit ebeca429)
+ESITO: OK (build, tests, PIE and network harness all pass)
+SUBAGENTI: nessuno
+COSTO: ~2 $ (stima, Opus, desktop)
+
+- Incremental build OK (178 s, `Saved/Logs/ci/build2.log`). Tests: GSTNInput 143/143, GSTNCombat 757/757 PASS (incl.
+  `GSTNCombat.Core.Jump.GroundTakeoffPending`). Logs `test_input2.log`, `test_combat2.log`.
+- PIE (`Saved/JumpAttack48/r2`, log `pie_ja_r2.log`), KIT_Test_OverlordDropkick, hf = sim history frame:
+  - Jump + Attack, stick forward, press hf 1158: jump request 1158, squat 3/2/1 with nothing else, takeoff hf 1161 (+3), dropkick
+    (AM_OverlordDropkick, timeline 4, command binding 5) requested on hf 1162 (+4) in the air (z 122, vz 1006). Lands with the existing bounce.
+  - Jump + Attack, no stick: same timing, takeoff +3, binding 8 (airborne neutral -> dropkick timeline 4) on +4. No grounded jab.
+  - Jump + Strong (with/without stick): the jump only. KIT_Test_OverlordDropkick has NO Strong binding at all: Strong alone on the ground
+    (`ja_strong`) and in the air (`ja_air_strong`) start nothing either. So no strong aerial exists to test in this kit.
+  - Attack alone: grounded jab on the press frame (bindings 6 fwd / 7 neutral). Jump alone: takeoff +3.
+- Network harness (listen + 2 clients, 60 ms lag, 15 ms jitter): new `gasnpp_test.scenario_jump_attack_together` (applies the Dropkick kit:
+  the harness test config jumps through IA_Jump, not through the resolver). PASS 8 checks: ground Attack = binding 7; together = [15 jump, 8
+  aerial] on authority AND owner; mode Falling when the aerial is requested on both; 0 unexplained reconciles. Report
+  `Saved/R31/report-ja48b.txt`, log `Saved/Logs/ci/harness_ja2.log.ue.log`. `combat_context` still PASS (report-ja48).

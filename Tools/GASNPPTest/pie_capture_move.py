@@ -422,6 +422,9 @@ BUG_SEQUENCES = [
      'presses': [(20, 'Attack', None)]},
     {'name': 'ja_attack', 'taps': [], 'frames': 90, 'dummy': None, 'shoot': False, 'presses': [(20, 'Attack', None)]},
     {'name': 'ja_jump', 'taps': [], 'frames': 90, 'dummy': None, 'shoot': False, 'presses': [(20, 'Jump', None)]},
+    {'name': 'ja_strong', 'taps': [], 'frames': 90, 'dummy': None, 'shoot': False, 'presses': [(20, 'Strong', None)]},
+    # strong pressed alone in the air (10 frames after the jump): is there an airborne strong binding at all
+    {'name': 'ja_air_strong', 'taps': [], 'frames': 90, 'dummy': None, 'shoot': False, 'presses': [(20, 'Jump', None), (30, 'Strong', None)]},
 ] + BUG_SEQUENCES
 if os.environ.get('PIE_CAPTURE_SEQUENCES'):
     SEQUENCES = [s for s in SEQUENCES + MOVE_SEQUENCES + DAIR_SEQUENCES + DROPKICK_SEQUENCES + DOUBLE_SHOT_SEQUENCES + CUE_SEQUENCES + PUSHBOX_SEQUENCES + MINION_SEQUENCES + BUG_SEQUENCES + GRAB_SEQUENCES if s['name'] in os.environ['PIE_CAPTURE_SEQUENCES'].split(',')]
