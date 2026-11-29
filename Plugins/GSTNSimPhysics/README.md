@@ -4,7 +4,8 @@ Deterministic physics for the rollback simulation: [Jolt Physics](https://github
 compiled inside the module with `JPH_CROSS_PLATFORM_DETERMINISTIC`, plus wrappers in Unreal units. Jolt plan (project files
 `fisica/jolt-piano-2026-11-28.md`): **J0** proved the library builds in the project and gives the same bits on two machines; **J1/J2**
 copy a game world's static collision into Jolt and let Jolt answer the simulation's query facade (`FGSTN_SimQuery`), per world, behind
-the cvar `gstn.SimQuery.Backend` (default 0: Chaos, nothing changes). Experimental, `EnabledByDefault: false`; the project enables it in
+the cvar `gstn.SimQuery.Backend` (default 0: Chaos, nothing changes), landscapes included as height fields; **J3** adds the moving query
+bodies (pawn and minion capsules, platforms) as kinematic Jolt bodies that follow their components. Experimental, `EnabledByDefault: false`; the project enables it in
 `GASP_Giustino2.uproject` so the tests run.
 
 ## What is here
@@ -16,10 +17,10 @@ the cvar `gstn.SimQuery.Backend` (default 0: Chaos, nothing changes). Experiment
 | `FGSTN_JoltWorld` | `Public/GSTN_JoltWorld.h` | One `PhysicsSystem`, single-threaded job system, two layers (static, moving). Static boxes and triangle meshes, dynamic boxes and spheres, `Step`, ray cast, capsule and sphere sweeps, `HashState`, `SaveState`/`RestoreState` (Jolt's `StateRecorderImpl`). |
 | Module | `Private/GSTNSimPhysicsModule.cpp` | Jolt's process-wide init (allocations through `FMemory`, `Trace` to `LogGSTNJolt`, factory, type registry). |
 | Tests (J0) | `Private/Tests/GSTN_SimPhysicsTests.cpp` | `GSTNSimPhysics.Determinism.*`, `GSTNSimPhysics.Rollback.*`, below. |
-| `FGSTN_JoltScene` (J1/J2) | `Public/GSTN_JoltScene.h` | A Jolt system of static bodies only, one object layer per collision channel, UE's filter rule and UE's result conventions (below). Unreal types only in its API. |
-| Tests (J1/J2) | `Private/Tests/GSTN_JoltSceneTests.cpp` | `GSTNSimPhysics.Scene.*`: filter table, ray/sweep/overlap answers on a hand-built scene, multi order, MoveComponent math, body setup shapes, scene hash. |
-| Module `GSTNSimPhysicsQuery` (J1/J2) | `Source/GSTNSimPhysicsQuery/` | The level copy of a world (`FGSTN_SimPhysicsWorldScene`), the per-world switch installed in the facade (`FGSTN_SimPhysicsBackend`), the world subsystem that builds the copy at begin play. Depends on GSTNCore and GSTNSimPhysics. |
-| Tests (world) | `Source/GSTNSimPhysicsQuery/Private/Tests/` | `GSTNSimPhysics.Query.*`: the copy of a throwaway world, and Jolt against Chaos on it (ray, capsule sweep, MoveComponent). |
+| `FGSTN_JoltScene` (J1-J3) | `Public/GSTN_JoltScene.h` | A Jolt system of static bodies (boxes, spheres, capsules, convex hulls, landscape height fields) and kinematic bodies (added, moved, reshaped, removed; indices never reused), one object layer per collision channel, UE's filter rule and UE's result conventions (below). Static scene hash and per-frame kinematic hash. Unreal types only in its API. |
+| Tests (J1-J3) | `Private/Tests/GSTN_JoltSceneTests.cpp` | `GSTNSimPhysics.Scene.*`: filter table, ray/sweep/overlap answers on a hand-built scene, multi order, MoveComponent math, body setup shapes, scene hash, height field (both modes: hit height and normal of a downward ray on a ramp, a hole, hash covers the samples), kinematic bodies (move, reshape, remove, kinematic hash). |
+| Module `GSTNSimPhysicsQuery` (J1-J3) | `Source/GSTNSimPhysicsQuery/` | The level copy of a world and its kinematic bodies (`FGSTN_SimPhysicsWorldScene`), the per-world switch installed in the facade (`FGSTN_SimPhysicsBackend`), the world subsystem that builds the copy at begin play. Depends on GSTNCore and GSTNSimPhysics. |
+| Tests (world) | `Source/GSTNSimPhysicsQuery/Private/Tests/` | `GSTNSimPhysics.Query.*`: the copy of a throwaway world, Jolt against Chaos on it (ray, capsule sweep, MoveComponent), a pawn capsule as a kinematic body (moved twice between queries, own sweeps ignore it, late spawn, collision off and on, destroyed). |
 
 Two modules because every Jolt type must stay in `GSTNSimPhysics`: Jolt's classes have no export macro unless built as a shared library,
 so another module (another DLL in an editor build) cannot link to them. `GSTNSimPhysics` lists engine modules only; `GSTNSimPhysicsQuery`
@@ -67,12 +68,25 @@ At begin play of every game world (standalone, PIE, dedicated server and clients
 - **Order:** components sorted by actor path (PIE prefix removed) then component name, never iteration order; then instance, then element
   (spheres, boxes, sphyls, convexes). Body index = Jolt user data = index into a table body -> `TWeakObjectPtr` of the component and its
   actor. No pointer or id is ever hashed.
-- **Hash:** logged once per world, `GSTNSimPhysics: scene <map> hash <08x> bodies <n> skipped <k>`. It covers, per body, object type,
+- **Hash:** logged once per world, `GSTNSimPhysics: scene <map> hash <08x> bodies <n> skipped <k> kinematic <m> (landscapes <l> as
+  heightfield|mesh, built in <t> ms)`. It covers the static bodies only (kinematic ones have their own hash, J3), per body, object type,
   responses, shape type, the shape's numbers as Jolt holds them and the body's position and rotation (FNV-1a, bit exact, like J0's
   `HashState`). The same line on two machines must carry the same hash: compare it before anything else.
 - **Runtime build, not the plan's editor bake.** The same cooked assets on every machine and Jolt's deterministic shape building should give
   the same bytes, and the hash proves it. If hashes ever differ between machines, the editor bake of plan section 4.3 (Jolt's binary
   serialisation saved next to the map) is the fallback.
+- **Landscapes:** each `ULandscapeHeightfieldCollisionComponent` (found by class name: no Landscape module dependency) becomes one Jolt
+  `HeightFieldShape` on its collision grid (`CollisionSizeQuads`, `CollisionScale`, read by reflection). The heights are not read from the
+  landscape's data (`CollisionHeightData` is editor-only, Chaos's height field type is internal): one vertical `LineTraceComponent` per
+  grid vertex against the component's own Chaos body gives exactly what Chaos queries hit, in PIE, cooked and on a dedicated server; each
+  height is rounded to the landscape's step (1/128 local unit). Samples are row-major in grid order, and the scene hash covers every one.
+  Axes: the grid's X runs along Jolt's X, its Y along Jolt's Z (the same (X, Z, Y) swap), and Jolt splits each cell along (x,y)-(x+1,y+1); that this is Chaos's diagonal too is not checked
+  yet (backend 2 on a sloped landscape will say).
+  Precision: Jolt stores 8 bits per 2x2 block on top of a 16-bit range, about 0.4 cm per unit of slope at 1 m spacing (exact on flat
+  ground); `gstn.SimPhysics.LandscapeMesh 1` builds a `MeshShape` of the same triangles instead (about 0.03 mm, more memory). **Holes:** a
+  vertex whose ray misses (every cell around it is a hole) has no collision, and Jolt drops every triangle that uses it; a hole of one
+  cell next to solid cells stays solid in Jolt (approximation, J4 if a map needs it). Layer physical materials are not reported (the
+  component's simple material is).
 - **Skipped** (counted in `skipped`, listed once in a warning): components whose collision is *complex as simple* (below), tapered capsules
   and level sets, convex hulls Jolt rejects. Components with *no* simple collision and the default trace flag are not counted: Chaos's
   simple queries do not see them either.
@@ -88,8 +102,35 @@ At begin play of every game world (standalone, PIE, dedicated server and clients
     arbitrary meshes.
   On DefaultLevel nothing is complex as simple (the J2 run skipped only the landscape), so this waits until a map needs it; the
   `skipped` warning names every such component.
-- **Not in the copy yet (J3):** anything Movable: pawn capsules, minions, platforms, doors, physics bodies. With backend 1 nothing sees them
-  (pawn against pawn, standing on a platform); backend 2 shows where that matters. Levels streamed in after begin play are not copied.
+- Levels streamed in after begin play are not copied (their Movable components are picked up by J3 only if spawned as actors).
+
+## J3: kinematic bodies
+
+Every component that is **Movable**, registered, has query collision, does not simulate physics and is not a skinned mesh (pawn and minion
+capsules, platform colliders, doors) gets kinematic Jolt bodies from its simple collision (`IsKinematicCandidate`). Detection looks only at
+component properties: nothing depends on GSTNPlatform, Mover or a class list.
+
+- **Found:** at Build; at the first refresh after it (components made in BeginPlay); for every actor spawned since (`OnActorSpawned`,
+  looked at on the next refresh, when its components exist); when MoveComponent moves a component not known yet. The new ones of one
+  refresh are added in actor path, component name order.
+- **Order rule:** body indices go on after the static ones in the order components are found and are **never reused** (a destroyed pawn
+  leaves a hole). Two machines number them the same if they find the same components in the same order: true for the level's own movers,
+  true for spawned actors only if they spawn in the same order everywhere (a J4 check). Indices only break ties (touches at equal times,
+  overlap lists).
+- **Sync**, three points, all on the game thread:
+  1. `FGSTN_SimQuery::OnBeginFrame()` (a GSTNCore delegate broadcast from `BeginFrame`, bound by the query module): the full refresh once
+     per simulated frame, then a broadphase rebuild if bodies came or went.
+  2. Right after the Jolt MoveComponent places a component: its bodies move at once, so the next pawn of the same frame sees it where
+     Chaos would.
+  3. Lazily before every query: each known component's transform is compared exactly with the one its bodies were placed for, and the
+     bodies move when it differs. That catches teleports outside MoveComponent (NP rollback restore, spawn, the platform pose point).
+  A changed shape (scale, capsule size, body setup), object type or responses rebuilds or refilters the bodies the same way.
+- **Gone:** a destroyed, unregistered or no longer qualifying component (collision turned off) loses its bodies on the next refresh; one
+  that qualifies again gets new indices.
+- **Self:** a pawn's sweeps ignore its own capsule through the usual ignore lists (MoveComponent ignores the component and its owner).
+- **Hash:** `GetKinematicHash()` covers the live kinematic bodies in index order with their current place (a per-frame dynamic hash, apart
+  from the scene hash; not logged per frame yet, J4 adds it to the determinism run).
+- **Not covered:** skinned meshes (physics asset bodies per bone), complex-as-simple movers, physics-simulating bodies (J5), overlap events.
 
 ## J2: the Jolt backend of the facade
 
@@ -129,16 +170,20 @@ Rules the Jolt answers follow (`FGSTN_JoltScene`, `FGSTN_SimPhysicsWorldScene`):
   clamped to 0.1..1 cm, plus 0.1 % of the move); the blocking hit chosen as `MoveComponentImpl` does (start-penetrating hits the move
   leaves are ignored, else the most opposed one, else the first hit; `MOVECOMP_IgnoreBases`, `ShouldComponentIgnoreHitResult`); moves under
   `4 * UE_KINDA_SMALL_NUMBER` stay put. Then `SetWorldLocationAndRotation` with no sweep and the caller's teleport type. **Overlap events
-  are not updated** (no begin/end overlap, no `UpdateOverlaps`): the simulation does not read them, and the scene has no moving bodies yet.
+  are not updated** (no begin/end overlap, no `UpdateOverlaps`): the simulation does not read them. The moved component's kinematic bodies
+  follow it at once (J3).
   `MOVECOMP_SkipPhysicsMove` is ignored.
 - `ComponentOverlapMultiByChannel` uses `GetCollisionShape` (exact for capsules, spheres, boxes; the bounds box for anything else).
 
 ## Not yet
 
-- J3: kinematic bodies (platforms from the pose point, pawn and minion capsules) in the Jolt scene. J4: the determinism run with backend 1
-  (A3 with Jolt) on desktop and laptop. J5 dynamic bodies in the rollback, J6 hitscan walls. Lag compensation never rewinds the Jolt world
+- J3 is written, not built: build, run `GSTNSimPhysics.*`, PIE with backend 2 on DefaultLevel (the landscape is now in the copy, so the
+  compare covers the ground). J4: the determinism run with backend 1 (A3 with Jolt) on desktop and laptop, with the kinematic hash per
+  frame, the order of spawned actors' bodies across machines, ties after the broadphase rebuild, landscape precision under compare mode. J5 dynamic bodies in the rollback, J6 hitscan walls. Lag compensation never rewinds the Jolt world
   (plan section 13).
 - J2's pass condition (whole harness with backend 1, backend 2 with no differences over tolerance) and the mode in the rollback handshake.
-- J1 opens: triangle meshes (complex as simple, see J1), streamed levels, the Chaos-vs-Jolt validator in the editor (plan 4.3; backend
+- J1 opens: triangle meshes (complex as simple, see J1), landscape partial holes and layer materials, streamed levels, the Chaos-vs-Jolt validator in the editor (plan 4.3; backend
   2 is the runtime half of it).
+- Cvars: `gstn.SimQuery.Backend` (0/1/2, read at begin play), `gstn.SimPhysics.LandscapeMesh` (0 height field, 1 mesh; same on every
+  machine).
 - Jolt assertions, profiler and debug renderer are off (`JPH_ENABLE_ASSERTS`, `JPH_PROFILE_ENABLED`, `JPH_DEBUG_RENDERER` not defined).
