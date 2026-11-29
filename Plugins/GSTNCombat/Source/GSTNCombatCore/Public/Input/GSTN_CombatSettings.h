@@ -144,6 +144,15 @@ public:
 	float StatsReferenceJumpVelocity = 0.f;
 
 	/**
+	 * How long a landing stays "sticky" in the GASP walking mode Blueprint (its JustLanded variable, which raises Deceleration), in
+	 * simulation time. The Blueprint times it with a RetriggerableDelay, i.e. on world time outside the simulation, which made the server
+	 * and the owning client brake differently on the same landing; the combat pawns assign it from their sync state instead
+	 * (FGSTN_LandingMover). 100 ms matches the stickiness the Blueprint showed on the server (12 to 20 substeps). 0 = never sticky
+	 */
+	UPROPERTY(Config, EditAnywhere, Category = "Combat|Movement", meta = (ClampMin = "0", ForceUnits = "ms"))
+	float LandingStickyWindowMs = 100.f;
+
+	/**
 	 * Names of floating point properties of the character's movement modes (any mode that has one) that hold a speed the stat scales:
 	 * a Blueprint walking mode's gait speeds (walk, run, sprint, crouch) that feed MaxSpeedOverride. Each is assigned its archetype
 	 * value times the stat factor on every simulated substep. Empty is valid: the modifier then scales only the plain path every

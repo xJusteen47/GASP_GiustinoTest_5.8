@@ -9,8 +9,10 @@
 #include "GSTN_CombatTags.h"
 #include "Input/GSTN_CombatSettings.h"
 #include "MoverComponent.h"
+#include "Movement/GSTN_LandingSyncState.h"
 #include "Movement/GSTN_RunStageSyncState.h"
 #include "MoverSimulationTypes.h"
+#include "Mover/GSTN_MoverSimStateTracker.h"
 #include "Simulation/GSTN_CombatSimComponent.h"
 #include "Stats/GSTN_StatsScaling.h"
 #include "HAL/IConsoleManager.h"
@@ -122,6 +124,11 @@ void FGSTN_StatsMovementModifier::OnPreMovement(UMoverComponent* MoverComp, cons
 	if (UGSTN_CombatSimComponent* Combat = MoverComp->GetOwner() ? MoverComp->GetOwner()->FindComponentByClass<UGSTN_CombatSimComponent>() : nullptr)
 	{
 		Combat->ApplyJumpGravity(*MoverComp, TimeStep.StepMs * 0.001);
+		// The walking Blueprint's sticky landing, from the state of the start of the frame (the tracker follows rollbacks)
+		if (const UGSTN_MoverSimStateTracker* Tracker = Combat->GetMoverTracker())
+		{
+			FGSTN_LandingMover::PreMovement(*MoverComp, Tracker->GetSyncState());
+		}
 	}
 }
 
@@ -138,6 +145,8 @@ void FGSTN_StatsMovementModifier::OnPostMovement(UMoverComponent* MoverComp, con
 		// See the header: SyncState is the state machine's mutable output of this substep
 		FGSTN_RunStageMover::PostMovement(*MoverComp, TimeStep, const_cast<FMoverSyncState&>(SyncState), Factor);
 	}
+	// Every combat pawn, with or without stats: the landing time the sticky landing reads (FGSTN_LandingMover)
+	FGSTN_LandingMover::PostMovement(*MoverComp, TimeStep, const_cast<FMoverSyncState&>(SyncState));
 	if (CVarMoverFrameLog.GetValueOnGameThread() != 0)
 	{
 		TAnsiStringBuilder<2048> Out;
