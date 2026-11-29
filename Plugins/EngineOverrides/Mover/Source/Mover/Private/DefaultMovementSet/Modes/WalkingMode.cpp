@@ -123,6 +123,10 @@ void UWalkingMode::GenerateMove_Implementation(const FMoverSimContext& SimContex
 	Params.Acceleration = CommonLegacySettings->Acceleration;
 	Params.Deceleration = CommonLegacySettings->Deceleration;
 	Params.DeltaSeconds = DeltaSeconds;
+	// GSTN fork, temporary F8 diagnosis: the values this move is generated from, to find one written once per engine frame (settings)
+	UE::Mover::TraceFloorCache(SimBlackboard, *FString::Printf(TEXT("walking move frame %d speed %.3f accel %.3f decel %.3f turn %.3f input %s type %d prior %s"),
+		TimeStep.ServerFrame, Params.MaxSpeed, Params.Acceleration, Params.Deceleration, Params.TurningRate, *Params.MoveInput.ToCompactString(),
+		static_cast<int32>(Params.MoveInputType), *Params.PriorVelocity.ToCompactString()), false);
 	Params.WorldToGravityQuat = MoverComp->GetWorldToGravityTransform();
 	Params.UpDirection = UpDirection;
 	Params.bUseAccelerationForVelocityMove = CommonLegacySettings->bUseAccelerationForVelocityMove;
