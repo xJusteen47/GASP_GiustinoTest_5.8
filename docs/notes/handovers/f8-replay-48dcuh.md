@@ -172,6 +172,43 @@ COSTO: not measured (build 388 s, 3 plays, offline analysis).
 - Next: record a new recording with the trace on (and play it with the trace) so the side that loses the cache is traced; or make
   the walking tick not depend on the cache (always sweep, or carry LastFloorResult in the sync/aux state).
 
+## Round 9 (850c1f85: walking GenerateMove sweeps the floor fresh each tick, mover.Walking.FreshFloorEachTick 1), 2026-11-29
+
+ESITO: new recording f8l (traced) and 3 traced plays: all three DIVERGED at 367 on Mover#1, identical to each other. Trace of both sides: in the RECORD the walking mode is re-entered inside the tick (UWalkingMode::Activate -> Invalidate LastFloorResult, WalkingMode.cpp:43-46, from UMovementModeStateMachine::AdvanceToNextMode, MovementModeStateMachine.cpp:517) and the rest of that tick's walking SimulationTick finds no cache and sweeps first; the play has no re-entry there. Harness smoke: no regression (A/B with the cvar off is the same).
+SUBAGENTI: none.
+COSTO: not measured (build, 1 record + 3 plays, 3 smoke runs).
+
+- Record f8l (combat_main_inputs, combat_activation, timeline_cancel, hitstop; REPLAY_PLAYERS 3; trace on): "3 of 3 players present,
+  clock starts at frame 1 after 5.96 s", 10 streams, 2364 frames, 10 snapshots (0 outside writes), 24 queued outside changes (144 end
+  states), 0 unreplayable writes. The four scenarios FAIL their checks as in round 7 (no loadout).
+- Plays ×3 (trace on), identical but for the clock start (5.64/5.68/5.65 s): `RESULT DIVERGED hashes=25987 mismatches=470 first=367
+  stream=MoverActor|BP_GASNPP_TestCharacter_C|MoverNetworkPredictionLiaisonComponent|BackendLiaisonComponent#1 inputs=23640 missing=0
+  readErrors=0 events=10 endStates=144 excusedWorld=16 liveWrites=0 unmatchedRecorded=0 unmatchedReplay=0 offsetStreams=0
+  earlyStreams=0 heldFrames=0 firstUnreplayable=-1`; Mover#1 235, world 235.
+- Query diff, server frame 368, pawn #1 crouch-walking from x -1926.80 in both: record = floor sweep, Move (delta 6.4492), sweep;
+  play = Move (delta 6.4781), sweep. Record batching: 367 in engine frame 282, 368 starts 283.
+- Record trace (server): besides spawn and the 4 reset windows (73, 604, 1212, 1775, all three pawns), "invalidate" only on C_1 at
+  NP 369 and 392, each followed by "walking tick found no cache". Stack of 369: UMoverBlackboard::Invalidate (MoverBlackboard.cpp:46)
+  <- UWalkingMode::Activate (WalkingMode.cpp:47) <- UMovementModeStateMachine::AdvanceToNextMode (MovementModeStateMachine.cpp:891)
+  <- OnSimulationTick (:518) <- UKinematicActorSimulation::AdvanceSimulation (KinematicActorSimulation.cpp:402) <- DoSimulationTick
+  <- UMoverNetworkPredictionLiaisonComponent::SimulationTick <- NP BeginNewSimulationFrame. No queued outside change near it (the
+  recorder's "change queued" lines are only at the 4 resets). The play trace has no invalidation outside spawn and the restore windows.
+- So the fresh sweep in GenerateMove does not cover a mode re-entry inside the tick: AdvanceToNextMode (exit/enter on the same mode
+  is allowed) re-activates walking after GenerateMove, Activate drops the cache, the remaining substep sweeps. What made the record
+  re-enter walking at 368 while the play did not (same sync state and input up to 367) is not in the trace: next step is to trace
+  QueueNextMode/transitions for that pawn with stacks, or make Activate not drop a cache GenerateMove just refreshed.
+- Smoke (normal harness, timeline scenarios, listen host + 2 clients, net 60/15/0, np.PrintReconciles 1; temporary driver
+  %TEMP%/smoke9drv.py, not committed; the first smoke attempt through the suite runner timed out because these are timeline
+  scenarios, and a run without np.PrintReconciles counted 0 of everything, forced included, so it was discarded):
+
+  | Scenario | FreshFloorEachTick 1 | FreshFloorEachTick 0 |
+  |---|---|---|
+  | abilities | CMP 6/6 OK; 35 mismatches (mover 35), ours 0, burst 16 | CMP 6/6 OK; 34 (mover 33, asc 1), ours 1, burst 21 |
+  | forced_rollback | CMP 6/6 OK; forced 3, 2 mismatches (mover 2), ours 0 | CMP 6/6 OK; forced 3, 1 (mover 1), ours 0 |
+  | server_dash | CMP 6/6 OK; 8 (mover 6, asc 2), ours 2 | CMP 6/6 OK; 7 (mover 5, asc 2), ours 2 |
+
+  No earlier runs of these three on this branch to compare with; the A/B shows no regression from the fresh sweep.
+
 ## Next (for the coordinator / owner)
 000. (round 5) Early join: the pawn must not exist before its recorded frame (delay the client's spawn/possession on the server to the
    recorded first frame), or start record and play after the full join. Then check ASC#1 at 152 again.
