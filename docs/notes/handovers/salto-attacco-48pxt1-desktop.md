@@ -1,0 +1,34 @@
+# Handover salto+attacco aerial, desktop check (2026-11-29)
+
+Branch `claude/project-thread-48pxt1`, code commit 7c649c21 (press yield: jump + attack/strong pressed together = jump, attack press kept).
+Desktop, worktree `GASP_Giustino2_48pxt1`, _ue59 lock held 13:44-14:2x UTC.
+
+ESITO: build OK, test PASS, PIE FAIL (the grounded attack comes out, not the aerial)
+SUBAGENTI: nessuno
+COSTO: ~4 $ (stima, Opus, desktop)
+
+## Results
+- Build `Run-Timed -Preset Build`: OK, 1164 s (fresh worktree). Log `Saved/Logs/ci/build.log`.
+- Tests: GSTNInput 143/143 PASS (incl. `GSTNInput.Core.Input.Resolver.PressYield`), GSTNCombat 756/756 PASS. Logs
+  `Saved/Logs/ci/test_input.log`, `Saved/Logs/ci/test_combat.log`.
+- PIE (`pie_capture_move.py`, 1 player, KIT_Test_OverlordDropkick, sequences `ja_*` added in this commit; rows in
+  `Saved/JumpAttack48/r1/<seq>/frames.jsonl`, log `Saved/Logs/ci/pie_ja_r1.log`). Frames are the sim history frame (hf):
+  - Jump + Attack, stick forward, press hf 1161: hf 1161 the jump command (request 15), jump squat 3; hf 1162 (squat 2, still on the ground,
+    z 88) the KEPT attack press resolves in the GROUNDED context: command 6 (the same as Attack alone + forward on the ground), timeline 5,
+    montage AM_OverlordJab1V3; hf 1164 takeoff (jump phase 1, vz 1033) with the jab still playing; the jab runs to ~hf 1194, in the air.
+    The aerial (dropkick) never starts.
+  - Jump + Attack, no stick: same pattern, grounded neutral attack (command 7) at hf+1 during the squat, then the jump.
+  - Jump + Strong (with and without stick): the jump only (takeoff hf+3); the kept strong press starts nothing (no strong timeline at all).
+  - Attack alone (with/without stick): grounded jab at the press frame (commands 6 / 7). Jump alone: squat 3 frames, takeoff hf+3. Both as expected.
+- Network harness: not run (the single-player behaviour already fails; see below).
+
+## Diagnosis
+The jump has a 3-frame jump squat (`jump.squat` 3,2,1) during which the pawn is still grounded, so the input context is still Grounded.
+The yield keeps the attack press, but it resolves on the NEXT frame, inside the squat, so the grounded binding wins. The context is
+Airborne only from hf+3 (takeoff), by then the press is consumed by the grounded attack. The grounded attack does not cancel the jump either.
+
+## Next (owner / code thread decision)
+- A: while the jump squat runs (or until the Airborne context), the kept press is not resolvable (reserved), so it fires on the takeoff frame
+  in the Airborne context; the buffer window must cover the squat (3 frames).
+- B: the squat counts as Airborne for the input context (Airborne binding during the squat).
+- Strong: check that the Dropkick kit has an airborne strong binding at all, else jump + strong can only be the jump.
