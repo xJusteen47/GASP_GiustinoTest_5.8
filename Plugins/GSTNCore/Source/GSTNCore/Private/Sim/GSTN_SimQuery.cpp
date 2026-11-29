@@ -327,6 +327,15 @@ void FGSTN_SimQuery::BeginFrame(const UWorld* World, int32 Frame)
 	}
 }
 
+void FGSTN_SimQuery::EndFrame(const UWorld* World)
+{
+	FScopeLock ScopeLock(&Lock);
+	if (FWorldHashes* Hashes = Worlds.Find(World))
+	{
+		Hashes->CurrentFrame = INDEX_NONE;
+	}
+}
+
 bool FGSTN_SimQuery::GetFrameHash(const UWorld* World, int32 Frame, uint32& OutHash, int32& OutQueries)
 {
 	FScopeLock ScopeLock(&Lock);

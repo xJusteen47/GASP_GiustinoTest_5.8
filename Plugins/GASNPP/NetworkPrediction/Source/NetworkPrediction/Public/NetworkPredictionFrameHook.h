@@ -29,6 +29,13 @@ public:
 
 	/** After the tick of Frame. SerializeState writes the sync then the aux state the tick produced (saving archives only) */
 	virtual void PostTick(const TCHAR* ModelName, UObject* Driver, int32 Frame, TFunctionRef<void(FArchive&)> SerializeState) = 0;
+
+	/**
+	 * Asked before every fixed tick of World: true holds its simulation clock at the current frame for this engine frame (no tick, and the
+	 * elapsed time is dropped, not caught up). A replay holds the server until the instances the recording started at NextFrame exist
+	 * (clients join a few frames later from run to run), so every instance starts at its recorded frame.
+	 */
+	virtual bool HoldFixedTick(UWorld* World, int32 NextFrame) { return false; }
 };
 
 namespace UE::NetworkPrediction

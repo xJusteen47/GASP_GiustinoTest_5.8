@@ -12,6 +12,7 @@
 #include "NetworkPredictionModelDefRegistry.h"
 #include "NetworkPredictionProxyInit.h"
 #include "NetworkPredictionProxyWrite.h"
+#include "NetworkPredictionWorldManager.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "Replay/GSTN_Replay.h"
 #include "Sim/GSTN_SimQuery.h"
@@ -89,6 +90,19 @@ UGSTN_WorldSimComponent::UGSTN_WorldSimComponent()
 void UGSTN_WorldSimComponent::InitializeNetworkPredictionProxy()
 {
 	NetworkPredictionProxy.Init<FGSTN_WorldSimModelDef>(GetWorld(), GetReplicationProxies(), this, this);
+
+	// The world sim opens each frame of the query hash (SimulationTick); the fork's post fixed tick closes it, forward and re-simulated
+	if (UWorld* World = GetWorld())
+	{
+		if (UNetworkPredictionWorldManager* Manager = World->GetSubsystem<UNetworkPredictionWorldManager>())
+		{
+			TWeakObjectPtr<UWorld> WeakWorld(World);
+			Manager->OnPostFixedTick.AddWeakLambda(this, [WeakWorld](int32 ServerFrame, int32 EndTimeMS, bool bResimulating)
+			{
+				FGSTN_SimQuery::EndFrame(WeakWorld.Get());
+			});
+		}
+	}
 }
 
 const FGSTN_WorldSimSync* UGSTN_WorldSimComponent::GetSyncState() const

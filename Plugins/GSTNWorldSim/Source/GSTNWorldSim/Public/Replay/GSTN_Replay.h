@@ -28,9 +28,10 @@ class UWorld;
  * tick produced) and recorded as a state snapshot (type 3) that the playback loads before the same tick. The playback run itself must
  * make no such writes (no scenario actions, only the players): it counts them as live writes.
  *
- * Streams are matched by a stable key (model, owner class, driver class and name, order of first appearance), not by object name. A
- * stream that starts at a different frame in the replay (a client joined later) is replayed from its own first frame and reported:
- * interactions between streams with different offsets are expected to diverge (spawn events, record type 3, are not replayed by v1).
+ * Streams are matched by a stable key (model, owner class, driver class and name, order of first appearance), not by object name. The
+ * playback holds the server's fixed clock before a frame where recorded streams started until their components exist (a client joins a
+ * few frames later from run to run), so they start at their recorded frame: simulation times stored in the states stay equal. A stream
+ * that still starts elsewhere (hold timed out) is replayed from its own first frame and counted in offsetStreams.
  */
 class GSTNWORLDSIM_API FGSTN_Replay : public INetworkPredictionFrameHook
 {
@@ -61,6 +62,7 @@ public:
 	virtual void PreTick(const TCHAR* ModelName, UObject* Driver, int32 Frame, TFunctionRef<void(FArchive&)> SerializeInput,
 		TFunctionRef<void(FArchive&)> SerializeStartState) override;
 	virtual void PostTick(const TCHAR* ModelName, UObject* Driver, int32 Frame, TFunctionRef<void(FArchive&)> SerializeState) override;
+	virtual bool HoldFixedTick(UWorld* World, int32 NextFrame) override;
 
 private:
 	enum class EMode : uint8 { None, Record, Play };
@@ -96,6 +98,10 @@ private:
 	TMap<FString, int32> RecordedStreamByKey;
 	TSet<int32> MatchedRecordedStreams;
 	int32 LastRecordedFrame = 0;
+	TMap<int32, TArray<int32>> StreamsStartingAt;	// relative frame -> recorded streams whose first tick is that frame
+	int32 HeldFrame = INDEX_NONE;
+	double HoldStartSeconds = 0.0;
+	int32 HeldFrames = 0;
 	int64 InputsApplied = 0;
 	int64 InputsMissing = 0;
 	int64 InputReadErrors = 0;

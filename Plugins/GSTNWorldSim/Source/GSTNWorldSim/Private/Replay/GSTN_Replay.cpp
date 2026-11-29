@@ -4,6 +4,8 @@
 
 #include "Components/ActorComponent.h"
 #include "Engine/World.h"
+#include "HAL/PlatformTime.h"
+#include "UObject/UObjectIterator.h"
 #include "GameFramework/Actor.h"
 #include "HAL/IConsoleManager.h"
 #include "Logging/StructuredLog.h"
@@ -117,6 +119,10 @@ void FGSTN_Replay::Reset()
 	CleanupHandle.Reset();
 	RecordIndex.Reset();
 	RecordedStreamByKey.Reset();
+	StreamsStartingAt.Reset();
+	HeldFrame = INDEX_NONE;
+	HoldStartSeconds = 0.0;
+	HeldFrames = 0;
 	MatchedRecordedStreams.Reset();
 	LastRecordedFrame = 0;
 	InputsApplied = InputsMissing = InputReadErrors = HashesCompared = HashMismatches = 0;
@@ -158,6 +164,7 @@ void FGSTN_Replay::BuildPlaybackIndex()
 	for (int32 i = 0; i < File.Streams.Num(); ++i)
 	{
 		RecordedStreamByKey.Add(File.Streams[i].Key, i);
+		StreamsStartingAt.FindOrAdd(File.Streams[i].FirstFrame).Add(i);
 	}
 }
 
@@ -385,6 +392,104 @@ void FGSTN_Replay::PostTick(const TCHAR* ModelName, UObject* Driver, int32 Frame
 	}
 }
 
+namespace GSTNReplay
+{
+	static float MaxHoldSeconds = 30.f;
+	static FAutoConsoleVariableRef CVarMaxHoldSeconds(TEXT("gstn.Replay.MaxHoldSeconds"), MaxHoldSeconds,
+		TEXT("Playback: how long the server's clock may be held waiting for the instances a recorded frame started (a client join)."));
+
+	/** The part of a stream key after the model and before the occurrence: what a live component can be matched on before it ticks */
+	static FString OwnerPart(const FString& Key)
+	{
+		int32 Bar = INDEX_NONE;
+		int32 Hash = INDEX_NONE;
+		Key.FindChar(TEXT('|'), Bar);
+		Key.FindLastChar(TEXT('#'), Hash);
+		return Bar != INDEX_NONE && Hash > Bar ? Key.Mid(Bar + 1, Hash - Bar - 1) : FString();
+	}
+}
+
+bool FGSTN_Replay::HoldFixedTick(UWorld* World, int32 NextFrame)
+{
+	if (Mode != EMode::Play || !World || BoundWorld.Get() != World || StartFrame == INDEX_NONE)
+	{
+		return false;
+	}
+	const int32 RelFrame = NextFrame - StartFrame;
+	const TArray<int32>* Starting = StreamsStartingAt.Find(RelFrame);
+	if (!Starting)
+	{
+		return false;
+	}
+
+	// Every owner part (owner class, driver class and name) must have as many live drivers as the recording had streams started by now
+	TMap<FString, int32> Needed;
+	for (const int32 StreamIndex : *Starting)
+	{
+		const FString Part = GSTNReplay::OwnerPart(File.Streams[StreamIndex].Key);
+		if (Part.Contains(TEXT("|")) && !Needed.Contains(Part))	// component drivers only: an actor driver is not looked up
+		{
+			int32 Count = 0;
+			TMap<FString, int32> PerModel;
+			for (const FGSTN_ReplayStream& Stream : File.Streams)
+			{
+				if (Stream.FirstFrame <= RelFrame && GSTNReplay::OwnerPart(Stream.Key) == Part)
+				{
+					Count = FMath::Max(Count, ++PerModel.FindOrAdd(Stream.Model));
+				}
+			}
+			Needed.Add(Part, Count);
+		}
+	}
+
+	TMap<FString, int32> Live;
+	for (TObjectIterator<UActorComponent> It; It; ++It)
+	{
+		if (It->GetWorld() == World && !It->IsTemplate() && It->IsRegistered())
+		{
+			const AActor* Owner = It->GetOwner();
+			const FString Part = FString::Printf(TEXT("%s|%s|%s"), Owner ? *Owner->GetClass()->GetName() : TEXT("-"), *It->GetClass()->GetName(), *It->GetName());
+			if (Needed.Contains(Part))
+			{
+				++Live.FindOrAdd(Part);
+			}
+		}
+	}
+
+	bool bMissing = false;
+	for (const TPair<FString, int32>& Pair : Needed)
+	{
+		bMissing |= Live.FindRef(Pair.Key) < Pair.Value;
+	}
+
+	const double Now = FPlatformTime::Seconds();
+	if (!bMissing)
+	{
+		if (HeldFrame == NextFrame)
+		{
+			UE_LOGFMT(LogGSTNReplay, Display, "GSTN Replay: held frame {Frame} for {Seconds} s until its recorded instances existed", RelFrame,
+				FString::Printf(TEXT("%.2f"), Now - HoldStartSeconds));
+		}
+		HeldFrame = INDEX_NONE;
+		return false;
+	}
+	if (HeldFrame != NextFrame)
+	{
+		HeldFrame = NextFrame;
+		HoldStartSeconds = Now;
+		++HeldFrames;
+	}
+	if (Now - HoldStartSeconds > GSTNReplay::MaxHoldSeconds)
+	{
+		UE_LOGFMT(LogGSTNReplay, Warning, "GSTN Replay: the instances recorded at frame {Frame} did not appear in {Seconds} s: the clock goes on without them",
+			RelFrame, GSTNReplay::MaxHoldSeconds);
+		StreamsStartingAt.Remove(RelFrame);
+		HeldFrame = INDEX_NONE;
+		return false;
+	}
+	return true;
+}
+
 void FGSTN_Replay::SubmitWorldValue(const UWorld* World, int32 Frame, EGSTN_ReplayRecord Type, uint32 Value)
 {
 	if (Mode == EMode::None || !World || BoundWorld.Get() != World || StartFrame == INDEX_NONE)
@@ -433,9 +538,9 @@ void FGSTN_Replay::LogPlaybackResult()
 	const int32 UnmatchedRecorded = File.Streams.Num() - MatchedRecordedStreams.Num();
 	const bool bOk = HashesCompared > 0 && HashMismatches == 0 && InputReadErrors == 0 && LiveWrites == 0;
 	UE_LOGFMT(LogGSTNReplay, Display,
-		"GSTN Replay: RESULT {Result} hashes={Hashes} mismatches={Mismatches} first={First} stream={Stream} inputs={Inputs} missing={Missing} readErrors={ReadErrors} events={Events} liveWrites={LiveWrites} unmatchedRecorded={UnmatchedRecorded} unmatchedReplay={UnmatchedReplay} offsetStreams={Offset}",
+		"GSTN Replay: RESULT {Result} hashes={Hashes} mismatches={Mismatches} first={First} stream={Stream} inputs={Inputs} missing={Missing} readErrors={ReadErrors} events={Events} liveWrites={LiveWrites} unmatchedRecorded={UnmatchedRecorded} unmatchedReplay={UnmatchedReplay} offsetStreams={Offset} heldFrames={Held}",
 		bOk ? TEXT("OK") : TEXT("DIVERGED"), HashesCompared, HashMismatches, FirstMismatchFrame, FirstMismatchStream.IsEmpty() ? FString(TEXT("-")) : FirstMismatchStream,
-		InputsApplied, InputsMissing, InputReadErrors, EventsApplied, LiveWrites, UnmatchedRecorded, UnmatchedReplayStreams, OffsetStreams);
+		InputsApplied, InputsMissing, InputReadErrors, EventsApplied, LiveWrites, UnmatchedRecorded, UnmatchedReplayStreams, OffsetStreams, HeldFrames);
 	for (const TPair<int32, int64>& Pair : MismatchesPerStream)
 	{
 		const FString StreamName = Pair.Key == GSTN_ReplayWorldStream ? FString(TEXT("world")) : File.Streams[Pair.Key].Key;

@@ -47,8 +47,13 @@ hash matched, so the simulation computed the same state from the same inputs (on
   first tick) and the playback loads it before the same tick. The recording log counts them: each one is a place where the match still
   mixes simulation and outside writes. Run the playback with the same players but **no scenario actions**: a write the playback makes
   itself is counted as `liveWrites` and fails the result (a write at the frame of a recorded one is replaced by it).
-- Streams match by a stable key (model, owner class, driver class and name, order of appearance). A stream that starts later in the
-  playback (a client joined later) is replayed from its own first frame and counted in `offsetStreams`.
+- Streams match by a stable key (model, owner class, driver class and name, order of appearance). Clients join a few frames later from
+  run to run, so the playback holds the server's fixed clock (`HoldFixedTick`, logged as `held frame N`) before a frame where recorded
+  streams started until their components exist: every stream starts at its recorded frame and the simulation times in the states stay
+  equal. If they never appear (`gstn.Replay.MaxHoldSeconds`, 30 s) the clock goes on and the late stream counts in `offsetStreams`.
+- The query hash (type 4) counts only queries inside the fixed tick: the world sim opens each frame and the fork's `OnPostFixedTick`
+  closes it (`FGSTN_SimQuery::EndFrame`). Before, the GASP character Blueprint's `TryFindFloor`, run once per engine frame, landed in
+  whichever simulation frame ran last.
 - Object references are written as paths: assets and native types resolve, actors of the recorded world read as null (v1).
 - File: magic `GSRP`, version, map, step ms, start frame, stream table, then frames of records `{stream u16, type u8, bits u32, bytes}`.
   Types: 1 input, 2 state hash, 3 start state snapshot, 4 SimQuery frame hash (Jolt plan, world stream `0xFFFF`, through
