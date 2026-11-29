@@ -24,7 +24,7 @@ class GSTNCOMBATEDITOR_API UGSTN_CombatEditorUtils : public UBlueprintFunctionLi
 
 public:
 	/**
-	 * Frames per second of the combat simulation: the fixed tick rate of the Network Prediction settings (62.5 Hz today), read without a world.
+	 * Frames per second of the combat simulation: the fixed tick rate of the Network Prediction settings (60 Hz today), read without a world.
 	 * Never hard-coded; the fallback in the editor settings is used only when the settings object cannot be read
 	 */
 	UFUNCTION(BlueprintCallable, Category = "GSTN Combat|Editor", meta = (DevelopmentOnly))

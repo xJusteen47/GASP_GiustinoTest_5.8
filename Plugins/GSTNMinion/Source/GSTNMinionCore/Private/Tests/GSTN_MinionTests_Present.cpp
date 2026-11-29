@@ -56,7 +56,9 @@ bool FGSTN_MinionPresentBetweenSnapshotsTest::RunTest(const FString& Parameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_MinionPresentExtrapolationCapTest, "GSTNMinion.Core.Present.ExtrapolationCap", GSTNMinionTest::Flags)
 bool FGSTN_MinionPresentExtrapolationCapTest::RunTest(const FString& Parameters)
 {
-	const FGSTN_MinionSmoothingParams Params; // 16 ms frames, 150 ms cap
+	// The interpolator's math with 16 ms frames (the numbers below); the runtime fills FixedStepMs from the fork's exact step
+	FGSTN_MinionSmoothingParams Params; // 150 ms cap
+	Params.FixedStepMs = 16.f;
 	FGSTN_MinionInterpolator Interpolator;
 	Interpolator.AddSample(MakeSample(100, FVector3f(0.f, 0.f, 0.f), 90.f, 300.f), 0.0);
 	Interpolator.AddSample(MakeSample(104, FVector3f(0.f, 19.2f, 0.f), 90.f, 300.f), 0.064);
@@ -78,7 +80,9 @@ bool FGSTN_MinionPresentExtrapolationCapTest::RunTest(const FString& Parameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_MinionPresentBlendTest, "GSTNMinion.Core.Present.DeadReckoningBlendConverges", GSTNMinionTest::Flags)
 bool FGSTN_MinionPresentBlendTest::RunTest(const FString& Parameters)
 {
-	const FGSTN_MinionSmoothingParams Params; // 200 ms blend
+	// 16 ms frames, as the numbers below; the runtime fills FixedStepMs from the fork's exact step
+	FGSTN_MinionSmoothingParams Params; // 200 ms blend
+	Params.FixedStepMs = 16.f;
 	FGSTN_MinionInterpolator Interpolator;
 	Interpolator.AddSample(MakeSample(100, FVector3f(0.f, 0.f, 0.f)), 0.0);
 	FGSTN_MinionDisplayPose Pose = Interpolator.DeadReckon(0.0, Params);

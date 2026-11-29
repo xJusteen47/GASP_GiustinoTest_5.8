@@ -13,7 +13,7 @@ REACT = '/Game/GSTN/Combat/Reactions'
 MONTAGES = ['AM_React_GetUp', 'AM_React_Roll', 'AM_React_RollBack']
 RATIO = 0.85
 FOOT_UP = 6.0
-SIM_HZ = 62.5
+SIM_HZ = 60.0
 AL = unreal.AnimationLibrary
 CHAINS = {'pelvis': ['root', 'pelvis'], 'foot_l': ['root', 'pelvis', 'thigh_l', 'calf_l', 'foot_l'],
           'foot_r': ['root', 'pelvis', 'thigh_r', 'calf_r', 'foot_r']}

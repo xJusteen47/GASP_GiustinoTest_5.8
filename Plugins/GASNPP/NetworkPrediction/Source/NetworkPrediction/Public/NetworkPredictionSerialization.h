@@ -182,7 +182,7 @@ public:
 				// Trace what we received
 				const int32 ExpectedFrameDelay = ServerRecvData.LastRecvFrame - ServerRecvData.LastConsumedFrame;
 				const int32 ExpectedConsumeFrame = TickState->PendingFrame + ExpectedFrameDelay - 1;
-				UE_NP_TRACE_NET_RECV(ExpectedConsumeFrame, ExpectedConsumeFrame * TickState->FixedStepMS);
+				UE_NP_TRACE_NET_RECV(ExpectedConsumeFrame, TickState->FrameToMS(ExpectedConsumeFrame));
 				UE_NP_TRACE_USER_STATE_INPUT(ModelDef, ServerRecvData.InputBuffer[Frame].Value.Get());
 			}
 		}
@@ -512,7 +512,7 @@ public:
 		TickState->ConfirmedFrame = ServerFrame - TickState->Offset;
 		
 		ClientRecvState.ServerFrame = ServerFrame;
-		UE_NP_TRACE_NET_RECV(ServerFrame, ServerFrame * TickState->FixedStepMS);
+		UE_NP_TRACE_NET_RECV(ServerFrame, TickState->FrameToMS(ServerFrame));
 
 		npEnsureSlow(ClientRecvState.InstanceIdx >= 0);
 		TInstanceData<ModelDef>& InstanceData = DataStore->Instances.GetByIndexChecked(ClientRecvState.InstanceIdx);
@@ -809,7 +809,7 @@ public:
 
 		TickState->Interpolation.LatestRecvFrameSP = FMath::Max(TickState->Interpolation.LatestRecvFrameSP, ClientRecvState.ServerFrame);
 
-		UE_NP_TRACE_NET_RECV(ClientRecvState.ServerFrame, ClientRecvState.ServerFrame * TickState->FixedStepMS);
+		UE_NP_TRACE_NET_RECV(ClientRecvState.ServerFrame, TickState->FrameToMS(ClientRecvState.ServerFrame));
 		
 		TCommonReplicator_SP<ModelDef>::NetRecv(P, ClientRecvState, DataStore, BaseDeltaFrame); // 5. Common
 		// Add Acked frame to Tick state acked frames , auto proxy is in his RPC responsible for sending it to server

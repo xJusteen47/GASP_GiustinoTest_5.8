@@ -29,7 +29,7 @@ SOURCE_KIT = 'KIT_Test_Playtest'
 DEFAULT_PROFILE = 'DA_Locomotion_Default'
 LABELS = {'BirdKnight': 'BIRDKNIGHT', 'FlameFury': 'FLAMEFURY', 'Voyager': 'VOYAGER'}
 
-# Voyager = the "medium" character (agile Link OOT build: not Toad-light, not Ganon-heavy). Frames at the 62.5 Hz fixed tick.
+# Voyager = the "medium" character (agile Link OOT build: not Toad-light, not Ganon-heavy). Frames at the 60 Hz fixed tick.
 # Reference = the Default as last dumped (runstart-accel-1, runstart-v8): stage 1 470 cm/s 2000 cm/s^2 ramp 14 f/0.15, stage 2 610/1400
 # ramp 30 f/0.25, stage 3 850/1200, 40 f to stage 2, stamp off. The Voyager answers sooner and climbs the stages faster (concave feel:
 # strong first frames, the last speed earned), with the same top speed: the kits differ by how they get there, not by how fast they are.

@@ -4,11 +4,12 @@
 
 #include "CoreMinimal.h"
 #include "LOD/GSTN_MinionLOD.h"
+#include "Sim/GSTN_SimRate.h"
 #include "GSTN_MinionInterpolator.generated.h"
 
 /**
  * Tunables of the client smoothing of a minion (combat-m8-minions.md 8.4 "Per-tier smoothing"). Time is in milliseconds of the fixed
- * simulation (16 ms frames) for the sample side and in local seconds for the dead-reckoning side, so the struct stays pure and testable.
+ * simulation (16.7 ms frames) for the sample side and in local seconds for the dead-reckoning side, so the struct stays pure and testable.
  */
 USTRUCT(BlueprintType)
 struct GSTNMINIONCORE_API FGSTN_MinionSmoothingParams
@@ -17,7 +18,7 @@ struct GSTNMINIONCORE_API FGSTN_MinionSmoothingParams
 
 	/** Length of one server frame (NP fixed step) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Minion|Presentation", meta = (ClampMin = "1.0", ForceUnits = "ms"))
-	float FixedStepMs = 16.f;
+	float FixedStepMs = static_cast<float>(FGSTN_SimRate::StepMs);
 
 	/** T0: past the newest sample the puppet goes on along Speed and yaw for at most this long, then holds (bridges one lost 15 Hz update) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Minion|Presentation", meta = (ClampMin = "0.0", ForceUnits = "ms"))

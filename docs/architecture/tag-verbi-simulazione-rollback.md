@@ -41,7 +41,7 @@ Due regole d'oro che tengono in piedi tutto (dettagli in [gas-npp.md](gas-npp.md
 2. **C e D leggono A e B, mai il contrario.** La presentazione segue lo stato presentato (`UMoverComponent::GetPresentedTransform()`);
    il server pubblica gli eventi autoritativi una volta sola.
 
-### 1.1 Ordine del tick fisso (62,5 Hz)
+### 1.1 Ordine del tick fisso (60 Hz)
 
 | Ordine | Modello NP | File | Note |
 |---|---|---|---|

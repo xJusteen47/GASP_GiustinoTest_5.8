@@ -117,11 +117,11 @@ struct GSTNCOMBATCORE_API FGSTN_PushboxSettings
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pushbox")
 	bool bEnabled = true;
 
-	/** Fraction of a pair's overlap removed per frame (split half each). 0.25 at 62.5 Hz clears most of an overlap in about 10 frames */
+	/** Fraction of a pair's overlap removed per frame (split half each). 0.25 at 60 Hz clears most of an overlap in about 10 frames */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pushbox", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float PushGainPerFrame = 0.25f;
 
-	/** The most a fighter is moved by pushes in one frame at a light overlap (3 cm = 187 cm/s at 62.5 Hz); grows with the overlap (PushCapGrowth) */
+	/** The most a fighter is moved by pushes in one frame at a light overlap (3 cm = 180 cm/s at 60 Hz); grows with the overlap (PushCapGrowth) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pushbox", meta = (ClampMin = "0.0", ForceUnits = "cm"))
 	float MaxPushPerFrame = 3.f;
 

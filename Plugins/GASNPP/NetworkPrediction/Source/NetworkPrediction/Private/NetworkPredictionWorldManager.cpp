@@ -29,6 +29,11 @@ namespace NetworkPredictionCVars
 	NETSIM_DEVCVAR_SHIPCONST_INT(FixedTickInterpolationBufferedMSOverride, -1, "np.FixedTickInterpolationBufferedMSOverride", "Test knob (FP G0). >= 0: worlds initialized after this is set use this FixedTickInterpolationBufferedMS instead of the project setting. -1: off.");
 	// FP G0c test knob, same reason: the server's input buffer depth per run. -1 = off (project setting used)
 	NETSIM_DEVCVAR_SHIPCONST_INT(FixedTickDesiredBufferedInputCountOverride, -1, "np.FixedTickDesiredBufferedInputCountOverride", "Test knob (FP G0c). >= 0: worlds initialized after this is set use this FixedTickDesiredBufferedInputCount instead of the project setting. -1: off.");
+	// GAS-NPP fork (2026-11-28, flicker/lag thread): a slow engine frame makes the next one run 2-3 fixed steps, each as costly as a normal
+	// frame, so on an overloaded machine the delay feeds itself. Owner rule: rendering may drop, simulation ticks stay unchanged, so the cap is
+	// OFF by default and is only a last-resort guard (min-spec experiments): past it the wall time left over is dropped and the game runs slower
+	// than real time. Every step still advances by the fixed step, so determinism and rollback are untouched either way
+	NETSIM_DEVCVAR_SHIPCONST_INT(MaxFixedStepsPerFrame, 0, "np.MaxFixedStepsPerFrame", "Most fixed ticks run in one engine frame. The wall time left over past the cap is dropped (the game slows down instead of spiralling when frames are slow). 0: no cap (default: simulation time never drops).");
 	NETSIM_DEVCVAR_SHIPCONST_INT(SpikeLogInputSend, 0, "np.Spike.LogInputSend", "Diagnostics of the fixed tick input stream. 1: a client logs every engine frame whose input send is not the steady one (3+ fixed ticks in the frame, a backlog sent without redundant copies, frames held back by a connection that is not net ready); the server logs every fixed tick it is starved of a client's input. 0: off.");
 }
 
@@ -109,7 +114,7 @@ float UNetworkPredictionWorldManager::GetCurrentLagCompensationTimeMS(const AAct
 	{
 		if (Settings.PreferredTickingPolicy == ENetworkPredictionTickingPolicy::Fixed)
 		{
-			return FixedTickState.GetTotalSimTimeMS() - FixedTickState.FixedStepMS;
+			return FixedTickState.FrameToMS(FixedTickState.PendingFrame + FixedTickState.Offset - 1);
 		}
 		return VariableTickState.GetNextTimeStep(VariableTickState.Frames[VariableTickState.PendingFrame]).TotalSimulationTime;
 	}
@@ -225,8 +230,12 @@ void UNetworkPredictionWorldManager::OnWorldPreTick(UWorld* InWorld, ELevelTick 
 void UNetworkPredictionWorldManager::OnWorldPreTick_Internal(float InDeltaSeconds, float InFixedFrameRate)
 {
 	// Update fixed tick rate, this can be changed via editor settings
-	FixedTickState.FixedStepRealTimeMS = (1.f /  InFixedFrameRate) * 1000.f;
-	FixedTickState.FixedStepMS = (int32)FixedTickState.FixedStepRealTimeMS;
+	// GAS-NPP fork (exact fixed tick rate): the rate in milli-Hz is the only source of fixed tick time. FixedStepMS is the rounded
+	// nominal step (logs and heuristics); the sims and every stamp come from the frame number (NetworkPredictionSimClock.h).
+	FixedTickState.FixedTickRateMilliHz = FNetworkPredictionSimClock::RateToMilliHz(InFixedFrameRate);
+	FixedTickState.FixedStepSeconds = FNetworkPredictionSimClock::StepSeconds(FixedTickState.FixedTickRateMilliHz);
+	FixedTickState.FixedStepRealTimeMS = FNetworkPredictionSimClock::StepMSExact(FixedTickState.FixedTickRateMilliHz);
+	FixedTickState.FixedStepMS = FMath::RoundToInt32(FixedTickState.FixedStepRealTimeMS);
 
 	// *** Modified By Kai Smoothing Support *** //
 
@@ -343,7 +352,7 @@ void UNetworkPredictionWorldManager::ReconcileSimulationsPostNetworkUpdate_Inter
 				FServiceTimeStep ServiceStep = FixedTickState.GetNextServiceTimeStep();
 			
 				const int32 ServerInputFrame = Frame + FixedTickState.Offset;
-				UE_NP_TRACE_PUSH_TICK(Step.TotalSimulationTime, FixedTickState.FixedStepMS, Step.Frame);
+				UE_NP_TRACE_PUSH_TICK(Step.TotalSimulationTime, Step.StepMS, Step.Frame);
 
 				// Everyone must apply corrections and flush as necessary before anyone runs the next sim tick
 				// bFirstStep will indicate that even if they don't have a correction, they need to rollback their historic state
@@ -449,24 +458,35 @@ void UNetworkPredictionWorldManager::BeginNewSimulationFrame_Internal(float Delt
 		QUICK_SCOPE_CYCLE_COUNTER(STAT_NP_TICK_FIXED);
 		TRACE_CPUPROFILER_EVENT_SCOPE(NetworkPrediction::FixedTick);
 
-		FixedTickState.UnspentTimeMS += fEngineFrameDeltaTimeMS;
+		FixedTickState.UnspentTimeMS += (double)DeltaTimeSeconds * 1000.0;
 		const int32 FirstFrameThisUpdate = FixedTickState.PendingFrame;
 
+		const int32 MaxSteps = NetworkPredictionCVars::MaxFixedStepsPerFrame();
+		int32 StepsThisFrame = 0;
 		while ((FixedTickState.UnspentTimeMS + KINDA_SMALL_NUMBER) >= FixedTickState.TimeDilationState.FixedStepDilatedTimeMS)
 		{
-			//ToDo : Add SubStep Count here and get out if reaches max. don't allow 1 bad frame to freeze game
-
 			// GSTN fork (F8 replay): the frame hook may hold the clock (a playback waiting for a recorded join). Inert without a hook
 			if (UE::NetworkPrediction::GFrameHook && UE::NetworkPrediction::GFrameHook->HoldFixedTick(GetWorld(), FixedTickState.GetNextTimeStep().Frame))
 			{
-				FixedTickState.UnspentTimeMS = 0.f;
+				FixedTickState.UnspentTimeMS = 0.0;
 				break;
 			}
-			
+
+			// Don't let one bad frame freeze the game: past the cap, keep less than one step of the backlog and drop the rest
+			if (MaxSteps > 0 && StepsThisFrame >= MaxSteps)
+			{
+				const float DroppedMS = (float)FixedTickState.UnspentTimeMS;
+				FixedTickState.UnspentTimeMS = FMath::Fmod(FixedTickState.UnspentTimeMS, FixedTickState.TimeDilationState.FixedStepDilatedTimeMS);
+				UE_LOG(LogNetworkPrediction, Verbose, TEXT("Fixed tick capped at %d steps: %.1f ms of wall time dropped (engine frame %.1f ms)"),
+					MaxSteps, DroppedMS - FixedTickState.UnspentTimeMS, fEngineFrameDeltaTimeMS);
+				break;
+			}
+			++StepsThisFrame;
+
 			FixedTickState.UnspentTimeMS -= FixedTickState.TimeDilationState.FixedStepDilatedTimeMS;
 			if (FMath::IsNearlyZero(FixedTickState.UnspentTimeMS))
 			{
-				FixedTickState.UnspentTimeMS = 0.f;
+				FixedTickState.UnspentTimeMS = 0.0;
 			}
 
 			FNetSimTimeStep Step = FixedTickState.GetNextTimeStep();
@@ -476,7 +496,7 @@ void UNetworkPredictionWorldManager::BeginNewSimulationFrame_Internal(float Delt
 			const int32 ServerInputFrame = FixedTickState.PendingFrame + FixedTickState.Offset;
 			// server that produces input doesn't interpolate, all entities tick for him so provide sim time as interp time
 			const bool bIsServer = GetWorld()->GetNetMode() == NM_ListenServer || GetWorld()->GetNetMode() == NM_DedicatedServer;
-			const float InterpTimeMs = bIsServer ? FixedTickState.GetTotalSimTimeMS() : FixedTickState.Interpolation.InterpolatedTimeMS;
+			const float InterpTimeMs = bIsServer ? (float)FixedTickState.GetTotalSimTimeMS() : (float)FixedTickState.Interpolation.InterpolatedTimeMS;
 			UE_NP_TRACE_PUSH_INPUT_FRAME(ServerInputFrame);
 			if (Services.FixedInputRemote.Array.Num() > 0)
 			{
@@ -499,24 +519,27 @@ void UNetworkPredictionWorldManager::BeginNewSimulationFrame_Internal(float Delt
 
 				for (TUniquePtr<IInputService>& Ptr : Services.FixedInputRemote.Array)
 				{
-					Ptr->ProduceInput(FixedTickState.FixedStepMS,InterpTimeMs);
+					Ptr->ProduceInput(Step.StepMS,InterpTimeMs);
 				}
 			}
 			for (TUniquePtr<IInputService>& Ptr : Services.FixedInputLocal.Array)
 			{
-				Ptr->ProduceInput(FixedTickState.FixedStepMS,InterpTimeMs);
+				Ptr->ProduceInput(Step.StepMS,InterpTimeMs);
 			}
 
-			UE_NP_TRACE_PUSH_TICK(Step.TotalSimulationTime, FixedTickState.FixedStepMS, Step.Frame);
+			UE_NP_TRACE_PUSH_TICK(Step.TotalSimulationTime, Step.StepMS, Step.Frame);
 			
 			// Should we increment PendingFrame before or after the tick?
 			// Before: sims that are spawned during Tick (of other sims) will not be ticked this frame.
 			// So we want their seed state/cached pending frame to be set to the next pending frame, not this one.
 			FixedTickState.PendingFrame++;
 
-			for (TUniquePtr<ILocalTickService>& Ptr : Services.FixedTick.Array)
 			{
-				Ptr->Tick(Step, ServiceStep);
+				TRACE_CPUPROFILER_EVENT_SCOPE(NetworkPrediction::FixedTickServices);
+				for (TUniquePtr<ILocalTickService>& Ptr : Services.FixedTick.Array)
+				{
+					Ptr->Tick(Step, ServiceStep);
+				}
 			}
 			
 			if (Settings.bEnableFixedTickSmoothing)
@@ -528,16 +551,22 @@ void UNetworkPredictionWorldManager::BeginNewSimulationFrame_Internal(float Delt
 				}
 			}
 
-			for (UNetworkPredictionLagCompensation* RegisteredComp : RegisteredLagCompComponents)
 			{
-				if (RegisteredComp->HasSimulation())
+				TRACE_CPUPROFILER_EVENT_SCOPE(NetworkPrediction::LagCompCapture);
+				for (UNetworkPredictionLagCompensation* RegisteredComp : RegisteredLagCompComponents)
 				{
-					RegisteredComp->CaptureStateAndAddToHistory(ServiceStep.EndTotalSimulationTime);
+					if (RegisteredComp->HasSimulation())
+					{
+						RegisteredComp->CaptureStateAndAddToHistory(ServiceStep.EndTotalSimulationTime);
+					}
 				}
 			}
 
 			// GAS-NPP fork (M8 G1): every model ticked this frame and the lag-comp history holds it
-			OnPostFixedTick.Broadcast(Step.Frame, ServiceStep.EndTotalSimulationTime, false);
+			{
+				TRACE_CPUPROFILER_EVENT_SCOPE(NetworkPrediction::PostFixedTickBroadcast);
+				OnPostFixedTick.Broadcast(Step.Frame, ServiceStep.EndTotalSimulationTime, false);
+			}
 		}
 
 		// Once per engine frame, after all the fixed ticks it ran
@@ -618,7 +647,7 @@ void UNetworkPredictionWorldManager::BeginNewSimulationFrame_Internal(float Delt
 				if (FixedTickState.Interpolation.ToFrame == INDEX_NONE)
 				{
 					const int32 NumBufferedFrames = LatestRecvFrame;
-					const int32 BufferedMS = NumBufferedFrames * FixedTickState.FixedStepMS;
+					const int32 BufferedMS = FixedTickState.FrameToMS(NumBufferedFrames);
 
 					//UE_LOG(LogTemp, Warning, TEXT("BufferedMS: %d Frames: %d (No ToFrame)"), BufferedMS, NumBufferedFrames);
 
@@ -630,11 +659,11 @@ void UNetworkPredictionWorldManager::BeginNewSimulationFrame_Internal(float Delt
 					else
 					{
 						// Begin interpolation
-						const int32 DesiredNumBufferedFrames = (DesiredBufferedMS / FixedTickState.FixedStepMS);
+						const int32 DesiredNumBufferedFrames = FMath::FloorToInt32(FixedTickState.MSToFrames(DesiredBufferedMS));
 						FixedTickState.Interpolation.ToFrame = LatestRecvFrame - DesiredNumBufferedFrames;
 
 						FixedTickState.Interpolation.PCT = 0.f;
-						FixedTickState.Interpolation.AccumulatedTimeMS = 0.f;
+						FixedTickState.Interpolation.AccumulatedTimeMS = 0.0;
 
 						// We need to force a reconcile here since we supress the call until interpolation starts
 						for (TUniquePtr<IFixedInterpolateService>& Ptr : Services.FixedInterpolate.Array)
@@ -646,7 +675,6 @@ void UNetworkPredictionWorldManager::BeginNewSimulationFrame_Internal(float Delt
 				else
 				{
 					const int32 NumBufferedFrames = LatestRecvFrame - FixedTickState.Interpolation.ToFrame;
-					const int32 BufferedMS = NumBufferedFrames * FixedTickState.FixedStepMS;
 
 					//UE_LOG(LogTemp, Warning, TEXT("BufferedMS: %d Frames: %d"), BufferedMS, NumBufferedFrames);
 
@@ -665,18 +693,18 @@ void UNetworkPredictionWorldManager::BeginNewSimulationFrame_Internal(float Delt
 					//Eg. if we have 80ms buffered , in a 20ms tick simulation, and we want 60ms of buffered time, add an extra frame to target interpolation.
 					// nothing we can do if we have too little time buffered. we will copy frame in the service.
 					FixedTickState.Interpolation.AccumulatedTimeMS += fScaledDeltaTimeMS;
-					AdvanceFrames = (int32)FixedTickState.Interpolation.AccumulatedTimeMS / FixedTickState.FixedStepRealTimeMS;
+					AdvanceFrames = FMath::FloorToInt32(FixedTickState.Interpolation.AccumulatedTimeMS / FixedTickState.FixedStepRealTimeMS);
 					
 					const int32 NumBufferedFrames = LatestRecvFrame - (FixedTickState.Interpolation.ToFrame + AdvanceFrames);
 					// Buffered time After Advancing.
-					const int32 BufferedMS = ((LatestRecvFrame - AdvanceFrames) * FixedTickState.FixedStepMS) - FixedTickState.Interpolation.InterpolatedTimeMS;
+					const int32 BufferedMS = FixedTickState.FrameToMS(LatestRecvFrame - AdvanceFrames) - FixedTickState.Interpolation.InterpolatedTimeMS;
 					// Time Over the desired Buffered time after advancing
 					const float ExcessTime = FMath::Max(0.f,BufferedMS - Settings.FixedTickInterpolationBufferedMS);
 					// extra frames we should advance to bring buffered time lower , if it gets too big
 					int32 ExtraFrames = 0;
 					if(ExcessTime > FixedTickState.FixedStepRealTimeMS)
 					{
-						ExtraFrames = FMath::CeilToInt32(FMath::Max(ExcessTime / FixedTickState.FixedStepMS,0));
+						ExtraFrames = FMath::CeilToInt32(FMath::Max(FixedTickState.MSToFrames(ExcessTime), 0.0));
 					}
 					
 					if (AdvanceFrames > 0)
@@ -688,12 +716,14 @@ void UNetworkPredictionWorldManager::BeginNewSimulationFrame_Internal(float Delt
 						FixedTickState.Interpolation.ToFrame = FMath::Min(FixedTickState.Interpolation.ToFrame,LatestRecvFrame);
 						FixedTickState.Interpolation.AccumulatedTimeMS -= (AdvanceFrames * FixedTickState.FixedStepRealTimeMS);
 					}
-					const float RawPCT = FixedTickState.Interpolation.AccumulatedTimeMS / (float)FixedTickState.FixedStepRealTimeMS;
+					const float RawPCT = (float)(FixedTickState.Interpolation.AccumulatedTimeMS / FixedTickState.FixedStepRealTimeMS);
 					FixedTickState.Interpolation.PCT = FMath::Clamp<float>(RawPCT, 0.f, 1.f);
 					npEnsureMsgf(FixedTickState.Interpolation.PCT >= 0.f && FixedTickState.Interpolation.PCT <= 1.f, TEXT("Interpolation PCT out of range. %f"), FixedTickState.Interpolation.PCT);
 
-					const float PCTms = FixedTickState.Interpolation.PCT * (float)FixedTickState.FixedStepMS;
-					FixedTickState.Interpolation.InterpolatedTimeMS = ((FixedTickState.Interpolation.ToFrame-1) * FixedTickState.FixedStepMS) + (int32)PCTms;
+					// GAS-NPP fork (exact fixed tick rate): between the stamps of ToFrame-1 and ToFrame, which differ by 16 or 17 ms at 60 Hz
+					const int32 FromStampMS = FixedTickState.FrameToMS(FixedTickState.Interpolation.ToFrame-1);
+					const float PCTms = FixedTickState.Interpolation.PCT * (float)(FixedTickState.FrameToMS(FixedTickState.Interpolation.ToFrame) - FromStampMS);
+					FixedTickState.Interpolation.InterpolatedTimeMS = FromStampMS + (int32)PCTms;
 					//const float BufferedTimeMS = (LatestRecvFrame * FixedTickState.FixedStepMS) - FixedTickState.Interpolation.InterpolatedTimeMS;
 					//UE_LOG(LogTemp,Error,TEXT("InterpTimeMs %d , SimTime %d , BufferedTime : %f"),FixedTickState.Interpolation.InterpolatedTimeMS
 						//,FixedTickState.GetTotalSimTimeMS(),BufferedTimeMS);
@@ -996,7 +1026,8 @@ void UNetworkPredictionWorldManager::RegisterRewindableComponent(UNetworkPredict
 		if (!RegisteredLagCompComponents.Contains(RewindComp))
 		{
 			int32 ActualMaxRewindTime = Settings.MaxRewindTimeMS + Settings.FixedTickInterpolationBufferedMS;
-			const int32 TickTimeMS = FMath::Floor((1 / Settings.FixedTickFrameRate) * 1000);
+			// GAS-NPP fork (exact fixed tick rate): floor of the exact step, so the history is never too short
+			const int32 TickTimeMS = FMath::Max(1, (int32)FMath::Floor(FNetworkPredictionSimClock::StepMSExact(FNetworkPredictionSimClock::RateToMilliHz(Settings.FixedTickFrameRate))));
 			ActualMaxRewindTime += Settings.FixedTickDesiredBufferedInputCount * TickTimeMS;
 			// 10 frames for safety
 			ActualMaxRewindTime += TickTimeMS * 10.f;
@@ -1233,7 +1264,7 @@ float UNetworkPredictionWorldManager::GetMaxRewindDuration(const UNetworkPredict
 	if (NetworkPredictionWorldManager)
 	{
 		MaxRewindDur += GetInterpolationDelayMS(NetworkPredictionWorldManager);
-		MaxRewindDur += (NetworkPredictionWorldManager->GetSettings().FixedTickDesiredBufferedInputCount + 1) * NetworkPredictionWorldManager->GetFixedTickState().FixedStepRealTimeMS;
+		MaxRewindDur += (float)((NetworkPredictionWorldManager->GetSettings().FixedTickDesiredBufferedInputCount + 1) * NetworkPredictionWorldManager->GetFixedTickState().FixedStepRealTimeMS);
 	}
 	return MaxRewindDur;
 }

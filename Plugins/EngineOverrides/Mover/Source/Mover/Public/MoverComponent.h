@@ -483,7 +483,7 @@ public:
 	MOVER_API FTransform GetPresentedTransform() const;
 
 	/** GAS-NPP fork (presented state): the velocity of the smoothed state, interpolated between the two simulated frames like the location,
-	 *  so it changes every rendered frame instead of in 16 ms steps (derive presentation accelerations from it). Fallback as GetPresentedTransform */
+	 *  so it changes every rendered frame instead of in per-tick steps (derive presentation accelerations from it). Fallback as GetPresentedTransform */
 	UFUNCTION(BlueprintPure, Category = "Mover|Presentation")
 	MOVER_API FVector GetPresentedVelocity() const;
 

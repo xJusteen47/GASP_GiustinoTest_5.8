@@ -49,7 +49,7 @@ struct GSTNCOMBATNP_API FGSTN_LocomotionLeanSettings
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Lean")
 	TArray<float> StageScale = { 1.f, 1.15f, 1.3f };
 
-	/** Smoothing of the measured acceleration (s): the presented velocity steps at the 62.5 Hz simulation rate */
+	/** Smoothing of the measured acceleration (s): the presented velocity steps at the 60 Hz simulation rate */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Lean|Feel", meta = (ClampMin = "0.0", ForceUnits = "s"))
 	float AccelSmoothingSeconds = 0.06f;
 

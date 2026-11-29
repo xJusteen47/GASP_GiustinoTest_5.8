@@ -1083,7 +1083,7 @@ void UGSTN_CombatSimComponent::ProduceInput_Implementation(int32 SimTimeMs, FMov
 			if (!StickDir.IsNearlyZero())
 			{
 				const float TargetYaw = FGSTN_GravityFrame::YawOfRotator(FRotationMatrix::MakeFromXZ(StickDir, OwnerUp).Rotator(), OwnerUp);
-				const float StepSeconds = LastStepMs > 0 ? LastStepMs * 0.001f : 1.f / 62.5f;
+				const float StepSeconds = LastStepMs > 0 ? LastStepMs * 0.001f : 1.f / 60.f;
 				if (HoldOrientationIntent(InputCmdResult, FGSTN_AnalogWalkLogic::StepAirYaw(*Analog, OwnerYaw, TargetYaw, StepSeconds), OwnerUp))
 				{
 					// The rate rides with the command: the sim turns at it after GASP's falling mode capped it at 300 (FGSTN_AirTurn)
@@ -1547,7 +1547,7 @@ void UGSTN_CombatSimComponent::SimulationTick(const FNetSimTimeStep& TimeStep, c
 	{
 		World->RequestHistory(CombatRules->MaxRewindMs);
 	}
-	const FGSTN_StepSnapshot* StepSnapshot = World ? &World->EnsureSnapshot(Frame, static_cast<float>(TimeStep.TotalSimulationTime), static_cast<float>(TimeStep.StepMS)) : nullptr;
+	const FGSTN_StepSnapshot* StepSnapshot = World ? &World->EnsureSnapshot(Frame, static_cast<float>(TimeStep.TotalSimulationTime), TimeStep.StepMSExact) : nullptr;
 
 	// The pushbox move of this frame, from the same end-of-previous-frame snapshot every fighter reads: a pair's shares are equal and opposite.
 	// Mover's tick of this frame applies it (FGSTN_BodyCapsuleModifier)
@@ -1626,7 +1626,7 @@ void UGSTN_CombatSimComponent::SimulationTick(const FNetSimTimeStep& TimeStep, c
 	if (const UGSTN_MoverSimStateTracker* GroundTracker = GetJumpTracker())
 	{
 		const bool bOnGround = GroundTracker->HasGameplayTag(Mover_IsOnGround, true)
-			|| ProbeTouchdownThisFrame(Frame, static_cast<float>(TimeStep.StepMS) / 1000.f);
+			|| ProbeTouchdownThisFrame(Frame, static_cast<float>(TimeStep.StepSeconds));
 		HookEnvironment.Ground = bOnGround ? EGSTN_TrackHookGround::OnGround : EGSTN_TrackHookGround::Airborne;
 	}
 	// The Ledge Check rule's floor probe (FGSTN_LedgeRules): called by the clock only inside a ledge window, on the ground
@@ -1899,7 +1899,7 @@ void UGSTN_CombatSimComponent::SimulationTick(const FNetSimTimeStep& TimeStep, c
 	// stands still like the timeline does
 	if (!bHitstopFrame && !bFrameGateClosed)
 	{
-		StepStartupSteer(Frame, FrameCmd, OutSync.Core, static_cast<float>(TimeStep.StepMS) * 0.001f);
+		StepStartupSteer(Frame, FrameCmd, OutSync.Core, static_cast<float>(TimeStep.StepSeconds));
 	}
 	Extensions.Run(EGSTN_CombatHookPoint::AfterExecute, HookContext);
 

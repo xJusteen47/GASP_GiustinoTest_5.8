@@ -109,10 +109,10 @@ void UGSTN_ProjectileSubsystem::HandlePostFixedTick(int32 ServerFrame, int32 End
 {
 	if (const UNetworkPredictionWorldManager* Manager = GetWorld() ? GetWorld()->GetSubsystem<UNetworkPredictionWorldManager>() : nullptr)
 	{
-		const int32 StepMs = Manager->GetFixedTickState().FixedStepMS;
-		if (StepMs > 0)
+		// The exact step (1/60 s at 60 Hz), never the rounded whole ms
+		if (Manager->GetFixedTickState().FixedStepSeconds > 0.0)
 		{
-			StepSeconds = static_cast<double>(StepMs) / 1000.0;
+			StepSeconds = Manager->GetFixedTickState().FixedStepSeconds;
 		}
 	}
 	LastFrame = ServerFrame;

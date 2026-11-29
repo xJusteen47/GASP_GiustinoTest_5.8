@@ -33,6 +33,10 @@ scene flicker is a real rendering issue, not the streaming host. Likely causes, 
 
 So forward is not needed to fix the flicker; profile 2 answers whether removing Lumen does.
 
+**Resolved 2026-11-28** ([perf-step-audit-2026-11-28.md](perf-step-audit-2026-11-28.md)): not a rendering issue. A lossless desktop
+capture showed no frame-to-frame change; the owner's 144 Hz HDR monitor turns the irregular ~22 fps of PIE into brightness flicker (gone
+with HDR off). The low, irregular frame rate was the game thread (the ability system copying its state every fixed step), now fixed in the fork.
+
 ## What forward shading changes (r.ForwardShading=1)
 
 - **Gains**: cheaper base pass on simple scenes and on Switch 2-class GPUs, MSAA available (sharp, no TSR ghosting on fast moves), better for VR-like clarity. Lumen is impossible, so lighting is fully stable.

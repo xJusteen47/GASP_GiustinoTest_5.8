@@ -41,7 +41,7 @@ struct GSTNPLATFORMCORE_API FGSTN_PlatformSpec
 
 	/**
 	 * Frames a shape stays solid in the Breaking state before it switches off, when it is taken away with a telegraph (a part
-	 * break, the enemy launched): 20 frames are about 320 ms at 62.5 Hz. A shape may override it
+	 * break, the enemy launched): 20 frames are about 333 ms at 60 Hz. A shape may override it
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Platform", meta = (ClampMin = "0", ClampMax = "255"))
 	int32 DropGraceFrames = 20;

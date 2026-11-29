@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Math/GSTN_DefenceViews.h"
 #include "Simulation/GSTN_CombatTickExtension.h"
+#include "Sim/GSTN_SimRate.h"
 
 class UAbilitySystemComponent;
 class UGSTN_DefenceRules;
@@ -51,7 +52,7 @@ public:
 	static constexpr int32 MirrorIntervalFrames = 16;
 
 	/** Fixed tick of the model, seconds: the push back move's lifetime is frames times this */
-	static constexpr float FrameSeconds = 0.016f;
+	static constexpr float FrameSeconds = FGSTN_SimRate::StepSecondsF;
 
 	virtual uint8 GetTypeId() const override;
 	virtual int32 GetPriority() const override { return ExtensionPriority; }

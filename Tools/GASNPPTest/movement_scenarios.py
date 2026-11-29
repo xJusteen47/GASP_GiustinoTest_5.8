@@ -17,7 +17,7 @@ import unreal
 import gasnpp_test as g
 
 SUITE_MOVE = ['move_run_stages', 'move_skid', 'move_analog_walk', 'move_jump_full', 'move_jump_tap', 'move_air_control', 'move_fast_fall']
-FRAME = 0.016          # the fixed step, 62.5 Hz
+FRAME = 1.0 / 60.0     # the fixed step, 60 Hz (Config/DefaultNetworkPrediction.ini)
 SKID_TAG = 'Movement.State.Skid'
 SKID_WINDOW_TAG = 'Movement.State.Skid.JumpWindow'
 # The kit the owner plays (it carries DA_Locomotion_Default through FGSTN_LocomotionKitExtension; a kit without it has no run stages, skid or

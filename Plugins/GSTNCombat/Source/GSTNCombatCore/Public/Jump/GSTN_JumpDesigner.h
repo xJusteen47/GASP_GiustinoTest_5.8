@@ -14,6 +14,7 @@
 
 #include "CoreMinimal.h"
 #include "Jump/GSTN_JumpTypes.h"
+#include "Sim/GSTN_SimRate.h"
 #include "GSTN_JumpDesigner.generated.h"
 
 /** Designer jump inputs and the values derived from them. Off = the jump stats (attributes) as before */
@@ -75,7 +76,7 @@ struct GSTNCOMBATCORE_API FGSTN_JumpDesignerTuning
 	UPROPERTY(VisibleAnywhere, Transient, BlueprintReadOnly, Category = "Jump|Derived (read only)")
 	float DerivedFallGravityScale = 0.f;
 
-	/** Measured at the sim rate (62.5 Hz) with the real state machine: full jump height and frames to its apex */
+	/** Measured at the sim rate (60 Hz) with the real state machine: full jump height and frames to its apex */
 	UPROPERTY(VisibleAnywhere, Transient, BlueprintReadOnly, Category = "Jump|Derived (read only)", meta = (ForceUnits = "cm"))
 	float ResultFullHeight = 0.f;
 
@@ -103,7 +104,7 @@ struct GSTNCOMBATCORE_API FGSTN_JumpDesigner
 	 * Fills the derived fields of Tuning: closed form, then the take-off speed corrected at StepSeconds with the real state machine (with the
 	 * tuning's cut ramp and gravity model), then the full and short hop heights measured. Pure; cheap enough for load time and the editor
 	 */
-	static void Refresh(FGSTN_JumpDesignerTuning& Tuning, double StepSeconds = 0.016);
+	static void Refresh(FGSTN_JumpDesignerTuning& Tuning, double StepSeconds = FGSTN_SimRate::StepSeconds);
 
 	/** Writes the derived values into jump params (scales, hold frames, cut ramp, gravity model) when the designer is on */
 	static void ApplyToParams(const FGSTN_JumpDesignerTuning& Tuning, FGSTN_JumpParams& InOutParams);

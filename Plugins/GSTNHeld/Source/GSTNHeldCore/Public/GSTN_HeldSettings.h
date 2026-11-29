@@ -7,6 +7,7 @@
 #include "GSTN_HeldTypes.h"
 #include "Input/GSTN_InputSlot.h"
 #include "GameRules/GSTN_GameRules.h"
+#include "Sim/GSTN_SimRate.h"
 
 #include "GSTN_HeldSettings.generated.h"
 
@@ -38,7 +39,7 @@ struct GSTNHELDCORE_API FGSTN_KitSwapTuning
 
 	/**
 	 * How long the grab button must be held before its release swaps (decision 6: longer than the object pickup's press, so a kit is never
-	 * swapped by mistake). Rounded to combat frames (62.5 Hz)
+	 * swapped by mistake). Rounded to combat frames (60 Hz)
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Kit Swap", meta = (ClampMin = "0.05", ClampMax = "3.0", ForceUnits = "s"))
 	float HoldSeconds = 0.5f;
@@ -73,8 +74,8 @@ struct GSTNHELDCORE_API FGSTN_KitSwapTuning
 
 	/* The swap button is the button layout's Held.KitSwap (UGSTN_ButtonLayout, IO-2); release after HoldSeconds */
 
-	/** HoldSeconds in combat frames (62.5 Hz), at least 2 so a tap can never swap */
-	int32 GetHoldFrames() const { return FMath::Max(2, FMath::RoundToInt(HoldSeconds * 62.5f)); }
+	/** HoldSeconds in combat frames (60 Hz), at least 2 so a tap can never swap */
+	int32 GetHoldFrames() const { return FMath::Max(2, FMath::RoundToInt(HoldSeconds * static_cast<float>(FGSTN_SimRate::Hz))); }
 };
 
 /**

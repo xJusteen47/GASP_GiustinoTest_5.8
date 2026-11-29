@@ -134,7 +134,7 @@ settings in `GSTNInputCore`.
 ## How a frame flows
 
 On a pawn that has the combat component, an ability system component and a Mover component, every fixed Network
-Prediction tick (62.5 Hz) runs the three models in this order, on the server, on the predicting client and again on
+Prediction tick (60 Hz) runs the three models in this order, on the server, on the predicting client and again on
 every re-simulation after a rollback:
 
 ```

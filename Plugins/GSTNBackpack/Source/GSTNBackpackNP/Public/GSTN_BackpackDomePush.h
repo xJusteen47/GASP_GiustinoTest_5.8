@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Simulation/GSTN_AttackerPush.h"
+#include "Sim/GSTN_SimRate.h"
 
 class UAbilitySystemComponent;
 struct FGSTN_BackpackSnapshotExt;
@@ -22,7 +23,7 @@ class GSTNBACKPACKNP_API FGSTN_BackpackDomePush : public IGSTN_AttackerPushExten
 {
 public:
 	/** Fixed tick of the model, seconds: the push move's lifetime is frames times this */
-	static constexpr float FrameSeconds = 1.f / 62.5f;
+	static constexpr float FrameSeconds = FGSTN_SimRate::StepSecondsF;
 
 	virtual uint8 GetTypeId() const override;
 	virtual bool GetPush(const FGSTN_AttackerPushQuery& Query, FVector& OutVelocity, int32& OutFrames) const override;

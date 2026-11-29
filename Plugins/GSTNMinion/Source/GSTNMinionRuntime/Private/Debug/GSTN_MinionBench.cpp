@@ -388,8 +388,8 @@ namespace
 			}
 			const int32 Rounds = Args.Num() > 0 ? FMath::Max(FCString::Atoi(*Args[0]), 1) : 10;
 			const float RewindAgeMs = Args.Num() > 1 ? FCString::Atof(*Args[1]) : 250.f;
-			const int32 StepMs = Manager && Manager->GetFixedTickState().FixedStepMS > 0 ? Manager->GetFixedTickState().FixedStepMS : 16;
-			const float NowMs = static_cast<float>(FGSTN_LagCompTime::TimeOfFrame(FMath::Max(Minions->GetLastBatchFrame(), 0), StepMs));
+			const int32 RateMilliHz = Manager && Manager->GetFixedTickState().FixedTickRateMilliHz > 0 ? Manager->GetFixedTickState().FixedTickRateMilliHz : 60000;
+			const float NowMs = static_cast<float>(FGSTN_LagCompTime::TimeOfFrame(FMath::Max(Minions->GetLastBatchFrame(), 0), RateMilliHz));
 			const FGSTN_MinionStore& Store = Minions->GetStore();
 			TArray<FGSTN_MinionRewoundPose> Poses;
 			int32 Found = 0;
@@ -399,7 +399,7 @@ namespace
 				{
 					// A sword-sized hitbox bound in front of where the minion is now
 					const FVector Centre(Store.Position[Slot]);
-					Minions->GatherRewoundCandidates(FBox(Centre - FVector(60.0), Centre + FVector(60.0)), NowMs - RewindAgeMs, StepMs, Poses);
+					Minions->GatherRewoundCandidates(FBox(Centre - FVector(60.0), Centre + FVector(60.0)), NowMs - RewindAgeMs, RateMilliHz, Poses);
 					Found += Poses.Num();
 				}
 			}

@@ -1,5 +1,5 @@
 # Frantic run start and L3 boost dash, sim side (owner 2026-11-18, choice B, Toad reference): turns the run start stamp on in the shared locomotion
-# profile DA_Locomotion_Default (all kits use it). Values = the Toad measure: ~0.33 s almost in place = 21 frames at 62.5 Hz.
+# profile DA_Locomotion_Default (all kits use it). Values = the Toad measure: ~0.33 s almost in place = 21 frames (0.35 s at the 60 Hz tick).
 # Idempotent: a profile whose stamp is already on (Frames > 0) is left alone, so the owner's tuning survives. Saves .uasset only.
 # Headless (editor closed):
 #   UnrealEditor-Cmd.exe <project>.uproject -run=pythonscript -script="<project>/Tools/GAS/setup_run_start_stamp.py"

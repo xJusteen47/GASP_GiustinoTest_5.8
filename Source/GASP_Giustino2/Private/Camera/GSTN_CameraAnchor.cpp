@@ -24,7 +24,7 @@ namespace GSTNCameraAnchor
 	static TAutoConsoleVariable<int32> CVarEarly(TEXT("gstn.Camera.Anchor.Early"), 1,
 		TEXT("1 = the anchor updates BEFORE the camera managers evaluate the view (TG_PostPhysics): the view of a frame uses that frame's anchor. ")
 		TEXT("0 = old order (TG_PostUpdateWork, after the view): the view used last frame's correction on top of this frame's actor root, which ")
-		TEXT("steps at the 62.5 Hz simulation rate = camera jitter on jumps, landings and fast moves. A/B only"));
+		TEXT("steps at the 60 Hz simulation rate = camera jitter on jumps, landings and fast moves. A/B only"));
 	static TAutoConsoleVariable<int32> CVarVertical(TEXT("gstn.Camera.Anchor.Vertical"), 0,
 		TEXT("Where the camera anchor's height comes from: 0 = settings (DA_CameraAnchor_Default, default Floor), 1 = capsule bottom + ")
 		TEXT("standing half height (11-20 version: grounded capsule changes ignored, airborne ones and touchdowns not), 2 = drawn mesh (first version), ")

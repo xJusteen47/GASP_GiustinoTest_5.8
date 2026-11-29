@@ -31,7 +31,7 @@ SET_NAME = 'DA_ReactionAnims'
 SANDBOX_CHAR = '/Game/Blueprints/SandboxCharacter_Mover'
 DEFENCE_TEST = '/GSTNDefence/Test'
 KIT_ROOT = '/Game/GSTN'
-SIM_HZ = 62.5
+SIM_HZ = 60.0              # the fixed tick (owner 2026-11-28): one simulation frame = one 60 fps clip frame
 HOLD_BLEND_FRAMES = 20      # simulation frames the held last pose of a get-up blends out over (crouch mitigation; 0-30 to tune)
 TAIL_BLEND_FRAMES = 6       # getup-momentum-1: frames the get-up blends out over when the player cuts its tail (the next move takes over)
 
@@ -49,14 +49,14 @@ RULES = [
 # dropping 85 cm in one frame (react-hook-1 review v61-v62). Presentation only; tune the cm on the video
 ENTRY_DROPS = {'Knockdown': (85.0, 5, ['Tumble'])}
 
-# ability, parent class, montage, travel cm, direction, keys (simulation frames, fraction): roll-travel.md converted from 60 to 62.5 Hz
+# ability, parent class, montage, travel cm, direction, keys (simulation frames, fraction): roll-travel.md's clip frames as they are (60 Hz tick)
 # then FAF (clip frame at 60 fps) and exit speed (cm/s), getup-momentum-1: FAF = first frame the pelvis stays >= 85 % of its standing
 # height with both feet planted (Tools/AnimPipeline/cards/reaction/getup_faf_measure_ue.py -> Saved/Getup/faf_measure.txt: f20 in all three)
 # getup-momentum-2 (owner 2026-11-23): every get-up hands on the SAME speed; in game gstn.Getup.ExitSpeed (default the same value) overrides it
 GETUP_EXIT_SPEED = 160.0
 GETUPS = [
     ('GA_GetupNeutral_Test', 'GSTN_GA_GetupNeutral', 'AM_React_GetUp', 0.0, None, [], 20, GETUP_EXIT_SPEED),
-    ('GA_GetupRoll_Test', 'GSTN_GA_GetupRoll', 'AM_React_Roll', 80.0, 'FACING', [(0, 0.0), (6, 0.0), (10, 0.7), (16, 1.0)], 20, GETUP_EXIT_SPEED),
+    ('GA_GetupRoll_Test', 'GSTN_GA_GetupRoll', 'AM_React_Roll', 80.0, 'FACING', [(0, 0.0), (6, 0.0), (10, 0.7), (15, 1.0)], 20, GETUP_EXIT_SPEED),
     ('GA_GetupRollBack_Test', 'GSTN_GA_GetupRoll', 'AM_React_RollBack', 65.0, 'AGAINST_FACING',
      [(0, 0.0), (5, 0.0), (8, 0.17), (10, 0.68), (12, 0.97), (13, 1.0)], 20, GETUP_EXIT_SPEED),
 ]
@@ -143,9 +143,14 @@ def character_component(rset):
     if not comp:
         log('ERROR: could not add the reaction component')
         return
-    if comp.get_editor_property('reaction_set') != rset:
+    # Only an empty slot gets this script's set: the character may run another one on purpose (DA_ReactionAnims_HitAdd from
+    # set_hit_additives_only.py), which a re-run must not swap back (60 Hz regeneration, 2026-11-28)
+    current = comp.get_editor_property('reaction_set')
+    if current is None:
         comp.set_editor_property('reaction_set', rset)
         added = True
+    elif current != rset:
+        log(f'SandboxCharacter_Mover keeps its reaction set {current.get_name()} (not {SET_NAME})')
     if added:
         unreal.BlueprintEditorLibrary.compile_blueprint(bp)
         unreal.EditorAssetLibrary.save_loaded_asset(bp, False)

@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "GameplayEffect.h"
 #include "Math/GSTN_DefenceViews.h"
+#include "Sim/GSTN_SimRate.h"
 #include "GSTN_SDIDrift.generated.h"
 
 class UAbilitySystemComponent;
@@ -28,7 +29,7 @@ struct FGSTN_DefenceEntityData;
 struct GSTNDEFENCENP_API FGSTN_SDIDrift
 {
 	/** Fixed tick of the model, seconds (one drift move lasts one frame) */
-	static constexpr float FrameSeconds = 0.016f;
+	static constexpr float FrameSeconds = FGSTN_SimRate::StepSecondsF;
 
 	/** Whether Frame is a drift frame of Core's hitstop: a staggered victim (Hitstun or Tumble) inside the window, not on its last frame */
 	static bool IsDriftFrame(const FGSTN_CombatSyncCore& Core, int32 Frame);

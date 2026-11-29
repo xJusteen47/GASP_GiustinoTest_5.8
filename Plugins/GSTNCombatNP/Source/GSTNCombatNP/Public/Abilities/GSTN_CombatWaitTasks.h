@@ -140,7 +140,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE(FGSTN_WaitCombatFramesDelegate);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FGSTN_WaitCommandDelegate, int32, FramesWaited);
 
 /**
- * Wait Combat Frames (move-timeline-decoupling 3A): the combat counterpart of the engine's Wait Delay. Waits Frames combat frames (62.5 Hz;
+ * Wait Combat Frames (move-timeline-decoupling 3A): the combat counterpart of the engine's Wait Delay. Waits Frames combat frames (60 Hz;
  * hitstop frames do not count, so the wait stands still while the move does) and fires On Finish. A prediction task of the fork: one instance
  * per node, its start and length in the task's sync data, so a rollback restores the wait and a re-simulation fires it on the same frame on
  * every machine. Several can run at once (one per node). Works in any combat ability (a child of GSTN_GA_Base); the older function of the same

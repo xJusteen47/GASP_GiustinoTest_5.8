@@ -8,7 +8,7 @@ PROJ = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
 OUT = os.path.join(PROJ, "Saved", "UE59", "assistant_replies.txt")
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 CTX = ("Project: UE 5.9, Game Animation Sample based, locomotion in an AnimBlueprint with Motion Matching and Choosers, "
-       "Mover + Network Prediction with fixed tick 62.5 Hz, UAF not enabled. ")
+       "Mover + Network Prediction with fixed tick 60 Hz, UAF not enabled. ")
 QUESTIONS = [
     "Does UUAFNotify_PlayNiagaraEffect fire for sequences played by an AnimBlueprint or montage, or only through UAF? What is the recommended way to spawn footstep and landing dust in 5.9 for an ABP-based character?",
     "In 5.9, which Control Rig nodes are deprecated among AimBone, TwoBoneIKSimple, GetRelativeTransform, SequenceExecution, DebugArc, and what replaces each? Will they stop working in a later version?",

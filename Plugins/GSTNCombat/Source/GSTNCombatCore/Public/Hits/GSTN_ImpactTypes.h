@@ -216,7 +216,7 @@ struct GSTNCOMBATCORE_API FGSTN_SurfaceBounceRules
 
 	/**
 	 * Fraction of the horizontal speed the bump takes away each frame (the knockback move's drag, kept for the rest of the flight): it stops the
-	 * push quickly and the victim does not slide on after landing. 0.25 at 62.5 Hz: about 90% of the distance in 8 frames
+	 * push quickly and the victim does not slide on after landing. 0.25 at 60 Hz: about 90% of the distance in 8 frames
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Surface Bounce|Bump", meta = (ClampMin = "0.01", ClampMax = "1.0", EditCondition = "bEnabled && bBump"))
 	float BumpDragPerFrame = 0.25f;

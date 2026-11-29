@@ -3817,7 +3817,7 @@ def scenario_hit_on_wall_hit(client=1, wall_x=1010.0, wall_y=-880.0, tap_delay=1
         """How the owner met the hit. It cannot predict a hit from another client: it learns of it from a correction whose base is the newest authority
         frame it received, restores that state and re-simulates forward; frames before the base are never re-run. So when the base is past the hitstop
         window (the authority runs several fixed ticks in one engine frame and replicates only the last one: a slow editor frame on the listen host,
-        8 frames are 128 ms at 62.5 Hz), the owner never simulates a hitstop tick; that is the netcode, not a missed state. Returns the window, the
+        8 frames are 133 ms at 60 Hz), the owner never simulates a hitstop tick; that is the netcode, not a missed state. Returns the window, the
         final timelines by frame and the owner's base (the first frame of its final timeline that carries the hit's tags)."""
         w = win()
         if not w or not w[1]:

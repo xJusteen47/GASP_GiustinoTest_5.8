@@ -49,7 +49,7 @@ enum class EGSTN_CombatAirState : uint8
  * One read of a combatant's combat state (Get Combat State). A PRESENTATION read: the latest state this machine shows (the predicted state on
  * the owning client, the server's own on the server, the interpolated one on everybody else). Right for UI, animation, cameras and cosmetics;
  * an ability that decides inside the simulation reads the simulation queries of the combat component instead (Get Combat Clock, Is In Timeline...).
- * Frames are simulation frames (62.5 Hz). Invalid (bValid false) before the combatant's first simulated frame.
+ * Frames are simulation frames (60 Hz). Invalid (bValid false) before the combatant's first simulated frame.
  */
 USTRUCT(BlueprintType)
 struct GSTNCOMBATNP_API FGSTN_CombatStateView

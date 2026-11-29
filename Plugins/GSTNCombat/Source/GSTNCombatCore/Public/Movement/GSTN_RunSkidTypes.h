@@ -64,7 +64,7 @@ enum class EGSTN_RunSkidMotion : uint8
 	BrakeExit UMETA(DisplayName = "Brake Exit (Legacy)")
 };
 
-/** The Physics motion of the run skid. Speeds and accelerations at the reference WalkSpeed, frames at the 62.5 Hz fixed tick */
+/** The Physics motion of the run skid. Speeds and accelerations at the reference WalkSpeed, frames at the 60 Hz fixed tick */
 USTRUCT(BlueprintType)
 struct GSTNCOMBATCORE_API FGSTN_RunSkidPhysicsTuning
 {

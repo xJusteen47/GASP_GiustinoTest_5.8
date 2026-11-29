@@ -370,9 +370,9 @@ void UGSTN_MinionPresentationSubsystem::UpdateReferenceFrame()
 		return;
 	}
 	const FFixedTickState& TickState = NetworkPrediction->GetFixedTickState();
-	if (TickState.FixedStepMS > 0)
+	if (TickState.FixedStepRealTimeMS > 0.0)
 	{
-		Smoothing.FixedStepMs = static_cast<float>(TickState.FixedStepMS);
+		Smoothing.FixedStepMs = static_cast<float>(TickState.FixedStepRealTimeMS); // exact (16.67 at 60 Hz)
 	}
 	// The newest server frame NP received (interpolated proxies, else the local autonomous proxy): stamps are rebuilt nearest to it
 	const int32 Latest = FMath::Max(TickState.Interpolation.LatestRecvFrameSP, TickState.Interpolation.LatestRecvFrameAP);

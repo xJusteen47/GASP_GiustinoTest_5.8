@@ -70,7 +70,7 @@ conditions or patterns; cooking/packaging of editor data (nothing editor-only is
   instances with a post-process (GASP). The bake algorithm (§7) depends on the result. **(M3 result)**: how
   `PlaySyncedMontage` starts the montage (blend-in time, play rate, section) must match what the bake assumes.
 - **S2 Tick rate source**: confirm in the fork which setting holds the fixed tick rate (`UNetworkPredictionSettings`,
-  fixed tick frame rate / `FixedTickFPS`, 62.5 Hz here) and that the editor can read it without a world. If it can
+  fixed tick frame rate / `FixedTickFPS`, 60 Hz here) and that the editor can read it without a world. If it can
   only be read from a world manager, fall back to the project-settings default object.
 - **S3 Insights/Rewind**: with the fork, does Rewind Debugger record anything for NP-simulated pawns? Is there an NP
   Insights provider ("NP Insights" in combat.md §14)? Decide M5.8 scope from the answer.
@@ -338,7 +338,7 @@ tooltip when stale), **Validate**, and *Add track*, a combo of every registered 
 
 ### 7.1 Tick rate
 
-`UGSTN_CombatEditorUtils::GetTickRateHz()` returns the NPP fixed tick rate the project runs with (62.5 Hz today), read
+`UGSTN_CombatEditorUtils::GetTickRateHz()` returns the NPP fixed tick rate the project runs with (60 Hz today), read
 from the Network Prediction settings object (exact property per spike S2). It is **never** hard-coded, never read from
 a running world, and is stored with the bake (`FGSTN_BakeInfo::TickRateHz`) so a change of project tick rate marks
 every bake stale. Frame *f* occupies time `[f / Rate, (f + 1) / Rate)`; the bake samples at the **start** of the frame
