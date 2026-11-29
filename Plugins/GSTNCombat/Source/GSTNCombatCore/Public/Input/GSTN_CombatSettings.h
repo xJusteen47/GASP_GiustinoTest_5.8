@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Engine/DeveloperSettings.h"
 #include "GameplayTagContainer.h"
+#include "Input/GSTN_InputSettings.h"
 #include "Input/GSTN_InputSlot.h"
 #include "Input/GSTN_MovementSlots.h"
 #include "Jump/GSTN_JumpTypes.h"
@@ -57,6 +58,15 @@ public:
 	 */
 	UPROPERTY(Config, EditAnywhere, Category = "Combat|Input", meta = (Categories = "Input.Button"))
 	TArray<FGameplayTag> ExclusiveButtons;
+
+	/**
+	 * Commands that give way to others pressed together with them, see FGSTN_PressYieldRule (owner 2026-11-29). The default: attack and strong give
+	 * way to the jump and keep their press, so jump + attack (or strong) pressed together is a jump with the aerial on the next frame, not the
+	 * grounded attack; in the air the same press is an air jump with the aerial. Empty the list for the old behaviour (the attack wins by tier and
+	 * the jump press waits in the buffer)
+	 */
+	UPROPERTY(Config, EditAnywhere, Category = "Combat|Input")
+	TArray<FGSTN_PressYieldRule> PressYieldRules;
 
 	/**
 	 * Frames of the startup override window (combat.md 8.3) of a timeline that asks for the default of its command tier

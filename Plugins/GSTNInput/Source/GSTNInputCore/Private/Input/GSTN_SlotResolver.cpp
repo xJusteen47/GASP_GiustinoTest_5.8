@@ -201,6 +201,35 @@ FGSTN_SlotResolution FGSTN_SlotResolver::Resolve(TConstArrayView<const FGSTN_Inp
 		return Resolution;
 	}
 
+	// 4b. Press yield (owner 2026-11-29): the winner gives way to a lower command of its group that a yield rule favours and that can start (jump +
+	// attack pressed together: the jump). Only the commands below the winner are asked, the ones above it already could not execute. With "keep"
+	// the winner's press is spared from the consumption, so it starts its command on a later frame (the aerial, once airborne)
+	int32 KeptPress = INDEX_NONE;
+	{
+		const FCandidate& Top = Candidates[WinnerPosition];
+		const FGameplayTag& TopCommand = Slots[Top.Index]->Command;
+		const uint32 TopEvents = SlotsToMask(Top.Match.UsedButtonEvents);
+		for (int32 OrderIndex = Order.IndexOfByKey(WinnerPosition) + 1; OrderIndex < Order.Num(); ++OrderIndex)
+		{
+			const int32 Position = Order[OrderIndex];
+			const FCandidate& Other = Candidates[Position];
+			bool bKeep = false;
+			if (!Settings.FindPressYield(TopCommand, Slots[Other.Index]->Command, bKeep))
+			{
+				continue;
+			}
+			// Its own presses only: one reserved above, or one the winner uses too, is not free for it
+			const uint32 OtherEvents = SlotsToMask(Other.Match.UsedButtonEvents);
+			if ((Reserved & OtherEvents) != 0 || (TopEvents & OtherEvents) != 0 || !CanExecute(Other.Index))
+			{
+				continue;
+			}
+			KeptPress = bKeep ? Top.Match.TerminalPressEvent : INDEX_NONE;
+			WinnerPosition = Position;
+			break;
+		}
+	}
+
 	// 5. Consumption: the winner's events and the losing presses of its group.
 	FCandidate& Winner = Candidates[WinnerPosition];
 	Resolution.SlotIndex = Winner.Index;
@@ -223,7 +252,8 @@ FGSTN_SlotResolution FGSTN_SlotResolver::Resolve(TConstArrayView<const FGSTN_Inp
 		const int32 Slot = History.GetButtonSlot(Age);
 		const FGSTN_ButtonEvent& Event = History.GetButtonEvent(Slot);
 		if (!Event.bRelease && !Event.bConsumed && (ExclusiveMask & (1u << Event.Button)) != 0
-			&& FMath::Abs(Event.Frame - GroupFrame) <= Settings.SimultaneousFrames && !Resolution.EventsToConsume.Contains(static_cast<uint8>(Slot)))
+			&& FMath::Abs(Event.Frame - GroupFrame) <= Settings.SimultaneousFrames && !Resolution.EventsToConsume.Contains(static_cast<uint8>(Slot))
+			&& Slot != KeptPress)
 		{
 			Resolution.EventsToConsume.Add(static_cast<uint8>(Slot));
 		}
