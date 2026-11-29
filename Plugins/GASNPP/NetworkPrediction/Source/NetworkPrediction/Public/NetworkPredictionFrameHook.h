@@ -27,7 +27,10 @@ public:
 	virtual void PreTick(const TCHAR* ModelName, UObject* Driver, int32 Frame, TFunctionRef<void(FArchive&)> SerializeInput,
 		TFunctionRef<void(FArchive&)> SerializeStartState) = 0;
 
-	/** After the tick of Frame. SerializeState writes the sync then the aux state the tick produced (saving archives only) */
+	/**
+	 * After the tick of Frame. SerializeState writes the sync then the aux state the tick produced into a saving archive, or replaces it
+	 * from a loading archive (a replay applying the result of a write it cannot reproduce)
+	 */
 	virtual void PostTick(const TCHAR* ModelName, UObject* Driver, int32 Frame, TFunctionRef<void(FArchive&)> SerializeState) = 0;
 
 	/**
@@ -36,6 +39,13 @@ public:
 	 * (clients join a few frames later from run to run), so every instance starts at its recorded frame.
 	 */
 	virtual bool HoldFixedTick(UWorld* World, int32 NextFrame) { return false; }
+
+	/**
+	 * Game code queued a change on the authority outside the simulation tick that a later tick applies (Mover's queued instant movement
+	 * effects: a teleport, a launch). Neither the input nor the state the tick starts from carries it, so a recorder keeps the state the
+	 * next ticks of Context's actor produce. Context is a component or actor of that actor.
+	 */
+	virtual void OnExternalWrite(UObject* Context) {}
 };
 
 namespace UE::NetworkPrediction
@@ -43,4 +53,7 @@ namespace UE::NetworkPrediction
 	/** The hook, or null. Set it from the game thread, outside a tick; the caller owns the object and clears it before destroying it */
 	extern NETWORKPREDICTION_API INetworkPredictionFrameHook* GFrameHook;
 	NETWORKPREDICTION_API void SetFrameHook(INetworkPredictionFrameHook* Hook);
+
+	/** Forwards to the hook's OnExternalWrite when a hook is set and World is not inside its Network Prediction tick. Cheap when unset */
+	NETWORKPREDICTION_API void NotifyExternalWrite(const UWorld* World, UObject* Context);
 }

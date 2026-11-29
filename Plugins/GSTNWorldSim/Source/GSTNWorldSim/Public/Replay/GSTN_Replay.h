@@ -28,6 +28,10 @@ class UWorld;
  * tick produced) and recorded as a state snapshot (type 3) that the playback loads before the same tick. The playback run itself must
  * make no such writes (no scenario actions, only the players): it counts them as live writes.
  *
+ * A change queued on the authority outside the tick and applied by a later tick (Mover's instant movement effects: the harness resets
+ * pawns this way) reaches neither: Mover tells the hook (NotifyExternalWrite) and the next ticks of the actor's streams keep their end
+ * state (type 5), which the playback loads after the same ticks.
+ *
  * Streams are matched by a stable key (model, owner class, driver class and name, order of first appearance), not by object name. The
  * playback holds the server's fixed clock before a frame where recorded streams started until their components exist (a client joins a
  * few frames later from run to run), so they start at their recorded frame: simulation times stored in the states stay equal. A stream
@@ -63,6 +67,7 @@ public:
 		TFunctionRef<void(FArchive&)> SerializeStartState) override;
 	virtual void PostTick(const TCHAR* ModelName, UObject* Driver, int32 Frame, TFunctionRef<void(FArchive&)> SerializeState) override;
 	virtual bool HoldFixedTick(UWorld* World, int32 NextFrame) override;
+	virtual void OnExternalWrite(UObject* Context) override;
 
 private:
 	enum class EMode : uint8 { None, Record, Play };
@@ -73,6 +78,7 @@ private:
 		int32 FrameOffset = 0;		// playback: relative replay frame minus relative recorded frame
 		uint32 LastStateHash = 0;	// hash of the state the stream's previous tick produced
 		bool bHasLastState = false;
+		int32 EndStateTicks = 0;	// recording: ticks left whose end state is kept (after a change queued outside the simulation)
 	};
 
 	/** Binds the world on the first call and returns the live stream of Driver, or null when the driver is not of the bound world */
@@ -109,6 +115,9 @@ private:
 	int64 EventsRecorded = 0;
 	int64 EventsApplied = 0;
 	int64 LiveWrites = 0;
+	int64 EndStatesRecorded = 0;
+	int64 EndStatesApplied = 0;
+	int64 ExternalWritesRecorded = 0;
 	int64 HashMismatches = 0;
 	int32 UnmatchedReplayStreams = 0;
 	int32 OffsetStreams = 0;

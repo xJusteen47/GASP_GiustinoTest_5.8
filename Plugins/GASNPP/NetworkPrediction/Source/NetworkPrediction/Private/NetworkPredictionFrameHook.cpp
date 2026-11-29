@@ -1,6 +1,9 @@
 // GSTN fork: see NetworkPredictionFrameHook.h
 #include "NetworkPredictionFrameHook.h"
 
+#include "Engine/World.h"
+#include "NetworkPredictionWorldManager.h"
+
 namespace UE::NetworkPrediction
 {
 	INetworkPredictionFrameHook* GFrameHook = nullptr;
@@ -9,5 +12,18 @@ namespace UE::NetworkPrediction
 	{
 		check(IsInGameThread());
 		GFrameHook = Hook;
+	}
+
+	void NotifyExternalWrite(const UWorld* World, UObject* Context)
+	{
+		if (!GFrameHook || !World || !Context)
+		{
+			return;
+		}
+		const UNetworkPredictionWorldManager* Manager = World->GetSubsystem<UNetworkPredictionWorldManager>();
+		if (Manager && !Manager->IsInSimulationTick())
+		{
+			GFrameHook->OnExternalWrite(Context);
+		}
 	}
 }

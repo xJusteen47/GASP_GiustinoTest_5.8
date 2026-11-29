@@ -33,6 +33,7 @@
 #include "MotionWarpingComponent.h"
 #include "ChaosVisualDebugger/MoverCVDRuntimeTrace.h"
 #include "MoverSchedulingUtils.h"
+#include "NetworkPredictionFrameHook.h"
 
 #if WITH_EDITOR
 #include "Misc/DataValidation.h"
@@ -1919,6 +1920,13 @@ void UMoverComponent::QueueScheduledInstantMovementEffect(const FScheduledInstan
 	if (Simulation)
 	{
 		Simulation->QueueInstantMovementEffect(InstantMovementEffect);
+	}
+
+	// GAS-NPP fork (F8 replay): an effect queued on the authority outside the simulation tick (a server teleport) reaches neither the
+	// input nor the state the next tick starts from; tell the frame hook so a recording keeps what that tick produces
+	if (GetOwnerRole() == ROLE_Authority)
+	{
+		UE::NetworkPrediction::NotifyExternalWrite(GetWorld(), this);
 	}
 
 #if !UE_BUILD_SHIPPING

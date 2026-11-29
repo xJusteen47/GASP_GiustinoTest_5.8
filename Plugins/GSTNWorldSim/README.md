@@ -47,6 +47,10 @@ hash matched, so the simulation computed the same state from the same inputs (on
   first tick) and the playback loads it before the same tick. The recording log counts them: each one is a place where the match still
   mixes simulation and outside writes. Run the playback with the same players but **no scenario actions**: a write the playback makes
   itself is counted as `liveWrites` and fails the result (a write at the frame of a recorded one is replaced by it).
+- A change queued on the authority outside the tick and applied by a later tick (a Mover instant movement effect: the harness resets
+  pawns this way) is neither input nor start state: Mover calls `UE::NetworkPrediction::NotifyExternalWrite` and the next
+  `gstn.Replay.EndStateTicks` (4) ticks of that actor's streams keep their end state (type 5), loaded by the playback after the same
+  ticks. Effects queued inside the tick (abilities, layered moves) are simulation and are not recorded.
 - Streams match by a stable key (model, owner class, driver class and name, order of appearance). Clients join a few frames later from
   run to run, so the playback holds the server's fixed clock (`HoldFixedTick`, logged as `held frame N`) before a frame where recorded
   streams started until their components exist: every stream starts at its recorded frame and the simulation times in the states stay
@@ -56,7 +60,7 @@ hash matched, so the simulation computed the same state from the same inputs (on
   whichever simulation frame ran last.
 - Object references are written as paths: assets and native types resolve, actors of the recorded world read as null (v1).
 - File: magic `GSRP`, version, map, step ms, start frame, stream table, then frames of records `{stream u16, type u8, bits u32, bytes}`.
-  Types: 1 input, 2 state hash, 3 start state snapshot, 4 SimQuery frame hash (Jolt plan, world stream `0xFFFF`, through
+  Types: 1 input, 2 state hash, 3 start state snapshot, 5 end state snapshot, 4 SimQuery frame hash (Jolt plan, world stream `0xFFFF`, through
   `FGSTN_Replay::SubmitWorldValue`). Type 4 is sent by `UGSTN_WorldSimComponent::SimulationTick` for the frame before, only with
   `gstn.SimQuery.Hash 1` and `gstn.WorldSim.Spawn 1` on both runs; a replay then also compares every collision answer of the frame.
 

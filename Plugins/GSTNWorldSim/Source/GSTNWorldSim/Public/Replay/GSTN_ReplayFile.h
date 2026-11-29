@@ -5,7 +5,7 @@
 #include "CoreMinimal.h"
 
 /**
- * Record types. Each owner adds its own and never reuses a number: 1-3 are the replay's, 4 is the SimQuery frame hash
+ * Record types. Each owner adds its own and never reuses a number: 1-3 and 5 are the replay's, 4 is the SimQuery frame hash
  * (FGSTN_SimQuery::GetFrameHash, Jolt plan), on the world stream.
  */
 enum class EGSTN_ReplayRecord : uint8
@@ -23,6 +23,11 @@ enum class EGSTN_ReplayRecord : uint8
 	Event = 3,
 	/** Reserved for the Jolt plan: hash of the frame's FGSTN_SimQuery queries */
 	SimQueryHash = 4,
+	/**
+	 * The sync then aux state a tick produced, kept for the ticks after a change queued outside the simulation (a Mover instant effect
+	 * from server code): the playback loads it after the same tick
+	 */
+	EndState = 5,
 };
 
 /** Stream id of records that belong to the world and not to one simulation instance (type 4) */
