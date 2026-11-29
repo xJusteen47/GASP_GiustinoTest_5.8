@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "CollisionQueryParams.h"
 #include "CollisionShape.h"
+#include "Components/SceneComponent.h"
 #include "Engine/EngineTypes.h"
 #include "Engine/HitResult.h"
 #include "Templates/Function.h"

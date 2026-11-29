@@ -20,7 +20,7 @@ namespace GSTNSimPhysicsBackend
 		TEXT("the value must come from the rollback settings handshake before matches use it."));
 
 	/** Compare mode tolerances (plan section 4.3, the same as the validator's) */
-	static constexpr double DistanceTolerance = 0.5;
+	static constexpr double CompareDistanceTolerance = 0.5;
 	static constexpr double NormalToleranceDegrees = 2.0;
 	/** Every difference up to this many per world, then one in a thousand: enough to find the pattern without flooding the log */
 	static constexpr int64 MaxLoggedDifferences = 100;
@@ -90,7 +90,7 @@ namespace GSTNSimPhysicsBackend
 		{
 			Reason += FString::Printf(TEXT(" start penetrating %d vs %d;"), int32(ChaosHit.bStartPenetrating), int32(JoltHit.bStartPenetrating));
 		}
-		if (FMath::Abs(double(ChaosHit.Distance) - double(JoltHit.Distance)) > DistanceTolerance)
+		if (FMath::Abs(double(ChaosHit.Distance) - double(JoltHit.Distance)) > CompareDistanceTolerance)
 		{
 			Reason += FString::Printf(TEXT(" distance %.2f vs %.2f;"), ChaosHit.Distance, JoltHit.Distance);
 		}
@@ -460,7 +460,7 @@ namespace GSTNSimPhysicsBackend
 			++Entry->Compared;
 			FString Reason;
 			const FVector ChaosLocation = Component.GetComponentLocation();
-			if (FVector::Dist(ChaosLocation, JoltLocation) > DistanceTolerance)
+			if (FVector::Dist(ChaosLocation, JoltLocation) > CompareDistanceTolerance)
 			{
 				Reason += FString::Printf(TEXT(" end %s vs %s;"), *ChaosLocation.ToCompactString(), *JoltLocation.ToCompactString());
 			}

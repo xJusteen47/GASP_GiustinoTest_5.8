@@ -15,7 +15,7 @@
 namespace GSTNSimPhysicsQueryTests
 {
 	constexpr EAutomationTestFlags Flags = EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter;
-	constexpr double DistanceTolerance = 0.5;
+	constexpr double JoltDistanceTolerance = 0.5;
 	const double NormalDot = FMath::Cos(FMath::DegreesToRadians(2.0));
 
 	/** A throwaway game world (the GSTNLevelObjects tests' rig) with a static floor box, turned and stretched, and a movable sphere above */
@@ -98,7 +98,7 @@ bool FGSTN_SimPhysicsAgreesWithChaosTest::RunTest(const FString& Parameters)
 		if (bChaos && bJolt)
 		{
 			TestTrue(*FString::Printf(TEXT("%s: distance %.3f vs %.3f"), What, Chaos.Distance, Jolt.Distance),
-				FMath::Abs(double(Chaos.Distance) - double(Jolt.Distance)) <= DistanceTolerance);
+				FMath::Abs(double(Chaos.Distance) - double(Jolt.Distance)) <= JoltDistanceTolerance);
 			TestTrue(*FString::Printf(TEXT("%s: normal"), What), FVector::DotProduct(Chaos.Normal, Jolt.Normal) >= NormalDot);
 			TestTrue(*FString::Printf(TEXT("%s: component"), What), Chaos.GetComponent() == Jolt.GetComponent());
 			TestTrue(*FString::Printf(TEXT("%s: actor handle"), What), Chaos.HitObjectHandle.FetchActor() == Jolt.HitObjectHandle.FetchActor());
@@ -127,7 +127,7 @@ bool FGSTN_SimPhysicsAgreesWithChaosTest::RunTest(const FString& Parameters)
 	Rig.Ball->MoveComponent(Delta, Rig.Ball->GetComponentQuat(), true, &ChaosMoveHit);
 	const FVector ChaosLocation = Rig.Ball->GetComponentLocation();
 	TestTrue(*FString::Printf(TEXT("Move: end %s vs %s"), *ChaosLocation.ToCompactString(), *JoltLocation.ToCompactString()),
-		FVector::Dist(ChaosLocation, JoltLocation) <= DistanceTolerance);
+		FVector::Dist(ChaosLocation, JoltLocation) <= JoltDistanceTolerance);
 	TestEqual(TEXT("Move: blocked in both"), bool(JoltMoveHit.bBlockingHit), bool(ChaosMoveHit.bBlockingHit));
 	// Contact at Z 20 after 180 of 400 cm; pulled back by 1 cm + 0.1 % of 400 cm = 1.4 cm
 	TestEqual(TEXT("Move: stops above the floor, pulled back"), JoltLocation.Z, 21.4, 0.05);

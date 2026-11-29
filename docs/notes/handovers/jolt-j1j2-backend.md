@@ -29,17 +29,20 @@ Branch `claude/project-thread-m49hnv` (main + J0 at 4f6185bb). Thread "Integrare
   for PIE and cooked was found without an internal Chaos type.
 - Overlap events are not updated by the Jolt MoveComponent (the simulation never reads them).
 
-## To check at the build (engine APIs not verifiable here)
-`FKShapeElem::GetCollisionEnabled`, `UBodySetup::GetCollisionTraceFlag`, `UPrimitiveComponent::GetMoveIgnoreComponents`,
-`FCollisionQueryParams::GetIgnoredSourceObjects` element type (uint32), `FHitResult(FVector, FVector)` constructor,
-`TestEqual` with `FString`-free messages. Jolt: `JPH::ConvexHullShapeSettings(Array<Vec3>, 0.f)`, zero convex radius boxes.
+## Results (desktop, RC, worktree `GASP_jolt` at bcdecc3e + 2 build fixes, logs `GASP_jolt/Saved/Logs/ci/build_j12.log`, `test_j12.log`, `pie_j12.log`)
+- Build: two errors fixed (missing `Components/SceneComponent.h` for `EMoveComponentFlags`; `DistanceTolerance` clashed with a Chaos
+  parameter name in the unity build, renamed). Warnings left: `GetQueryBitfield` deprecated (use `GetQueryBitfield64`).
+- `GSTNSimPhysics.*` 11/11 PASS; the six J0 values unchanged; `GSTNJOLT SceneHash 0xc4452651`.
+- PIE hit_basic with `gstn.SimQuery.Backend 2` (via `-ini:Engine:[ConsoleVariables]`): PASS; `scene DefaultLevel hash 95d67e1d bodies 20
+  skipped 64` equal on host and both clients; compare 6816 + 4388 + 3969 queries, 0 differences. The 64 skipped are the landscape
+  heightfield pieces, so the compare only covers what touches the 20 copied bodies.
 
 ## Open
-- Build on the desktop; run `GSTNSimPhysics.` (J0 values must be unchanged, new `GSTNJOLT SceneHash` value to record on both machines).
+- Landscape heightfields (64 pieces on DefaultLevel) before backend 1 can run the harness.
 - PIE with `gstn.SimQuery.Backend 2` on `L_Test_Combat` and the main map: read the compare log; then the harness with backend 1 (J2 pass).
 - The mode must come from the rollback handshake (F1) before matches; TODO in `GSTN_SimPhysicsBackend.h`.
 - J3 kinematic bodies (pawns, minions, platforms), landscapes, triangle meshes, streamed levels.
 
-ESITO: written, not built (no Unreal on this machine)
-SUBAGENTI: 0
-COSTO: ~6 $ (estimate) | ~60 min | 0
+ESITO: PASS J1/J2 built and tested on the desktop (11/11, compare mode 0 differences on hit_basic); landscape not copied yet
+SUBAGENTI: 1, J1/J2 code, Opus
+COSTO: ~12 $ (estimate) | ~15 min desktop | 0

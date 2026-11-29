@@ -49,6 +49,7 @@ GSTNJOLT SimHash60 0x390eb034
 GSTNJOLT SimHash300 0x77f88e7d
 GSTNJOLT SaveRestore 0xc8c1d569
 GSTNJOLT StateBytes 6993
+GSTNJOLT SceneHash 0xc4452651   (J2 Scene.Hash test, desktop 2026-11-29)
 ```
 
 ## J1: the static level in Jolt
