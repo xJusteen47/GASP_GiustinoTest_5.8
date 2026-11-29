@@ -69,6 +69,10 @@ if os.environ.get('REPLAY_LOGFRAME'):
     if os.environ.get('REPLAY_LOGFRAMES'):
         cmd(f'gstn.SimQuery.LogFrames {os.environ["REPLAY_LOGFRAMES"]}')
 
+# REPLAY_CMDS="cmd1;cmd2": extra console commands before PIE starts (diagnostic cvars, e.g. mover.Debug.TraceFloorCache 1)
+for _c in filter(None, (s.strip() for s in os.environ.get('REPLAY_CMDS', '').split(';'))):
+    cmd(_c)
+
 import gasnpp_test as g
 
 if MODE == 'record':
