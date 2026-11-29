@@ -87,6 +87,44 @@ struct GSTNCOMBATCORE_API FGSTN_JumpRunBoost
 	}
 };
 
+/**
+ * Apex hang (owner 2026-11-29, platformer forgiveness list, choice B): near the top of the combatant's own jump, while the speed along local up
+ * is within +-SpeedThreshold, gravity is multiplied by GravityMultiplier, so the jump lingers at its apex and the player gets a few more frames
+ * to aim the landing or an aerial (Celeste: half gravity under 40 px/s). Own jumps only (ground, coyote and air jumps, from the take-off to the
+ * landing): never a walk-off, a launch by something else, a knocked flight, a fast fall or a glide. Stateless: the speed at the start of the
+ * step decides, so nothing is added to the sync state and a re-simulated frame takes the same branch. SpeedThreshold <= 0 or
+ * GravityMultiplier >= 1 = no hang
+ */
+USTRUCT(BlueprintType)
+struct GSTNCOMBATCORE_API FGSTN_JumpApexHang
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Jump", meta = (DisplayName = "Apex Hang Enabled"))
+	bool bEnabled = true;
+
+	/**
+	 * The hang holds while the speed along up is within +- this, cm/s. The hang lasts about 2 x SpeedThreshold / (gravity x GravityMultiplier):
+	 * 200 at the default fall gravity (9 x 980) and x0.5 is ~0.09 s around the apex, ~0.045 s more than without it
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Jump", meta = (EditCondition = "bEnabled", ClampMin = "0", ForceUnits = "cm/s"))
+	float SpeedThreshold = 200.f;
+
+	/** Gravity multiplier inside the hang (0.5 = half gravity at the top). It multiplies whatever scale the phase has (hold, cut, fall) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Jump", meta = (EditCondition = "bEnabled", ClampMin = "0.05", ClampMax = "1"))
+	float GravityMultiplier = 0.5f;
+
+	bool IsActive() const { return bEnabled && SpeedThreshold > 0.f && GravityMultiplier < 1.f; }
+
+	/** No hang (the plain jump params, the tests, a kit without jump data) */
+	static FGSTN_JumpApexHang Off()
+	{
+		FGSTN_JumpApexHang Hang;
+		Hang.bEnabled = false;
+		return Hang;
+	}
+};
+
 /** What an external launch does to the air jumps already used */
 UENUM(BlueprintType)
 enum class EGSTN_AirJumpsOnLaunch : uint8
@@ -188,6 +226,9 @@ struct GSTNCOMBATCORE_API FGSTN_JumpParams
 	 * From the combat rules (FGSTN_ReactionTuning::KnockbackGravityScale), not from the kit: every victim flies a launch the same way
 	 */
 	float KnockbackGravityScale = 0.f;
+
+	/** Apex hang (FGSTN_JumpApexHang): kit data (UGSTN_GA_PlatformJump::ApexHang) or the jump designer. Off here, so plain params keep the old arc */
+	FGSTN_JumpApexHang ApexHang = FGSTN_JumpApexHang::Off();
 };
 
 /**

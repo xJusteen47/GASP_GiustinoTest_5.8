@@ -32,6 +32,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_JumpDesignerWindowTest, "GSTNCombat.Core.
 bool FGSTN_JumpDesignerWindowTest::RunTest(const FString& Parameters)
 {
 	FGSTN_JumpDesignerTuning Tuning;   // 350 cm in 0.5 s, window 30 frames (0.48 s), hold gravity 0.29 x fall
+	Tuning.ApexHang.bEnabled = false;   // the closed-form timing; the hang has its own test below
 	FGSTN_JumpDesigner::Refresh(Tuning, SimStep);
 	TestTrue(TEXT("derived"), Tuning.bDerivedValid && Tuning.DerivedJumpVelocity > 0.f && Tuning.DerivedFallGravityScale > Tuning.DerivedRiseGravityScale);
 
@@ -59,6 +60,7 @@ bool FGSTN_JumpDesignerInsideTest::RunTest(const FString& Parameters)
 	FGSTN_JumpDesignerTuning Tuning;
 	Tuning.FullJumpHeight = 200.f;
 	Tuning.TimeToApex = 0.3f;   // inside the 0.48 s window
+	Tuning.ApexHang.bEnabled = false;
 	FGSTN_JumpDesigner::Refresh(Tuning, SimStep);
 	const FGSTN_JumpApex Full = Measure(Tuning, 100000);
 	TestTrue(FString::Printf(TEXT("full jump %.1f cm = 200"), Full.Height), FMath::IsNearlyEqual(Full.Height, 200.0, 0.5));
@@ -113,6 +115,31 @@ bool FGSTN_JumpDesignerApplyTest::RunTest(const FString& Parameters)
 	Tuning.bEnabled = true;
 	FGSTN_JumpDesigner::ApplyToParams(Tuning, Stats);
 	TestTrue(TEXT("on: the derived scales replace them"), Stats.RiseGravityScale == Tuning.DerivedRiseGravityScale && Stats.MaxHoldFrames == Tuning.MaxHoldFrames);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_JumpDesignerApexHangTest, "GSTNCombat.Core.JumpDesigner.ApexHang", GSTN_CORE_TEST_FLAGS)
+bool FGSTN_JumpDesignerApexHangTest::RunTest(const FString& Parameters)
+{
+	// Owner 2026-11-29: the hang lengthens the top of the arc, the designer keeps the full height on the input
+	FGSTN_JumpDesignerTuning Plain;
+	Plain.ApexHang.bEnabled = false;
+	FGSTN_JumpDesigner::Refresh(Plain, SimStep);
+
+	FGSTN_JumpDesignerTuning Hang;
+	Hang.ApexHang.bEnabled = true;
+	Hang.ApexHang.SpeedThreshold = 250.f;
+	Hang.ApexHang.GravityMultiplier = 0.4f;
+	FGSTN_JumpDesigner::Refresh(Hang, SimStep);
+
+	TestTrue(FString::Printf(TEXT("full height kept with the hang: %.1f cm"), Hang.ResultFullHeight), FMath::IsNearlyEqual(Hang.ResultFullHeight, Plain.FullJumpHeight, 0.5f));
+	TestTrue(FString::Printf(TEXT("apex later with the hang: %d > %d frames"), Hang.ResultFullApexFrames, Plain.ResultFullApexFrames), Hang.ResultFullApexFrames > Plain.ResultFullApexFrames);
+	TestTrue(TEXT("a lower take-off speed reaches the same height"), Hang.DerivedJumpVelocity < Plain.DerivedJumpVelocity);
+
+	FGSTN_JumpParams Params;
+	Hang.bEnabled = true;
+	FGSTN_JumpDesigner::ApplyToParams(Hang, Params);
+	TestTrue(TEXT("the designer hands its hang to the params"), Params.ApexHang.IsActive() && Params.ApexHang.GravityMultiplier == 0.4f);
 	return true;
 }
 

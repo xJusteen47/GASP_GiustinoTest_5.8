@@ -63,6 +63,7 @@ bool UGSTN_CombatSimComponent::BuildJumpParams(FGSTN_JumpParams& OutParams) cons
 		OutParams.CoyoteFrames = TableJumpData->CoyoteFrames;
 		OutParams.CutRampFrames = TableJumpData->CutRampFrames;
 		OutParams.GravityModel = TableJumpData->GravityModel;
+		OutParams.ApexHang = TableJumpData->ApexHang;
 	}
 	OutParams.SquatFrames = TableJumpData && TableJumpData->bOverrideSquatFrames ? TableJumpData->SquatFrames : UGSTN_CombatSettings::Get().JumpSquatFrames;
 	// Jump designer (owner 2026-11-18): the kit's locomotion profile replaces the gravity scales, hold frames, cut ramp and model it derived.
