@@ -194,9 +194,18 @@ def _set_stage_speed(cdo, index, value):
         raise RuntimeError('set_stage %d refused' % index)
 
 
-def check1(lines):
+def _delete_check_folder():
+    # Headless, delete_directory alone left the two Blueprints on disk (laptop 2026-11-29): the assets go first, child before parent
+    for name in ('BP_LocoCheck_Child', 'BP_LocoCheck_Parent'):
+        path = CHECK_FOLDER + '/' + name
+        if EAL.does_asset_exist(path):
+            EAL.delete_asset(path)
     if EAL.does_directory_exist(CHECK_FOLDER):
         EAL.delete_directory(CHECK_FOLDER)
+
+
+def check1(lines):
+    _delete_check_folder()
     parent, _ = _make_class(CHECK_FOLDER + '/BP_LocoCheck_Parent', unreal.GSTN_LocomotionProfile)
     _compile_save(parent)
     child, _ = _make_class(CHECK_FOLDER + '/BP_LocoCheck_Child', parent.generated_class())
@@ -219,8 +228,7 @@ def check2(lines):
     ok = abs(s0 - 333.0) < 0.01 and abs(s1 - 777.0) < 0.01 and abs(height - 222.0) < 0.01
     lines.append('child after reload: Stages[0] %.1f (want 333, inherited), Stages[1] %.1f (want 777, own), height %.1f (want 222, inherited)'
                  % (s0, s1, height))
-    EAL.delete_directory(CHECK_FOLDER)
-    EAL.delete_directory(CHECK_FOLDER)  # the first call empties it, the second drops the folder
+    _delete_check_folder()
     return 'locomotion_profile_classes check2: ' + ('inheritance on disk OK' if ok else 'INHERITANCE BROKEN')
 
 
