@@ -195,8 +195,8 @@ bool FGSTN_SnapshotExtHistoryTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_HistoryRingTest, "GSTNCombat.NP.SnapshotExt.HistoryRingWrapsAndResimulates", GSTN_NP_TEST_FLAGS)
-bool FGSTN_HistoryRingTest::RunTest(const FString& Parameters)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_CombatHistoryRingTest, "GSTNCombat.NP.SnapshotExt.HistoryRingWrapsAndResimulates", GSTN_NP_TEST_FLAGS)
+bool FGSTN_CombatHistoryRingTest::RunTest(const FString& Parameters)
 {
 	// 64 ms at 16 ms steps: capacity 4 + 8 = 12 records. Record 30 frames so the ring wraps more than twice
 	constexpr int32 EntityId = 5;
