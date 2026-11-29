@@ -445,6 +445,7 @@ void UMovementModeStateMachine::OnSimulationTick(USceneComponent* UpdatedCompone
 				if (TransitionToTrigger && !EvalResult.NextMode.IsNone())
 				{
 					OutputState.MovementEndState.NextModeName = EvalResult.NextMode;
+					UE::Mover::TraceFloorCache(MoverComp, *FString::Printf(TEXT("transition %s -> %s by %s"), *CurrentModeName.ToString(), *EvalResult.NextMode.ToString(), *GetNameSafe(TransitionToTrigger)), false);	// GSTN fork, temporary F8 diagnosis
 					OutputState.MovementEndState.RemainingMs = WorkingSimTickParams.TimeStep.StepMs; 	// Pass all remaining time to next mode
 					TransitionToTrigger->Trigger(WorkingSimTickParams);
 
@@ -846,6 +847,8 @@ void UMovementModeStateMachine::AdvanceToNextMode()
 
 		const FName PreviousModeName = CurrentModeName;
 		CurrentModeName = NextModeName;
+
+		UE::Mover::TraceFloorCache(this, *FString::Printf(TEXT("advance mode %s -> %s reenter %d rollback %d"), *PreviousModeName.ToString(), *NextModeName.ToString(), bShouldNextModeReenter ? 1 : 0, bIsCausedByRollback ? 1 : 0), false);	// GSTN fork, temporary F8 diagnosis
 
 		FMoverEventContext MoverEventContext;
 		MoverEventContext.EventTimeMs = CurrentBaseTimeStep.BaseSimTimeMs;
