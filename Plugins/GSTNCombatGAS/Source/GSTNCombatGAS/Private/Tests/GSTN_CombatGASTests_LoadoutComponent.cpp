@@ -347,7 +347,8 @@ bool FGSTN_LoadoutApplyOnHostWithoutOnRepTest::RunTest(const FString& Parameters
 	TestTrue(TEXT("the kit is resolved"), Component.GetResolvedKit() == Fixture.KitA.Get());
 	TestTrue(TEXT("and the primary weapon is weapon 0"), Component.GetResolvedLoadout().Weapons.Num() == 1 && Component.GetResolvedLoadout().Weapons[0] == Fixture.Weapon.Get());
 	TestEqual(TEXT("the table carries the revision"), Component.GetCompiledTable().Revision, 1);
-	TestEqual(TEXT("and lists the bound and the triggered ability for granting"), Component.GetCompiledTable().GrantedAbilities.Num(), 2);
+	// Grant sets: every weapon's PassivesWhileActive is granted with the loadout and gated by the active weapon (FGSTN_GrantLoadout)
+	TestEqual(TEXT("and lists the bound, the triggered ability and the weapon's passive for granting"), Component.GetCompiledTable().GrantedAbilities.Num(), 3);
 
 	// Grants visible on the ability system, outside any simulation
 	TestTrue(TEXT("the bound ability is granted"), Fixture.HasAbility(UGSTN_TestGrantAbilityA::StaticClass()));

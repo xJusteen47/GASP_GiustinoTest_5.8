@@ -5,6 +5,7 @@
 #include "Movement/GSTN_MoverSimQueryHook.h"
 #include "Simulation/GSTN_CombatTableSet.h"
 #include "Simulation/GSTN_FragmentNetworkVersion.h"
+#include "Simulation/GSTN_GrantTickExtension.h"
 #include "Simulation/GSTN_HitBounceSim.h"
 
 #define LOCTEXT_NAMESPACE "GSTNCombatNP"
@@ -27,6 +28,9 @@ public:
 		// The hit bounce (owner 2026-11-23): a move with a Hit Bounce track bounces its user off what it hits. Inert for every move without one
 		FGSTN_HitBounceFragmentRegistration::Register();
 		FGSTN_CombatTickExtensionRegistry::Get().Register(&HitBounceExtension);
+		// Grant sets (docs/notes/plans/grant-set.md): what a held object, a pickup or the active weapon turns on, in rollback
+		FGSTN_GrantFragmentRegistration::Register();
+		FGSTN_CombatTickExtensionRegistry::Get().Register(&GrantExtension);
 		// A client whose combat sync fragments differ from the server's is refused at connect (FGSTN_FragmentNetworkVersion)
 		FGSTN_FragmentNetworkVersion::Install();
 		// Mover's own sweeps and overlaps go through FGSTN_SimQuery (determinism hash, swappable backend). Same answers with Chaos
@@ -36,6 +40,8 @@ public:
 	virtual void ShutdownModule() override
 	{
 		UGSTN_LoadoutRules::UnregisterValidator(TableLimitsValidatorId);
+		FGSTN_CombatTickExtensionRegistry::Get().Unregister(&GrantExtension);
+		FGSTN_GrantFragmentRegistration::Unregister();
 		FGSTN_CombatTickExtensionRegistry::Get().Unregister(&HitBounceExtension);
 		FGSTN_HitBounceFragmentRegistration::Unregister();
 		FGSTN_FragmentNetworkVersion::Uninstall();
@@ -60,6 +66,7 @@ public:
 
 private:
 	FGSTN_HitBounceTickExtension HitBounceExtension;
+	FGSTN_GrantTickExtension GrantExtension;
 	FGSTN_MoverSimQueryHook MoverSimQueryHook;
 };
 

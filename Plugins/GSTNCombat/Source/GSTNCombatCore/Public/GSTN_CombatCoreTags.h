@@ -61,6 +61,9 @@ namespace GSTNCombatTags
 	/** Root of skin tags. Leaves are designer content. */
 	GSTNCOMBATCORE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Root_Skin);
 
+	/** Root of grant set identity tags (UGSTN_GrantSet). Leaves are designer content; the leaf is also the tag projected while the set is on. */
+	GSTNCOMBATCORE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Root_Grant);
+
 	/** Appends every tag the core declares here, so tests and validators cannot miss one. */
 	GSTNCOMBATCORE_API void GetDeclaredCoreTags(TArray<FGameplayTag>& OutTags);
 }

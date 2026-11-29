@@ -60,6 +60,22 @@ turns a set on (the source) knows nothing of what the set holds, and the set kno
 Known limit: the projectile an object fires is still spawned by the host until projectiles join the rollback (plan "tutto in rollback", F2).
 The move, the effects and the jump are rollback from G1/G2.
 
+## G1 as built (2026-11-29, cloud, not compiled yet)
+
+- Core: `GSTNCombatCore/Public/Grants/GSTN_GrantSlots.h` (fragment id 23, `GSTNGrantSources`, `FGSTN_GrantSlots`), native root tag `Grant`,
+  tests `GSTNCombat.Core.Grant.*`.
+- GAS: `GSTNCombatGAS/Public/Grants/GSTN_GrantSet.h` (asset, `UGSTN_GrantSettings` with `WorldGrantSets` in DefaultGame.ini,
+  `FGSTN_GrantRegistry`), `GSTN_GrantLoadout.h` (`FGSTN_GrantAttach`, extension `GSTNGrants` priority 1000), tests `GSTNCombat.GAS.Grant.*`.
+  The registry is an explicit settings list sorted by path, not an Asset Manager scan: no primary asset config, and the index depends on content only.
+- NP: `GSTNCombatNP/Public/Simulation/GSTN_GrantTickExtension.h` (priority 1000), gate in `UGSTN_GA_Base::CanActivateAbility`.
+- Weapons: no slot is stored; the active weapon's set is derived from `ActiveWeaponIndex`, its `ActiveTag` is the weapon's identity leaf
+  (projected while it is the active weapon, so any binding can also require it). Every weapon's `PassivesWhileActive` is granted with the
+  loadout and gated by that tag. `UGSTN_GameplayAbility` (project module) is not gated: passives must derive from `UGSTN_GA_Base` to follow
+  the active weapon.
+- `AutoActivate` from the design is not in G1 (no use yet); it comes with the first set that needs it.
+- Known gaps for G2: the registry signature is not in the match handshake yet; a set's spin bindings are added after GSTNLink's spin
+  suppression (priority 100), so a set must add its own `IgnoreTags` there.
+
 ## Open points (decided by the thread, reversible)
 
 - Slot count 4: one per source kind in use. Grows by a constant if a fifth source appears.
