@@ -2,8 +2,6 @@
 
 #include "Simulation/GSTN_CombatSimComponent.h"
 
-#include "Movement/GSTN_LandingSyncState.h"
-
 #include "Timeline/GSTN_ChargeHold.h"
 #include "Loadout/GSTN_LoadoutInputFeel.h"
 #include "Loadout/GSTN_LoadoutInputProfile.h"
@@ -2313,8 +2311,6 @@ void UGSTN_CombatSimComponent::TryQueueStatsModifier()
 	}
 	// The run stages' state rides in Mover's sync state; the modes never write it, so it must be persistent to survive them
 	FGSTN_RunStageMover::RegisterPersistentState(*Mover);
-	// The landing time (BP_MovementMode_Walking's "just landed"), same machines, same lifetime
-	FGSTN_LandingSyncState::RegisterPersistentState(*Mover);
 	// The body capsule modifier (per-move movement capsule, FGSTN_TimelineTrack_BodyCapsule) rides along: same machines, same lifetime.
 	// An invalid handle means Mover's simulation does not exist yet (both fail together): try again next tick
 	bool bQueued = true;
