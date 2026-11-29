@@ -593,6 +593,25 @@ bool FGSTN_JumpKnockedFlightTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_JumpGroundTakeoffPendingTest, "GSTNCombat.Core.Jump.GroundTakeoffPending", GSTN_CORE_TEST_FLAGS)
+bool FGSTN_JumpGroundTakeoffPendingTest::RunTest(const FString& Parameters)
+{
+	// Owner 2026-11-29: jump + attack = the aerial. The attack waits from the ground jump request until the character is airborne
+	TestFalse(TEXT("standing"), FGSTN_JumpLogic::IsGroundTakeoffPending(FGSTN_JumpState(), true));
+
+	FGSTN_JumpState Squat;
+	Squat.SquatFramesLeft = 2;
+	TestTrue(TEXT("squatting"), FGSTN_JumpLogic::IsGroundTakeoffPending(Squat, true));
+
+	const FGSTN_JumpState Ground = FGSTN_JumpLogic::ApplyTakeoff(FGSTN_JumpState(), 10, 5, EGSTN_JumpKind::Ground);
+	TestTrue(TEXT("take-off, Mover still on the ground"), FGSTN_JumpLogic::IsGroundTakeoffPending(Ground, true));
+	TestFalse(TEXT("take-off, airborne"), FGSTN_JumpLogic::IsGroundTakeoffPending(Ground, false));
+
+	const FGSTN_JumpState Air = FGSTN_JumpLogic::ApplyTakeoff(FGSTN_JumpState(), 10, 5, EGSTN_JumpKind::Air);
+	TestFalse(TEXT("an air jump never holds"), FGSTN_JumpLogic::IsGroundTakeoffPending(Air, false));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_JumpDesignerStatFactorTest, "GSTNCombat.Core.Jump.DesignerStatFactor", GSTN_CORE_TEST_FLAGS)
 bool FGSTN_JumpDesignerStatFactorTest::RunTest(const FString& Parameters)
 {

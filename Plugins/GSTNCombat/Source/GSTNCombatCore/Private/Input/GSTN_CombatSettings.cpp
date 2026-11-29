@@ -39,6 +39,7 @@ FName UGSTN_CombatSettings::GetContributionSource()
 void UGSTN_CombatSettings::PushToInputSettings() const
 {
 	GetMutableDefault<UGSTN_InputSettings>()->SetContribution(GetContributionSource(), CommandTiers, ExclusiveButtons);
+	GetMutableDefault<UGSTN_InputSettings>()->SetYieldContribution(GetContributionSource(), PressYieldRules);
 }
 
 void UGSTN_CombatSettings::RemoveFromInputSettings()

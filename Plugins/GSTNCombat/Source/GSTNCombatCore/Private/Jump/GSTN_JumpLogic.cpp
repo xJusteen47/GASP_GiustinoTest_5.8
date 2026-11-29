@@ -160,6 +160,13 @@ bool FGSTN_JumpLogic::CanFastFall(const FGSTN_JumpState& State, bool bGrounded)
 	return !bGrounded && State.Phase == EGSTN_JumpPhase::Falling && !State.bFastFalling;
 }
 
+bool FGSTN_JumpLogic::IsGroundTakeoffPending(const FGSTN_JumpState& State, bool bGrounded)
+{
+	// Rising while the context still says grounded only happens between the take-off and Mover's first airborne frame: the step resets the phase
+	// to None on the ground otherwise. An air jump is airborne already
+	return State.SquatFramesLeft > 0 || (bGrounded && State.Phase == EGSTN_JumpPhase::Rising && !State.bTakeoffWasAir);
+}
+
 FGSTN_JumpState FGSTN_JumpLogic::ApplyTakeoff(const FGSTN_JumpState& In, int32 Frame, int32 Button, EGSTN_JumpKind Kind)
 {
 	FGSTN_JumpState Out = In;

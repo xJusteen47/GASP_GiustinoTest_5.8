@@ -69,6 +69,35 @@ void UGSTN_InputSettings::SetContribution(FName Source, const TMap<FGameplayTag,
 	Contribution.ExclusiveGroups = InExclusiveGroups;
 }
 
+void UGSTN_InputSettings::SetYieldContribution(FName Source, const TArray<FGSTN_PressYieldRule>& Rules)
+{
+	Contributions.FindOrAdd(Source).YieldRules = Rules;
+}
+
+bool UGSTN_InputSettings::FindPressYield(const FGameplayTag& Winner, const FGameplayTag& Other, bool& bOutKeepPress) const
+{
+	// Every matching rule counts and "keep" is an OR, so neither the list order nor the contributions' map order can change the answer
+	bool bFound = false;
+	bOutKeepPress = false;
+	const auto Visit = [&](const TArray<FGSTN_PressYieldRule>& Rules)
+	{
+		for (const FGSTN_PressYieldRule& Rule : Rules)
+		{
+			if (Rule.Applies(Winner, Other))
+			{
+				bFound = true;
+				bOutKeepPress |= Rule.bKeepYieldedPress;
+			}
+		}
+	};
+	Visit(PressYieldRules);
+	for (const TPair<FName, FContribution>& Pair : Contributions)
+	{
+		Visit(Pair.Value.YieldRules);
+	}
+	return bFound;
+}
+
 TArray<FGSTN_ExclusiveTagGroup> UGSTN_InputSettings::GetAllExclusiveContextGroups() const
 {
 	TArray<FGSTN_ExclusiveTagGroup> Result = ExclusiveContextGroups;

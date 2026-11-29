@@ -219,6 +219,69 @@ bool FGSTN_ResolverLoserConsumptionTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_ResolverPressYieldTest, "GSTNInput.Core.Input.Resolver.PressYield", GSTN_CORE_TEST_FLAGS)
+bool FGSTN_ResolverPressYieldTest::RunTest(const FString& Parameters)
+{
+	// Owner 2026-11-29: jump + attack (or strong) pressed together = the jump, and the attack press stays buffered for the aerial on the next frame
+	const TStrongObjectPtr<UGSTN_InputSettings> Settings = MakeSettings();
+	const TArray<FGSTN_InputSlotSpec> Slots = { AttackNeutral(), Slot(GSTNTestTags::Strong_Neutral, Pattern({ Press(Strong()) })), SpecialNeutral(),
+		Slot(GSTNTestTags::Movement_Jump, Pattern({ Press(Jump()) })) };
+	const int32 AttackSlot = 0, StrongSlot = 1, SpecialSlot = 2, JumpSlot = 3;
+
+	// Without a rule: the attack wins by tier, as before
+	TestEqual(TEXT("no rule: the attack"), ResolveSlots(Slots, PlayTo(*this, TEXT("5:+A 5:+F"), *Settings), *Settings).SlotIndex, AttackSlot);
+
+	FGSTN_PressYieldRule Rule;
+	Rule.Yielding.AddTag(GSTNTestTags::Attack);
+	Rule.Yielding.AddTag(GSTNTestTags::Strong);
+	Rule.YieldTo.AddTag(GSTNTestTags::Movement_Jump);
+	Settings->PressYieldRules = { Rule };
+
+	// Together: the jump this frame, the attack press is not consumed and fires on the next frame
+	const auto JumpThenAerial = [&](const TCHAR* Label, const TCHAR* Notation, int32 ExpectedNext)
+	{
+		FGSTN_InputScript Script(GSTNTest::ButtonTags());
+		FString Error;
+		FGSTN_InputHistory History;
+		TestTrue(FString::Printf(TEXT("%s: script"), Label), Script.Parse(Notation, Error) && Script.Advance(History, *Settings, Script.GetLastFrame()));
+		const FGSTN_SlotResolution First = ResolveSlots(Slots, History, *Settings);
+		TestEqual(FString::Printf(TEXT("%s: the jump first"), Label), First.SlotIndex, JumpSlot);
+		TestEqual(FString::Printf(TEXT("%s: only the jump press is consumed"), Label), First.EventsToConsume.Num(), 1);
+		ConsumeEvents(History, First);
+		TestTrue(FString::Printf(TEXT("%s: next frame"), Label), Script.Advance(History, *Settings, Script.GetLastFrame() + 1));
+		TestEqual(FString::Printf(TEXT("%s: then the kept press"), Label), ResolveSlots(Slots, History, *Settings).SlotIndex, ExpectedNext);
+	};
+	JumpThenAerial(TEXT("attack + jump"), TEXT("5:+A 5:+F"), AttackSlot);
+	JumpThenAerial(TEXT("strong + jump"), TEXT("5:+B 5:+F"), StrongSlot);
+	JumpThenAerial(TEXT("both buffered (a lock), one frame apart"), TEXT("5:+A 6:+F"), AttackSlot);
+
+	// The jump cannot start (no air jump left): the attack keeps the frame
+	TestEqual(TEXT("jump unavailable: the attack"), ResolveSlots(Slots, PlayTo(*this, TEXT("5:+A 5:+F"), *Settings), *Settings,
+		[=](int32 Index) { return Index != JumpSlot; }).SlotIndex, AttackSlot);
+
+	// A special does not yield: it beats the jump and the attack as before
+	TestEqual(TEXT("special + jump: the special"), ResolveSlots(Slots, PlayTo(*this, TEXT("5:+C 5:+F"), *Settings), *Settings).SlotIndex, SpecialSlot);
+
+	// Outside the press group the jump does not steal anything: the newest press competes alone
+	TestEqual(TEXT("attack 4 frames after the jump: the attack"), ResolveSlots(Slots, PlayTo(*this, TEXT("5:+F 9:+A"), *Settings), *Settings).SlotIndex, AttackSlot);
+
+	// Without "keep" the attack press goes with the jump like any loser
+	Settings->PressYieldRules[0].bKeepYieldedPress = false;
+	FGSTN_InputHistory Dropped = PlayTo(*this, TEXT("5:+A 5:+F"), *Settings);
+	const FGSTN_SlotResolution Jump = ResolveSlots(Slots, Dropped, *Settings);
+	TestEqual(TEXT("no keep: the jump"), Jump.SlotIndex, JumpSlot);
+	TestEqual(TEXT("no keep: both presses consumed"), Jump.EventsToConsume.Num(), 2);
+
+	// A contributed rule works like a listed one, and its removal restores the tier order
+	Settings->PressYieldRules.Reset();
+	Rule.bKeepYieldedPress = true;
+	Settings->SetYieldContribution(TEXT("Test"), { Rule });
+	TestEqual(TEXT("contributed rule: the jump"), ResolveSlots(Slots, PlayTo(*this, TEXT("5:+A 5:+F"), *Settings), *Settings).SlotIndex, JumpSlot);
+	Settings->RemoveContribution(TEXT("Test"));
+	TestEqual(TEXT("removed: the attack"), ResolveSlots(Slots, PlayTo(*this, TEXT("5:+A 5:+F"), *Settings), *Settings).SlotIndex, AttackSlot);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_ResolverChordGraceTest, "GSTNInput.Core.Input.Resolver.ChordGrace", GSTN_CORE_TEST_FLAGS)
 bool FGSTN_ResolverChordGraceTest::RunTest(const FString& Parameters)
 {

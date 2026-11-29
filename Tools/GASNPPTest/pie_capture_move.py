@@ -407,6 +407,25 @@ if os.environ.get('PIE_CAPTURE_VIEWSET') == 'det':
 SEED = int(os.environ.get('PIE_CAPTURE_SEED', '1'))
 import random  # noqa: E402
 random.seed(SEED)
+# jump + attack pressed together (owner 2026-11-29, branch claude/project-thread-48pxt1): the press yield must give the jump, then the aerial
+# from the buffer 1-2 frames later. 'presses' button names joined by '+' are pressed on the SAME frame. Run with PIE_CAPTURE_HOST_SNAP=1
+# (grounded per frame) and KIT_Test_OverlordDropkick (its aerial is attack + stick forward while Airborne). Pictures off: the rows are the check
+_FWD = (0, 1, 0)
+BUG_SEQUENCES = [
+    {'name': 'ja_jump_attack_fwd', 'taps': [], 'frames': 90, 'dummy': None, 'shoot': False, 'sticks': [(0, _FWD), (80, None)],
+     'presses': [(20, 'Jump+Attack', None)]},
+    {'name': 'ja_jump_strong_fwd', 'taps': [], 'frames': 90, 'dummy': None, 'shoot': False, 'sticks': [(0, _FWD), (80, None)],
+     'presses': [(20, 'Jump+Strong', None)]},
+    {'name': 'ja_jump_attack', 'taps': [], 'frames': 90, 'dummy': None, 'shoot': False, 'presses': [(20, 'Jump+Attack', None)]},
+    {'name': 'ja_jump_strong', 'taps': [], 'frames': 90, 'dummy': None, 'shoot': False, 'presses': [(20, 'Jump+Strong', None)]},
+    {'name': 'ja_attack_fwd', 'taps': [], 'frames': 90, 'dummy': None, 'shoot': False, 'sticks': [(0, _FWD), (80, None)],
+     'presses': [(20, 'Attack', None)]},
+    {'name': 'ja_attack', 'taps': [], 'frames': 90, 'dummy': None, 'shoot': False, 'presses': [(20, 'Attack', None)]},
+    {'name': 'ja_jump', 'taps': [], 'frames': 90, 'dummy': None, 'shoot': False, 'presses': [(20, 'Jump', None)]},
+    {'name': 'ja_strong', 'taps': [], 'frames': 90, 'dummy': None, 'shoot': False, 'presses': [(20, 'Strong', None)]},
+    # strong pressed alone in the air (10 frames after the jump): is there an airborne strong binding at all
+    {'name': 'ja_air_strong', 'taps': [], 'frames': 90, 'dummy': None, 'shoot': False, 'presses': [(20, 'Jump', None), (30, 'Strong', None)]},
+] + BUG_SEQUENCES
 if os.environ.get('PIE_CAPTURE_SEQUENCES'):
     SEQUENCES = [s for s in SEQUENCES + MOVE_SEQUENCES + DAIR_SEQUENCES + DROPKICK_SEQUENCES + DOUBLE_SHOT_SEQUENCES + CUE_SEQUENCES + PUSHBOX_SEQUENCES + MINION_SEQUENCES + BUG_SEQUENCES + GRAB_SEQUENCES if s['name'] in os.environ['PIE_CAPTURE_SEQUENCES'].split(',')]
 elif 'DoubleShot' in KIT:
@@ -1261,7 +1280,10 @@ def _tick(_dt):
                 if frame == PRE + at:
                     if stick is not None:
                         g.hold(0, 'move', stick)
-                    g.combat_tap(0, g.button_mask(button))
+                    _mask = 0
+                    for _b in button.split('+'):   # 'Jump+Attack': both on the same frame
+                        _mask |= g.button_mask(_b)
+                    g.combat_tap(0, _mask)
                     _log(f'{seq["name"]}: {button} tap{" + stick " + str(stick) if stick else ""} on v{frame}')
                 elif stick is not None and frame == PRE + at + 2:
                     g.release(0, 'move')

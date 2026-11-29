@@ -362,6 +362,11 @@ is **not a candidate at all**: it neither executes nor reserves a press. A comma
 (11.4) cannot execute this frame and reserves its press like any other, so the press stays buffered (time or hold
 buffer) until the lock ends.
 
+**Press yield** (owner 2026-11-29): after the ranking, the winner gives way to a lower command of its press group that a
+`FGSTN_PressYieldRule` names and that can start. Combat's default (`UGSTN_CombatSettings::PressYieldRules`): attack and strong
+give way to `Command.Movement.Jump` and keep their press, so jump + attack pressed together is the jump on that frame and the
+aerial on the next one from the buffer (in the air: air jump + aerial). Empty the list for the plain tier order.
+
 **Losers are consumed**: when a command wins, the unconsumed presses of its press group whose buttons are in the
 settings' `ExclusiveButtons` (default attack, strong, special, super) are consumed too, so the losing attack does not
 come out a few frames later from the buffer.

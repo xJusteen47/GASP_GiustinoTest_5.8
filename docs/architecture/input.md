@@ -120,6 +120,8 @@ priority criteria**, and both the order and the criteria are configurable.
   candidate per frame (cheap, no allocation); a per-slot-set cache is a later optimisation, not a behaviour change.
 - **Frame-dependent ordering** (which press is newer) stays in the press-group stage, configured by
   `BufferConflictPolicy` and `SimultaneousFrames`; it runs before the criteria, as now.
+  After the criteria, `PressYieldRules` (`FGSTN_PressYieldRule`, owner 2026-11-29) may hand the frame to a lower command of the
+  group (jump + attack = the jump, the attack press kept for the aerial); see combat.md §8.2.
 
 Generic code that names combat content today, to be cleaned in the move:
 
