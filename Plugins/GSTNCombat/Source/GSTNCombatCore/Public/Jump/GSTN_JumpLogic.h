@@ -65,6 +65,13 @@ struct GSTNCOMBATCORE_API FGSTN_JumpLogic
 	/** Fast fall is allowed in the air, while descending, once */
 	static bool CanFastFall(const FGSTN_JumpState& State, bool bGrounded);
 
+	/**
+	 * A ground jump was asked for and the character is not airborne yet: squatting, or on the take-off frame(s) Mover still reports on the ground.
+	 * The combat gate holds the attack commands meanwhile (UGSTN_CombatSettings::JumpSquatHeldCommands), so a press made with the jump waits in the
+	 * buffer and starts the aerial once airborne instead of a grounded attack from the squat (owner 2026-11-29). bGrounded = the input context
+	 */
+	static bool IsGroundTakeoffPending(const FGSTN_JumpState& State, bool bGrounded);
+
 	/** The take-off of a request of this frame: rising from Frame, the button's hold begins, an air jump uses one of the air jumps */
 	static FGSTN_JumpState ApplyTakeoff(const FGSTN_JumpState& In, int32 Frame, int32 Button, EGSTN_JumpKind Kind);
 

@@ -32,3 +32,10 @@ Airborne only from hf+3 (takeoff), by then the press is consumed by the grounded
   in the Airborne context; the buffer window must cover the squat (3 frames).
 - B: the squat counts as Airborne for the input context (Airborne binding during the squat).
 - Strong: check that the Dropkick kit has an airborne strong binding at all, else jump + strong can only be the jump.
+
+## Fix A (cloud, 2026-11-29, after the desktop check)
+`UGSTN_CombatSettings::JumpSquatHeldCommands` (default Command.Attack + Command.Strong) and `FGSTN_JumpLogic::IsGroundTakeoffPending`:
+from the ground jump request until the character is airborne (squat, or a take-off frame Mover still reports grounded) the combat gate
+(`UGSTN_CombatSimComponent::IsCommandAllowed`) refuses those commands, so their press stays buffered and resolves in the Airborne context as
+the aerial (Smash behaviour). Specials are not held. Test `GSTNCombat.Core.Jump.GroundTakeoffPending`. NOT compiled yet: rebuild and rerun
+the `ja_*` PIE sequences (expect hf+4 aerial with a 3-frame squat).

@@ -166,6 +166,14 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Combat|Jump", meta = (ClampMin = "0", ClampMax = "60", ForceUnits = "Frames"))
 	int32 JumpSquatFrames = 0;
 
+	/**
+	 * Commands held back from the ground jump request until the character is airborne (the squat, and the take-off frame Mover still reports on the
+	 * ground): their press waits in the buffer and starts the aerial version, as in Smash (owner 2026-11-29: jump + attack = the aerial). The
+	 * default is attack and strong; a special is not held. Empty = a press during the squat starts the grounded move, as before
+	 */
+	UPROPERTY(Config, EditAnywhere, Category = "Combat|Jump", meta = (Categories = "Command"))
+	FGameplayTagContainer JumpSquatHeldCommands;
+
 	/** Frames of press that turn an interact tap (grab) into a hold (pick up) in the default movement slots (UGSTN_MovementSlots) */
 	UPROPERTY(Config, EditAnywhere, Category = "Combat|Interact", meta = (ClampMin = "1", ClampMax = "120", ForceUnits = "Frames"))
 	int32 InteractHoldFrames = 12;

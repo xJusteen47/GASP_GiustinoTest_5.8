@@ -855,6 +855,20 @@ bool UGSTN_CombatSimComponent::IsCommandAllowed(int32 CommandIndex) const
 		// A tumble that recovered in the air admits only the recovery's commands (the kit's list, else the rules'; empty = every one)
 		return FGSTN_TumbleRecoveryResolved::IsCommandAllowed(GetTumbleRecoveryCommands(), Current.Table.Commands[CommandIndex].Tag);
 	}
+	if (GateCore && ContextProvider && Current.Table.Commands.IsValidIndex(CommandIndex)
+		&& Current.Table.Commands[CommandIndex].Tag.MatchesAny(UGSTN_CombatSettings::Get().JumpSquatHeldCommands))
+	{
+		// Jump + attack (owner 2026-11-29): from the ground jump request until airborne, the attack waits in the buffer and comes out as the aerial.
+		// The context is the one the bindings are picked with this frame, so every machine holds the same frames
+		FGameplayTagContainer ContextTags;
+		ContextProvider->AppendContextTags(ContextTags);
+		if (FGSTN_JumpLogic::IsGroundTakeoffPending(GateCore->Jump, ContextTags.HasTagExact(GSTNInputTags::Context_Grounded)))
+		{
+			UE_LOG(LogGSTNCombatSim, Verbose, TEXT("%s frame %d: command %s held for the jump take-off"), *GetNameSafe(GetOwner()), GateFrame,
+				*Current.Table.Commands[CommandIndex].Tag.ToString());
+			return false;
+		}
+	}
 	if (!GateCore || GateCore->ActionState != EGSTN_ActionState::InTimeline || !Current.Table.Commands.IsValidIndex(CommandIndex))
 	{
 		return true;
