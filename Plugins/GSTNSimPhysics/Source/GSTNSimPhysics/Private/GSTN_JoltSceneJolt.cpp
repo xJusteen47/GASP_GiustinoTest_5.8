@@ -19,6 +19,8 @@ PRAGMA_PUSH_PLATFORM_DEFAULT_PACKING
 #include "Jolt/Physics/Collision/Shape/BoxShape.h"
 #include "Jolt/Physics/Collision/Shape/CapsuleShape.h"
 #include "Jolt/Physics/Collision/Shape/ConvexHullShape.h"
+#include "Jolt/Physics/Collision/Shape/HeightFieldShape.h"
+#include "Jolt/Physics/Collision/Shape/MeshShape.h"
 #include "Jolt/Physics/Collision/Shape/SphereShape.h"
 #include "Jolt/Physics/PhysicsSystem.h"
 PRAGMA_POP_PLATFORM_DEFAULT_PACKING
@@ -92,6 +94,11 @@ struct FGSTN_JoltScene::FImpl
 		EGSTN_JoltShapeType Type = EGSTN_JoltShapeType::Box;
 		JPH::RefConst<JPH::Shape> Shape;
 		FGSTN_JoltBodyFilter Filter;
+		/** A height field built as a triangle mesh: its source samples and scale, which is what the hash covers for it */
+		bool bHeightFieldMesh = false;
+		int32 SampleCount = 0;
+		FVector3f SampleScale = FVector3f::ZeroVector;
+		TArray<float> Heights;
 	};
 	TArray<FBody> Bodies;
 
@@ -181,6 +188,220 @@ struct FGSTN_JoltScene::FImpl
 		}
 	}
 
+	/**
+	 * The Jolt shape of a body. Static scene shapes have no convex radius: UE's boxes and hulls have sharp edges, a
+	 * radius would round them by up to 5 cm. OutBody gets the type and, for a height field built as a mesh, what its hash covers
+	 */
+	static JPH::Ref<JPH::Shape> MakeBodyShape(const FGSTN_JoltShapeDesc& Desc, FBody& OutBody)
+	{
+		using namespace GSTNJoltScene;
+		JPH::Ref<JPH::Shape> Shape;
+		OutBody.Type = Desc.Type == EGSTN_JoltShapeType::Capsule && double(Desc.HalfLength) <= MinSize ? EGSTN_JoltShapeType::Sphere : Desc.Type;
+		switch (Desc.Type)
+		{
+		case EGSTN_JoltShapeType::Sphere:
+			Shape = new JPH::SphereShape(float(FMath::Max(double(Desc.Radius), MinSize) / 100.0));
+			break;
+		case EGSTN_JoltShapeType::Box:
+			Shape = new JPH::BoxShape(GSTNJolt::ToJoltExtent(Desc.HalfExtent.GetAbs().ComponentMax(FVector(MinSize))), 0.f);
+			break;
+		case EGSTN_JoltShapeType::Capsule:
+			if (double(Desc.HalfLength) <= MinSize)
+			{
+				Shape = new JPH::SphereShape(float(FMath::Max(double(Desc.Radius), MinSize) / 100.0));
+			}
+			else
+			{
+				Shape = new JPH::CapsuleShape(float(double(Desc.HalfLength) / 100.0), float(FMath::Max(double(Desc.Radius), MinSize) / 100.0));
+			}
+			break;
+		case EGSTN_JoltShapeType::Convex:
+		{
+			JPH::Array<JPH::Vec3> Points;
+			Points.reserve(size_t(Desc.Points.Num()));
+			for (const FVector& Point : Desc.Points)
+			{
+				Points.push_back(GSTNJolt::ToJolt(Point));
+			}
+			JPH::ConvexHullShapeSettings Settings(Points, 0.f);
+			JPH::ShapeSettings::ShapeResult Result = Settings.Create();
+			if (Result.HasError())
+			{
+				UE_LOG(LogGSTNJoltScene, Warning, TEXT("Convex hull of %d points rejected: %hs"), Desc.Points.Num(), Result.GetError().c_str());
+				return nullptr;
+			}
+			Shape = Result.Get();
+			break;
+		}
+		case EGSTN_JoltShapeType::HeightField:
+			Shape = MakeHeightFieldShape(Desc, OutBody);
+			break;
+		}
+		return Shape;
+	}
+
+	/**
+	 * Unreal's local sample (X, Y, H) maps to Jolt's local (X, H, Y) like every point (GSTNJolt::ToJolt): sample X runs along Jolt X, sample
+	 * Y along Jolt Z, the height along Jolt Y. Jolt's height field is defined as Offset + Scale * (x, h, y), which is exactly that with
+	 * Scale = (step X, height unit, step Y) / 100, so the samples go in as they are. Both Jolt's height field and the mesh below split a
+	 * cell along (x, y)-(x+1, y+1), as Chaos's height field does, and drop every triangle that uses a no-collision sample
+	 */
+	static JPH::Ref<JPH::Shape> MakeHeightFieldShape(const FGSTN_JoltShapeDesc& Desc, FBody& OutBody)
+	{
+		using namespace GSTNJoltScene;
+		const int32 Count = Desc.SampleCount;
+		if (Count < 4 || Desc.Heights.Num() != Count * Count)
+		{
+			UE_LOG(LogGSTNJoltScene, Warning, TEXT("Height field rejected: %d samples for a side of %d (at least 4 per side)"), Desc.Heights.Num(), Count);
+			return nullptr;
+		}
+		const JPH::Vec3 Scale(float(FMath::Max(FMath::Abs(Desc.HeightScale.X), MinSize) / 100.0), float(FMath::Max(FMath::Abs(Desc.HeightScale.Z), MinSize) / 100.0),
+			float(FMath::Max(FMath::Abs(Desc.HeightScale.Y), MinSize) / 100.0));
+
+		if (!Desc.bHeightFieldAsMesh)
+		{
+			// Jolt's defaults are its finest compression: blocks of 2 samples, 8 bits per sample
+			JPH::HeightFieldShapeSettings Settings(Desc.Heights.GetData(), JPH::Vec3::sZero(), Scale, JPH::uint32(Count));
+			JPH::ShapeSettings::ShapeResult Result = Settings.Create();
+			if (Result.HasError())
+			{
+				UE_LOG(LogGSTNJoltScene, Warning, TEXT("Height field of %d x %d rejected: %hs"), Count, Count, Result.GetError().c_str());
+				return nullptr;
+			}
+			return Result.Get();
+		}
+
+		JPH::VertexList Vertices;
+		Vertices.reserve(size_t(Count) * size_t(Count));
+		for (int32 Y = 0; Y < Count; ++Y)
+		{
+			for (int32 X = 0; X < Count; ++X)
+			{
+				const float Height = Desc.Heights[Y * Count + X];
+				const float Up = Height == FGSTN_JoltShapeDesc::NoHeight ? 0.f : Height * Scale.GetY();
+				Vertices.push_back(JPH::Float3(float(X) * Scale.GetX(), Up, float(Y) * Scale.GetZ()));
+			}
+		}
+		JPH::IndexedTriangleList Triangles;
+		auto HasCollision = [&Desc, Count](int32 X, int32 Y) { return Desc.Heights[Y * Count + X] != FGSTN_JoltShapeDesc::NoHeight; };
+		for (int32 Y = 0; Y + 1 < Count; ++Y)
+		{
+			for (int32 X = 0; X + 1 < Count; ++X)
+			{
+				const JPH::uint32 X1Y1 = JPH::uint32(Y * Count + X);
+				const JPH::uint32 X2Y1 = X1Y1 + 1;
+				const JPH::uint32 X1Y2 = X1Y1 + JPH::uint32(Count);
+				const JPH::uint32 X2Y2 = X1Y2 + 1;
+				// The height field's two triangles and winding (both face up, Jolt's +Y)
+				if (HasCollision(X, Y) && HasCollision(X, Y + 1) && HasCollision(X + 1, Y + 1))
+				{
+					Triangles.push_back(JPH::IndexedTriangle(X1Y1, X1Y2, X2Y2, 0));
+				}
+				if (HasCollision(X, Y) && HasCollision(X + 1, Y + 1) && HasCollision(X + 1, Y))
+				{
+					Triangles.push_back(JPH::IndexedTriangle(X1Y1, X2Y2, X2Y1, 0));
+				}
+			}
+		}
+		if (Triangles.empty())
+		{
+			UE_LOG(LogGSTNJoltScene, Warning, TEXT("Height field mesh of %d x %d has no triangle (all holes)"), Count, Count);
+			return nullptr;
+		}
+		JPH::MeshShapeSettings Settings(MoveTemp(Vertices), MoveTemp(Triangles));
+		JPH::ShapeSettings::ShapeResult Result = Settings.Create();
+		if (Result.HasError())
+		{
+			UE_LOG(LogGSTNJoltScene, Warning, TEXT("Height field mesh of %d x %d rejected: %hs"), Count, Count, Result.GetError().c_str());
+			return nullptr;
+		}
+		OutBody.bHeightFieldMesh = true;
+		OutBody.SampleCount = Count;
+		OutBody.SampleScale = FVector3f(Scale.GetX(), Scale.GetY(), Scale.GetZ());
+		OutBody.Heights = Desc.Heights;
+		return Result.Get();
+	}
+
+	/** One body's part of the scene hash. J1's bytes for the shape types it had: J2's SceneHash value must not move */
+	void HashBody(FGSTN_BitHash& Hash, const FBody& Body) const
+	{
+		const JPH::BodyInterface& Interface = System.GetBodyInterfaceNoLock();
+		Hash.Add(uint8(Body.Filter.ObjectType));
+		for (int32 Channel = 0; Channel < int32(GSTNJoltScene::NumObjectLayers); ++Channel)
+		{
+			Hash.Add(uint8(Body.Filter.Responses.GetResponse(ECollisionChannel(Channel))));
+		}
+		Hash.Add(uint8(Body.Type));
+		switch (Body.Type)
+		{
+		case EGSTN_JoltShapeType::Sphere:
+			Hash.Add(static_cast<const JPH::SphereShape*>(Body.Shape.GetPtr())->GetRadius());
+			break;
+		case EGSTN_JoltShapeType::Box:
+		{
+			const JPH::Vec3 Half = static_cast<const JPH::BoxShape*>(Body.Shape.GetPtr())->GetHalfExtent();
+			Hash.Add(Half.GetX()); Hash.Add(Half.GetY()); Hash.Add(Half.GetZ());
+			break;
+		}
+		case EGSTN_JoltShapeType::Capsule:
+		{
+			const JPH::CapsuleShape* Capsule = static_cast<const JPH::CapsuleShape*>(Body.Shape.GetPtr());
+			Hash.Add(Capsule->GetHalfHeightOfCylinder()); Hash.Add(Capsule->GetRadius());
+			break;
+		}
+		case EGSTN_JoltShapeType::Convex:
+		{
+			const JPH::ConvexHullShape* Hull = static_cast<const JPH::ConvexHullShape*>(Body.Shape.GetPtr());
+			Hash.Add(uint32(Hull->GetNumPoints()));
+			for (JPH::uint Point = 0; Point < Hull->GetNumPoints(); ++Point)
+			{
+				const JPH::Vec3 P = Hull->GetPoint(Point);
+				Hash.Add(P.GetX()); Hash.Add(P.GetY()); Hash.Add(P.GetZ());
+			}
+			const JPH::Vec3 Com = Hull->GetCenterOfMass();
+			Hash.Add(Com.GetX()); Hash.Add(Com.GetY()); Hash.Add(Com.GetZ());
+			break;
+		}
+		case EGSTN_JoltShapeType::HeightField:
+			if (Body.bHeightFieldMesh)
+			{
+				// The mesh is built from these numbers alone, by deterministic code: hashing them is hashing the mesh
+				Hash.Add(uint8(1));
+				Hash.Add(Body.SampleCount);
+				Hash.Add(Body.SampleScale.X); Hash.Add(Body.SampleScale.Y); Hash.Add(Body.SampleScale.Z);
+				Hash.Bytes(Body.Heights.GetData(), Body.Heights.Num() * int32(sizeof(float)));
+			}
+			else
+			{
+				// Every sample as the height field holds it after Jolt's compression (holes as a 0 byte)
+				const JPH::HeightFieldShape* Field = static_cast<const JPH::HeightFieldShape*>(Body.Shape.GetPtr());
+				const JPH::uint Count = Field->GetSampleCount();
+				Hash.Add(uint8(0));
+				Hash.Add(uint32(Count));
+				for (JPH::uint Y = 0; Y < Count; ++Y)
+				{
+					for (JPH::uint X = 0; X < Count; ++X)
+					{
+						if (Field->IsNoCollision(X, Y))
+						{
+							Hash.Add(uint8(0));
+							continue;
+						}
+						const JPH::Vec3 P = Field->GetPosition(X, Y);
+						Hash.Add(uint8(1));
+						Hash.Add(P.GetX()); Hash.Add(P.GetY()); Hash.Add(P.GetZ());
+					}
+				}
+			}
+			break;
+		}
+		const JPH::RVec3 Position = Interface.GetPosition(Body.Id);
+		const JPH::Quat Rotation = Interface.GetRotation(Body.Id);
+		const float Values[] = { float(Position.GetX()), float(Position.GetY()), float(Position.GetZ()),
+			Rotation.GetX(), Rotation.GetY(), Rotation.GetZ(), Rotation.GetW() };
+		Hash.Bytes(Values, sizeof(Values));
+	}
+
 	FHitResult ToRayHit(const GSTNJoltScene::FRawHit& Raw, const FVector& Start, const FVector& End, const JPH::RRayCast& Ray,
 		JPH::SubShapeID SubShape) const
 	{
@@ -261,46 +482,8 @@ int32 FGSTN_JoltScene::AddStaticBody(const FGSTN_JoltShapeDesc& Desc, const FGST
 	{
 		return INDEX_NONE;
 	}
-
-	// Static scene shapes have no convex radius: UE's boxes and hulls have sharp edges, a radius would round them by up to 5 cm
-	JPH::Ref<JPH::Shape> Shape;
-	switch (Desc.Type)
-	{
-	case EGSTN_JoltShapeType::Sphere:
-		Shape = new JPH::SphereShape(float(FMath::Max(double(Desc.Radius), MinSize) / 100.0));
-		break;
-	case EGSTN_JoltShapeType::Box:
-		Shape = new JPH::BoxShape(GSTNJolt::ToJoltExtent(Desc.HalfExtent.GetAbs().ComponentMax(FVector(MinSize))), 0.f);
-		break;
-	case EGSTN_JoltShapeType::Capsule:
-		if (double(Desc.HalfLength) <= MinSize)
-		{
-			Shape = new JPH::SphereShape(float(FMath::Max(double(Desc.Radius), MinSize) / 100.0));
-		}
-		else
-		{
-			Shape = new JPH::CapsuleShape(float(double(Desc.HalfLength) / 100.0), float(FMath::Max(double(Desc.Radius), MinSize) / 100.0));
-		}
-		break;
-	case EGSTN_JoltShapeType::Convex:
-	{
-		JPH::Array<JPH::Vec3> Points;
-		Points.reserve(size_t(Desc.Points.Num()));
-		for (const FVector& Point : Desc.Points)
-		{
-			Points.push_back(GSTNJolt::ToJolt(Point));
-		}
-		JPH::ConvexHullShapeSettings Settings(Points, 0.f);
-		JPH::ShapeSettings::ShapeResult Result = Settings.Create();
-		if (Result.HasError())
-		{
-			UE_LOG(LogGSTNJoltScene, Warning, TEXT("AddStaticBody: convex hull of %d points rejected: %hs"), Desc.Points.Num(), Result.GetError().c_str());
-			return INDEX_NONE;
-		}
-		Shape = Result.Get();
-		break;
-	}
-	}
+	FImpl::FBody NewBody;
+	const JPH::Ref<JPH::Shape> Shape = FImpl::MakeBodyShape(Desc, NewBody);
 	if (!Shape)
 	{
 		return INDEX_NONE;
@@ -315,11 +498,10 @@ int32 FGSTN_JoltScene::AddStaticBody(const FGSTN_JoltShapeDesc& Desc, const FGST
 	{
 		return INDEX_NONE;
 	}
-	FImpl::FBody& Body = Impl->Bodies.AddDefaulted_GetRef();
-	Body.Id = Id;
-	Body.Type = Desc.Type == EGSTN_JoltShapeType::Capsule && double(Desc.HalfLength) <= MinSize ? EGSTN_JoltShapeType::Sphere : Desc.Type;
-	Body.Shape = Shape;
-	Body.Filter = Filter;
+	NewBody.Id = Id;
+	NewBody.Shape = Shape;
+	NewBody.Filter = Filter;
+	Impl->Bodies.Add(MoveTemp(NewBody));
 	return Index;
 }
 
@@ -342,51 +524,9 @@ uint32 FGSTN_JoltScene::GetSceneHash() const
 {
 	// Jolt's own numbers (metres, Y up, after the shapes were built): what every query will see. No ids, no pointers
 	FGSTN_BitHash Hash;
-	const JPH::BodyInterface& Interface = Impl->System.GetBodyInterfaceNoLock();
 	for (const FImpl::FBody& Body : Impl->Bodies)
 	{
-		Hash.Add(uint8(Body.Filter.ObjectType));
-		for (int32 Channel = 0; Channel < int32(GSTNJoltScene::NumObjectLayers); ++Channel)
-		{
-			Hash.Add(uint8(Body.Filter.Responses.GetResponse(ECollisionChannel(Channel))));
-		}
-		Hash.Add(uint8(Body.Type));
-		switch (Body.Type)
-		{
-		case EGSTN_JoltShapeType::Sphere:
-			Hash.Add(static_cast<const JPH::SphereShape*>(Body.Shape.GetPtr())->GetRadius());
-			break;
-		case EGSTN_JoltShapeType::Box:
-		{
-			const JPH::Vec3 Half = static_cast<const JPH::BoxShape*>(Body.Shape.GetPtr())->GetHalfExtent();
-			Hash.Add(Half.GetX()); Hash.Add(Half.GetY()); Hash.Add(Half.GetZ());
-			break;
-		}
-		case EGSTN_JoltShapeType::Capsule:
-		{
-			const JPH::CapsuleShape* Capsule = static_cast<const JPH::CapsuleShape*>(Body.Shape.GetPtr());
-			Hash.Add(Capsule->GetHalfHeightOfCylinder()); Hash.Add(Capsule->GetRadius());
-			break;
-		}
-		case EGSTN_JoltShapeType::Convex:
-		{
-			const JPH::ConvexHullShape* Hull = static_cast<const JPH::ConvexHullShape*>(Body.Shape.GetPtr());
-			Hash.Add(uint32(Hull->GetNumPoints()));
-			for (JPH::uint Point = 0; Point < Hull->GetNumPoints(); ++Point)
-			{
-				const JPH::Vec3 P = Hull->GetPoint(Point);
-				Hash.Add(P.GetX()); Hash.Add(P.GetY()); Hash.Add(P.GetZ());
-			}
-			const JPH::Vec3 Com = Hull->GetCenterOfMass();
-			Hash.Add(Com.GetX()); Hash.Add(Com.GetY()); Hash.Add(Com.GetZ());
-			break;
-		}
-		}
-		const JPH::RVec3 Position = Interface.GetPosition(Body.Id);
-		const JPH::Quat Rotation = Interface.GetRotation(Body.Id);
-		const float Values[] = { float(Position.GetX()), float(Position.GetY()), float(Position.GetZ()),
-			Rotation.GetX(), Rotation.GetY(), Rotation.GetZ(), Rotation.GetW() };
-		Hash.Bytes(Values, sizeof(Values));
+		Impl->HashBody(Hash, Body);
 	}
 	return Hash.Value;
 }
@@ -429,7 +569,7 @@ bool FGSTN_JoltScene::Trace(const FVector& Start, const FVector& End, const FQua
 			return false;
 		}
 		JPH::RayCastSettings Settings;
-		// Convex shapes are solid (a line that starts inside hits at 0), entries only; triangle back faces would count (no meshes in J1)
+		// Convex shapes are solid (a line that starts inside hits at 0), entries only; triangles (landscapes) are hit from either side
 		Settings.mBackFaceModeTriangles = JPH::EBackFaceMode::CollideWithBackFaces;
 		Settings.mBackFaceModeConvex = JPH::EBackFaceMode::IgnoreBackFaces;
 		Settings.mTreatConvexAsSolid = true;

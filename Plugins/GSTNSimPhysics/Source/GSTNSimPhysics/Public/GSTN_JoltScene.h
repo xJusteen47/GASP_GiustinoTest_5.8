@@ -19,6 +19,8 @@ enum class EGSTN_JoltShapeType : uint8
 	/** Along the shape's local Z, like Unreal's capsules and sphyls */
 	Capsule,
 	Convex,
+	/** A landscape's collision grid (J1 landscapes): static only. Appended last so the hashed values of the others never change */
+	HeightField,
 };
 
 /**
@@ -40,6 +42,25 @@ struct GSTNSIMPHYSICS_API FGSTN_JoltShapeDesc
 	float HalfLength = 0.f;
 	/** Convex: the hull's points in the shape's frame (Location, Rotation) */
 	TArray<FVector> Points;
+
+	/** Height field sample with no collision (a landscape hole): Jolt's cNoCollisionValue */
+	static constexpr float NoHeight = TNumericLimits<float>::Max();
+
+	/**
+	 * Height field: SampleCount x SampleCount samples, row major (Heights[Y * SampleCount + X]). In the shape's frame (Location, Rotation)
+	 * sample (X, Y) is at (X * HeightScale.X, Y * HeightScale.Y, Heights[...] * HeightScale.Z), Unreal units: HeightScale.X and .Y are the
+	 * cm between samples, .Z the cm per height unit. Each grid cell is split along its (X, Y)-(X+1, Y+1) diagonal, as Chaos and Jolt both
+	 * do; a NoHeight sample removes every triangle that uses it. SampleCount at least 4 (Jolt needs two blocks of two samples)
+	 */
+	int32 SampleCount = 0;
+	FVector HeightScale = FVector::OneVector;
+	TArray<float> Heights;
+	/**
+	 * Height field: build a triangle mesh (Jolt MeshShape) from the samples instead of a Jolt HeightFieldShape. Same triangles; the mesh
+	 * keeps every height to about 0.03 mm, the height field compresses them per block of 2x2 cells to 8 bits (error up to about 0.4 cm
+	 * times the slope at 1 m between samples). The fallback if compare mode shows landscape differences over tolerance
+	 */
+	bool bHeightFieldAsMesh = false;
 };
 
 /**
@@ -131,7 +152,10 @@ public:
 	FGSTN_JoltScene(const FGSTN_JoltScene&) = delete;
 	FGSTN_JoltScene& operator=(const FGSTN_JoltScene&) = delete;
 
-	/** Adds one static body; returns its index, INDEX_NONE when the scene is full or the shape is degenerate (a convex hull Jolt rejects) */
+	/**
+	 * Adds one static body; returns its index, INDEX_NONE when the scene is full or the shape is degenerate (a convex hull or a height field
+	 * Jolt rejects)
+	 */
 	int32 AddStaticBody(const FGSTN_JoltShapeDesc& Shape, const FGSTN_JoltBodyFilter& Filter);
 
 	/** Rebuilds the broadphase after the last AddStaticBody (deterministic: call it at the same point on every machine) */
@@ -142,7 +166,8 @@ public:
 
 	/**
 	 * FNV-1a over every body in index order: its filter data (object type, responses), shape type, the shape's numbers as Jolt holds them
-	 * (metres, Y up, after Jolt built the shape) and its position and rotation. Two machines that built the same level must agree
+	 * (metres, Y up, after Jolt built the shape; every sample of a height field) and its position and rotation. Two machines that built
+	 * the same level must agree
 	 */
 	uint32 GetSceneHash() const;
 

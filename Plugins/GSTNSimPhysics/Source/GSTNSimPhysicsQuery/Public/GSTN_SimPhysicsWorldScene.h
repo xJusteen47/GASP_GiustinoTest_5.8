@@ -21,18 +21,18 @@ class UWorld;
  *
  * Build: every UPrimitiveComponent of the world that is registered, has query collision, is not Movable and does not simulate physics,
  * sorted by actor path (PIE prefix removed) and then component name, never by iteration order; for an instanced static mesh, each instance
- * in index order. Each simple collision element of its body setup becomes one Jolt body with the component's object type and responses.
- * The same cooked assets on every machine and Jolt's deterministic shape building should give the same bytes; GetHash proves it (the log
+ * in index order. Each simple collision element of its body setup becomes one Jolt body with the component's object type and responses;
+ * a landscape collision component becomes one height field (BuildLandscapeShape). The same cooked assets on every machine and Jolt's deterministic shape building should give the same bytes; GetHash proves it (the log
  * line "GSTNSimPhysics: scene <map> hash <x> bodies <n> skipped <k>", compared between machines like J0's GSTNJOLT lines). If the hashes
  * ever differ, the plan's editor bake (Jolt's binary serialisation saved next to the map) is the fallback.
  *
  * Not copied (counted in "skipped" and listed once in a warning): components whose collision is complex as simple (triangle meshes: no
- * reliable runtime source of the cooked triangles found for J1), landscapes (height fields: open). Movable components (pawn capsules,
+ * reliable runtime source of the cooked triangles found for J1), tapered capsules, level sets, shapes Jolt rejects. Movable components (pawn capsules,
  * platforms, doors) are not in the scene until J3: with backend 1 nothing sees them, backend 2 shows where that matters.
  *
  * Queries mirror UWorld's and return what Chaos would for the same static scene: FHitResult with Component, HitObjectHandle, Item (the
- * instance of an instanced mesh, else INDEX_NONE) and PhysMaterial (the body's simple material, only when bReturnPhysicalMaterial, as UE).
- * FaceIndex stays INDEX_NONE and BoneName none: there are no triangle meshes or skeletal bodies in the scene.
+ * instance of an instanced mesh, else INDEX_NONE) and PhysMaterial (the body's simple material, only when bReturnPhysicalMaterial, as UE;
+ * a landscape reports its component's simple material, not the layer's). FaceIndex stays INDEX_NONE and BoneName none.
  */
 class GSTNSIMPHYSICSQUERY_API FGSTN_SimPhysicsWorldScene
 {
@@ -47,11 +47,23 @@ public:
 
 	uint32 GetHash() const { return Hash; }
 	int32 GetNumBodies() const;
-	/** Components left out (complex as simple, landscape, shapes Jolt rejected), as "actor path.component" */
+	/** Components left out (complex as simple, shapes Jolt rejected), as "actor path.component" */
 	const TArray<FString>& GetSkipped() const { return Skipped; }
 	const FGSTN_JoltScene& GetJolt() const { return *Jolt; }
 	/** The component a body came from (null once it is destroyed) */
 	UPrimitiveComponent* GetBodyComponent(int32 Body) const;
+
+	/**
+	 * Height field of a landscape collision component (ULandscapeHeightfieldCollisionComponent, known by class name: no Landscape module
+	 * dependency). The collision grid (CollisionSizeQuads, CollisionScale, read by reflection) is sampled with one vertical
+	 * LineTraceComponent per vertex against the component's own Chaos body, so the heights are exactly what Chaos queries see, in PIE, in
+	 * a cooked client and on a dedicated server alike (CollisionHeightData is editor-only, the Chaos height field type is internal). Each
+	 * height is rounded to the landscape's own step (1/128 of a local unit), which makes the samples integers in disguise and absorbs any
+	 * last-bit noise of the trace. A vertex whose ray misses (every cell around it is a hole) has no collision. Returns false when the
+	 * component is not a landscape collision component or its grid cannot be read
+	 */
+	static bool BuildLandscapeShape(UPrimitiveComponent& Component, FGSTN_JoltShapeDesc& OutShape);
+	static bool IsLandscapeCollision(const UPrimitiveComponent& Component);
 
 	// UWorld's queries, on this scene
 

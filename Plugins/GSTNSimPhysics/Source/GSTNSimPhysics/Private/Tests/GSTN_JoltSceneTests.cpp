@@ -1,5 +1,5 @@
 // J1/J2 tests of the Jolt scene: UE's filter rule, query results in Unreal units, the order of multi results, MoveComponent's hit choice
-// and pull-back, the body setup conversion and the scene hash. No world: hand-built scenes with known answers.
+// and pull-back, the body setup conversion, the scene hash and landscape height fields. No world: hand-built scenes with known answers.
 
 #include "GSTN_JoltScene.h"
 #include "Misc/AutomationTest.h"
@@ -402,6 +402,126 @@ bool FGSTN_JoltSceneHashTest::RunTest(const FString& Parameters)
 	// Compared between machines like J0's lines (README): same build, same shapes, same bits
 	AddInfo(FString::Printf(TEXT("GSTNJOLT SceneHash 0x%08x"), Hash));
 	UE_LOG(LogTemp, Display, TEXT("GSTNJOLT SceneHash 0x%08x"), Hash);
+	return true;
+}
+
+namespace GSTNJoltSceneTests
+{
+	/**
+	 * A 4 x 4 height field rising 10 height units per sample along its X, 1 m between samples, 1 cm per height unit: the plane
+	 * Z = Location.Z + 0.1 * local X. Yaw turns the shape's frame about Z
+	 */
+	FGSTN_JoltShapeDesc Ramp(const FVector& Location, double YawDegrees, bool bAsMesh)
+	{
+		FGSTN_JoltShapeDesc Shape;
+		Shape.Type = EGSTN_JoltShapeType::HeightField;
+		Shape.Location = Location;
+		Shape.Rotation = FRotator(0.0, YawDegrees, 0.0).Quaternion();
+		Shape.SampleCount = 4;
+		Shape.HeightScale = FVector(100.0, 100.0, 1.0);
+		Shape.bHeightFieldAsMesh = bAsMesh;
+		for (int32 Y = 0; Y < 4; ++Y)
+		{
+			for (int32 X = 0; X < 4; ++X)
+			{
+				Shape.Heights.Add(10.f * float(X));
+			}
+		}
+		return Shape;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_JoltSceneHeightFieldTest, "GSTNSimPhysics.Scene.HeightField", GSTNJoltSceneTests::Flags)
+bool FGSTN_JoltSceneHeightFieldTest::RunTest(const FString& Parameters)
+{
+	// Jolt compresses height field samples (8 bits per 2x2 block): on this ramp the error is a few hundredths of a millimetre. The mesh
+	// variant keeps the floats
+	constexpr double HeightTolerance = 0.1;
+	constexpr double RampNormalTolerance = 2e-3;
+	const FVector RampNormal = FVector(-0.1, 0.0, 1.0).GetSafeNormal();
+
+	for (const bool bAsMesh : { false, true })
+	{
+		const TCHAR* Kind = bAsMesh ? TEXT("mesh") : TEXT("height field");
+		FGSTN_JoltScene Scene(8);
+		const int32 Straight = Scene.AddStaticBody(Ramp(FVector(1000.0, 2000.0, 50.0), 0.0, bAsMesh), BlockAll());
+		const int32 Turned = Scene.AddStaticBody(Ramp(FVector(-1000.0, -2000.0, 50.0), 90.0, bAsMesh), BlockAll());
+		Scene.Finish();
+		TestTrue(*FString::Printf(TEXT("%s: both bodies built"), Kind), Straight == 0 && Turned == 1);
+
+		// Local (150, 150): height 15 units = 15 cm above the shape's origin
+		FGSTN_JoltSceneHit Hit;
+		if (TestTrue(*FString::Printf(TEXT("%s: ray down hits"), Kind), Single(Scene, FVector(1150.0, 2150.0, 500.0), FVector(1150.0, 2150.0, -500.0),
+			FCollisionShape(), ECC_Visibility, Hit)))
+		{
+			TestEqual(*FString::Printf(TEXT("%s: body"), Kind), Hit.Body, 0);
+			TestEqual(*FString::Printf(TEXT("%s: hit height in UE units"), Kind), Hit.Hit.ImpactPoint.Z, 65.0, HeightTolerance);
+			TestTrue(*FString::Printf(TEXT("%s: normal %s leans back along X"), Kind, *FVector(Hit.Hit.ImpactNormal).ToCompactString()),
+				FVector(Hit.Hit.ImpactNormal).Equals(RampNormal, RampNormalTolerance));
+			TestTrue(*FString::Printf(TEXT("%s: Normal = ImpactNormal for a line"), Kind), FVector(Hit.Hit.Normal).Equals(FVector(Hit.Hit.ImpactNormal), 1e-4));
+		}
+
+		// Turned 90 degrees about Z: local X runs along world +Y, local Y along world -X. Local (150, 150) is world offset (-150, 150)
+		if (TestTrue(*FString::Printf(TEXT("%s: ray on the turned field hits"), Kind), Single(Scene, FVector(-1150.0, -1850.0, 500.0),
+			FVector(-1150.0, -1850.0, -500.0), FCollisionShape(), ECC_Visibility, Hit)))
+		{
+			TestEqual(*FString::Printf(TEXT("%s: turned body"), Kind), Hit.Body, 1);
+			TestEqual(*FString::Printf(TEXT("%s: turned hit height"), Kind), Hit.Hit.ImpactPoint.Z, 65.0, HeightTolerance);
+			TestTrue(*FString::Printf(TEXT("%s: turned normal %s leans back along Y"), Kind, *FVector(Hit.Hit.ImpactNormal).ToCompactString()),
+				FVector(Hit.Hit.ImpactNormal).Equals(FVector(0.0, RampNormal.X, RampNormal.Z), RampNormalTolerance));
+		}
+
+		// Outside the field (local X beyond 300 cm): nothing
+		TArray<FGSTN_JoltSceneHit> Hits;
+		TestFalse(*FString::Printf(TEXT("%s: nothing past the edge"), Kind), Scene.Trace(FVector(1350.0, 2150.0, 500.0), FVector(1350.0, 2150.0, -500.0),
+			FQuat::Identity, FCollisionShape(), Channel(ECC_Visibility), EGSTN_JoltQueryMode::Single, Hits));
+
+		// A sphere dropped on the ramp: its centre stops one radius from the plane, along the plane's normal
+		if (TestTrue(*FString::Printf(TEXT("%s: sphere sweep hits"), Kind), Single(Scene, FVector(1150.0, 2150.0, 300.0), FVector(1150.0, 2150.0, -300.0),
+			FCollisionShape::MakeSphere(20.f), ECC_Pawn, Hit)))
+		{
+			// Plane through (1150, 65) with slope 0.1: a vertical drop meets it when the centre is 20 / cos(atan 0.1) above the plane there
+			const double ExpectedZ = 65.0 + 20.0 * FMath::Sqrt(1.0 + 0.01);
+			TestEqual(*FString::Printf(TEXT("%s: sphere centre at contact"), Kind), Hit.Hit.Location.Z, ExpectedZ, HeightTolerance);
+			TestTrue(*FString::Printf(TEXT("%s: sphere normal"), Kind), FVector(Hit.Hit.Normal).Equals(RampNormal, RampNormalTolerance));
+		}
+	}
+
+	// Holes: the corner sample (3, 3) has no collision, so both triangles of cell (2, 2) go (each uses that sample)
+	for (const bool bAsMesh : { false, true })
+	{
+		FGSTN_JoltShapeDesc Holed = Ramp(FVector::ZeroVector, 0.0, bAsMesh);
+		Holed.Heights[3 * 4 + 3] = FGSTN_JoltShapeDesc::NoHeight;
+		FGSTN_JoltScene Scene(4);
+		TestEqual(TEXT("Holed field built"), Scene.AddStaticBody(Holed, BlockAll()), 0);
+		Scene.Finish();
+		TArray<FGSTN_JoltSceneHit> Hits;
+		TestFalse(TEXT("The hole lets a ray through"), Scene.Trace(FVector(290.0, 290.0, 500.0), FVector(290.0, 290.0, -500.0), FQuat::Identity,
+			FCollisionShape(), Channel(ECC_Visibility), EGSTN_JoltQueryMode::Single, Hits));
+		TestTrue(TEXT("Next to the hole there is ground"), Scene.Trace(FVector(150.0, 150.0, 500.0), FVector(150.0, 150.0, -500.0), FQuat::Identity,
+			FCollisionShape(), Channel(ECC_Visibility), EGSTN_JoltQueryMode::Single, Hits));
+	}
+
+	// The scene hash covers the samples: the same field gives the same hash, one changed sample another, mesh and height field differ
+	auto HashOf = [](const FGSTN_JoltShapeDesc& Shape)
+	{
+		FGSTN_JoltScene Scene(2);
+		Scene.AddStaticBody(Shape, BlockAll());
+		Scene.Finish();
+		return Scene.GetSceneHash();
+	};
+	const FGSTN_JoltShapeDesc Field = Ramp(FVector::ZeroVector, 0.0, false);
+	FGSTN_JoltShapeDesc Raised = Field;
+	Raised.Heights[5] += 1.f;
+	TestEqual(TEXT("Same height field, same hash"), HashOf(Field), HashOf(Field));
+	TestNotEqual(TEXT("One sample raised changes the hash"), HashOf(Raised), HashOf(Field));
+	TestNotEqual(TEXT("A mesh hashes apart from a height field"), HashOf(Ramp(FVector::ZeroVector, 0.0, true)), HashOf(Field));
+
+	FGSTN_JoltShapeDesc TooSmall = Field;
+	TooSmall.SampleCount = 3;
+	TooSmall.Heights.SetNum(9);
+	FGSTN_JoltScene Rejecting(2);
+	TestEqual(TEXT("Fewer than 4 samples a side is rejected"), Rejecting.AddStaticBody(TooSmall, BlockAll()), int32(INDEX_NONE));
 	return true;
 }
 

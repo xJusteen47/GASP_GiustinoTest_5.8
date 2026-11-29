@@ -9,25 +9,26 @@
 #include "EngineUtils.h"
 #include "GameFramework/Actor.h"
 #include "GSTN_SimPhysicsLog.h"
+#include "HAL/IConsoleManager.h"
+#include "HAL/PlatformTime.h"
 #include "PhysicalMaterials/PhysicalMaterial.h"
 #include "PhysicsEngine/BodyInstance.h"
 #include "PhysicsEngine/BodySetup.h"
+#include "UObject/UnrealType.h"
 
 namespace GSTNSimPhysicsWorldScene
 {
-	/** Landscape collision is a height field with no simple shapes; known by class name so this module does not depend on Landscape */
-	bool IsLandscapeCollision(const UPrimitiveComponent& Component)
-	{
-		static const FName LandscapeCollisionName(TEXT("LandscapeHeightfieldCollisionComponent"));
-		for (const UClass* Class = Component.GetClass(); Class; Class = Class->GetSuperClass())
-		{
-			if (Class->GetFName() == LandscapeCollisionName)
-			{
-				return true;
-			}
-		}
-		return false;
-	}
+	static TAutoConsoleVariable<int32> CVarLandscapeMesh(TEXT("gstn.SimPhysics.LandscapeMesh"), 0,
+		TEXT("How worlds that begin play after the change copy landscapes into Jolt: 0 a Jolt height field (default; heights compressed to ")
+		TEXT("8 bits per 2x2 block, error up to about 0.4 cm times the slope at 1 m spacing), 1 a triangle mesh of the same triangles (about ")
+		TEXT("0.03 mm, more memory). Must be the same on every machine: the scene hash differs between the two."));
+
+	/** Landscape heights are uint16 steps of 1/128 local unit (LANDSCAPE_ZSCALE, Landscape module): samples are rounded to that step */
+	static constexpr double LandscapeStepsPerUnit = 128.0;
+	/** Local heights of a landscape span [-256, 256): the sampling rays run from +300 to -300 local units */
+	static constexpr double LandscapeTraceHalfRange = 300.0;
+	/** Border vertices are sampled this fraction of a cell inside the component, so a ray never runs along the height field's edge */
+	static constexpr double LandscapeBorderInset = 1.0e-3;
 
 	/** Which components are in the J1 copy: static level collision that queries can see */
 	bool IsCopied(const UPrimitiveComponent& Component)
@@ -57,6 +58,7 @@ FGSTN_SimPhysicsWorldScene::~FGSTN_SimPhysicsWorldScene() = default;
 TUniquePtr<FGSTN_SimPhysicsWorldScene> FGSTN_SimPhysicsWorldScene::Build(const UWorld& World)
 {
 	using namespace GSTNSimPhysicsWorldScene;
+	const double StartSeconds = FPlatformTime::Seconds();
 
 	// 1. Candidates in a stable order: actor path (without the PIE prefix, so a PIE client and a cooked server agree), then component name
 	TArray<FCandidate> Candidates;
@@ -87,14 +89,31 @@ TUniquePtr<FGSTN_SimPhysicsWorldScene> FGSTN_SimPhysicsWorldScene::Build(const U
 
 	// 2. Shapes of each candidate, in candidate order, instance order, element order
 	TUniquePtr<FGSTN_SimPhysicsWorldScene> Scene = MakeUnique<FGSTN_SimPhysicsWorldScene>();
+	const bool bLandscapeAsMesh = CVarLandscapeMesh.GetValueOnGameThread() != 0;
 	TArray<FPendingBody> Pending;
 	TSet<int32> SkippedCandidates;
+	int32 Landscapes = 0;
 	for (int32 CandidateIndex = 0; CandidateIndex < Candidates.Num(); ++CandidateIndex)
 	{
 		UPrimitiveComponent& Primitive = *Candidates[CandidateIndex].Component;
 		if (IsLandscapeCollision(Primitive))
 		{
-			SkippedCandidates.Add(CandidateIndex);
+			FPendingBody Body;
+			if (BuildLandscapeShape(Primitive, Body.Shape))
+			{
+				Body.Shape.bHeightFieldAsMesh = bLandscapeAsMesh;
+				Body.Filter.ObjectType = Primitive.GetCollisionObjectType();
+				Body.Filter.Responses = Primitive.GetCollisionResponseToChannels();
+				Body.Filter.ComponentId = Primitive.GetUniqueID();
+				Body.Filter.ActorId = Primitive.GetOwner() ? Primitive.GetOwner()->GetUniqueID() : 0;
+				Body.Candidate = CandidateIndex;
+				Pending.Add(MoveTemp(Body));
+				++Landscapes;
+			}
+			else
+			{
+				SkippedCandidates.Add(CandidateIndex);
+			}
 			continue;
 		}
 		const UBodySetup* BodySetup = Primitive.GetBodySetup();
@@ -178,11 +197,12 @@ TUniquePtr<FGSTN_SimPhysicsWorldScene> FGSTN_SimPhysicsWorldScene::Build(const U
 	}
 
 	const FString MapName = UWorld::RemovePIEPrefix(World.GetMapName());
-	UE_LOG(LogGSTNSimPhysics, Display, TEXT("GSTNSimPhysics: scene %s hash %08x bodies %d skipped %d"), *MapName, Scene->Hash,
-		Scene->GetNumBodies(), Scene->Skipped.Num());
+	UE_LOG(LogGSTNSimPhysics, Display, TEXT("GSTNSimPhysics: scene %s hash %08x bodies %d skipped %d (landscapes %d as %s, built in %.0f ms)"),
+		*MapName, Scene->Hash, Scene->GetNumBodies(), Scene->Skipped.Num(), Landscapes, bLandscapeAsMesh ? TEXT("meshes") : TEXT("height fields"),
+		(FPlatformTime::Seconds() - StartSeconds) * 1000.0);
 	if (Scene->Skipped.Num() > 0)
 	{
-		// Once per scene: these colliders are invisible to Jolt queries (complex as simple, landscape, tapered capsules, rejected hulls)
+		// Once per scene: these colliders are invisible to Jolt queries (complex as simple, tapered capsules, rejected shapes)
 		constexpr int32 MaxListed = 30;
 		FString List;
 		for (int32 Index = 0; Index < FMath::Min(Scene->Skipped.Num(), MaxListed); ++Index)
@@ -193,6 +213,100 @@ TUniquePtr<FGSTN_SimPhysicsWorldScene> FGSTN_SimPhysicsWorldScene::Build(const U
 			Scene->Skipped.Num(), *MapName, *List, Scene->Skipped.Num() > MaxListed ? TEXT("\n  ...") : TEXT(""));
 	}
 	return Scene;
+}
+
+// Landscapes
+
+bool FGSTN_SimPhysicsWorldScene::IsLandscapeCollision(const UPrimitiveComponent& Component)
+{
+	// Known by class name so this module does not depend on Landscape (ULandscapeMeshCollisionComponent derives from it)
+	static const FName LandscapeCollisionName(TEXT("LandscapeHeightfieldCollisionComponent"));
+	for (const UClass* Class = Component.GetClass(); Class; Class = Class->GetSuperClass())
+	{
+		if (Class->GetFName() == LandscapeCollisionName)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+bool FGSTN_SimPhysicsWorldScene::BuildLandscapeShape(UPrimitiveComponent& Component, FGSTN_JoltShapeDesc& OutShape)
+{
+	using namespace GSTNSimPhysicsWorldScene;
+	if (!IsLandscapeCollision(Component))
+	{
+		return false;
+	}
+
+	// The collision grid: CollisionSizeQuads cells per side, CollisionScale local units per cell (both UPROPERTYs, kept in cooked builds)
+	int32 Quads = 0;
+	double Step = 1.0;
+	const UClass* Class = Component.GetClass();
+	const FNumericProperty* QuadsProperty = CastField<FNumericProperty>(Class->FindPropertyByName(TEXT("CollisionSizeQuads")));
+	const FNumericProperty* ScaleProperty = CastField<FNumericProperty>(Class->FindPropertyByName(TEXT("CollisionScale")));
+	if (QuadsProperty && QuadsProperty->IsInteger() && ScaleProperty && ScaleProperty->IsFloatingPoint())
+	{
+		Quads = int32(QuadsProperty->GetSignedIntPropertyValue(QuadsProperty->ContainerPtrToValuePtr<void>(&Component)));
+		Step = ScaleProperty->GetFloatingPointPropertyValue(ScaleProperty->ContainerPtrToValuePtr<void>(&Component));
+	}
+	else
+	{
+		// The local bounds span the render grid; one sample per local unit is exact for any collision mip (its cells nest in these)
+		const FBox LocalBox = Component.CalcBounds(FTransform::Identity).GetBox();
+		Quads = FMath::RoundToInt(LocalBox.Max.X - LocalBox.Min.X);
+		Step = 1.0;
+		UE_LOG(LogGSTNSimPhysics, Warning, TEXT("GSTNSimPhysics: %s has no CollisionSizeQuads/CollisionScale property, sampled from its bounds"),
+			*Component.GetPathName());
+	}
+	if (Quads < 3 || !(Step > 0.0))
+	{
+		return false;
+	}
+
+	const int32 Count = Quads + 1;
+	const FTransform& ToWorld = Component.GetComponentTransform();
+	const FVector Scale = ToWorld.GetScale3D();
+	const double Extent = double(Quads) * Step;
+	const double Inset = Step * LandscapeBorderInset;
+	const FCollisionQueryParams Params(NAME_None, /*bTraceComplex*/ false);
+
+	OutShape = FGSTN_JoltShapeDesc();
+	OutShape.Type = EGSTN_JoltShapeType::HeightField;
+	OutShape.Location = ToWorld.GetLocation();
+	OutShape.Rotation = ToWorld.GetRotation();
+	OutShape.SampleCount = Count;
+	OutShape.HeightScale = FVector(Step * FMath::Abs(Scale.X), Step * FMath::Abs(Scale.Y), FMath::Abs(Scale.Z));
+	OutShape.Heights.SetNumUninitialized(Count * Count);
+	int32 Holes = 0;
+	for (int32 Y = 0; Y < Count; ++Y)
+	{
+		const double LocalY = FMath::Clamp(double(Y) * Step, Inset, Extent - Inset);
+		for (int32 X = 0; X < Count; ++X)
+		{
+			const double LocalX = FMath::Clamp(double(X) * Step, Inset, Extent - Inset);
+			const FVector Top = ToWorld.TransformPosition(FVector(LocalX, LocalY, LandscapeTraceHalfRange));
+			const FVector Bottom = ToWorld.TransformPosition(FVector(LocalX, LocalY, -LandscapeTraceHalfRange));
+			FHitResult Hit;
+			float Height = FGSTN_JoltShapeDesc::NoHeight;
+			if (Component.LineTraceComponent(Hit, Top, Bottom, Params))
+			{
+				const double LocalZ = ToWorld.InverseTransformPosition(FVector(Hit.ImpactPoint)).Z;
+				Height = float(FMath::RoundToDouble(LocalZ * LandscapeStepsPerUnit) / LandscapeStepsPerUnit);
+			}
+			else
+			{
+				++Holes;
+			}
+			OutShape.Heights[Y * Count + X] = Height;
+		}
+	}
+	if (Holes == Count * Count)
+	{
+		UE_LOG(LogGSTNSimPhysics, Warning, TEXT("GSTNSimPhysics: no sample of %s hit its own collision (no physics state?)"), *Component.GetPathName());
+		return false;
+	}
+	return true;
 }
 
 int32 FGSTN_SimPhysicsWorldScene::GetNumBodies() const
