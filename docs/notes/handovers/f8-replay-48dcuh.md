@@ -149,6 +149,29 @@ COSTO: not measured (build 485 s, 1 record, 2 plays, offline diff).
   frames 290-298 in two plays; candidates: something outside the tick invalidating the blackboard (rollback-reason invalidation,
   a client RPC on the server copy), or the blackboard not saved/restored with RestoreFrame end states.
 
+## Round 8 (e9148175: temporary mover.Debug.TraceFloorCache), 2026-11-29
+
+ESITO: three traced plays of f8k all DIVERGED at 298 on Mover#1; in all three the server cache of every pawn is set on every tick around 293-300 (no invalidation, no "no cache"). The missing cache is on the RECORDING side this time (extra floor sweep before Move at server frame 299), and the recording was not traced: the invalidator cannot be named from these runs.
+SUBAGENTI: none.
+COSTO: not measured (build 388 s, 3 plays, offline analysis).
+
+- Driver: REPLAY_CMDS="cmd;cmd" runs extra console commands before PIE (206637c7); used for `mover.Debug.TraceFloorCache 1`.
+- RESULT ×3 (identical but for the clock start 6.27/5.71/5.67 s): `RESULT DIVERGED hashes=25613 mismatches=516 first=298
+  stream=MoverActor|BP_GASNPP_TestCharacter_C|MoverNetworkPredictionLiaisonComponent|BackendLiaisonComponent#1 inputs=23300 missing=0
+  readErrors=0 events=10 endStates=144 excusedWorld=16 liveWrites=0 unmatchedRecorded=0 unmatchedReplay=0 offsetStreams=0
+  earlyStreams=0 heldFrames=0 firstUnreplayable=-1`; Mover#1 258 and world 258 mismatches.
+- Query diff at server frame 299 (recorded 298), pawn at x -1920.44 crouch-walking, same start in both: the RECORD sweeps the floor
+  first, then Move (delta 6.4492); the play Moves with the cached floor (delta 6.4781), then sweeps. Record batching: 296-298 in engine
+  frame 271, 299 in 272 (first frame of an engine frame); play: 293-300 in engine frame 239-240.
+- Trace of the play (server, UEDPIE_0), all events other than "walking set": NP frames 2-6 spawn (invalidate all, invalidate from
+  UFallingMode::SimulationTick, first walking tick without cache); then only the end-state windows, 4 ticks each:
+  50-54, 558-562, 1166-1170, 1734-1738 ("invalidate all" from the RestoreFrame of a loaded end state, then "walking tick found no
+  cache") and 2666 (end). Nothing near 298.
+- Combined with round 7 (play 1 of f8k lost the cache at 298 in the PLAY, play 2 kept it): the loss is sporadic, on either side,
+  and in both cases at the first sim frame of an engine frame; it is not in the sync state, so the replay cannot carry it.
+- Next: record a new recording with the trace on (and play it with the trace) so the side that loses the cache is traced; or make
+  the walking tick not depend on the cache (always sweep, or carry LastFloorResult in the sync/aux state).
+
 ## Next (for the coordinator / owner)
 000. (round 5) Early join: the pawn must not exist before its recorded frame (delay the client's spawn/possession on the server to the
    recorded first frame), or start record and play after the full join. Then check ASC#1 at 152 again.
