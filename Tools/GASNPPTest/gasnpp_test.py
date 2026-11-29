@@ -2045,7 +2045,10 @@ def scenario_spike_stats(client_a=1, client_b=2):
         (3.0, run.at('the scales are what the presets say, on the server and the owners', scales)),
         (3.0, run.at('MaxSpeed and gravity were written from the scales, owner = server', written)),
         (3.0, _mark(run, marks, 'steady')),
-        (3.2, lambda: ('walk', (hold(client_a, 'move', (0, 1, 0)), hold(client_b, 'move', (0, 1, 0))))),
+        # Sideways, across the lanes' axis (laptop round 10, 2026-11-29): walking forward, A (x -2300) ran into the host's pawn standing in its lane
+        # (x -800); on A's client the host is an interpolated proxy at an older position, so the contact pushed differently on the two machines and
+        # every server update reconciled. This scenario tests the stats, not contacts with remote pawns
+        (3.2, lambda: ('walk', (hold(client_a, 'move', (1, 0, 0)), hold(client_b, 'move', (1, 0, 0))))),
         (5.7, run.at('the pawns move at their own speeds', speeds)),
         (5.8, lambda: ('stop', (release(client_a, 'move'), release(client_b, 'move')))),
         (6.5, lambda: ('jump', (press(client_a, 'jump'), press(client_b, 'jump')))),
