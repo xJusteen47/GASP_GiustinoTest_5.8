@@ -59,6 +59,14 @@ struct GSTNCOMBATCORE_API FGSTN_JumpDesignerTuning
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Jump", meta = (EditCondition = "bEnabled"))
 	EGSTN_JumpGravityModel GravityModel = EGSTN_JumpGravityModel::HoldWindow;
 
+	/**
+	 * Apex hang (owner 2026-11-29): lower gravity around the top (FGSTN_JumpApexHang); replaces the jump ability's ApexHang while the designer
+	 * is on. The full height stays FullJumpHeight (the take-off speed is solved with the hang in); TimeToApex is the closed form without it, the
+	 * real apex frames are ResultFullApexFrames
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Jump", meta = (EditCondition = "bEnabled"))
+	FGSTN_JumpApexHang ApexHang;
+
 	/** The world gravity the scales multiply (Mover's, UE default 980) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Jump", meta = (EditCondition = "bEnabled", ClampMin = "1", ForceUnits = "cm/s^2"))
 	float WorldGravity = 980.f;
@@ -106,7 +114,7 @@ struct GSTNCOMBATCORE_API FGSTN_JumpDesigner
 	 */
 	static void Refresh(FGSTN_JumpDesignerTuning& Tuning, double StepSeconds = FGSTN_SimRate::StepSeconds);
 
-	/** Writes the derived values into jump params (scales, hold frames, cut ramp, gravity model) when the designer is on */
+	/** Writes the derived values into jump params (scales, hold frames, cut ramp, gravity model, apex hang) when the designer is on */
 	static void ApplyToParams(const FGSTN_JumpDesignerTuning& Tuning, FGSTN_JumpParams& InOutParams);
 
 	/**

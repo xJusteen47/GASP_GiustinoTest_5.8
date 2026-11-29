@@ -624,4 +624,50 @@ bool FGSTN_JumpDesignerStatFactorTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_JumpApexHangTest, "GSTNCombat.Core.Jump.ApexHang", GSTN_CORE_TEST_FLAGS)
+bool FGSTN_JumpApexHangTest::RunTest(const FString& Parameters)
+{
+	// Owner 2026-11-29: lower gravity around the top of the combatant's own jump only, read from the speed at the start of the step
+	FGSTN_JumpParams Params;
+	TestFalse(TEXT("plain params: no hang"), Params.ApexHang.IsActive());
+	Params.ApexHang.bEnabled = true;
+	Params.ApexHang.SpeedThreshold = 200.f;
+	Params.ApexHang.GravityMultiplier = 0.5f;
+
+	const FGSTN_JumpState Own = FGSTN_JumpLogic::ApplyTakeoff(FGSTN_JumpState(), 10, 0, EGSTN_JumpKind::Ground);
+	TestEqual(TEXT("rising fast: no hang"), FGSTN_JumpLogic::ApexHangScale(Own, Params, 600.0), 1.f);
+	TestEqual(TEXT("rising near the top: hang"), FGSTN_JumpLogic::ApexHangScale(Own, Params, 150.0), 0.5f);
+	FGSTN_JumpState Falling = Own;
+	Falling.Phase = EGSTN_JumpPhase::Falling;
+	TestEqual(TEXT("just past the top: hang"), FGSTN_JumpLogic::ApexHangScale(Falling, Params, -150.0), 0.5f);
+	TestEqual(TEXT("falling fast: no hang"), FGSTN_JumpLogic::ApexHangScale(Falling, Params, -400.0), 1.f);
+
+	FGSTN_JumpState WalkOff;
+	WalkOff.Phase = EGSTN_JumpPhase::Falling;
+	TestEqual(TEXT("walked off a ledge: no hang"), FGSTN_JumpLogic::ApexHangScale(WalkOff, Params, 0.0), 1.f);
+	FGSTN_JumpState Fast = Falling;
+	Fast.bFastFalling = true;
+	TestEqual(TEXT("fast falling: no hang"), FGSTN_JumpLogic::ApexHangScale(Fast, Params, 0.0), 1.f);
+	FGSTN_JumpState Knocked = Falling;
+	Knocked.bKnocked = true;
+	TestEqual(TEXT("knocked: no hang"), FGSTN_JumpLogic::ApexHangScale(Knocked, Params, 0.0), 1.f);
+	FGSTN_JumpState Launched = Own;
+	Launched.Phase = EGSTN_JumpPhase::Launched;
+	TestEqual(TEXT("launched by something else: no hang"), FGSTN_JumpLogic::ApexHangScale(Launched, Params, 0.0), 1.f);
+
+	// The limited scale carries it (DownSpeed = -UpSpeed), and the arc takes longer to its top under every gravity direction
+	Params.FallGravityScale = 2.f;
+	TestTrue(TEXT("limited scale halves at the top"), FMath::IsNearlyEqual(FGSTN_JumpLogic::LimitedGravityScale(Falling, Params, 50.0, 980.0, 1.0 / 60.0), 1.f));
+	FGSTN_JumpParams NoHang = Params;
+	NoHang.ApexHang = FGSTN_JumpApexHang::Off();
+	for (const FVector& Gravity : TestGravityDirections())
+	{
+		const FGSTN_JumpApex With = FGSTN_JumpLogic::SimulateApex(Gravity, 980.0, 700.0, 12, Params);
+		const FGSTN_JumpApex Without = FGSTN_JumpLogic::SimulateApex(Gravity, 980.0, 700.0, 12, NoHang);
+		TestTrue(TEXT("the hang delays the apex"), With.Frames > Without.Frames);
+		TestTrue(TEXT("and raises it a little, never lowers it"), With.Height >= Without.Height && With.Height < Without.Height * 1.2);
+	}
+	return true;
+}
+
 #endif
