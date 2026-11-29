@@ -39,9 +39,12 @@ def read_header(path):
     def fstr():
         n = i32()
         pos[0] += n if n >= 0 else -2 * n
-    pos[0] = 8  # magic, version
+    pos[0] = 4  # magic
+    version = i32()
     fstr()  # map
     step, start = i32(), i32()
+    if version >= 2:
+        i32()  # players at start (the clock waits for them)
     for _ in range(i32()):
         fstr(); fstr(); i32()  # model, key, first frame
     frames, last = i32(), 0
