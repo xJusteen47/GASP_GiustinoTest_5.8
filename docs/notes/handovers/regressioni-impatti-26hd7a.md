@@ -13,24 +13,24 @@ Thread cloud, Opus, 2026-11-28/29. Branch `claude/project-thread-26hd7a`, PR #73
   - Colpi sul muro giudicati su splat e break: dall'11-17 un muro che non fa splat risponde con bump o rimbalzo.
   - `super_code` conta almeno le binding proprie del kit.
 
-## Esiti (giri 5-11, portatile e fisso)
-- Verdi: impact_wall, air_jump_fastfall (velocità di picco, almeno 150 cm/s in più), trampoline (giro 5), hit_on_wall_hit (giri 6 e 7), tilted_gravity_jump (giro 7 sul fisso, tap dopo il salto in aria e solo campioni in discesa), air_dodge, stagger_threshold, ko_zone, super_code, dodge_blocked_in_hitstun, variable_jump, external_launch_jump.
-- spike_stats: i due pawn ora camminano di lato. In avanti A finiva contro la copia interpolata del pawn dell'host, e quel contatto diverge (13 reconcile, ora 1).
-- Ipotesi scartate: fame di input per di e spike_stats (buffer 8, nessun cambio); collisione delle capsule in di (vittima a 205 cm).
+## Fatto nei giri 12-15 (portatile)
+- **di (bug reale, risolto)**: il Blueprint GASP `BP_MovementMode_Walking` alza la Deceleration a 20000 mentre la sua variabile JustLanded è vera, e la imposta da OnActivated con un RetriggerableDelay (tempo del mondo, fuori dalla simulazione). Al substep di atterraggio il server frenava a 20000 e il client a 1500. Ora `FGSTN_LandingSyncState` (persistente nel sync state di Mover) tiene il frame dell'atterraggio, e il modificatore delle stat assegna JustLanded a ogni substep dallo stato del tracker: a terra da al massimo `UGSTN_CombatSettings::LandingStickyFrames` frame (6). Il Blueprint non è stato toccato. Giro 15: 1 rollback per colpo. Test `GSTNCombat.NP.Movement.Landing.StickyWindow`.
+- **spike_stats (bug reale, risolto)**: `ApplyJumpGravity` leggeva `UMoverComponent::GetVelocity`, che in una risimulazione è il frame più nuovo prima del rollback, quindi il limite della velocità di caduta non scattava sul client (-1723 contro -2000). Ora legge il tracker. Il controllo finale ora gira dopo l'atterraggio (A cadeva ancora a 10,6 s, e l'owner è avanti di una latenza).
+- **trampoline**: il tiro piatto cade da 700 cm (era 220). L'owner riceveva il teletrasporto del server circa 23 frame dopo, e il lancio arrivava dopo 18, quindi non poteva predirlo.
+- Diagnostica: `mover.Debug.SmoothWalkLog 1` (`GSTN_SWL`, valori del modo inclusi), righe `GSTN_RS` della run stage sotto `gstn.Debug.MoverFrameLog`.
 
-## Diagnostica (sola lettura, spenta di default)
-- `gstn.Debug.MoverFrameLog 1`: riga `GSTN_MFL` per substep con fattore stat, lock, modo e sync state.
-- `mover.Debug.SmoothWalkLog 1` (f562c7a7): riga `GSTN_SWL` con la decisione di reset dello spring di SmoothWalking.
+## Esiti giro 15 (portatile, c6f33543)
+- Verdi: di (1 rollback per colpo), spike_stats, trampoline 24/24, air_jump_fastfall, impact_wall 15/15. Test 19/19. Nessun reconcile non spiegato.
+- Dai giri precedenti: tilted_gravity_jump (giro 12), air_dodge, stagger_threshold, ko_zone, super_code, dodge_blocked_in_hitstun, variable_jump, external_launch_jump.
 
 ## Aperto
-- **di (bug reale)**: il secondo rollback nasce al substep di atterraggio della vittima (frame server 295). Input, stat, lock e modo sono uguali, ma la velocità intermedia dello spring è 25 sul server e 195 sul client. Sospetto: la decisione di reset (flag DidGenerateMove del blackboard). Il frame e il tempo del RestoreFrame del liaison sono corretti (controllato). Prossimo giro con `GSTN_SWL`.
-- **spike_stats**: resta un reconcile (caduta -2000 sul server, -1559 sul client) e 359 cm di distanza finale su A.
-- **trampoline**: il lancio dell'owner a volte manca (count 0).
-- **impact_wall_mode**: lo spin non arriva mai al climber in scivolata (provati anticipo 0,45-0,62 s, altezza 120-230, muro a 110 cm).
+- **impact_wall_mode**: il climber non arriva mai sul muro (né a 110 né a 135 cm), quindi niente tap. Il driver si ferma dopo "driving" senza log. Da guardare con una cattura.
+- **hit_on_wall_hit**: fallito in entrambi i run del giro 15. Lo spin colpisce quando il climber è già tornato a terra (Walking durante l'hitstop, uguale su server e client). Era passato nei giri 6 e 7. Non è ancora chiaro se sia tempismo del tap o una scivolata più corta.
 - **Effect.PeriodTimeMS**: probabilmente sparisce con la sim a 60 Hz esatti (PR #72).
 - **loadout_change**: aspetta la gerarchia dei profili (PR #75).
 - **Nota di design**: in multiplayer il contatto tra un pawn predetto e un pawn remoto interpolato diverge per costruzione; conta per il rollback 1v1.
+- **Nota Blueprint**: i pawn senza il modificatore combat usano ancora il delay del Blueprint per JustLanded. Per toglierlo del tutto va cambiato il Blueprint (chiedere all'owner).
 
-ESITO: PARZIALE fix tracker rollback e stat di salto, quasi tutti gli scenari verdi; aperti di (spring SmoothWalking all'atterraggio), spike_stats, trampolino intermittente, impact_wall_mode
+ESITO: PARZIALE di, spike_stats e trampolino risolti (JustLanded GASP e limite di caduta su stato simulato), 1 rollback per colpo; aperti impact_wall_mode e hit_on_wall_hit (tempismo harness)
 SUBAGENTI: 0
-COSTO: ~60 $ cloud + ~10 $ macchine | ~6 ore desktop e portatile | 0 token review
+COSTO: ~80 $ cloud + ~14 $ macchine | ~9 ore portatile e desktop | 0 token review
