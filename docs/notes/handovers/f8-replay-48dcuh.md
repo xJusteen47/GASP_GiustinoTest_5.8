@@ -209,6 +209,33 @@ COSTO: not measured (build, 1 record + 3 plays, 3 smoke runs).
 
   No earlier runs of these three on this branch to compare with; the A/B shows no regression from the fresh sweep.
 
+## Round 10 (dfa00c29: outside-queue notify for Mover queues, mode/transition trace), 2026-11-29
+
+ESITO: source found: the Blueprint transition BP_MovementTransition_ToSlide (Walking -> Sliding) reads the crouch tag through UMoverComponent::HasGameplayTag, which reads the component's double-buffered readable sync state (MoverComponent.cpp:711-718), updated once per engine frame, not the state of the tick being simulated. With several sim frames in one engine frame the condition sees a stale state, so whether the slide fires at a given frame depends on engine-frame batching. The record slid at NP 385, the plays did not.
+SUBAGENTI: none.
+COSTO: not measured (build, 1 record + 2 plays, offline analysis).
+
+- Record f8m (same 4 input-only scenarios, REPLAY_PLAYERS 3, trace on): "3 of 3 players present, clock starts at frame 1 after
+  6.63 s"; 10 streams, 2398 frames, 10 snapshots (0 outside writes), 28 queued outside changes (168 end states), 0 unreplayable.
+- Every "outside queue" line in the record (server): 6, all `movement modifier` from
+  UGSTN_CombatSimComponent::TryQueueStatsModifier (GSTN_CombatSimComponent.cpp:2319 and :2323) <- UGSTN_CombatSimComponent::
+  TickComponent (:2232) -> UMoverComponent::QueueMovementModifier (MoverComponent.cpp:1798): BP_GASNPP_TestCharacter_C_0 at NP frame
+  1 (×2), C_1 and C_2 at NP frame 25 (×2 each): the stats modifiers queued from TickComponent when each pawn starts. No QueueNextMode
+  from outside the tick.
+- Plays ×2 (identical): `RESULT DIVERGED hashes=26357 mismatches=474 first=383 stream=MoverActor|BP_GASNPP_TestCharacter_C|
+  MoverNetworkPredictionLiaisonComponent|BackendLiaisonComponent#1 inputs=23980 missing=0 readErrors=0 events=10 endStates=168
+  excusedWorld=20 liveWrites=4 unmatchedRecorded=0 unmatchedReplay=0 offsetStreams=0 earlyStreams=0 heldFrames=0
+  firstUnreplayable=-1`; Mover#1 237, world 237. liveWrites=4: the play makes the same TryQueueStatsModifier calls live at spawn (same
+  6 "outside queue" lines in the play log).
+- Advance/transition lines, server, pawn C_1, NP 378-388: record has `transition Walking -> Sliding by
+  BP_MovementTransition_ToSlide_C_0`, `advance mode Walking -> Sliding reenter 0 rollback 0`, then `invalidate` and `walking tick found no
+  cache`, all at NP 385, engine frame 283; play 1 has no advance or transition line there (only "walking set").
+- BP_MovementTransition_ToSlide (Content/Blueprints/MovementModes) Evaluate: HasGameplayTag(Mover.Stance.IsCrouching) AND
+  VSizeXY(ProposedMove.LinearVelocity) > threshold -> Sliding. HasGameplayTag -> HasGameplayTagInState(MoverSyncStateDoubleBuffer.
+  GetReadable()) (plus ExternalGameplayTags), the last finalized state, not the tick's StartState. Engine batching at 378-388:
+  record frames in engine 280-284 (a new engine frame at 384), play 1 all of 383-388 in engine 294.
+- Round 9's "walking re-entry" at the same point of the same scenario is the same mechanism seen from the floor cache.
+
 ## Next (for the coordinator / owner)
 000. (round 5) Early join: the pawn must not exist before its recorded frame (delay the client's spawn/possession on the server to the
    recorded first frame), or start record and play after the full join. Then check ASC#1 at 152 again.
