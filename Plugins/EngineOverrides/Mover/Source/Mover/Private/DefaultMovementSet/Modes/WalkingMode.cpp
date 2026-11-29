@@ -172,6 +172,7 @@ void UWalkingMode::SimulationTick_Implementation(const FSimulationTickParams& Pa
 	// If we don't have cached floor information, we need to search for it again
 	if (!SimBlackboard->TryGet(CommonBlackboard::LastFloorResult, CurrentFloor))
 	{
+		UE::Mover::TraceFloorCache(SimBlackboard, TEXT("walking tick found no cache"), false);	// GSTN fork, temporary F8 diagnosis
 		UFloorQueryUtils::FindFloor(MovingComponents, FloorCheckSettings, UpdatedComponent->GetComponentLocation(), CurrentFloor);
 	}
 
@@ -421,6 +422,7 @@ FRelativeBaseInfo UWalkingMode::UpdateFloorAndBaseInfo(const FFloorCheckResult& 
 	UMoverBlackboard* SimBlackboard = MoverComp->GetSimBlackboard_Mutable();
 
 	SimBlackboard->Set(CommonBlackboard::LastFloorResult, FloorResult);
+	UE::Mover::TraceFloorCache(SimBlackboard, TEXT("walking set"), false);	// GSTN fork, temporary F8 diagnosis
 
 	if (FloorResult.IsWalkableFloor() && UBasedMovementUtils::IsADynamicBase(FloorResult.HitResult.GetComponent()))
 	{

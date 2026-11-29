@@ -147,3 +147,14 @@ private:
 };
 
 #undef UE_API
+
+namespace UE::Mover
+{
+	/**
+	 * GSTN fork, TEMPORARY F8 replay diagnosis (remove once found): logs a change of the floor cache (CommonBlackboard::LastFloorResult)
+	 * with the Network Prediction frame and, for invalidations, the callstack, when mover.Debug.TraceFloorCache is 1. The cache lives
+	 * outside the sync state, so an invalidation made in one run and not in another changes the next walking tick (a fresh floor sweep
+	 * before the move) without any earlier hash difference.
+	 */
+	MOVER_API void TraceFloorCache(const UObject* Blackboard, const TCHAR* What, bool bWithStack);
+}
