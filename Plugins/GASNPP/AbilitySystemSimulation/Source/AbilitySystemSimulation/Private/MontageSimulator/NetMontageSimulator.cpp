@@ -12,6 +12,15 @@
 #include "Animation/AnimMontage.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "MontageSimulator/SyncedNotifyInterface.h"
+#include "HAL/IConsoleManager.h"
+
+namespace NetMontageSimulatorCVars
+{
+	// GSTN fork (render decoupling, 2026-11-28): one log line per rendered frame and synced montage with the time shown, the interpolated and
+	// the latest simulated time and the frame delta. The capture check counts frames whose shown time did not change while a montage played
+	static TAutoConsoleVariable<int32> CVarLogPresented(TEXT("np.Montage.LogPresented"), 0,
+		TEXT("1: log every rendered frame's presented synced montage time (LogTemp, 'MontagePresented')"), ECVF_Default);
+}
 
 
 UNetMontageSimulator::UNetMontageSimulator(const FObjectInitializer& ObjectInitializer)
@@ -97,7 +106,15 @@ void UNetMontageSimulator::RestoreFrame(const FMontageSimSyncState& AuthoritySta
 
 void UNetMontageSimulator::FinalizeFrame(const FMontageSimSyncState& SyncState, bool bSmoothedState)
 {
+	bPresentingProxy = false;
 	FinalizeMontageFrame(SyncState, bSmoothedState);
+}
+
+void UNetMontageSimulator::FinalizeInterpolatedProxyFrame(const FMontageSimSyncState& InterpolatedState)
+{
+	bPresentingProxy = true;
+	FinalizeMontageFrame(InterpolatedState, true);
+	bPresentingProxy = false;
 }
 
 UNpAbilitySystemComponent* UNetMontageSimulator::GetNpAbilitySystemComponent() const
@@ -320,6 +337,14 @@ float UNetMontageSimulator::ComputePresentedTime(const FSyncedMontagePresentatio
 	{
 		return Input.AnchorTime;
 	}
+	if (Input.bInterpolated)
+	{
+		if (!Input.bHasPrevious || Input.LatestTime < Input.PreviousTime - Tolerance)
+		{
+			return Input.InterpolatedTime;
+		}
+		return FMath::Min(FMath::Max(Input.InterpolatedTime, Input.PreviousTime), FMath::Max(Input.LatestTime, Input.InterpolatedTime));
+	}
 	if (!Input.bHasPrevious || Input.LatestTime < Input.PreviousTime - Tolerance)
 	{
 		return Input.LatestTime;
@@ -337,8 +362,16 @@ float UNetMontageSimulator::PresentMontageTime(const UAnimInstance& AnimInstance
 	bool bSmoothedState, float RateMultiplier)
 {
 	FSyncedMontagePresentationClockInput Clock;
-	// The latest simulated time: this simulator's own state when NP hands an interpolated one (it holds the last tick of the local simulation)
-	Clock.LatestTime = bSmoothedState && SimulationState.GetPlayingMontage() == DesiredMontage ? SimulationState.GetCurrentTime() : SyncState.GetCurrentTime();
+	// GSTN fork (render decoupling, 2026-11-28): with bSmoothedState the state is NP's presentation of this rendered frame, the last two ticks
+	// blended by the time left over after them (the same blend that places Mover's smoothed root). It moves every rendered frame and is shown as
+	// it is (ComputePresentedTime, bInterpolated). Before, the clock ran at render speed up to the latest tick and waited there: the latest tick
+	// is never ahead of real time, so the clock always sat on it and the pose moved only on frames that ran a tick (105 fps vs 62.5 Hz: ~40 %
+	// frozen frames, and the pose a tick ahead of the smoothed root). The clock stays for a raw latest state (smoothing off).
+	// The latest simulated time: this simulator's own state on a machine that simulates the pawn; a proxy has only the interpolated state
+	const bool bOwnLatest = bSmoothedState && !bPresentingProxy && SimulationState.GetPlayingMontage() == DesiredMontage;
+	Clock.LatestTime = bOwnLatest ? SimulationState.GetCurrentTime() : SyncState.GetCurrentTime();
+	Clock.bInterpolated = bSmoothedState;
+	Clock.InterpolatedTime = SyncState.GetCurrentTime();
 	Clock.bHasPrevious = PresentedMontage.Get() == DesiredMontage;
 	Clock.PreviousTime = PresentedTime;
 	const bool bAnchor = bAnchorPending && PendingAnchor.Montage.Get() == DesiredMontage;
@@ -360,6 +393,12 @@ float UNetMontageSimulator::PresentMontageTime(const UAnimInstance& AnimInstance
 	PendingAnchor = FPresentationAnchor();
 	PresentedMontage = DesiredMontage;
 	PresentedTime = Shown;
+	if (NetMontageSimulatorCVars::CVarLogPresented.GetValueOnGameThread() != 0)
+	{
+		UE_LOG(LogTemp, Log, TEXT("MontagePresented frame=%llu actor=%s montage=%s shown=%.5f interp=%.5f latest=%.5f dt=%.5f proxy=%d smoothed=%d"),
+			static_cast<unsigned long long>(GFrameCounter), *GetNameSafe(GetAvatarActor()), *GetNameSafe(DesiredMontage), Shown, Clock.InterpolatedTime,
+			Clock.LatestTime, Clock.DeltaSeconds, bPresentingProxy ? 1 : 0, bSmoothedState ? 1 : 0);
+	}
 	return Shown;
 }
 

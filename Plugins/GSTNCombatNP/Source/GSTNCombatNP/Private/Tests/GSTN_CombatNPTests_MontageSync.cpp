@@ -345,6 +345,130 @@ bool FGSTN_MontageSyncPresentationClockTest::RunTest(const FString& Parameters)
 }
 
 
+// Render decoupling (2026-11-28): at 105 fps against 62.5 Hz the glove of an attack stood still on ~30-40 % of the rendered frames. The clock
+// above ran at render speed up to the latest tick and waited there, and the latest tick is never ahead of real time, so it always waited. The
+// presentation now shows NP's interpolated state (the last two ticks blended by the leftover time, as the smoothed root): the pose must move on
+// every rendered frame at any frame rate, never ahead of the simulation and never back while the simulation goes forward
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_MontageSyncInterpolatedPresentationTest, "GSTNCombat.NP.MontageSync.InterpolatedPresentation", GSTN_NP_TEST_FLAGS)
+bool FGSTN_MontageSyncInterpolatedPresentationTest::RunTest(const FString& Parameters)
+{
+	using namespace GSTNMontageSyncTests;
+	constexpr float Tolerance = 1.e-5f;
+	const float TickMontage = Step * CardRate;
+	UAnimMontage* Montage = NewObject<UAnimMontage>(GetTransientPackage());
+
+	const float RenderRates[] = { 30.f, 60.f, 105.f, 144.f, 240.f };
+	for (const float RenderRate : RenderRates)
+	{
+		const double RenderDt = 1.0 / RenderRate;
+		bool bNoDeadFrame = true;
+		bool bNeverAhead = true;
+		bool bMonotonic = true;
+		bool bFirstIsStart = true;
+		for (int32 PhaseMs = 0; PhaseMs < 16; ++PhaseMs)
+		{
+			// The fixed tick accumulator of NP: the start tick (montage time 0) runs on the first render frame that reaches it
+			double Unspent = PhaseMs / 1000.0;
+			int32 TicksRun = -1;
+			bool bStarted = false;
+			float Previous = 0.f;
+			for (int32 Frame = 0; Frame < 90; ++Frame)
+			{
+				Unspent += RenderDt;
+				int32 NewTicks = 0;
+				while (Unspent >= Step - 1.e-9)
+				{
+					Unspent -= Step;
+					++NewTicks;
+				}
+				TicksRun += NewTicks;
+				if (TicksRun < 0)
+				{
+					continue;
+				}
+				// The smoothing's two states: the latest tick and the one before it (none before the start: another montage, or no montage)
+				FMontageSimSyncState Last;
+				FMontageSimSyncState Current;
+				Current.Montage = Montage;
+				Current.SetCurrentTime(TicksRun * TickMontage);
+				if (TicksRun > 0)
+				{
+					Last.Montage = Montage;
+					Last.SetCurrentTime((TicksRun - 1) * TickMontage);
+				}
+				FMontageSimSyncState Smoothed;
+				Smoothed.Interpolate(Last, Current, static_cast<float>(Unspent / Step));
+
+				FSyncedMontagePresentationClockInput Clock;
+				Clock.bInterpolated = true;
+				Clock.InterpolatedTime = Smoothed.GetCurrentTime();
+				Clock.LatestTime = Current.GetCurrentTime();
+				Clock.AnchorTime = bStarted ? -1.f : 0.f;
+				Clock.bHasPrevious = bStarted;
+				Clock.PreviousTime = Previous;
+				const float Shown = UNetMontageSimulator::ComputePresentedTime(Clock);
+				if (!bStarted)
+				{
+					bFirstIsStart &= FMath::IsNearlyEqual(Shown, 0.f, Tolerance);
+				}
+				else
+				{
+					bMonotonic &= Shown >= Previous - Tolerance;
+					// After the first tick past the start the blend moves with real time: every rendered frame shows a new pose
+					if (TicksRun >= 2)
+					{
+						bNoDeadFrame &= Shown > Previous + 0.5f * static_cast<float>(RenderDt) * CardRate;
+					}
+				}
+				bNeverAhead &= Shown <= Clock.LatestTime + Tolerance;
+				Previous = Shown;
+				bStarted = true;
+			}
+		}
+		TestTrue(FString::Printf(TEXT("%.0f fps: the first rendered frame of a start shows the start"), RenderRate), bFirstIsStart);
+		TestTrue(FString::Printf(TEXT("%.0f fps: the pose moves on every rendered frame"), RenderRate), bNoDeadFrame);
+		TestTrue(FString::Printf(TEXT("%.0f fps: never back while the simulation goes forward"), RenderRate), bMonotonic);
+		TestTrue(FString::Printf(TEXT("%.0f fps: never ahead of the latest tick"), RenderRate), bNeverAhead);
+	}
+
+	// The blend of two states never plays a clip backwards: a loop wrap, a section jump or a restart into itself shows the newer state
+	FMontageSimSyncState From;
+	From.Montage = Montage;
+	From.SetCurrentTime(0.80f);
+	FMontageSimSyncState To;
+	To.Montage = Montage;
+	To.SetCurrentTime(0.10f);
+	FMontageSimSyncState Blend;
+	Blend.Interpolate(From, To, 0.5f);
+	TestEqual(TEXT("a step back is not blended"), Blend.GetCurrentTime(), 0.10f, Tolerance);
+	To.SetCurrentTime(0.90f);
+	Blend.Interpolate(From, To, 0.5f);
+	TestEqual(TEXT("a step forward is blended"), Blend.GetCurrentTime(), 0.85f, Tolerance);
+
+	// A forward restart (the land clip's frame 0): its first frame shows it, then it holds until the blend reaches it, then follows the blend
+	FSyncedMontagePresentationClockInput Restart;
+	Restart.bInterpolated = true;
+	Restart.bHasPrevious = true;
+	Restart.PreviousTime = 0.40f;
+	Restart.LatestTime = 0.95f;
+	Restart.InterpolatedTime = 0.60f;
+	Restart.AnchorTime = 0.95f;
+	TestEqual(TEXT("restart: its first frame"), UNetMontageSimulator::ComputePresentedTime(Restart), 0.95f, Tolerance);
+	Restart.AnchorTime = -1.f;
+	Restart.PreviousTime = 0.95f;
+	Restart.InterpolatedTime = 0.80f;
+	TestEqual(TEXT("restart: held while the blend is behind it"), UNetMontageSimulator::ComputePresentedTime(Restart), 0.95f, Tolerance);
+	Restart.LatestTime = 0.97f;
+	Restart.InterpolatedTime = 0.96f;
+	TestEqual(TEXT("restart: then the blend"), UNetMontageSimulator::ComputePresentedTime(Restart), 0.96f, Tolerance);
+	// A correction or a loop that really goes back follows the blend at once
+	Restart.PreviousTime = 0.96f;
+	Restart.LatestTime = 0.30f;
+	Restart.InterpolatedTime = 0.30f;
+	TestEqual(TEXT("a real step back follows the simulation"), UNetMontageSimulator::ComputePresentedTime(Restart), 0.30f, Tolerance);
+	return true;
+}
+
 // The half-rate montage (rule-10 review cp5, 2026-11-15): the captures read the drawn montage position 0 2 2 4 4 6 for the first frames of every
 // move and through the whole dropkick hold loop, while the simulation moved one tick a frame. A start is a hold (rate 0), the engine keeps that
 // frame's delta in the montage sub-stepper, the next frame spends two deltas (two frames), lands on the following target and holds again.
