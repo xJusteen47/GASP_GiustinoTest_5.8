@@ -76,7 +76,27 @@ COSTO: not measured (build 1326 s, 1 test run, 1 record + 1 play, offline diff).
   is compared against the hash taken before that read-back, so ASC (lossy serialize) shows a write on each of the 4 following ticks.
 - Second play not run (it diverged).
 
+## Round 4 (55fb9caa: loaded states through RestoreFrame, end-state hash after read-back, excusedWorld), 2026-11-29
+
+ESITO: round-3 causes fixed (outside writes back to 1, liveWrites=0 twice, ASC write at 952/1164 gone); DIVERGED because the clients joined EARLIER than recorded (-2 and -1 frames), which the server hold cannot correct.
+SUBAGENTI: none.
+COSTO: not measured (incremental build 459 s, 1 test run, 1 record + 2 plays).
+
+- Build OK, no fixes. Tests PASS 5/5.
+- Record f8h: 10 streams, 1692 frames, 11 snapshots (1 outside write: CombatSim#1 before 807), 15 queued outside changes (108 end
+  states). Client streams start at frame 23 (f8f/f8g: 19-20).
+- Play 1: no "held frame"; 6 client streams "start -2 frames off". `RESULT DIVERGED hashes=18453 mismatches=6412 first=21
+  stream=...BackendLiaisonComponent#0 inputs=16782 missing=0 readErrors=0 events=11 endStates=108 excusedWorld=20 liveWrites=0
+  unmatchedRecorded=0 unmatchedReplay=0 offsetStreams=6 heldFrames=0`. First frames: Mover#0 21-80 (then equal), world 21-80, 85,
+  279-512, CombatSim#1/#2 23-80 and 85-515, Mover#1 47-80 and 279-514, Mover#2 47-80, NpAbilitySystem#1 152-514.
+- Play 2: "start -1 frames off", `RESULT DIVERGED ... first=22 ... excusedWorld=20 liveWrites=0 offsetStreams=6 heldFrames=0`, mismatch
+  counts within 3 of play 1 (Combat#1 1661, #2 1649, world 924, Mover#0 59, #1 410, #2 222, ASC#1 1370, #2 114).
+- The ASC#2 write seen in round 3 (record 952, play 1164) did not come back: it was the end-state read-back bug.
+
 ## Next (for the coordinator / owner)
+00. (round 4) An early join cannot be fixed by holding the server. Either delay the client pawn's spawn/possession on the server until
+   the recorded first frame of its streams (together with the hold for a late join), or start the record and the play only once
+   every player's streams exist (start frame = full join).
 0. (round 2) Record Mover queued instant effects: e.g. the recorder stores the state a tick produced when the Mover consumed instant
    effects in it (an "end state" event the playback loads after the same tick), or the harness resets go through a path the hook sees.
 1. SimQuery should fold only queries made inside the NP fixed tick (scope set by the frame hook), or the BP's TryFindFloor must not go
