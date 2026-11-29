@@ -47,6 +47,9 @@ hash matched, so the simulation computed the same state from the same inputs (on
   first tick) and the playback loads it before the same tick. The recording log counts them: each one is a place where the match still
   mixes simulation and outside writes. Run the playback with the same players but **no scenario actions**: a write the playback makes
   itself is counted as `liveWrites` and fails the result (a write at the frame of a recorded one is replaced by it).
+  A live write the game makes on both runs (a component queueing its Mover modifiers once the simulation exists, a few frames apart)
+  is counted as `matchedLiveWrites` instead when the recording kept end states of the same actor within `gstn.Replay.LiveWriteWindow`
+  (60) frames: the recorded end states replace its result and the hashes still judge the frames in between.
 - A change queued on the authority outside the tick and applied by a later tick (a Mover instant movement effect: the harness resets
   pawns this way) is neither input nor start state: Mover calls `UE::NetworkPrediction::NotifyExternalWrite` and the next
   `gstn.Replay.EndStateTicks` (4) ticks of that actor's streams keep their end state (type 5), loaded by the playback after the same

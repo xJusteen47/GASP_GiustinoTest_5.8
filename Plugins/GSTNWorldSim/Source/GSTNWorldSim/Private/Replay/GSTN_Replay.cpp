@@ -23,6 +23,9 @@ namespace GSTNReplay
 	static int32 EndStateTicks = 4;
 	static FAutoConsoleVariableRef CVarEndStateTicks(TEXT("gstn.Replay.EndStateTicks"), EndStateTicks,
 		TEXT("Recording: after a change queued outside the simulation (a server teleport), how many ticks of the actor's streams keep their end state."));
+	static int32 LiveWriteWindow = 60;
+	static FAutoConsoleVariableRef CVarLiveWriteWindow(TEXT("gstn.Replay.LiveWriteWindow"), LiveWriteWindow,
+		TEXT("Playback: an outside write the playback makes itself is matched (not counted in liveWrites) when the recording kept end states of the same actor within this many frames."));
 	static FAutoConsoleVariableRef CVarMaxMismatchLogs(TEXT("gstn.Replay.MaxMismatchLogs"), MaxMismatchLogs,
 		TEXT("Playback: how many hash mismatches are logged one by one (the result line counts all of them)."));
 
@@ -138,7 +141,7 @@ void FGSTN_Replay::Reset()
 	MatchedRecordedStreams.Reset();
 	LastRecordedFrame = 0;
 	InputsApplied = InputsMissing = InputReadErrors = HashesCompared = HashMismatches = 0;
-	EventsRecorded = EventsApplied = LiveWrites = 0;
+	EventsRecorded = EventsApplied = LiveWrites = MatchedLiveWrites = 0;
 	EndStatesRecorded = EndStatesApplied = ExternalWritesRecorded = ExcusedWorldValues = UnreplayableRecorded = 0;
 	FirstUnreplayableFrame = INDEX_NONE;
 	ExcusedWorldFrames.Reset();
@@ -486,6 +489,32 @@ void FGSTN_Replay::OnExternalWrite(UObject* Context, ENetworkPredictionExternalW
 
 	if (Mode == EMode::Play)
 	{
+		// A setup write the game itself makes on both runs (a component queueing its Mover modifiers once its simulation exists) lands a
+		// few frames apart from run to run. When the recording kept end states for one of the actor's streams near this frame, those
+		// recorded states replace what the live write produces: the write is matched, not a scenario action, and the hashes still judge
+		// any frame in between
+		const UNetworkPredictionWorldManager* PlayManager = Actor->GetWorld()->GetSubsystem<UNetworkPredictionWorldManager>();
+		const int32 PlayRelFrame = (PlayManager ? PlayManager->GetFixedTickState().GetNextTimeStep().Frame : StartFrame) - StartFrame;
+		for (const TPair<TObjectKey<UObject>, FLiveStream>& Pair : LiveStreams)
+		{
+			const UObject* Driver = Pair.Key.ResolveObjectPtr();
+			const UActorComponent* DriverComponent = Cast<UActorComponent>(Driver);
+			if (Pair.Value.Index == INDEX_NONE || !(Driver == Actor || (DriverComponent && DriverComponent->GetOwner() == Actor)))
+			{
+				continue;
+			}
+			const int32 RecordedFrame = PlayRelFrame - Pair.Value.FrameOffset;
+			for (int32 Delta = -GSTNReplay::LiveWriteWindow; Delta <= GSTNReplay::LiveWriteWindow; ++Delta)
+			{
+				if (RecordedFrame + Delta >= 0 && FindRecord(RecordedFrame + Delta, EGSTN_ReplayRecord::EndState, static_cast<uint16>(Pair.Value.Index)))
+				{
+					++MatchedLiveWrites;
+					UE_LOGFMT(LogGSTNReplay, Display, "GSTN Replay: change queued on {Actor} outside the simulation at frame {Frame}, matched by recorded end states {Delta} frames away",
+						Actor->GetClass()->GetName(), RecordedFrame, Delta);
+					return;
+				}
+			}
+		}
 		if (++LiveWrites <= GSTNReplay::MaxMismatchLogs)
 		{
 			UE_LOGFMT(LogGSTNReplay, Warning, "GSTN Replay: the playback itself queued a change on {Actor} outside the simulation (run the playback without scenario actions)",
@@ -706,8 +735,8 @@ void FGSTN_Replay::LogPlaybackResult()
 	const int32 UnmatchedRecorded = File.Streams.Num() - MatchedRecordedStreams.Num();
 	const bool bOk = HashesCompared > 0 && HashMismatches == 0 && InputReadErrors == 0 && LiveWrites == 0;
 	// UE_LOGFMT takes at most 16 arguments: the stream start counters go in as one preformatted field
-	const FString StartCounters = FString::Printf(TEXT("offsetStreams=%d earlyStreams=%d heldFrames=%d firstUnreplayable=%d"), OffsetStreams, EarlyStreams,
-		HeldFrames, FirstUnreplayableFrame);
+	const FString StartCounters = FString::Printf(TEXT("offsetStreams=%d earlyStreams=%d heldFrames=%d firstUnreplayable=%d matchedLiveWrites=%d"), OffsetStreams, EarlyStreams,
+		HeldFrames, FirstUnreplayableFrame, MatchedLiveWrites);
 	UE_LOGFMT(LogGSTNReplay, Display,
 		"GSTN Replay: RESULT {Result} hashes={Hashes} mismatches={Mismatches} first={First} stream={Stream} inputs={Inputs} missing={Missing} readErrors={ReadErrors} events={Events} endStates={EndStates} excusedWorld={Excused} liveWrites={LiveWrites} unmatchedRecorded={UnmatchedRecorded} unmatchedReplay={UnmatchedReplay} {StartCounters}",
 		bOk ? TEXT("OK") : TEXT("DIVERGED"), HashesCompared, HashMismatches, FirstMismatchFrame, FirstMismatchStream.IsEmpty() ? FString(TEXT("-")) : FirstMismatchStream,

@@ -130,6 +130,7 @@ private:
 	int64 ExternalWritesRecorded = 0;
 	int64 ExcusedWorldValues = 0;
 	int64 UnreplayableRecorded = 0;
+	int32 MatchedLiveWrites = 0;	// playback: outside writes matched by recorded end states near their frame (setup the game makes on both runs)
 	int32 FirstUnreplayableFrame = INDEX_NONE;	// playback: first recorded frame with an outside change the replay cannot reproduce
 	TSet<int32> ExcusedWorldFrames;	// playback: recorded frames whose world values differ by construction (end state loaded, early join)
 	int64 HashMismatches = 0;
