@@ -102,6 +102,13 @@ void AGSTN_Projectile::UpdateFromFrame()
 	}
 	const int32 Frame = Subsystem->GetLastFrame();
 	SetActorHiddenInGame(Frame > Segment.StartFrame + LifetimeFrames);
-	const FTransform Carrier = FGSTN_BallisticMode::CarrierAt(Segment, Frame);
-	SetActorLocationAndRotation(GetDrawnPositionAt(Frame), Carrier.GetRotation());
+	// Render decoupling (2026-11-28): drawn between the last two fixed frames by the time NP has left over after them, the blend Mover's
+	// smoothed root and the synced montages use, so the projectile moves on every rendered frame and stays in step with the characters (one
+	// tick behind the simulation). Before its first full frame it is drawn at its start
+	const int32 FromFrame = FMath::Max(Frame - 1, Segment.StartFrame);
+	const float Alpha = FromFrame < Frame ? Subsystem->GetPresentationAlpha() : 1.f;
+	const FQuat FromRotation = FGSTN_BallisticMode::CarrierAt(Segment, FromFrame).GetRotation();
+	const FQuat ToRotation = FGSTN_BallisticMode::CarrierAt(Segment, Frame).GetRotation();
+	SetActorLocationAndRotation(FMath::Lerp(GetDrawnPositionAt(FromFrame), GetDrawnPositionAt(Frame), static_cast<double>(Alpha)),
+		FQuat::Slerp(FromRotation, ToRotation, Alpha));
 }

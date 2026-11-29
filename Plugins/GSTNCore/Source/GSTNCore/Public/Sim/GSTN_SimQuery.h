@@ -135,6 +135,12 @@ struct GSTNCORE_API FGSTN_SimQuery
 	/** The backend answering now (never null: the Chaos one when none is set) */
 	static IGSTN_SimQueryBackend& GetBackend();
 
+	/**
+	 * The world's Chaos scene as a backend, whatever is set. A backend that answers only some worlds (GSTNSimPhysicsQuery: Jolt where a
+	 * world has a Jolt scene) forwards the others here, and its compare mode asks both
+	 */
+	static IGSTN_SimQueryBackend& GetChaosBackend();
+
 	// Determinism hash (gstn.SimQuery.Hash). Outside the simulation's state: nothing simulated ever reads it
 
 	/** Start the hash of Frame for World (a frame simulated again starts over). Called once per simulation frame, before any query */

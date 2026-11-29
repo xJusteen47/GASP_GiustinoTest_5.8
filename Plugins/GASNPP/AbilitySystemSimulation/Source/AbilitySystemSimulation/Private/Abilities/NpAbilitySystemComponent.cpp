@@ -781,8 +781,8 @@ void UNpAbilitySystemComponent::FinalizeFrame(const FAbilitySimSyncState* SyncSt
 		FinalizeSimulatedTags(SyncState->BlockedAbilityTags,SyncState->GameplayTagCountContainer);
 		if (AbilityActorInfo && GetAvatarActor())
 		{
-			//Finalize Montage
-			MontagePlayer->FinalizeFrame(SyncState->MontageSimulatorData);
+			//Finalize Montage (GSTN fork, render decoupling: NP's interpolated state of this rendered frame, shown as it is)
+			MontagePlayer->FinalizeInterpolatedProxyFrame(SyncState->MontageSimulatorData);
 		}
 		ProjectilesSimulator->FinalizeInterpolatedFrame(SyncState->ProjectilesCollection);
 	}

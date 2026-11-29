@@ -3,7 +3,7 @@
 	"Version": 1,
 	"VersionName": "0.1",
 	"FriendlyName": "GSTN Sim Physics",
-	"Description": "Deterministic physics for the rollback simulation: Jolt Physics (MIT, v5.3.0, compiled with JPH_CROSS_PLATFORM_DETERMINISTIC) wrapped for Unreal units. Phase J0 of the Jolt plan (project files fisica/jolt-piano-2026-11-28.md): the library, a small world wrapper and determinism tests. Nothing in the game uses it yet. Depends on no other GSTN plugin.",
+	"Description": "Deterministic physics for the rollback simulation: Jolt Physics (MIT, v5.3.0, compiled with JPH_CROSS_PLATFORM_DETERMINISTIC) wrapped for Unreal units. J0: the library, a world wrapper and determinism tests (module GSTNSimPhysics, engine only). J1/J2: the static level copied into Jolt at begin play and a Jolt backend for the simulation query facade, switched per world by gstn.SimQuery.Backend (0 Chaos, default; 1 Jolt; 2 compare), in module GSTNSimPhysicsQuery (needs GSTNCore).",
 	"Category": "Gameplay",
 	"CreatedBy": "xJusteen47",
 	"CreatedByURL": "",
@@ -20,6 +20,17 @@
 			"Name": "GSTNSimPhysics",
 			"Type": "Runtime",
 			"LoadingPhase": "Default"
+		},
+		{
+			"Name": "GSTNSimPhysicsQuery",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		}
+	],
+	"Plugins": [
+		{
+			"Name": "GSTNCore",
+			"Enabled": true
 		}
 	]
 }

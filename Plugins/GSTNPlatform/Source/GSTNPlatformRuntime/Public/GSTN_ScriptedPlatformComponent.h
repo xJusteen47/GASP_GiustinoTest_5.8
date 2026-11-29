@@ -33,6 +33,7 @@ public:
 
 	virtual FTransform ComputeOwnerPose_Implementation(const FGSTN_PlatformPoseContext& Context) const override;
 	virtual void BeginPlay() override;
+	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	/** Sets the origin of the path (the authority does it at BeginPlay; tests do it themselves) */
@@ -49,4 +50,11 @@ protected:
 
 	UPROPERTY(Replicated)
 	bool bHasPathOrigin = false;
+
+	/**
+	 * Render decoupling (2026-11-28), presentation only: the context of the latest simulated pose. Between two poses the owner is drawn on the
+	 * path at that time plus the fixed tick's presentation alpha of a step, the time the smoothed characters riding it are drawn at, so the
+	 * enemy moves on every rendered frame instead of once per tick. The colliders stay on the simulated pose
+	 */
+	FGSTN_PlatformPoseContext LatestSimContext;
 };

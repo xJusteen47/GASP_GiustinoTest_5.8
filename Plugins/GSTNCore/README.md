@@ -21,7 +21,8 @@ calls it, first in each frame); `gstn.SimQuery.Dump [N]` logs the last N frames 
 it; presentation, camera, animation, debug and editor code keep calling UWorld. Mover's own sweeps (`Plugins/EngineOverrides/Mover`, an
 engine plugin that cannot list GSTNCore) reach it through Mover's scene query hook, installed by GSTNCombatNP (`FGSTN_MoverSimQueryHook`),
 including the move of the updated component (`FGSTN_SimQuery::MoveComponent`). Who answers is an `IGSTN_SimQueryBackend`
-(`FGSTN_SimQuery::SetBackend`; none set = the Chaos scene); the Jolt backend is planned in `fisica/jolt-piano-2026-11-28.md`.
+(`FGSTN_SimQuery::SetBackend`; none set = the Chaos scene, also reachable as `GetChaosBackend()` for a backend that answers only some
+worlds). The Jolt backend is in the GSTNSimPhysics plugin (module GSTNSimPhysicsQuery, cvar `gstn.SimQuery.Backend`, default Chaos).
 
 Planned in `Net/` (M8 G2 and later, only when a second user exists): the quantizer and net item codec helpers, frame-stamp
 reconstruction, the tier rate scheduler (many-enemies-replication.md §3.5).

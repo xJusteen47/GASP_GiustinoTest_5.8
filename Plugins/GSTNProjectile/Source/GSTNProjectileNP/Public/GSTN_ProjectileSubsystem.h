@@ -168,6 +168,12 @@ public:
 
 	double GetStepSeconds() const { return StepSeconds; }
 
+	/**
+	 * Presentation only (render decoupling, 2026-11-28): how far this rendered frame is from GetLastFrame() - 1 to GetLastFrame(), the time NP
+	 * has left over after its fixed ticks over one step (the alpha of TFixedSmoothingService). 1 before the first tick or without NP
+	 */
+	float GetPresentationAlpha() const;
+
 	int32 GetNumActive() const { return Active.Num(); }
 
 	/** Every hit this host posted (harness and tests) */

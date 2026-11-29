@@ -359,18 +359,54 @@ void UGSTN_CombatWorldSubsystem::RequestHistory(int32 InHistoryMs)
 	HistoryMs = FMath::Max(HistoryMs, InHistoryMs);
 }
 
+FGSTN_EntityHistoryRecord& FGSTN_EntityHistoryRing::Push(int32 Capacity)
+{
+	Capacity = FMath::Max(Capacity, 1);
+	if (Slots.Num() != Capacity)
+	{
+		SetCapacity(Capacity);
+	}
+	int32 Slot;
+	if (Count == Capacity)
+	{
+		Slot = Head;
+		Head = (Head + 1) % Capacity;
+	}
+	else
+	{
+		Slot = (Head + Count) % Capacity;
+		++Count;
+	}
+	return Slots[Slot];
+}
+
+void FGSTN_EntityHistoryRing::SetCapacity(int32 Capacity)
+{
+	const int32 Keep = FMath::Min(Count, Capacity);
+	TArray<FGSTN_EntityHistoryRecord> Linear;
+	Linear.Reserve(Capacity);
+	for (int32 Index = Count - Keep; Index < Count; ++Index)
+	{
+		Linear.Add(MoveTemp(Slots[(Head + Index) % Slots.Num()]));
+	}
+	Linear.SetNum(Capacity);
+	Slots = MoveTemp(Linear);
+	Head = 0;
+	Count = Keep;
+}
+
 void UGSTN_CombatWorldSubsystem::RecordHistory(const FGSTN_StepSnapshot& Source, float SimTimeMs, float StepMs)
 {
 	// A frame at or before the newest record is a re-simulation: what the ring holds from there on was written by state that no longer exists
 	const int32 MaxRecords = FMath::CeilToInt32(static_cast<float>(HistoryMs) / FMath::Max(StepMs, 1.f)) + 8;
 	for (const FGSTN_SnapshotEntry& Entry : Source.Entries)
 	{
-		TArray<FGSTN_EntityHistoryRecord>& Ring = History.FindOrAdd(Entry.EntityId);
+		FGSTN_EntityHistoryRing& Ring = History.FindOrAdd(Entry.EntityId);
 		while (!Ring.IsEmpty() && Ring.Last().Frame >= Source.Frame)
 		{
-			Ring.Pop(EAllowShrinking::No);
+			Ring.Pop();
 		}
-		FGSTN_EntityHistoryRecord& Record = Ring.AddDefaulted_GetRef();
+		FGSTN_EntityHistoryRecord& Record = Ring.Push(MaxRecords);
 		Record.Frame = Source.Frame;
 		Record.SimTimeMs = SimTimeMs;
 		Record.Transform = Entry.Transform;
@@ -379,10 +415,6 @@ void UGSTN_CombatWorldSubsystem::RecordHistory(const FGSTN_StepSnapshot& Source,
 		Record.Extension = Entry.Extension;
 		Record.ExtraHurtboxes = Entry.ExtraHurtboxes;
 		Record.HurtPose = Entry.HurtPose;
-		if (Ring.Num() > MaxRecords)
-		{
-			Ring.RemoveAt(0, Ring.Num() - MaxRecords, EAllowShrinking::No);
-		}
 	}
 	// An entity that left the registry keeps no ring
 	for (auto It = History.CreateIterator(); It; ++It)
@@ -396,7 +428,7 @@ void UGSTN_CombatWorldSubsystem::RecordHistory(const FGSTN_StepSnapshot& Source,
 
 bool UGSTN_CombatWorldSubsystem::SampleHistory(int32 EntityId, float SimTimeMs, FGSTN_EntityHistoryRecord& Out, bool bInterpolateTransform) const
 {
-	const TArray<FGSTN_EntityHistoryRecord>* Ring = History.Find(EntityId);
+	const FGSTN_EntityHistoryRing* Ring = History.Find(EntityId);
 	if (!Ring || Ring->IsEmpty())
 	{
 		return false;
@@ -425,7 +457,7 @@ bool UGSTN_CombatWorldSubsystem::SampleHistory(int32 EntityId, float SimTimeMs, 
 
 int32 UGSTN_CombatWorldSubsystem::GetNumHistoryRecords(int32 EntityId) const
 {
-	const TArray<FGSTN_EntityHistoryRecord>* Ring = History.Find(EntityId);
+	const FGSTN_EntityHistoryRing* Ring = History.Find(EntityId);
 	return Ring ? Ring->Num() : 0;
 }
 

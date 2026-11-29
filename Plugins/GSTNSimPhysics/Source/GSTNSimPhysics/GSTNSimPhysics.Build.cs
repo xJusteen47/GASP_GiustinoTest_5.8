@@ -1,9 +1,11 @@
 using System.IO;
 using UnrealBuildTool;
 
-// Jolt Physics compiled inside this module (ThirdParty/JoltPhysics, MIT, v5.3.0) plus the Unreal-side wrapper (FGSTN_JoltWorld).
-// One module on purpose: Jolt's classes carry no export macro unless built as a shared library, and keeping the library and its only
-// user together avoids per-link-type define juggling. Engine modules only (Tools/Modules/check_modules.py): never another GSTN module.
+// Jolt Physics compiled inside this module (ThirdParty/JoltPhysics, MIT, v5.3.0) plus the Unreal-side wrappers (FGSTN_JoltWorld for J0,
+// FGSTN_JoltScene for the level copy and the queries of J1/J2). Every file that touches a Jolt type lives here: Jolt's classes carry no
+// export macro unless built as a shared library, so another module (in a modular editor build, another DLL) could not link against them.
+// Other modules use the exported wrappers, which speak Unreal types only (GSTNSimPhysicsQuery, same plugin).
+// Engine modules only (Tools/Modules/check_modules.py): never another GSTN module, so GSTNCore and the facade stay out of the Jolt layer.
 //
 // Determinism (plan fisica/jolt-piano-2026-11-28.md section 3): JPH_CROSS_PLATFORM_DETERMINISTIC disables fused multiply-add inside Jolt,
 // and FPSemantics Precise keeps the compiler from contracting a*b+c on its own (/fp:precise on MSVC, -ffp-contract=off on Clang). The
@@ -34,7 +36,9 @@ public class GSTNSimPhysics : ModuleRules
 		{
 			"Core",
 			"CoreUObject",
-			"Engine"
+			"Engine",
+			// FKAggregateGeom (the shapes of a body setup) for FGSTN_JoltScene::AppendShapesFromAggGeom
+			"PhysicsCore"
 		});
 	}
 }

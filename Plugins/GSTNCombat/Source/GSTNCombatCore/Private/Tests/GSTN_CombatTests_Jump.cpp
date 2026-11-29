@@ -1,5 +1,6 @@
 #include "Tests/GSTN_CombatTestUtils.h"
 #include "Jump/GSTN_GravityPhases.h"
+#include "Jump/GSTN_JumpDesigner.h"
 #include "Jump/GSTN_JumpLogic.h"
 #include "Serialization/MemoryReader.h"
 #include "Serialization/MemoryWriter.h"
@@ -608,6 +609,18 @@ bool FGSTN_JumpGroundTakeoffPendingTest::RunTest(const FString& Parameters)
 
 	const FGSTN_JumpState Air = FGSTN_JumpLogic::ApplyTakeoff(FGSTN_JumpState(), 10, 5, EGSTN_JumpKind::Air);
 	TestFalse(TEXT("an air jump never holds"), FGSTN_JumpLogic::IsGroundTakeoffPending(Air, false));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_JumpDesignerStatFactorTest, "GSTNCombat.Core.Jump.DesignerStatFactor", GSTN_CORE_TEST_FLAGS)
+bool FGSTN_JumpDesignerStatFactorTest::RunTest(const FString& Parameters)
+{
+	// Owner 2026-11-28, A: an effect's share of a stat scales the profile's value; no effect = the profile as designed
+	TestEqual(TEXT("no effect"), FGSTN_JumpDesigner::StatFactor(700.0, 700.0), 1.0);
+	TestEqual(TEXT("an effect adds 30 %"), FGSTN_JumpDesigner::StatFactor(910.0, 700.0), 1.3, 1e-9);
+	TestEqual(TEXT("against a reference"), FGSTN_JumpDesigner::StatFactor(900.0, 1350.0), 900.0 / 1350.0, 1e-9);
+	TestEqual(TEXT("no base: unchanged"), FGSTN_JumpDesigner::StatFactor(500.0, 0.0), 1.0);
+	TestEqual(TEXT("a negative stat stops at 0"), FGSTN_JumpDesigner::StatFactor(-5.0, 10.0), 0.0);
 	return true;
 }
 

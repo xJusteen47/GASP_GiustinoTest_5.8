@@ -264,8 +264,13 @@ struct GSTNCOMBATCORE_API FGSTN_RunStagesTuning
 {
 	GENERATED_BODY()
 
-	/** Stage 1, 2, 3... (the owner's design has 3). Empty = run stages off */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RunStages", meta = (TitleProperty = "{MaxSpeed} cm/s, {FramesToNextStage} frames to the next stage"))
+	/**
+	 * Stage 1, 2, 3... (the owner's design has 3). Empty = run stages off. Not editable: an asset holds its stages in fixed slots of its own
+	 * (UGSTN_LocomotionProfile::Stages), because a Blueprint child inherits a fixed slot field by field but saves a whole array as soon as one
+	 * element differs (owner 2026-11-28: kit profiles inherit field by field). Still saved, so assets made before that keep their stages
+	 * until they are moved into the slots on load
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "RunStages")
 	TArray<FGSTN_RunStage> Stages;
 
 	/** Stick magnitude (0..1) under which the stick counts as released */

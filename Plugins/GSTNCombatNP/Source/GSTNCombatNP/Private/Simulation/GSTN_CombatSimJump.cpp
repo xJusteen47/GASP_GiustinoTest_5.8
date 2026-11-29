@@ -65,10 +65,22 @@ bool UGSTN_CombatSimComponent::BuildJumpParams(FGSTN_JumpParams& OutParams) cons
 		OutParams.GravityModel = TableJumpData->GravityModel;
 	}
 	OutParams.SquatFrames = TableJumpData && TableJumpData->bOverrideSquatFrames ? TableJumpData->SquatFrames : UGSTN_CombatSettings::Get().JumpSquatFrames;
-	// Jump designer (owner 2026-11-18): the kit's locomotion profile replaces the gravity scales, hold frames, cut ramp and model it derived
+	// Jump designer (owner 2026-11-18): the kit's locomotion profile replaces the gravity scales, hold frames, cut ramp and model it derived.
+	// The share of the active effects (a weapon, a pickup) stays on top of the profile's values (owner 2026-11-28, A): before this a spear that
+	// lightens the rise did nothing on a pawn with a profile
 	if (const FGSTN_LocomotionSimTuning* Locomotion = FGSTN_LocomotionAttach::Find(GetOwner()))
 	{
+		const bool bDesigned = Locomotion->JumpDesigner.bEnabled && Locomotion->JumpDesigner.bDerivedValid;
+		const double RiseFactor = FGSTN_JumpDesigner::StatFactor(OutParams.RiseGravityScale, AbilitySystem->GetNumericAttributeBase(UGSTN_CombatAttributeSet::GetJumpRiseGravityScaleAttribute()));
+		const double CutFactor = FGSTN_JumpDesigner::StatFactor(OutParams.CutGravityScale, AbilitySystem->GetNumericAttributeBase(UGSTN_CombatAttributeSet::GetJumpCutGravityScaleAttribute()));
+		const double FallFactor = FGSTN_JumpDesigner::StatFactor(OutParams.FallGravityScale, AbilitySystem->GetNumericAttributeBase(UGSTN_CombatAttributeSet::GetFallGravityScaleAttribute()));
 		FGSTN_JumpDesigner::ApplyToParams(Locomotion->JumpDesigner, OutParams);
+		if (bDesigned)
+		{
+			OutParams.RiseGravityScale = static_cast<float>(OutParams.RiseGravityScale * RiseFactor);
+			OutParams.CutGravityScale = static_cast<float>(OutParams.CutGravityScale * CutFactor);
+			OutParams.FallGravityScale = static_cast<float>(OutParams.FallGravityScale * FallFactor);
+		}
 	}
 	// The knocked flight's gravity belongs to the combat rules, so every victim flies a launch the same way whatever its kit (owner 2026-11-24, 1A)
 	if (CombatRules && CombatRules->KnockbackModel)
@@ -186,11 +198,15 @@ void UGSTN_CombatSimComponent::ApplyJumpGravity(UMoverComponent& MoverComp, doub
 		return;
 	}
 
-	// The terminal speed lowers the scale on the step that would pass it: from the velocity Mover holds at the start of the step and the
-	// authored gravity (the base the phases scale), so it is the same on every machine and in every re-simulation
+	// The terminal speed lowers the scale on the step that would pass it: from the velocity of the simulated state (the tracker: the end
+	// of the previous frame, restored by a rollback) and the authored gravity (the base the phases scale), so it is the same on every
+	// machine and in every re-simulation. Not UMoverComponent::GetVelocity: during a re-simulation that is the newest frame from before the
+	// rollback, so a client's re-simulated fall passed the cap the server applied (spike_stats, laptop round 12: -1723 vs -2000 cm/s)
+	const UGSTN_MoverSimStateTracker* Tracker = GetJumpTracker();
+	const FVector Velocity = Tracker ? Tracker->GetVelocity() : MoverComp.GetVelocity();
 	const FVector CurrentGravity = MoverComp.GetGravityAcceleration();
 	const FVector AuthoredGravity = GravityBase.bValid ? GravityBase.Base : CurrentGravity;
-	const double DownSpeed = AuthoredGravity.IsNearlyZero() ? 0.0 : MoverComp.GetVelocity().Dot(AuthoredGravity.GetSafeNormal());
+	const double DownSpeed = AuthoredGravity.IsNearlyZero() ? 0.0 : Velocity.Dot(AuthoredGravity.GetSafeNormal());
 	bool bWrite = false;
 	const FVector Gravity = FGSTN_GravityPhases::Resolve(GravityBase, CurrentGravity, FGSTN_JumpLogic::LimitedGravityScale(State, Params, DownSpeed, AuthoredGravity.Size(), DeltaSeconds), bWrite);
 	if (bWrite)

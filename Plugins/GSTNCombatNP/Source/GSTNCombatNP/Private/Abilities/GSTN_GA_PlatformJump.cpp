@@ -6,6 +6,8 @@
 #include "Attributes/GSTN_CombatAttributeSet.h"
 #include "DefaultMovementSet/InstantMovementEffects/BasicInstantMovementEffects.h"
 #include "DefaultMovementSet/Settings/CommonLegacyMovementSettings.h"
+#include "Input/GSTN_CombatSettings.h"
+#include "Jump/GSTN_JumpDesigner.h"
 #include "Jump/GSTN_JumpTypes.h"
 #include "Kits/GSTN_LocomotionProfile.h"
 #include "MoverComponent.h"
@@ -35,13 +37,18 @@ FEffectMoveContainer UGSTN_PlatformJumpMoveCreator::MakeMove_Implementation(UMov
 		}
 	}
 
-	// Jump designer (owner 2026-11-18): the ground jump's speed derived from the profile's height and apex time replaces the JumpVelocity stat
+	// Jump designer (owner 2026-11-18): the ground jump's speed derived from the profile's height and apex time replaces the JumpVelocity stat.
+	// The share of the active effects (a weapon, a pickup) stays on top of it (owner 2026-11-28, A; FGSTN_JumpDesigner::StatFactor)
 	if (!bAirJump && TargetMoverComponent)
 	{
 		const FGSTN_LocomotionSimTuning* Locomotion = FGSTN_LocomotionAttach::Find(TargetMoverComponent->GetOwner());
 		if (Locomotion && Locomotion->JumpDesigner.bEnabled && Locomotion->JumpDesigner.bDerivedValid)
 		{
-			JumpMove.UpwardsSpeed = Locomotion->JumpDesigner.DerivedJumpVelocity;
+			const float Reference = UGSTN_CombatSettings::Get().StatsReferenceJumpVelocity;
+			const double Factor = !bFound || !TargetAbilitySystemComponent ? 1.0
+				: Reference > 0.f ? FGSTN_JumpDesigner::StatFactor(JumpMove.UpwardsSpeed, Reference)
+				: FGSTN_JumpDesigner::StatFactor(JumpMove.UpwardsSpeed, TargetAbilitySystemComponent->GetNumericAttributeBase(UGSTN_CombatAttributeSet::GetJumpVelocityAttribute()));
+			JumpMove.UpwardsSpeed = static_cast<float>(Locomotion->JumpDesigner.DerivedJumpVelocity * Factor);
 		}
 	}
 

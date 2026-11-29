@@ -9,13 +9,29 @@
 #include "GSTN_CombatTags.h"
 #include "Input/GSTN_CombatSettings.h"
 #include "MoverComponent.h"
+#include "Movement/GSTN_LandingSyncState.h"
 #include "Movement/GSTN_RunStageSyncState.h"
 #include "MoverSimulationTypes.h"
+#include "Mover/GSTN_MoverSimStateTracker.h"
 #include "Simulation/GSTN_CombatSimComponent.h"
 #include "Stats/GSTN_StatsScaling.h"
+#include "HAL/IConsoleManager.h"
 
 namespace
 {
+	// Diagnostics (thread 26hd7a, 2026-11-29): one log line per simulated substep of every combat pawn, before and after the movement, on every
+	// machine, so the server's and a client's copy of the same frame can be compared line by line after a rollback (the di and spike_stats
+	// reconciles). Read only: it writes nothing. 0 off, 1 on
+	TAutoConsoleVariable<int32> CVarMoverFrameLog(TEXT("gstn.Debug.MoverFrameLog"), 0,
+		TEXT("1: log the stats factor, the lock tags and the end-of-substep Mover sync state (default sync state, spring, run stage) of every combat pawn, per substep, with role, frame and resimulation flag. Diagnostics only."));
+
+	FString FrameLogPrefix(const UMoverComponent& MoverComp, const FMoverTimeStep& TimeStep)
+	{
+		const AActor* Owner = MoverComp.GetOwner();
+		return FString::Printf(TEXT("GSTN_MFL %s role=%d frame=%d t=%.1f resim=%d"), *GetNameSafe(Owner), Owner ? static_cast<int32>(Owner->GetLocalRole()) : -1,
+			TimeStep.ServerFrame, TimeStep.BaseSimTimeMs, TimeStep.bIsResimulating ? 1 : 0);
+	}
+
 	/** The value nothing in the simulation writes: the archetype (the Blueprint's template), else the class default */
 	const UObject& GetBase(const UObject& Object)
 	{
@@ -91,6 +107,14 @@ void FGSTN_StatsMovementModifier::OnPreMovement(UMoverComponent* MoverComp, cons
 	float Factor = 1.f;
 	if (ASC && ResolveSpeedFactor(*ASC, Factor))
 	{
+		if (CVarMoverFrameLog.GetValueOnGameThread() != 0)
+		{
+			bool bFound = false;
+			const float WalkSpeed = ASC->GetGameplayAttributeValue(UGSTN_CombatAttributeSet::GetWalkSpeedAttribute(), bFound);
+			UE_LOG(LogTemp, Display, TEXT("%s PRE factor=%.4f walk=%.1f lockMove=%d lockReaction=%d mode=%s"), *FrameLogPrefix(*MoverComp, TimeStep), Factor, WalkSpeed,
+				ASC->HasMatchingGameplayTag(GSTNCombatTags::Lock_Movement) ? 1 : 0, ASC->HasMatchingGameplayTag(GSTNCombatTags::Lock_Reaction) ? 1 : 0,
+				*MoverComp->GetMovementModeName().ToString());
+		}
 		ApplySpeedFactor(*MoverComp, Factor);
 		// After the stats, so the stage values win on the properties both write
 		FGSTN_RunStageMover::PreMovement(*MoverComp, Factor);
@@ -100,6 +124,11 @@ void FGSTN_StatsMovementModifier::OnPreMovement(UMoverComponent* MoverComp, cons
 	if (UGSTN_CombatSimComponent* Combat = MoverComp->GetOwner() ? MoverComp->GetOwner()->FindComponentByClass<UGSTN_CombatSimComponent>() : nullptr)
 	{
 		Combat->ApplyJumpGravity(*MoverComp, TimeStep.StepMs * 0.001);
+		// The walking Blueprint's sticky landing, from the state of the start of the frame (the tracker follows rollbacks)
+		if (const UGSTN_MoverSimStateTracker* Tracker = Combat->GetMoverTracker())
+		{
+			FGSTN_LandingMover::PreMovement(*MoverComp, TimeStep, Tracker->GetSyncState());
+		}
 	}
 }
 
@@ -115,6 +144,17 @@ void FGSTN_StatsMovementModifier::OnPostMovement(UMoverComponent* MoverComp, con
 	{
 		// See the header: SyncState is the state machine's mutable output of this substep
 		FGSTN_RunStageMover::PostMovement(*MoverComp, TimeStep, const_cast<FMoverSyncState&>(SyncState), Factor);
+	}
+	// Every combat pawn, with or without stats: the landing time the sticky landing reads (FGSTN_LandingMover)
+	FGSTN_LandingMover::PostMovement(*MoverComp, TimeStep, const_cast<FMoverSyncState&>(SyncState));
+	if (CVarMoverFrameLog.GetValueOnGameThread() != 0)
+	{
+		TAnsiStringBuilder<2048> Out;
+		SyncState.SyncStateCollection.ToString(Out);
+		FString Flat(Out.ToString());
+		Flat.ReplaceInline(TEXT("\n"), TEXT(" | "));
+		Flat.ReplaceInline(TEXT("\r"), TEXT(""));
+		UE_LOG(LogTemp, Display, TEXT("%s POST mode=%s layered=%d %s"), *FrameLogPrefix(*MoverComp, TimeStep), *SyncState.MovementMode.ToString(), SyncState.LayeredMoves.GetActiveMoves().Num(), *Flat);
 	}
 }
 

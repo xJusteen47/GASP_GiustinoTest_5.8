@@ -39,6 +39,31 @@ struct FGSTN_EntityHistoryRecord
 };
 
 /**
+ * The history of one entity: a fixed-capacity ring, oldest first by logical index. Recording a step overwrites the oldest slot in place
+ * instead of shifting the whole history down (each record holds an inline hurtbox pose of up to ~2 KB, and every entity records every
+ * step), and a re-simulated frame pops from the newest end. Capacity follows the rewind window; a change keeps the newest records.
+ */
+struct FGSTN_EntityHistoryRing
+{
+	int32 Num() const { return Count; }
+	bool IsEmpty() const { return Count == 0; }
+	bool IsValidIndex(int32 Index) const { return Index >= 0 && Index < Count; }
+	const FGSTN_EntityHistoryRecord& operator[](int32 Index) const { check(IsValidIndex(Index)); return Slots[(Head + Index) % Slots.Num()]; }
+	const FGSTN_EntityHistoryRecord& Last() const { return (*this)[Count - 1]; }
+	void Pop() { check(Count > 0); --Count; }
+
+	/** The slot for a new newest record, the oldest one's when full. Every field is the caller's to write: the slot holds an old record */
+	FGSTN_EntityHistoryRecord& Push(int32 Capacity);
+
+private:
+	void SetCapacity(int32 Capacity);
+
+	TArray<FGSTN_EntityHistoryRecord> Slots;
+	int32 Head = 0;
+	int32 Count = 0;
+};
+
+/**
  * The hittable entities of a world and the per-step snapshot the attackers hit against (combat-m4-hits 5).
  *
  * Registry: one entry per entity, sorted by entity id (the NP proxy id), so every machine walks the same order whatever order the
@@ -202,7 +227,7 @@ private:
 	TArray<IGSTN_HittableProvider*> Providers;
 
 	/** Per entity id, ascending in frame and time. Never read by the simulation of the entity, only by an attacker's rewound view */
-	TMap<int32, TArray<FGSTN_EntityHistoryRecord>> History;
+	TMap<int32, FGSTN_EntityHistoryRing> History;
 	int32 HistoryMs = 0;
 
 	FGSTN_StepSnapshot Snapshot;

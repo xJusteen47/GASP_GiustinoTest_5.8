@@ -134,7 +134,8 @@ FGSTN_WallAnimInputs UGSTN_WallAnimUtils::GatherInputs(const UMoverComponent* Mo
 	Inputs.ModeName = MoverComponent->GetMovementModeName();
 	Inputs.bOnWall = Mode && WallClass && Mode->IsA(WallClass);
 	Inputs.bIsClimbing = Inputs.bOnWall && Mode->IsA<UGSTN_WallClimbV2MovementMode>();
-	Inputs.Velocity = MoverComponent->GetVelocity();
+	// Presentation (render decoupling, 2026-11-28): the smoothed velocity changes every rendered frame; the sim velocity steps at 62.5 Hz
+	Inputs.Velocity = MoverComponent->GetPresentedVelocity();
 	Inputs.GravityUp = MoverComponent->GetUpDirection();
 	if (const AActor* Owner = MoverComponent->GetOwner())
 	{

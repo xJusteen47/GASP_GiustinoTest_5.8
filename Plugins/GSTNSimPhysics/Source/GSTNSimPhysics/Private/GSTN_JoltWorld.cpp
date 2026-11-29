@@ -28,6 +28,8 @@ PRAGMA_PUSH_PLATFORM_DEFAULT_PACKING
 PRAGMA_POP_PLATFORM_DEFAULT_PACKING
 THIRD_PARTY_INCLUDES_END
 
+#include "GSTN_JoltConvert.h"
+
 #include <cstdarg>
 #include <cstdio>
 
@@ -82,33 +84,6 @@ namespace GSTNJolt
 			return A == Layers::Moving || B == Layers::Moving;
 		}
 	};
-
-	// Conversions: double -> float rounding and the * / by 100 are IEEE operations with one result, so the same input gives the same bits
-	// on every machine. The axis swap is a reflection, which is why the quaternion's vector part also changes sign.
-	static JPH::Vec3 ToJolt(const FVector& V)
-	{
-		return JPH::Vec3(float(V.X / 100.0), float(V.Z / 100.0), float(V.Y / 100.0));
-	}
-	static JPH::Vec3 ToJoltExtent(const FVector& V)
-	{
-		return JPH::Vec3(float(FMath::Abs(V.X) / 100.0), float(FMath::Abs(V.Z) / 100.0), float(FMath::Abs(V.Y) / 100.0));
-	}
-	static FVector FromJolt(JPH::Vec3Arg V)
-	{
-		return FVector(double(V.GetX()) * 100.0, double(V.GetZ()) * 100.0, double(V.GetY()) * 100.0);
-	}
-	static FVector FromJoltDirection(JPH::Vec3Arg V)
-	{
-		return FVector(double(V.GetX()), double(V.GetZ()), double(V.GetY()));
-	}
-	static JPH::Quat ToJolt(const FQuat& Q)
-	{
-		return JPH::Quat(float(-Q.X), float(-Q.Z), float(-Q.Y), float(Q.W)).Normalized();
-	}
-	static FQuat FromJolt(JPH::QuatArg Q)
-	{
-		return FQuat(-double(Q.GetX()), -double(Q.GetZ()), -double(Q.GetY()), double(Q.GetW()));
-	}
 
 	// Jolt's allocations go through FMemory, so they show in Unreal's memory reports
 	static void* Allocate(size_t Size) { return FMemory::Malloc(Size); }

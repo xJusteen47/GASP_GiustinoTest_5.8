@@ -1,0 +1,597 @@
+// The Jolt half of FGSTN_JoltScene: bodies, queries, hash (Jolt plan J1/J2). The rest is in GSTN_JoltScene.cpp.
+
+// Jolt's headers come right after CoreMinimal, as in GSTN_JoltWorld.cpp (the J0 build proved that combination); the Engine headers of
+// GSTN_JoltScene.h come after them, so no Engine or Chaos macro is ever defined while Jolt's headers are parsed.
+#include "CoreMinimal.h"
+
+THIRD_PARTY_INCLUDES_START
+PRAGMA_PUSH_PLATFORM_DEFAULT_PACKING
+#include "Jolt/Jolt.h"
+#include "Jolt/Physics/Body/BodyCreationSettings.h"
+#include "Jolt/Physics/Body/BodyFilter.h"
+#include "Jolt/Physics/Body/BodyLock.h"
+#include "Jolt/Physics/Collision/CastResult.h"
+#include "Jolt/Physics/Collision/CollideShape.h"
+#include "Jolt/Physics/Collision/CollisionCollectorImpl.h"
+#include "Jolt/Physics/Collision/ObjectLayer.h"
+#include "Jolt/Physics/Collision/RayCast.h"
+#include "Jolt/Physics/Collision/ShapeCast.h"
+#include "Jolt/Physics/Collision/Shape/BoxShape.h"
+#include "Jolt/Physics/Collision/Shape/CapsuleShape.h"
+#include "Jolt/Physics/Collision/Shape/ConvexHullShape.h"
+#include "Jolt/Physics/Collision/Shape/SphereShape.h"
+#include "Jolt/Physics/PhysicsSystem.h"
+PRAGMA_POP_PLATFORM_DEFAULT_PACKING
+THIRD_PARTY_INCLUDES_END
+
+#include "GSTN_JoltConvert.h"
+#include "GSTN_JoltScene.h"
+#include "GSTN_JoltWorld.h"
+#include "Logging/LogMacros.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogGSTNJoltScene, Log, All);
+
+namespace GSTNJoltScene
+{
+	/** ECollisionChannel has 32 usable values (ECC_OverlapAll_Deprecated and ECC_MAX are not object types) */
+	static constexpr JPH::uint NumObjectLayers = 32;
+	static constexpr JPH::BroadPhaseLayer StaticBroadPhase(0);
+
+	/** Everything is static, so one broadphase layer; queries filter on object layers and bodies, not on broadphase layers */
+	class FBroadPhaseLayers final : public JPH::BroadPhaseLayerInterface
+	{
+	public:
+		virtual JPH::uint GetNumBroadPhaseLayers() const override { return 1; }
+		virtual JPH::BroadPhaseLayer GetBroadPhaseLayer(JPH::ObjectLayer /*Layer*/) const override { return StaticBroadPhase; }
+#if defined(JPH_EXTERNAL_PROFILE) || defined(JPH_PROFILE_ENABLED)
+		virtual const char* GetBroadPhaseLayerName(JPH::BroadPhaseLayer /*Layer*/) const override { return "Static"; }
+#endif
+	};
+
+	/** The scene never steps: no pair of layers collides in a simulation sense */
+	class FNoSimObjectVsBroadPhase final : public JPH::ObjectVsBroadPhaseLayerFilter
+	{
+	public:
+		virtual bool ShouldCollide(JPH::ObjectLayer, JPH::BroadPhaseLayer) const override { return false; }
+	};
+
+	class FNoSimObjectPairs final : public JPH::ObjectLayerPairFilter
+	{
+	public:
+		virtual bool ShouldCollide(JPH::ObjectLayer, JPH::ObjectLayer) const override { return false; }
+	};
+
+	/** Shape sizes below this (cm) are clamped: Jolt asserts on zero radii and extents */
+	static constexpr double MinSize = 0.01;
+
+	struct FRawHit
+	{
+		JPH::BodyID BodyId;
+		int32 Body = INDEX_NONE;
+		uint32 SubShape = 0;
+		float Fraction = 1.f;
+		/** Shape casts only: contact point on the body, penetration axis (shape -> body), depth; metres in Jolt axes */
+		JPH::Vec3 ContactOnBody = JPH::Vec3::sZero();
+		JPH::Vec3 Axis = JPH::Vec3::sZero();
+		float Depth = 0.f;
+		bool bBlocking = false;
+	};
+}
+
+struct FGSTN_JoltScene::FImpl
+{
+	GSTNJoltScene::FBroadPhaseLayers BroadPhaseLayers;
+	GSTNJoltScene::FNoSimObjectVsBroadPhase ObjectVsBroadPhase;
+	GSTNJoltScene::FNoSimObjectPairs ObjectPairs;
+	JPH::PhysicsSystem System;
+	int32 MaxBodies = 0;
+
+	struct FBody
+	{
+		JPH::BodyID Id;
+		EGSTN_JoltShapeType Type = EGSTN_JoltShapeType::Box;
+		JPH::RefConst<JPH::Shape> Shape;
+		FGSTN_JoltBodyFilter Filter;
+	};
+	TArray<FBody> Bodies;
+
+	/** Body filter of one query: UE's response rule on the body's user data (its index). BlockingOnly for Test and Single */
+	class FBodyFilter final : public JPH::BodyFilter
+	{
+	public:
+		FBodyFilter(const FImpl& InScene, const FGSTN_JoltQueryFilter& InQuery, bool bInBlockingOnly)
+			: Scene(InScene), Query(InQuery), bBlockingOnly(bInBlockingOnly) {}
+
+		virtual bool ShouldCollideLocked(const JPH::Body& Body) const override
+		{
+			const int32 Index = int32(Body.GetUserData());
+			if (!Scene.Bodies.IsValidIndex(Index))
+			{
+				return false;
+			}
+			const ECollisionResponse Response = Query.GetResponse(Scene.Bodies[Index].Filter);
+			return bBlockingOnly ? Response == ECR_Block : Response != ECR_Ignore;
+		}
+
+	private:
+		const FImpl& Scene;
+		const FGSTN_JoltQueryFilter& Query;
+		bool bBlockingOnly;
+	};
+
+	/** Object layer = object type: drops whole channels before any body is looked at */
+	class FLayerFilter final : public JPH::ObjectLayerFilter
+	{
+	public:
+		explicit FLayerFilter(const FGSTN_JoltQueryFilter& InQuery) : Query(InQuery) {}
+		virtual bool ShouldCollide(JPH::ObjectLayer Layer) const override
+		{
+			return Layer < GSTNJoltScene::NumObjectLayers && Query.CanHitObjectType(ECollisionChannel(Layer));
+		}
+
+	private:
+		const FGSTN_JoltQueryFilter& Query;
+	};
+
+	int32 BodyIndex(const JPH::BodyID& Id) const
+	{
+		return int32(System.GetBodyInterfaceNoLock().GetUserData(Id));
+	}
+
+	bool IsBlocking(int32 Body, const FGSTN_JoltQueryFilter& Query) const
+	{
+		return Bodies.IsValidIndex(Body) && Query.GetResponse(Bodies[Body].Filter) == ECR_Block;
+	}
+
+	FVector SurfaceNormal(const JPH::BodyID& Id, const JPH::SubShapeID& SubShape, JPH::Vec3Arg Point) const
+	{
+		JPH::BodyLockRead Lock(System.GetBodyLockInterfaceNoLock(), Id);
+		if (!Lock.Succeeded())
+		{
+			return FVector::ZeroVector;
+		}
+		return GSTNJolt::FromJoltDirection(Lock.GetBody().GetWorldSpaceSurfaceNormal(SubShape, JPH::RVec3(Point)));
+	}
+
+	/** The query shape, or null for a line. Unreal's capsule half height includes the hemispheres, Jolt's is the cylinder only */
+	static JPH::Ref<JPH::Shape> MakeQueryShape(const FCollisionShape& Shape)
+	{
+		using namespace GSTNJoltScene;
+		switch (Shape.ShapeType)
+		{
+		case ECollisionShape::Sphere:
+			return new JPH::SphereShape(float(FMath::Max(double(Shape.GetSphereRadius()), MinSize) / 100.0));
+		case ECollisionShape::Box:
+		{
+			const FVector Half = Shape.GetBox().ComponentMax(FVector(MinSize));
+			return new JPH::BoxShape(GSTNJolt::ToJoltExtent(Half), 0.f);
+		}
+		case ECollisionShape::Capsule:
+		{
+			const double Radius = FMath::Max(double(Shape.GetCapsuleRadius()), MinSize);
+			const double CylinderHalf = double(Shape.GetCapsuleHalfHeight()) - Radius;
+			if (CylinderHalf <= MinSize)
+			{
+				return new JPH::SphereShape(float(Radius / 100.0));
+			}
+			return new JPH::CapsuleShape(float(CylinderHalf / 100.0), float(Radius / 100.0));
+		}
+		default:
+			return nullptr;
+		}
+	}
+
+	FHitResult ToRayHit(const GSTNJoltScene::FRawHit& Raw, const FVector& Start, const FVector& End, const JPH::RRayCast& Ray,
+		JPH::SubShapeID SubShape) const
+	{
+		FHitResult Hit(Start, End);
+		const double Length = (End - Start).Size();
+		Hit.bBlockingHit = Raw.bBlocking;
+		Hit.Time = Raw.Fraction;
+		Hit.Distance = float(double(Raw.Fraction) * Length);
+		Hit.Location = Hit.ImpactPoint = Start + (End - Start) * double(Raw.Fraction);
+		if (Raw.Fraction <= 0.f)
+		{
+			// A line that starts inside a solid: no surface to report, so the normal points back along the line (Chaos does the same for
+			// convex shapes; checked against Chaos by backend 2, not by a reference)
+			Hit.bStartPenetrating = true;
+			Hit.Normal = Hit.ImpactNormal = -(End - Start).GetSafeNormal();
+		}
+		else
+		{
+			const FVector Normal = SurfaceNormal(Raw.BodyId, SubShape, Ray.GetPointOnRay(Raw.Fraction));
+			Hit.Normal = Hit.ImpactNormal = Normal;
+		}
+		return Hit;
+	}
+
+	FHitResult ToSweepHit(const GSTNJoltScene::FRawHit& Raw, const FVector& Start, const FVector& End, JPH::SubShapeID SubShape) const
+	{
+		FHitResult Hit(Start, End);
+		const FVector Delta = End - Start;
+		Hit.bBlockingHit = Raw.bBlocking;
+		Hit.Time = Raw.Fraction;
+		Hit.Distance = float(double(Raw.Fraction) * Delta.Size());
+		Hit.Location = Start + Delta * double(Raw.Fraction);
+		Hit.ImpactPoint = GSTNJolt::FromJolt(Raw.ContactOnBody);
+		// Jolt's axis points from the cast shape into the body; Unreal's Normal points back out, toward the shape's centre
+		const FVector OutOfBody = -GSTNJolt::FromJoltDirection(Raw.Axis.NormalizedOr(JPH::Vec3::sZero()));
+		const FVector Normal = OutOfBody.IsNearlyZero() ? -Delta.GetSafeNormal() : OutOfBody;
+		Hit.Normal = Normal;
+		if (Raw.Fraction <= 0.f)
+		{
+			// Started inside: Normal is the way out and PenetrationDepth how far; UE sets ImpactNormal to the same direction
+			Hit.bStartPenetrating = true;
+			Hit.PenetrationDepth = FMath::Max(Raw.Depth, 0.f) * 100.f;
+			Hit.ImpactNormal = Normal;
+		}
+		else
+		{
+			const FVector Surface = SurfaceNormal(Raw.BodyId, SubShape, Raw.ContactOnBody);
+			Hit.ImpactNormal = Surface.IsNearlyZero() ? Normal : Surface;
+		}
+		return Hit;
+	}
+};
+
+FGSTN_JoltScene::FGSTN_JoltScene(int32 MaxBodies)
+	: Impl(MakeUnique<FImpl>())
+{
+	FGSTN_JoltWorld::StartupJolt();
+	Impl->MaxBodies = FMath::Max(MaxBodies, 1);
+	// No simulation: pair and contact buffers stay minimal
+	Impl->System.Init(JPH::uint(Impl->MaxBodies), 0, 64, 64, Impl->BroadPhaseLayers, Impl->ObjectVsBroadPhase, Impl->ObjectPairs);
+	Impl->Bodies.Reserve(Impl->MaxBodies);
+}
+
+FGSTN_JoltScene::~FGSTN_JoltScene()
+{
+	JPH::BodyInterface& Interface = Impl->System.GetBodyInterfaceNoLock();
+	for (const FImpl::FBody& Body : Impl->Bodies)
+	{
+		Interface.RemoveBody(Body.Id);
+		Interface.DestroyBody(Body.Id);
+	}
+}
+
+int32 FGSTN_JoltScene::AddStaticBody(const FGSTN_JoltShapeDesc& Desc, const FGSTN_JoltBodyFilter& Filter)
+{
+	using namespace GSTNJoltScene;
+	if (Impl->Bodies.Num() >= Impl->MaxBodies || int32(Filter.ObjectType) >= int32(NumObjectLayers))
+	{
+		return INDEX_NONE;
+	}
+
+	// Static scene shapes have no convex radius: UE's boxes and hulls have sharp edges, a radius would round them by up to 5 cm
+	JPH::Ref<JPH::Shape> Shape;
+	switch (Desc.Type)
+	{
+	case EGSTN_JoltShapeType::Sphere:
+		Shape = new JPH::SphereShape(float(FMath::Max(double(Desc.Radius), MinSize) / 100.0));
+		break;
+	case EGSTN_JoltShapeType::Box:
+		Shape = new JPH::BoxShape(GSTNJolt::ToJoltExtent(Desc.HalfExtent.GetAbs().ComponentMax(FVector(MinSize))), 0.f);
+		break;
+	case EGSTN_JoltShapeType::Capsule:
+		if (double(Desc.HalfLength) <= MinSize)
+		{
+			Shape = new JPH::SphereShape(float(FMath::Max(double(Desc.Radius), MinSize) / 100.0));
+		}
+		else
+		{
+			Shape = new JPH::CapsuleShape(float(double(Desc.HalfLength) / 100.0), float(FMath::Max(double(Desc.Radius), MinSize) / 100.0));
+		}
+		break;
+	case EGSTN_JoltShapeType::Convex:
+	{
+		JPH::Array<JPH::Vec3> Points;
+		Points.reserve(size_t(Desc.Points.Num()));
+		for (const FVector& Point : Desc.Points)
+		{
+			Points.push_back(GSTNJolt::ToJolt(Point));
+		}
+		JPH::ConvexHullShapeSettings Settings(Points, 0.f);
+		JPH::ShapeSettings::ShapeResult Result = Settings.Create();
+		if (Result.HasError())
+		{
+			UE_LOG(LogGSTNJoltScene, Warning, TEXT("AddStaticBody: convex hull of %d points rejected: %hs"), Desc.Points.Num(), Result.GetError().c_str());
+			return INDEX_NONE;
+		}
+		Shape = Result.Get();
+		break;
+	}
+	}
+	if (!Shape)
+	{
+		return INDEX_NONE;
+	}
+
+	const int32 Index = Impl->Bodies.Num();
+	JPH::BodyCreationSettings Settings(Shape, JPH::RVec3(GSTNJolt::ToJolt(Desc.Location)), GSTNJolt::ToJolt(Desc.Rotation), JPH::EMotionType::Static,
+		JPH::ObjectLayer(Filter.ObjectType));
+	Settings.mUserData = JPH::uint64(Index);
+	const JPH::BodyID Id = Impl->System.GetBodyInterfaceNoLock().CreateAndAddBody(Settings, JPH::EActivation::DontActivate);
+	if (Id.IsInvalid())
+	{
+		return INDEX_NONE;
+	}
+	FImpl::FBody& Body = Impl->Bodies.AddDefaulted_GetRef();
+	Body.Id = Id;
+	Body.Type = Desc.Type == EGSTN_JoltShapeType::Capsule && double(Desc.HalfLength) <= MinSize ? EGSTN_JoltShapeType::Sphere : Desc.Type;
+	Body.Shape = Shape;
+	Body.Filter = Filter;
+	return Index;
+}
+
+void FGSTN_JoltScene::Finish()
+{
+	Impl->System.OptimizeBroadPhase();
+}
+
+int32 FGSTN_JoltScene::GetNumBodies() const
+{
+	return Impl->Bodies.Num();
+}
+
+const FGSTN_JoltBodyFilter& FGSTN_JoltScene::GetBodyFilter(int32 Body) const
+{
+	return Impl->Bodies[Body].Filter;
+}
+
+uint32 FGSTN_JoltScene::GetSceneHash() const
+{
+	// Jolt's own numbers (metres, Y up, after the shapes were built): what every query will see. No ids, no pointers
+	FGSTN_BitHash Hash;
+	const JPH::BodyInterface& Interface = Impl->System.GetBodyInterfaceNoLock();
+	for (const FImpl::FBody& Body : Impl->Bodies)
+	{
+		Hash.Add(uint8(Body.Filter.ObjectType));
+		for (int32 Channel = 0; Channel < int32(GSTNJoltScene::NumObjectLayers); ++Channel)
+		{
+			Hash.Add(uint8(Body.Filter.Responses.GetResponse(ECollisionChannel(Channel))));
+		}
+		Hash.Add(uint8(Body.Type));
+		switch (Body.Type)
+		{
+		case EGSTN_JoltShapeType::Sphere:
+			Hash.Add(static_cast<const JPH::SphereShape*>(Body.Shape.GetPtr())->GetRadius());
+			break;
+		case EGSTN_JoltShapeType::Box:
+		{
+			const JPH::Vec3 Half = static_cast<const JPH::BoxShape*>(Body.Shape.GetPtr())->GetHalfExtent();
+			Hash.Add(Half.GetX()); Hash.Add(Half.GetY()); Hash.Add(Half.GetZ());
+			break;
+		}
+		case EGSTN_JoltShapeType::Capsule:
+		{
+			const JPH::CapsuleShape* Capsule = static_cast<const JPH::CapsuleShape*>(Body.Shape.GetPtr());
+			Hash.Add(Capsule->GetHalfHeightOfCylinder()); Hash.Add(Capsule->GetRadius());
+			break;
+		}
+		case EGSTN_JoltShapeType::Convex:
+		{
+			const JPH::ConvexHullShape* Hull = static_cast<const JPH::ConvexHullShape*>(Body.Shape.GetPtr());
+			Hash.Add(uint32(Hull->GetNumPoints()));
+			for (JPH::uint Point = 0; Point < Hull->GetNumPoints(); ++Point)
+			{
+				const JPH::Vec3 P = Hull->GetPoint(Point);
+				Hash.Add(P.GetX()); Hash.Add(P.GetY()); Hash.Add(P.GetZ());
+			}
+			const JPH::Vec3 Com = Hull->GetCenterOfMass();
+			Hash.Add(Com.GetX()); Hash.Add(Com.GetY()); Hash.Add(Com.GetZ());
+			break;
+		}
+		}
+		const JPH::RVec3 Position = Interface.GetPosition(Body.Id);
+		const JPH::Quat Rotation = Interface.GetRotation(Body.Id);
+		const float Values[] = { float(Position.GetX()), float(Position.GetY()), float(Position.GetZ()),
+			Rotation.GetX(), Rotation.GetY(), Rotation.GetZ(), Rotation.GetW() };
+		Hash.Bytes(Values, sizeof(Values));
+	}
+	return Hash.Value;
+}
+
+bool FGSTN_JoltScene::Trace(const FVector& Start, const FVector& End, const FQuat& Rot, const FCollisionShape& Shape, const FGSTN_JoltQueryFilter& Filter,
+	EGSTN_JoltQueryMode Mode, TArray<FGSTN_JoltSceneHit>& OutHits) const
+{
+	using namespace GSTNJoltScene;
+	OutHits.Reset();
+
+	const bool bBlockingOnly = Mode != EGSTN_JoltQueryMode::Multi;
+	const FImpl::FBodyFilter BodyFilter(*Impl, Filter, bBlockingOnly);
+	const FImpl::FLayerFilter LayerFilter(Filter);
+	const JPH::BroadPhaseLayerFilter AllBroadPhase;
+	const JPH::NarrowPhaseQuery& Query = Impl->System.GetNarrowPhaseQueryNoLock();
+
+	const JPH::Vec3 From = GSTNJolt::ToJolt(Start);
+	const JPH::Vec3 Direction = GSTNJolt::ToJolt(End) - From;
+	const JPH::Ref<JPH::Shape> QueryShape = Shape.IsNearlyZero() ? JPH::Ref<JPH::Shape>() : FImpl::MakeQueryShape(Shape);
+
+	TArray<FRawHit> Raw;
+	auto AddRaw = [this, &Raw, &Filter](const JPH::BodyID& Id, const JPH::SubShapeID& SubShape, float Fraction) -> FRawHit&
+	{
+		FRawHit& Hit = Raw.AddDefaulted_GetRef();
+		Hit.BodyId = Id;
+		Hit.Body = Impl->BodyIndex(Id);
+		Hit.SubShape = SubShape.GetValue();
+		Hit.Fraction = FMath::Max(Fraction, 0.f);
+		Hit.bBlocking = Impl->IsBlocking(Hit.Body, Filter);
+		return Hit;
+	};
+
+	const bool bLine = !QueryShape;
+	const JPH::RRayCast Ray(JPH::RVec3(From), Direction);
+	if (bLine)
+	{
+		// UE does not trace a zero-length line
+		if ((End - Start).SizeSquared() <= FMath::Square(UE_KINDA_SMALL_NUMBER))
+		{
+			return false;
+		}
+		JPH::RayCastSettings Settings;
+		// Convex shapes are solid (a line that starts inside hits at 0), entries only; triangle back faces would count (no meshes in J1)
+		Settings.mBackFaceModeTriangles = JPH::EBackFaceMode::CollideWithBackFaces;
+		Settings.mBackFaceModeConvex = JPH::EBackFaceMode::IgnoreBackFaces;
+		Settings.mTreatConvexAsSolid = true;
+		if (Mode == EGSTN_JoltQueryMode::Multi)
+		{
+			JPH::AllHitCollisionCollector<JPH::CastRayCollector> Collector;
+			Query.CastRay(Ray, Settings, Collector, AllBroadPhase, LayerFilter, BodyFilter);
+			for (const JPH::RayCastResult& Result : Collector.mHits)
+			{
+				AddRaw(Result.mBodyID, Result.mSubShapeID2, Result.mFraction);
+			}
+		}
+		else if (Mode == EGSTN_JoltQueryMode::Test)
+		{
+			JPH::AnyHitCollisionCollector<JPH::CastRayCollector> Collector;
+			Query.CastRay(Ray, Settings, Collector, AllBroadPhase, LayerFilter, BodyFilter);
+			return Collector.HadHit();
+		}
+		else
+		{
+			JPH::ClosestHitCollisionCollector<JPH::CastRayCollector> Collector;
+			Query.CastRay(Ray, Settings, Collector, AllBroadPhase, LayerFilter, BodyFilter);
+			if (Collector.HadHit())
+			{
+				AddRaw(Collector.mHit.mBodyID, Collector.mHit.mSubShapeID2, Collector.mHit.mFraction);
+			}
+		}
+	}
+	else
+	{
+		const JPH::RShapeCast Cast = JPH::RShapeCast::sFromWorldTransform(QueryShape, JPH::Vec3::sReplicate(1.f),
+			JPH::RMat44::sRotationTranslation(GSTNJolt::ToJolt(Rot), JPH::RVec3(From)), Direction);
+		JPH::ShapeCastSettings Settings;
+		// Back faces of convex shapes count, so a shape that starts inside a body is reported whichever way it moves (UE always reports
+		// an initial overlap); the deepest point gives the depenetration axis and depth of those hits
+		Settings.SetBackFaceMode(JPH::EBackFaceMode::CollideWithBackFaces);
+		Settings.mReturnDeepestPoint = true;
+		auto AddCast = [&AddRaw](const JPH::ShapeCastResult& Result)
+		{
+			FRawHit& Hit = AddRaw(Result.mBodyID2, Result.mSubShapeID2, Result.mFraction);
+			Hit.ContactOnBody = Result.mContactPointOn2;
+			Hit.Axis = Result.mPenetrationAxis;
+			Hit.Depth = Result.mPenetrationDepth;
+		};
+		if (Mode == EGSTN_JoltQueryMode::Multi)
+		{
+			JPH::AllHitCollisionCollector<JPH::CastShapeCollector> Collector;
+			Query.CastShape(Cast, Settings, JPH::RVec3::sZero(), Collector, AllBroadPhase, LayerFilter, BodyFilter);
+			for (const JPH::ShapeCastResult& Result : Collector.mHits)
+			{
+				AddCast(Result);
+			}
+		}
+		else if (Mode == EGSTN_JoltQueryMode::Test)
+		{
+			JPH::AnyHitCollisionCollector<JPH::CastShapeCollector> Collector;
+			Query.CastShape(Cast, Settings, JPH::RVec3::sZero(), Collector, AllBroadPhase, LayerFilter, BodyFilter);
+			return Collector.HadHit();
+		}
+		else
+		{
+			JPH::ClosestHitCollisionCollector<JPH::CastShapeCollector> Collector;
+			Query.CastShape(Cast, Settings, JPH::RVec3::sZero(), Collector, AllBroadPhase, LayerFilter, BodyFilter);
+			if (Collector.HadHit())
+			{
+				AddCast(Collector.mHit);
+			}
+		}
+	}
+
+	if (Raw.IsEmpty())
+	{
+		return false;
+	}
+
+	// The facade's order (never Jolt's): time, then body index, then sub-shape id
+	Raw.Sort([](const FRawHit& A, const FRawHit& B)
+	{
+		if (A.Fraction != B.Fraction) { return A.Fraction < B.Fraction; }
+		if (A.Body != B.Body) { return A.Body < B.Body; }
+		return A.SubShape < B.SubShape;
+	});
+
+	// Multi: what lies beyond the first blocking hit is not reported (touches at the same time are kept, as are several blocking hits
+	// at the same time, e.g. two walls a shape starts inside of)
+	float BlockingFraction = TNumericLimits<float>::Max();
+	for (const FRawHit& Hit : Raw)
+	{
+		if (Hit.bBlocking)
+		{
+			BlockingFraction = Hit.Fraction;
+			break;
+		}
+	}
+
+	bool bBlocking = false;
+	for (const FRawHit& Hit : Raw)
+	{
+		if (Hit.Fraction > BlockingFraction)
+		{
+			break;
+		}
+		FGSTN_JoltSceneHit& Out = OutHits.AddDefaulted_GetRef();
+		Out.Body = Hit.Body;
+		Out.SubShape = Hit.SubShape;
+		JPH::SubShapeID SubShapeId;
+		SubShapeId.SetValue(Hit.SubShape);
+		Out.Hit = bLine ? Impl->ToRayHit(Hit, Start, End, Ray, SubShapeId) : Impl->ToSweepHit(Hit, Start, End, SubShapeId);
+		bBlocking |= Hit.bBlocking;
+	}
+	return bBlocking;
+}
+
+bool FGSTN_JoltScene::Overlap(const FVector& Pos, const FQuat& Rot, const FCollisionShape& Shape, const FGSTN_JoltQueryFilter& Filter, EGSTN_JoltQueryMode Mode,
+	TArray<FGSTN_JoltSceneOverlap>& OutOverlaps) const
+{
+	OutOverlaps.Reset();
+	const JPH::Ref<JPH::Shape> QueryShape = Shape.IsNearlyZero() ? JPH::Ref<JPH::Shape>() : FImpl::MakeQueryShape(Shape);
+	if (!QueryShape)
+	{
+		return false;
+	}
+
+	const bool bBlockingOnly = Mode != EGSTN_JoltQueryMode::Multi;
+	const FImpl::FBodyFilter BodyFilter(*Impl, Filter, bBlockingOnly);
+	const FImpl::FLayerFilter LayerFilter(Filter);
+	const JPH::BroadPhaseLayerFilter AllBroadPhase;
+	const JPH::NarrowPhaseQuery& Query = Impl->System.GetNarrowPhaseQueryNoLock();
+
+	const JPH::RMat44 Transform = JPH::RMat44::sRotationTranslation(GSTNJolt::ToJolt(Rot), JPH::RVec3(GSTNJolt::ToJolt(Pos)))
+		.PreTranslated(QueryShape->GetCenterOfMass());
+	JPH::CollideShapeSettings Settings;
+	Settings.mBackFaceMode = JPH::EBackFaceMode::CollideWithBackFaces;
+
+	if (Mode != EGSTN_JoltQueryMode::Multi)
+	{
+		JPH::AnyHitCollisionCollector<JPH::CollideShapeCollector> Collector;
+		Query.CollideShape(QueryShape, JPH::Vec3::sReplicate(1.f), Transform, Settings, JPH::RVec3::sZero(), Collector, AllBroadPhase, LayerFilter, BodyFilter);
+		if (Collector.HadHit())
+		{
+			FGSTN_JoltSceneOverlap& Out = OutOverlaps.AddDefaulted_GetRef();
+			Out.Body = Impl->BodyIndex(Collector.mHit.mBodyID2);
+			Out.bBlocking = true;
+		}
+		return Collector.HadHit();
+	}
+
+	JPH::AllHitCollisionCollector<JPH::CollideShapeCollector> Collector;
+	Query.CollideShape(QueryShape, JPH::Vec3::sReplicate(1.f), Transform, Settings, JPH::RVec3::sZero(), Collector, AllBroadPhase, LayerFilter, BodyFilter);
+	TArray<int32> Bodies;
+	for (const JPH::CollideShapeResult& Result : Collector.mHits)
+	{
+		Bodies.AddUnique(Impl->BodyIndex(Result.mBodyID2));
+	}
+	Bodies.Sort();
+	bool bBlocking = false;
+	for (const int32 Body : Bodies)
+	{
+		FGSTN_JoltSceneOverlap& Out = OutOverlaps.AddDefaulted_GetRef();
+		Out.Body = Body;
+		Out.bBlocking = Impl->IsBlocking(Body, Filter);
+		bBlocking |= Out.bBlocking;
+	}
+	return bBlocking;
+}
