@@ -11,6 +11,16 @@
 #include "Templates/Function.h"
 
 class UObject;
+class UWorld;
+
+/** What a change made on the authority outside the simulation tick is, for the frame hook (NotifyExternalWrite) */
+enum class ENetworkPredictionExternalWrite : uint8
+{
+	/** Queued for a later tick (a Mover instant effect): the state that tick produces carries it */
+	QueuedChange,
+	/** A change no sync or aux state carries (an ability granted or removed): a replay cannot reproduce it from states */
+	NotInState,
+};
 
 class INetworkPredictionFrameHook
 {
@@ -45,7 +55,7 @@ public:
 	 * effects: a teleport, a launch). Neither the input nor the state the tick starts from carries it, so a recorder keeps the state the
 	 * next ticks of Context's actor produce. Context is a component or actor of that actor.
 	 */
-	virtual void OnExternalWrite(UObject* Context) {}
+	virtual void OnExternalWrite(UObject* Context, ENetworkPredictionExternalWrite Kind) {}
 };
 
 namespace UE::NetworkPrediction
@@ -55,5 +65,6 @@ namespace UE::NetworkPrediction
 	NETWORKPREDICTION_API void SetFrameHook(INetworkPredictionFrameHook* Hook);
 
 	/** Forwards to the hook's OnExternalWrite when a hook is set and World is not inside its Network Prediction tick. Cheap when unset */
-	NETWORKPREDICTION_API void NotifyExternalWrite(const UWorld* World, UObject* Context);
+	NETWORKPREDICTION_API void NotifyExternalWrite(const UWorld* World, UObject* Context,
+		ENetworkPredictionExternalWrite Kind = ENetworkPredictionExternalWrite::QueuedChange);
 }

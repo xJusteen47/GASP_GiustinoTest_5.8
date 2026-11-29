@@ -105,10 +105,10 @@ void FGSTN_Replay::Stop()
 	if (Mode == EMode::Record)
 	{
 		const bool bSaved = File.SaveToFile(FilePath);
-		UE_LOGFMT(LogGSTNReplay, Display, "GSTN Replay: recording {Result} {Path}: {Streams} streams, {Frames} frames, {Inputs} inputs, {Hashes} state hashes, {Events} state snapshots ({Writes} outside writes, the rest first ticks), {Queued} queued outside changes ({EndStates} end states)",
+		UE_LOGFMT(LogGSTNReplay, Display, "GSTN Replay: recording {Result} {Path}: {Streams} streams, {Frames} frames, {Inputs} inputs, {Hashes} state hashes, {Events} state snapshots ({Writes} outside writes, the rest first ticks), {Queued} queued outside changes ({EndStates} end states), {Unreplayable} unreplayable writes",
 			bSaved ? TEXT("saved") : TEXT("NOT saved"), FilePath, File.Streams.Num(), File.Frames.Num(),
 			File.CountRecords(EGSTN_ReplayRecord::Input), File.CountRecords(EGSTN_ReplayRecord::StateHash),
-			File.CountRecords(EGSTN_ReplayRecord::Event), EventsRecorded, ExternalWritesRecorded, EndStatesRecorded);
+			File.CountRecords(EGSTN_ReplayRecord::Event), EventsRecorded, ExternalWritesRecorded, EndStatesRecorded, UnreplayableRecorded);
 	}
 	else
 	{
@@ -139,7 +139,8 @@ void FGSTN_Replay::Reset()
 	LastRecordedFrame = 0;
 	InputsApplied = InputsMissing = InputReadErrors = HashesCompared = HashMismatches = 0;
 	EventsRecorded = EventsApplied = LiveWrites = 0;
-	EndStatesRecorded = EndStatesApplied = ExternalWritesRecorded = ExcusedWorldValues = 0;
+	EndStatesRecorded = EndStatesApplied = ExternalWritesRecorded = ExcusedWorldValues = UnreplayableRecorded = 0;
+	FirstUnreplayableFrame = INDEX_NONE;
 	ExcusedWorldFrames.Reset();
 	UnmatchedReplayStreams = OffsetStreams = EarlyStreams = 0;
 	FirstMismatchFrame = INDEX_NONE;
@@ -179,6 +180,14 @@ void FGSTN_Replay::BuildPlaybackIndex()
 	{
 		RecordedStreamByKey.Add(File.Streams[i].Key, i);
 		StreamsStartingAt.FindOrAdd(File.Streams[i].FirstFrame).Add(i);
+	}
+	for (const FGSTN_ReplayFrame& Frame : File.Frames)
+	{
+		if (Frame.Records.ContainsByPredicate([](const FGSTN_ReplayRecordData& Record) { return Record.Type == static_cast<uint8>(EGSTN_ReplayRecord::Unreplayable); }))
+		{
+			FirstUnreplayableFrame = Frame.Frame;
+			break;
+		}
 	}
 }
 
@@ -463,7 +472,7 @@ void FGSTN_Replay::PostTick(const TCHAR* ModelName, UObject* Driver, int32 Frame
 	}
 }
 
-void FGSTN_Replay::OnExternalWrite(UObject* Context)
+void FGSTN_Replay::OnExternalWrite(UObject* Context, ENetworkPredictionExternalWrite Kind)
 {
 	const AActor* Actor = Cast<AActor>(Context);
 	if (const UActorComponent* Component = Cast<UActorComponent>(Context))
@@ -481,6 +490,20 @@ void FGSTN_Replay::OnExternalWrite(UObject* Context)
 		{
 			UE_LOGFMT(LogGSTNReplay, Warning, "GSTN Replay: the playback itself queued a change on {Actor} outside the simulation (run the playback without scenario actions)",
 				Actor->GetClass()->GetName());
+		}
+		return;
+	}
+
+	if (Kind == ENetworkPredictionExternalWrite::NotInState)
+	{
+		// Marker on the frame the next tick computes (the change lands before it)
+		const UNetworkPredictionWorldManager* Manager = Actor->GetWorld()->GetSubsystem<UNetworkPredictionWorldManager>();
+		const int32 NextFrame = Manager ? Manager->GetFixedTickState().GetNextTimeStep().Frame : StartFrame;
+		File.AddRecord(NextFrame - StartFrame, FGSTN_ReplayRecordData::MakeUInt32(GSTN_ReplayWorldStream, EGSTN_ReplayRecord::Unreplayable, 1));
+		if (++UnreplayableRecorded <= GSTNReplay::MaxMismatchLogs)
+		{
+			UE_LOGFMT(LogGSTNReplay, Warning, "GSTN Replay: {Context} on {Actor} changed outside the simulation before frame {Frame} and no state carries it: the playback will diverge from there",
+				Context->GetClass()->GetName(), Actor->GetClass()->GetName(), NextFrame - StartFrame);
 		}
 		return;
 	}
@@ -683,7 +706,8 @@ void FGSTN_Replay::LogPlaybackResult()
 	const int32 UnmatchedRecorded = File.Streams.Num() - MatchedRecordedStreams.Num();
 	const bool bOk = HashesCompared > 0 && HashMismatches == 0 && InputReadErrors == 0 && LiveWrites == 0;
 	// UE_LOGFMT takes at most 16 arguments: the stream start counters go in as one preformatted field
-	const FString StartCounters = FString::Printf(TEXT("offsetStreams=%d earlyStreams=%d heldFrames=%d"), OffsetStreams, EarlyStreams, HeldFrames);
+	const FString StartCounters = FString::Printf(TEXT("offsetStreams=%d earlyStreams=%d heldFrames=%d firstUnreplayable=%d"), OffsetStreams, EarlyStreams,
+		HeldFrames, FirstUnreplayableFrame);
 	UE_LOGFMT(LogGSTNReplay, Display,
 		"GSTN Replay: RESULT {Result} hashes={Hashes} mismatches={Mismatches} first={First} stream={Stream} inputs={Inputs} missing={Missing} readErrors={ReadErrors} events={Events} endStates={EndStates} excusedWorld={Excused} liveWrites={LiveWrites} unmatchedRecorded={UnmatchedRecorded} unmatchedReplay={UnmatchedReplay} {StartCounters}",
 		bOk ? TEXT("OK") : TEXT("DIVERGED"), HashesCompared, HashMismatches, FirstMismatchFrame, FirstMismatchStream.IsEmpty() ? FString(TEXT("-")) : FirstMismatchStream,

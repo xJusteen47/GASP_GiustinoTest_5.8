@@ -35,6 +35,9 @@ class UWorld;
  * Clients join a few frames apart from run to run. With a player count (gstn.Replay.Record <name> <players>) the server's fixed clock
  * does not start until that many players have a pawn, in the recording and in the playback alike, so every pawn starts at frame 1.
  *
+ * A change outside the tick that no state carries (an ability granted or removed by server code) cannot be replayed: it is recorded as a
+ * marker (type 6) and the playback result names the first one, so a divergence after it is not taken for non-determinism.
+ *
  * Streams are matched by a stable key (model, owner class, driver class and name, order of first appearance), not by object name. The
  * playback holds the server's fixed clock before a frame where recorded streams started until their components exist (a client joins a
  * few frames later from run to run), so they start at their recorded frame: simulation times stored in the states stay equal. A stream
@@ -71,7 +74,7 @@ public:
 		TFunctionRef<void(FArchive&)> SerializeStartState) override;
 	virtual void PostTick(const TCHAR* ModelName, UObject* Driver, int32 Frame, TFunctionRef<void(FArchive&)> SerializeState) override;
 	virtual bool HoldFixedTick(UWorld* World, int32 NextFrame) override;
-	virtual void OnExternalWrite(UObject* Context) override;
+	virtual void OnExternalWrite(UObject* Context, ENetworkPredictionExternalWrite Kind) override;
 
 private:
 	enum class EMode : uint8 { None, Record, Play };
@@ -126,6 +129,8 @@ private:
 	int64 EndStatesApplied = 0;
 	int64 ExternalWritesRecorded = 0;
 	int64 ExcusedWorldValues = 0;
+	int64 UnreplayableRecorded = 0;
+	int32 FirstUnreplayableFrame = INDEX_NONE;	// playback: first recorded frame with an outside change the replay cannot reproduce
 	TSet<int32> ExcusedWorldFrames;	// playback: recorded frames whose world values differ by construction (end state loaded, early join)
 	int64 HashMismatches = 0;
 	int32 UnmatchedReplayStreams = 0;

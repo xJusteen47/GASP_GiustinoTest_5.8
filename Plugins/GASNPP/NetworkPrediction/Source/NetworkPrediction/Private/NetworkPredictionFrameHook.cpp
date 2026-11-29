@@ -14,7 +14,7 @@ namespace UE::NetworkPrediction
 		GFrameHook = Hook;
 	}
 
-	void NotifyExternalWrite(const UWorld* World, UObject* Context)
+	void NotifyExternalWrite(const UWorld* World, UObject* Context, ENetworkPredictionExternalWrite Kind)
 	{
 		if (!GFrameHook || !World || !Context)
 		{
@@ -23,7 +23,7 @@ namespace UE::NetworkPrediction
 		const UNetworkPredictionWorldManager* Manager = World->GetSubsystem<UNetworkPredictionWorldManager>();
 		if (Manager && !Manager->IsInSimulationTick())
 		{
-			GFrameHook->OnExternalWrite(Context);
+			GFrameHook->OnExternalWrite(Context, Kind);
 		}
 	}
 }

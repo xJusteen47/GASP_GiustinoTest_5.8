@@ -51,6 +51,11 @@ hash matched, so the simulation computed the same state from the same inputs (on
   pawns this way) is neither input nor start state: Mover calls `UE::NetworkPrediction::NotifyExternalWrite` and the next
   `gstn.Replay.EndStateTicks` (4) ticks of that actor's streams keep their end state (type 5), loaded by the playback after the same
   ticks. Effects queued inside the tick (abilities, layered moves) are simulation and are not recorded. A loaded state goes through the driver's `RestoreFrame` (Mover moves its updated component), as on a rollback. The world values (type 4) of a frame whose end state was loaded differ by construction and are skipped (`excusedWorld`).
+- A change outside the tick that lives in **no** sync or aux state (an ability granted or removed with `GiveAbility` / `ClearAbility`:
+  the harness's `ServerSetMoveKit` does it) cannot be replayed from inputs and snapshots. The ability system calls
+  `NotifyExternalWrite(..., NotInState)` and the recorder stores an Unreplayable marker (type 6, logged with the actor). The playback
+  reports the first one as `firstUnreplayable=`: a divergence from that frame on is the recording's fault, not a determinism bug.
+  Record replay scenarios with input-only actions, or grant kits before the clock starts in both runs.
 - Streams match by a stable key (model, owner class, driver class and name, order of appearance). Clients join a few frames apart from
   run to run: record with a player count so both runs start the clock only once every pawn exists. Without it, the playback holds the server's fixed clock (`HoldFixedTick`, logged as `held frame N`) before a frame where recorded
   streams started until their components exist: every stream starts at its recorded frame and the simulation times in the states stay
