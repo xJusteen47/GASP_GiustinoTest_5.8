@@ -20,15 +20,15 @@ const FName FGSTN_GrantLoadout::ExtensionId(TEXT("GSTNGrants"));
 
 namespace
 {
-	TMap<FObjectKey, FGSTN_GrantAttach::FEntry>& Attached()
+	TMap<FObjectKey, FGSTN_GrantAttach::FEntry>& GrantAttached()
 	{
 		static TMap<FObjectKey, FGSTN_GrantAttach::FEntry> Map;
 		return Map;
 	}
 
-	void Prune()
+	void PruneGrants()
 	{
-		for (auto It = Attached().CreateIterator(); It; ++It)
+		for (auto It = GrantAttached().CreateIterator(); It; ++It)
 		{
 			if (!It.Key().ResolveObjectPtr())
 			{
@@ -93,7 +93,7 @@ namespace
 
 const FGSTN_GrantAttach::FEntry* FGSTN_GrantAttach::Find(const AActor* Owner)
 {
-	return Owner ? Attached().Find(FObjectKey(Owner)) : nullptr;
+	return Owner ? GrantAttached().Find(FObjectKey(Owner)) : nullptr;
 }
 
 const FGSTN_ResolvedGrant* FGSTN_GrantAttach::Resolve(const AActor* Owner, uint8 Source, uint16 SetIndex)
@@ -116,15 +116,15 @@ void FGSTN_GrantAttach::Apply(const AActor* Owner, FEntry&& Entry)
 	{
 		return;
 	}
-	Prune();
-	Attached().Add(FObjectKey(Owner), MoveTemp(Entry));
+	PruneGrants();
+	GrantAttached().Add(FObjectKey(Owner), MoveTemp(Entry));
 }
 
 void FGSTN_GrantAttach::Clear(const AActor* Owner)
 {
 	if (Owner)
 	{
-		Attached().Remove(FObjectKey(Owner));
+		GrantAttached().Remove(FObjectKey(Owner));
 	}
 }
 
@@ -165,7 +165,7 @@ bool FGSTN_GrantAttach::IsAbilityAllowed(const AActor* Owner, const UClass* Abil
 
 void FGSTN_GrantAttach::Reset()
 {
-	Attached().Reset();
+	GrantAttached().Reset();
 }
 
 void FGSTN_GrantLoadout::ContributeCompileInput(const FGSTN_LoadoutExtensionContext& Context, FGSTN_CompileInput& Input)
