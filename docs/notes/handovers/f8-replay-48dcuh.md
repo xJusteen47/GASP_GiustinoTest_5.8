@@ -236,6 +236,41 @@ COSTO: not measured (build, 1 record + 2 plays, offline analysis).
   record frames in engine 280-284 (a new engine frame at 384), play 1 all of 383-388 in engine 294.
 - Round 9's "walking re-entry" at the same point of the same scenario is the same mechanism seen from the floor cache.
 
+## Round 11 (048ebf89: Mover cached state refreshed to each tick's start state, matchedLiveWrites), 2026-11-29
+
+ESITO: 3 of 4 plays of f8n OK (two of them traced); play 1 DIVERGED at 441 on Mover#1 (127 mismatches), not reproduced with the trace on. Smoke A/B: no regression; with mover.NP.CachedStateEachTick 1 the slide fires on server and client alike, with 0 the client slid and the server did not.
+SUBAGENTI: none.
+COSTO: not measured (build, 1 record, 4 plays, 4 smoke runs).
+
+- Record f8n (4 input-only scenarios, REPLAY_PLAYERS 3, trace off): "3 of 3 players present, clock starts at frame 1 after 6.31 s",
+  10 streams, 2338 frames, 10 snapshots (0 outside writes), 28 queued outside changes (168 end states), 0 unreplayable.
+- Play 1: `RESULT DIVERGED hashes=25697 mismatches=254 first=441 stream=MoverActor|BP_GASNPP_TestCharacter_C|
+  MoverNetworkPredictionLiaisonComponent|BackendLiaisonComponent#1 inputs=23380 missing=0 readErrors=0 events=10 endStates=168
+  excusedWorld=20 liveWrites=0 unmatchedRecorded=0 unmatchedReplay=0 offsetStreams=0 earlyStreams=0 heldFrames=0
+  firstUnreplayable=-1 matchedLiveWrites=4`; Mover#1 127, world 127.
+- Play 2 and traced plays 3 and 4: `RESULT OK hashes=25697 mismatches=0 first=-1 stream=- inputs=23380 missing=0 readErrors=0
+  events=10 endStates=168 excusedWorld=20 liveWrites=0 unmatchedRecorded=0 unmatchedReplay=0 offsetStreams=0 earlyStreams=0
+  heldFrames=0 firstUnreplayable=-1 matchedLiveWrites=4`.
+- Play 1 query diff, server frame 442, pawn #1 walking from x -1613.55 in both: same queries, same order; only the Move delta
+  differs: record 2.7500, play 2.7871 (= the record's delta of frame 443), so the play accelerated one frame earlier. Engine
+  batching: record 436-446 in engine frames 328-329 (437-446 one engine frame); play 1 has a new engine frame at 442 (348/349/350).
+  Still an engine-frame dependence, now in the walking acceleration (something the walking move reads that is refreshed per engine
+  frame, not per tick: a candidate is any other UMoverComponent cached value read by the Blueprint modes or transitions, e.g. the
+  last input command or time step).
+- Smoke (listen host + 2 clients, net 60/15/0, np.PrintReconciles 1; timeline scenarios through %TEMP%/smoke11drv.py, slide_jump
+  through m3_suite_driver with -DPCVars; trace on for slide_jump to count transitions):
+
+  | | CachedStateEachTick 1 | CachedStateEachTick 0 |
+  |---|---|---|
+  | abilities | CMP 6/6 OK; 35 mismatches (mover 35), ours 0 | CMP 6/6 OK; 33 (mover 33), ours 0 |
+  | forced_rollback | CMP 6/6 OK; forced 3, 0 mismatches | CMP 6/6 OK; forced 3, 0 mismatches |
+  | server_dash | CMP 6/6 OK; 7 (mover 5, asc 2), ours 2 | CMP 6/6 OK; 8 (mover 6, asc 2), ours 2 |
+  | slide_jump | PASS; 0 mismatches, 14 offset changes; Walking->Sliding server 1, client 1 | PASS; 0 mismatches, 17 offset changes; Walking->Sliding server 0, client 1 |
+
+  In both slide_jump runs only the first of the 10 repeats slides; the others end in WallSlidingV2 (Falling -> WallSlidingV2 by
+  GSTN_AbilityWallSurfaceModeTransition: 3 on the server, 8 on the client), so the pawn reaches the wall: a scenario layout issue,
+  not this change.
+
 ## Next (for the coordinator / owner)
 000. (round 5) Early join: the pawn must not exist before its recorded frame (delay the client's spawn/possession on the server to the
    recorded first frame), or start record and play after the full join. Then check ASC#1 at 152 again.
