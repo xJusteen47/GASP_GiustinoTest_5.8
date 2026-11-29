@@ -24,6 +24,10 @@ namespace GSTNSimQuery
 	static FAutoConsoleVariableRef CVarLogFrame(TEXT("gstn.SimQuery.LogFrame"), LogFrame,
 		TEXT("With gstn.SimQuery.Hash 1: log every simulation query of this simulation frame (kind, every hashed input and answer, the hit component, engine frame, thread), one line each, to compare two runs query by query at the first frame whose hash differs. -1 = off."));
 
+	static int32 LogFrames = 1;
+	static FAutoConsoleVariableRef CVarLogFrames(TEXT("gstn.SimQuery.LogFrames"), LogFrames,
+		TEXT("With gstn.SimQuery.LogFrame F: log the frames F to F+N-1 (default 1). For a divergence whose first frame changes from run to run."));
+
 	enum class EKind : uint32
 	{
 		LineTest = 1, LineSingle, LineMulti, LineSingleObject, SweepTest, SweepSingle, SweepMulti, SweepSingleObject, OverlapTest,
@@ -161,7 +165,7 @@ namespace GSTNSimQuery
 		Hasher.Add((uint32)Kind);
 		const int32 Frame = LogFrame >= 0 ? GetCurrentFrame(World) : INDEX_NONE;
 		FString Trail;
-		const bool bLog = Frame != INDEX_NONE && Frame == LogFrame;
+		const bool bLog = Frame != INDEX_NONE && Frame >= LogFrame && Frame < LogFrame + FMath::Max(LogFrames, 1);
 		Hasher.Trail = bLog ? &Trail : nullptr;
 		Fill(Hasher);
 		const int32 QueryIndex = Fold(World, Hasher.Value);

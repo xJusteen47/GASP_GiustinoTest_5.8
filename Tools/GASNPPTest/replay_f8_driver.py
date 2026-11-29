@@ -62,6 +62,9 @@ if os.environ.get('REPLAY_MAXLOGS'):
 # REPLAY_LOGFRAME=F: every simulation query of world frame F (the server's frame = recorded frame + start frame)
 if os.environ.get('REPLAY_LOGFRAME'):
     cmd(f'gstn.SimQuery.LogFrame {os.environ["REPLAY_LOGFRAME"]}')
+    # REPLAY_LOGFRAMES=N: frames F to F+N-1 (a divergence whose first frame moves from run to run)
+    if os.environ.get('REPLAY_LOGFRAMES'):
+        cmd(f'gstn.SimQuery.LogFrames {os.environ["REPLAY_LOGFRAMES"]}')
 
 import gasnpp_test as g
 
