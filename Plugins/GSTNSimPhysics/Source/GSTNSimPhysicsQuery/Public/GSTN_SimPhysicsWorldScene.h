@@ -27,7 +27,8 @@ class UWorld;
  * ever differ, the plan's editor bake (Jolt's binary serialisation saved next to the map) is the fallback.
  *
  * Not copied (counted in "skipped" and listed once in a warning): components whose collision is complex as simple (triangle meshes: no
- * reliable runtime source of the cooked triangles found for J1), tapered capsules, level sets, shapes Jolt rejects. Movable components (pawn capsules,
+ * runtime source of the cooked triangles that is the same in PIE, cooked clients and a dedicated server, see the README), tapered capsules,
+ * level sets, shapes Jolt rejects. Movable components (pawn capsules,
  * platforms, doors) are not in the scene until J3: with backend 1 nothing sees them, backend 2 shows where that matters.
  *
  * Queries mirror UWorld's and return what Chaos would for the same static scene: FHitResult with Component, HitObjectHandle, Item (the

@@ -73,11 +73,21 @@ At begin play of every game world (standalone, PIE, dedicated server and clients
 - **Runtime build, not the plan's editor bake.** The same cooked assets on every machine and Jolt's deterministic shape building should give
   the same bytes, and the hash proves it. If hashes ever differ between machines, the editor bake of plan section 4.3 (Jolt's binary
   serialisation saved next to the map) is the fallback.
-- **Skipped** (counted in `skipped`, listed once in a warning): components whose collision is *complex as simple* (no runtime source of the
-  cooked triangles was found that is reliable in both PIE and cooked builds: the render positions need `bAllowCPUAccess`, the Chaos
-  triangle mesh of the body setup is an internal type), landscapes (height fields: open, no Landscape dependency yet), tapered capsules and
-  level sets, convex hulls Jolt rejects. Components with *no* simple collision and the default trace flag are not counted: Chaos's simple
-  queries do not see them either.
+- **Skipped** (counted in `skipped`, listed once in a warning): components whose collision is *complex as simple* (below), tapered capsules
+  and level sets, convex hulls Jolt rejects. Components with *no* simple collision and the default trace flag are not counted: Chaos's
+  simple queries do not see them either.
+- **Triangle meshes (complex as simple): still skipped, on purpose.** Jolt would take them as a `MeshShape` (the landscape mesh mode
+  already builds one), but no source of the triangles is the same on every machine that runs the simulation:
+  - `UStaticMesh::GetRenderData()` LOD0 positions and indices: the CPU copy exists in the editor, in a cooked client only with
+    `bAllowCPUAccess`, and a dedicated server may not load render data at all. It is also the render LOD, not the collision one
+    (`LODForCollision`, sections with collision off), so it can differ from what Chaos queries hit.
+  - `IInterface_CollisionDataProvider::GetPhysicsTriMeshData` (`UStaticMesh`): reads the same render data outside the editor, same limits.
+  - `UBodySetup::TriMeshGeometries` (the cooked Chaos triangle meshes, present everywhere): the right data, but `Chaos::FTriangleMeshImplicitObject`
+    and its particle and index buffer accessors changed between engine versions (pointer type in 5.4, accessor names), so code against it
+    cannot be written blind; to try on the desktop with the 5.9 headers open. Sampling with traces, as for landscapes, does not work for
+    arbitrary meshes.
+  On DefaultLevel nothing is complex as simple (the J2 run skipped only the landscape), so this waits until a map needs it; the
+  `skipped` warning names every such component.
 - **Not in the copy yet (J3):** anything Movable: pawn capsules, minions, platforms, doors, physics bodies. With backend 1 nothing sees them
   (pawn against pawn, standing on a platform); backend 2 shows where that matters. Levels streamed in after begin play are not copied.
 
@@ -129,6 +139,6 @@ Rules the Jolt answers follow (`FGSTN_JoltScene`, `FGSTN_SimPhysicsWorldScene`):
   (A3 with Jolt) on desktop and laptop. J5 dynamic bodies in the rollback, J6 hitscan walls. Lag compensation never rewinds the Jolt world
   (plan section 13).
 - J2's pass condition (whole harness with backend 1, backend 2 with no differences over tolerance) and the mode in the rollback handshake.
-- J1 opens: triangle meshes (complex as simple), landscapes, streamed levels, the Chaos-vs-Jolt validator in the editor (plan 4.3; backend
+- J1 opens: triangle meshes (complex as simple, see J1), streamed levels, the Chaos-vs-Jolt validator in the editor (plan 4.3; backend
   2 is the runtime half of it).
 - Jolt assertions, profiler and debug renderer are off (`JPH_ENABLE_ASSERTS`, `JPH_PROFILE_ENABLED`, `JPH_DEBUG_RENDERER` not defined).
