@@ -15,6 +15,8 @@ Checks:
   4. Nothing is built on GSTNMinion (M8 plan section 0): no module of GSTNCombat*, GSTNInput*, GSTNLink*, GSTNDefence*,
      GSTNParts* or GSTNPlatform* lists a GSTNMinion module or #includes a header whose path names Minion; and
      Plugins/GSTNMinion/Source has no "/Game/" path and no ConstructorHelpers.
+  5. GSTNSimPhysics (Jolt plan section 3): the Jolt module GSTNSimPhysics lists no GSTN module at all, and GSTNSimPhysicsQuery (the
+     facade backend) only GSTNCore and GSTNSimPhysics; neither lists GAS, NP, Mover, Editor or the project module.
 
 Usage: python Tools/Modules/check_modules.py [--root <project dir>] [--allow-uproject]
 """
@@ -64,6 +66,13 @@ FORBIDDEN_EDGES = {
     "GSTNExtTestLink.Build.cs": ["GSTNExtTestDefence", "GSTNDefenceCore", "GSTNDefenceGAS", "GSTNDefenceNP"],
     "GSTNExtTestDefence.Build.cs": ["GSTNExtTestLink", "GSTNLinkCore", "GSTNLinkGAS", "GSTNLinkNP"],
 }
+# Build.cs file name -> the only GSTN modules it may list (any other GSTN module, the project module or a GAS/NP/Mover/Editor module fails)
+ALLOWED_GSTN_EDGES = {
+    "GSTNSimPhysics.Build.cs": set(),
+    "GSTNSimPhysicsQuery.Build.cs": {"GSTNCore", "GSTNSimPhysics"},
+}
+ALWAYS_FORBIDDEN = ["GameplayAbilities", "AbilitySystemSimulation", "NetworkPrediction", "Mover", "UnrealEd", "GASP_Giustino2"]
+
 # Build.cs file name prefix -> module name prefix it must not list
 FORBIDDEN_PREFIX_EDGES = {
     "GSTNLink": "GSTNDefence",
@@ -139,6 +148,11 @@ def check(root, allow_uproject):
                 for module in sorted(modules):
                     if module.startswith(forbidden_prefix):
                         problems.append("%s lists %s" % (os.path.relpath(path, root), module))
+        # 5. Allow-listed GSTN edges
+        if name in ALLOWED_GSTN_EDGES:
+            for module in sorted(modules):
+                if (module.startswith("GSTN") and module not in ALLOWED_GSTN_EDGES[name]) or module in ALWAYS_FORBIDDEN:
+                    problems.append("%s lists %s" % (os.path.relpath(path, root), module))
         # 4a. The older plugins never list a minion module
         if any(own.startswith(prefix) for prefix in MINION_BLIND_PREFIXES):
             for module in sorted(modules):

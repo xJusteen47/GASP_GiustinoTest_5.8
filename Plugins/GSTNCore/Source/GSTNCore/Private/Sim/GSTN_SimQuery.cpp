@@ -236,6 +236,11 @@ IGSTN_SimQueryBackend& FGSTN_SimQuery::GetBackend()
 	return ActiveBackend ? *ActiveBackend : static_cast<IGSTN_SimQueryBackend&>(ChaosBackend);
 }
 
+IGSTN_SimQueryBackend& FGSTN_SimQuery::GetChaosBackend()
+{
+	return ChaosBackend;
+}
+
 bool FGSTN_SimQuery::IsHashEnabled()
 {
 	return GSTNSimQuery::bHash;
