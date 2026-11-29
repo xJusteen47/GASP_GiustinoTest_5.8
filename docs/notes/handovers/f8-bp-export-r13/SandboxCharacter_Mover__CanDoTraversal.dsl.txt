@@ -1,0 +1,8 @@
+(fn `CanDoTraversal`
+  (returns (ReturnValue :type Boolean))
+  (switch `/Game/Blueprints/Data/E_MovementMode` (`self.Get_CurrentMovementMode`)
+    (:`NewEnumerator4`
+      _)
+    (:`NewEnumerator5`
+      _))
+  (return (and (not (`AnimInstance.IsSlotActive` (`SkeletalMeshComponent.GetAnimInstance` (`self.SkeletalMesh`)) "DefaultSlot")) (not (`/Game/Blueprints/AC_TraversalLogic.DoingTraversalAction` (`self.AC_TraversalLogic`))))))

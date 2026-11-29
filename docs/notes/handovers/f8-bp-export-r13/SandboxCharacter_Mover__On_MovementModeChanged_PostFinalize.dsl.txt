@@ -1,0 +1,37 @@
+(fn `On_MovementModeChanged_PostFinalize`
+  (params (PreviousMovementModeName :type "Name (by ref)") (NewMovementModeName :type "Name (by ref)"))
+  (locals (PreviousMovementMode :type "/Game/Blueprints/Data/E_MovementMode Enum" :default "NewEnumerator4") (NewMovementMode :type "/Game/Blueprints/Data/E_MovementMode Enum" :default "NewEnumerator4"))
+  (bind (_returnvalue_x _returnvalue_y _returnvalue_z) (`KismetMathLibrary.BreakVector` (`MoverComponent.GetVelocity` (`self.CharacterMover`))))
+  (bind _playerinputstate_wantstosprint_1_840c190d4b23289c5c46e0b5a4c5c936 (break `/Game/Blueprints/Data/S_PlayerInputState` (`self.PlayerInputState`)))
+  (set `local.PreviousMovementMode` (`BlueprintMapLibrary.Map_Find` (`self.MovementModeMap`) (`local.PreviousMovementModeName`)))
+  (set `local.NewMovementMode` (`BlueprintMapLibrary.Map_Find` (`self.MovementModeMap`) (`local.NewMovementModeName`)))
+  (`|ExecutionSequence`
+    (:`then_0`
+      (switch `/Game/Blueprints/Data/E_MovementMode` (`local.NewMovementMode`)
+        (:`NewEnumerator4`
+          (switch `/Game/Blueprints/Data/E_MovementMode` (`local.PreviousMovementMode`)
+            (:`NewEnumerator5`
+              (`/Game/Audio/Foley/AC_FoleyEvents.PlayFoleyEvent` (`self.AC_FoleyEvents`) (struct :`TagName` Foley.Event.Land) (make `/Game/Audio/Foley/S_FoleyEventParams` :`Volume` (`KismetMathLibrary.MapRangeClamped` _returnvalue_z -500.0 -900.0 0.5 1.5))))))
+        (:`NewEnumerator5`
+          (`|ExecutionSequence`
+            (:`then_0`
+              (switch `/Game/Blueprints/Data/E_MovementMode` (`local.PreviousMovementMode`)
+                (:`NewEnumerator4`
+                  (if (`.bIsJumpJustPressed` (break `CharacterDefaultInputs` (`self.MoverDefaultInputs_PreSim`)))
+                    (`/Game/Audio/Foley/AC_FoleyEvents.PlayFoleyEvent` (`self.AC_FoleyEvents`) (struct :`TagName` Foley.Event.Jump) (make `/Game/Audio/Foley/S_FoleyEventParams` :`Volume` (`KismetMathLibrary.MapRangeClamped` (`KismetMathLibrary.VSizeXY` (`MoverComponent.GetVelocity` (`self.CharacterMover`))) 0.0 375.0 0.5 1.0)))))))
+            (:`then_1`
+              (if (`CharacterMoverComponent.IsCrouching` (`self.CharacterMover`))
+                (setmembers `/Game/Blueprints/Data/S_PlayerInputState` :`StructRef` (`self.PlayerInputState`) :`WantsToCrouch` false)
+                (`CharacterMoverComponent.UnCrouch` (`self.CharacterMover`))))))
+        (:`NewEnumerator6`
+          (bind _audiocomponent (`/Game/Audio/Foley/AC_FoleyEvents.PlayFoleyEvent` (`self.AC_FoleyEvents`) (struct :`TagName` Foley.Event.Slide.Loop) (make `/Game/Audio/Foley/S_FoleyEventParams`)))
+          (set `self.SlidingAudioComponent` _audiocomponent))))
+    (:`then_1`
+      (switch `/Game/Blueprints/Data/E_MovementMode` (`local.PreviousMovementMode`)
+        (:`NewEnumerator6`
+          (bind _slidingaudiocomponent (`self.SlidingAudioComponent`)
+            (:`then`
+              (`AudioComponent.FadeOut` _slidingaudiocomponent 0.5 0.0 "Linear")
+              (if _playerinputstate_wantstosprint_1_840c190d4b23289c5c46e0b5a4c5c936
+                (setmembers `/Game/Blueprints/Data/S_PlayerInputState` :`StructRef` (`self.PlayerInputState`) :`WantsToCrouch` false)))
+            (:`else`)))))))

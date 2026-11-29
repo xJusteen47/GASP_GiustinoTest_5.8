@@ -1054,4 +1054,5 @@ protected:
 	friend class UBaseMovementMode;
 	friend class UMoverDebugComponent;
 	friend class UBasedMovementUtils;
+	friend class UMoverNetworkPredictionLiaisonComponent;	// GAS-NPP fork: UpdateCachedFrameState at each tick start
 };

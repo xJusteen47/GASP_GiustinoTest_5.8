@@ -1,0 +1,14 @@
+(fn `Get_AimingRotation`
+  (returns (ReturnValue :type "Rotator Structure"))
+  (bind (_returnvalue_roll _returnvalue_pitch _returnvalue_yaw) (`KismetMathLibrary.BreakRotator` (`KismetMathLibrary.Conv_VectorToRotator` (- (`self.K2_GetActorLocation` (`self.TargetedActor`)) (`self.K2_GetActorLocation`)))))
+  (`self.TargetedActor`
+    (:`then`
+      ;[1 1 1] If the pawn has a valid targeted actor, than the aiming rotation will be the rotation toward that actor.
+      (return (`KismetMathLibrary.MakeRotator` 0.0 0.0 _returnvalue_yaw)))
+    (:`else`
+      (if (`self.TwinStickMode`)
+        ;[1 1 1] If the pawn is in Twin Stick Mode, than the aiming rotation will be the twin stick rotation.
+        (return (`self.TwinStickAimRotation`))
+        (else
+          ;[1 1 1] If neither are true, than the aiming rotation will be the Control Rotation, which is typically the camera rotation in UE
+          (return (`self.GetControlRotation`)))))))
