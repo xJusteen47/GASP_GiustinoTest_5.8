@@ -359,6 +359,31 @@ COSTO: not measured (build, 1 record, 3 plays, offline analysis).
   input before the desired velocity, e.g. in the C++ parent from the tick's input, or reset it at the start of every sim tick), or
   give the trajectory prediction its own copy of the mode state.
 
+## Round 17 (a28e436f: GetPredictedTrajectory saves and restores the movement mode, mover.PredictTrajectory.RestoreModeState 1), 2026-11-29
+
+ESITO: fix verified: 6 of 6 plays of f8r OK, two of them (p5, p6) on the case that used to diverge (a movement change at frame 388 that opens an engine frame in the play but not in the record); tests PASS 5/5; smoke without regressions (CMP 6/6, slide on server and client); walk/run motion matching looks normal in PIE.
+SUBAGENTI: none.
+COSTO: not measured (build, 1 test run, 1 record, 6 plays, 4 smoke runs, 2 PIE looks).
+
+- Build OK, no compile error. Tests `GSTNWorldSim.Replay+GSTNCore`: PASS ok=5 fail=0.
+- Record f8r (4 input-only scenarios, REPLAY_PLAYERS 3, no extra cvars): "3 of 3 players present, clock starts at frame 1 after
+  5.84 s", 10 streams, 2425 frames, 10 snapshots (0 outside writes), 28 queued outside changes (168 end states), 0 unreplayable.
+- Plays 1-6 (no cvars): all `RESULT OK hashes=26654 mismatches=0 first=-1 stream=- inputs=24250 missing=0 readErrors=0 events=10
+  endStates=168 excusedWorld=20 liveWrites=0 unmatchedRecorded=0 unmatchedReplay=0 offsetStreams=0 earlyStreams=0 heldFrames=0
+  firstUnreplayable=-1 matchedLiveWrites=4`.
+- Coverage check (query logs): the record has 2 movement change points (a Move delta changing after two equal frames) that sit inside
+  an engine frame; in p5 and p6 the one at frame 388 opens an engine frame (the old trigger), and both are OK.
+- Smoke (listen host + 2 clients, net 60/15/0, np.PrintReconciles 1):
+
+  | | RestoreModeState 1 | RestoreModeState 0 |
+  |---|---|---|
+  | abilities | CMP 6/6 OK; 30 mismatches (mover 30), ours 0 | CMP 6/6 OK; 33 (mover 32, asc 1), ours 1 |
+  | server_dash | CMP 6/6 OK; 6 (mover 4, asc 2), ours 2 | CMP 6/6 OK; 7 (mover 5, asc 2), ours 2 |
+  | slide_jump | PASS; Walking->Sliding server 1, client 1 | PASS; server 3, client 3 |
+
+- PIE look (listen, host pawn moving sideways, then sprint): walk speed ~401 cm/s, sprint ~800 cm/s, run and sprint poses normal;
+  screenshots in `docs/notes/handovers/f8-look-r17/` (a first try walked into the client pawns at the shared spawn: discarded).
+
 ## Next (for the coordinator / owner)
 000. (round 5) Early join: the pawn must not exist before its recorded frame (delay the client's spawn/possession on the server to the
    recorded first frame), or start record and play after the full join. Then check ASC#1 at 152 again.
