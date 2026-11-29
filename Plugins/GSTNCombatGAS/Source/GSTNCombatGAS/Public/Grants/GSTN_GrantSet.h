@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"
 #include "Engine/DeveloperSettings.h"
+#include "GameplayEffect.h"
 #include "GameplayTagContainer.h"
 #include "Kits/GSTN_AbilityBinding.h"
 #include "Templates/SubclassOf.h"
@@ -142,4 +143,20 @@ struct GSTNCOMBATGAS_API FGSTN_GrantRegistry
 
 	/** Tests: use this list instead of the settings until Invalidate */
 	static void SetOverrideForTests(const TArray<const UGSTN_GrantSet*>& Sets);
+};
+
+/**
+ * Starter movement effect for grant sets (owner's example 2026-11-29: an object that gives a quadruple jump and changes gravity). Infinite:
+ * AirJumpCount + Combat.SetByCaller.Grant.AirJumps (AddBase, so the kit's own count stays), and the rise, cut and fall gravity scales x
+ * Combat.SetByCaller.Grant.GravityScale (MultiplyCompound: the jump reads it as a factor on top of the locomotion profile, owner 2026-11-28 A).
+ * Put it in a set's Effects with BOTH magnitudes (0 extra jumps, scale 1 for "unchanged"): a missing set-by-caller reads as 0, and a gravity
+ * scale of 0 would float. UGSTN_GrantSet::Validate reports a missing one.
+ */
+UCLASS()
+class GSTNCOMBATGAS_API UGSTN_GE_GrantMovement : public UGameplayEffect
+{
+	GENERATED_BODY()
+
+public:
+	UGSTN_GE_GrantMovement();
 };

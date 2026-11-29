@@ -168,6 +168,12 @@ namespace GSTNCombatTags
 	/** Set-by-caller key: the meter a gain effect adds. Set by whoever applies the effect. */
 	GSTNCOMBATGAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(SetByCaller_Meter);
 
+	/** Set-by-caller key of UGSTN_GE_GrantMovement: air jumps added while a grant set is on (3 = a quadruple jump with the default one) */
+	GSTNCOMBATGAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(SetByCaller_Grant_AirJumps);
+
+	/** Set-by-caller key of UGSTN_GE_GrantMovement: multiplier of the rise, cut and fall gravity scales while a grant set is on (1 = unchanged) */
+	GSTNCOMBATGAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(SetByCaller_Grant_GravityScale);
+
 	// Roots of designer tags: leaves are ini content, code never names one
 
 	/** Root of stat names. Leaves are designer content. */

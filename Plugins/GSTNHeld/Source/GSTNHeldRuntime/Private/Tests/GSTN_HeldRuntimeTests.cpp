@@ -1,6 +1,10 @@
 // Held objects, simulation side tests (GSTNHeld.Runtime.*): the hold as a Hand link (M10 G1) and the watchdog's object partner.
 
 #include "Data/GSTN_LinkTypeDefinition.h"
+#include "Grants/GSTN_GrantSlots.h"
+#include "GSTN_HeldGrant.h"
+#include "Simulation/GSTN_CombatInbox.h"
+#include "Simulation/GSTN_CombatSimTypes.h"
 #include "GSTN_HeldLoadEffect.h"
 #include "GSTN_HeldSettings.h"
 #include "GSTN_HeldSim.h"
@@ -164,6 +168,46 @@ bool FGSTN_HeldCarryLoadTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("jump golden"), FMath::IsNearlyEqual(UGSTN_GE_HoldLoad::JumpScaleOf(Payload), 1.f - Medium->JumpLossAtFullLoad, 1.e-4f));
 	}
 	TestEqual(TEXT("no load, no loss"), UGSTN_GE_HoldLoad::SpeedScaleOf(FGSTN_HeldLoad::EncodePayload(2, 0.f)), 1.f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_HeldGrantTest, "GSTNHeld.Runtime.Grant",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FGSTN_HeldGrantTest::RunTest(const FString& Parameters)
+{
+	using namespace GSTNHeldRuntimeTest;
+	const uint8 TypeIndex = FGSTN_HeldLinkType::GetTypeIndex();
+	if (!TestTrue(TEXT("the Held type is registered"), TypeIndex != 0))
+	{
+		return false;
+	}
+	// The hold drains first (link kind 33), then the grant (kind 48) of the same stamp
+	FGSTN_CombatSyncState Sync;
+	FGSTN_LinkFragment& Links = FGSTN_SyncFragmentList::FindOrAdd<FGSTN_LinkFragment>(Sync.Fragments);
+	TestTrue(TEXT("hold forms"), FGSTN_LinkInboxHandlers::ApplyCommand(Links, CommandOf(FGSTN_HeldLinkType::MakeHold(TypeIndex, 5, 3, 9)), 100));
+	FGSTN_InboxDispatchContext Context;
+	Context.Frame = 100;
+	Context.Sync = &Sync;
+
+	FGSTN_HeldGrant::Handle(FGSTN_HeldGrant::MakeEntry(2, 4), Context);
+	TestNull(TEXT("an entry of another hold is dropped"), FGSTN_GrantSlots::Find(Sync.Fragments, GSTNGrantSources::Held));
+	FGSTN_HeldGrant::Handle(FGSTN_HeldGrant::MakeEntry(2, 5), Context);
+	const FGSTN_GrantSlot* Slot = FGSTN_GrantSlots::Find(Sync.Fragments, GSTNGrantSources::Held);
+	TestTrue(TEXT("the hold's entry writes the Held slot"), Slot && Slot->SetIndex == 2 && Slot->Serial == 5);
+
+	FGSTN_LinkFragment* Current = FGSTN_SyncFragmentList::Find<FGSTN_LinkFragment>(Sync.Fragments);
+	FGSTN_HeldGrant::Maintain(Sync, Current->Links.Hand, TypeIndex);
+	TestNotNull(TEXT("the slot stays while the hold lasts"), FGSTN_GrantSlots::Find(Sync.Fragments, GSTNGrantSources::Held));
+
+	TestTrue(TEXT("the release ends the hold"), FGSTN_LinkInboxHandlers::ApplyCommand(*Current,
+		CommandOf(FGSTN_HeldLinkType::MakeRelease(5, FGSTN_HeldLinkType::ToLinkReason(EGSTN_HeldBreakReason::Dropped))), 101));
+	Current = FGSTN_SyncFragmentList::Find<FGSTN_LinkFragment>(Sync.Fragments);
+	FGSTN_HeldGrant::Maintain(Sync, Current->Links.Hand, TypeIndex);
+	TestNull(TEXT("the slot ends with the hold"), FGSTN_GrantSlots::Find(Sync.Fragments, GSTNGrantSources::Held));
+
+	FGSTN_HeldGrant::Handle(FGSTN_HeldGrant::MakeEntry(2, 5), Context);
+	TestNull(TEXT("a late entry after the release gives nothing"), FGSTN_GrantSlots::Find(Sync.Fragments, GSTNGrantSources::Held));
 	return true;
 }
 

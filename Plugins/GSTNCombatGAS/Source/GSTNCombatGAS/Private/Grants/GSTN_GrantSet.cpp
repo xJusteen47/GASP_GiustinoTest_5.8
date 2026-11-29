@@ -2,7 +2,9 @@
 
 #include "Grants/GSTN_GrantSet.h"
 #include "GameplayEffect.h"
+#include "Attributes/GSTN_CombatAttributeSet.h"
 #include "GSTN_CombatCoreTags.h"
+#include "GSTN_CombatTags.h"
 #include "Misc/Crc.h"
 #include "UObject/StrongObjectPtr.h"
 #if WITH_EDITOR
@@ -43,6 +45,11 @@ void UGSTN_GrantSet::Validate(TArray<FText>& OutErrors, TArray<FText>& OutWarnin
 		{
 			// Removal is by class: the second entry would be removed with the first and applied over it
 			OutErrors.Add(FText::Format(FText::FromString(TEXT("{0} is listed twice: one effect class per set")), FText::FromString(Effect.Effect->GetName())));
+		}
+		if (Effect.Effect->IsChildOf(UGSTN_GE_GrantMovement::StaticClass())
+			&& (!Effect.SetByCaller.Contains(GSTNCombatTags::SetByCaller_Grant_AirJumps.GetTag()) || !Effect.SetByCaller.Contains(GSTNCombatTags::SetByCaller_Grant_GravityScale.GetTag())))
+		{
+			OutErrors.Add(FText::FromString(TEXT("The grant movement effect needs both Combat.SetByCaller.Grant.AirJumps and .GravityScale (a missing one reads as 0: no gravity)")));
 		}
 		const UGameplayEffect* Default = Effect.Effect->GetDefaultObject<UGameplayEffect>();
 		if (Default && Default->DurationPolicy != EGameplayEffectDurationType::Infinite)
@@ -195,4 +202,24 @@ void FGSTN_GrantRegistry::SetOverrideForTests(const TArray<const UGSTN_GrantSet*
 		const FString Text = GetPathNameSafe(Set).ToLower();
 		Registry.Signature = FCrc::StrCrc32(*Text, Registry.Signature);
 	}
+}
+
+UGSTN_GE_GrantMovement::UGSTN_GE_GrantMovement()
+{
+	DurationPolicy = EGameplayEffectDurationType::Infinite;
+	const auto AddByCaller = [this](const FGameplayAttribute& Attribute, const FGameplayTag& Key, EGameplayModOp::Type Op)
+	{
+		FSetByCallerFloat ByCaller;
+		ByCaller.DataTag = Key;
+		FGameplayModifierInfo Info;
+		Info.Attribute = Attribute;
+		Info.ModifierOp = Op;
+		Info.ModifierMagnitude = FGameplayEffectModifierMagnitude(ByCaller);
+		Modifiers.Add(Info);
+	};
+	// Native tags, not requests by name: a class default is built when the module loads
+	AddByCaller(UGSTN_CombatAttributeSet::GetAirJumpCountAttribute(), GSTNCombatTags::SetByCaller_Grant_AirJumps, EGameplayModOp::AddBase);
+	AddByCaller(UGSTN_CombatAttributeSet::GetJumpRiseGravityScaleAttribute(), GSTNCombatTags::SetByCaller_Grant_GravityScale, EGameplayModOp::MultiplyCompound);
+	AddByCaller(UGSTN_CombatAttributeSet::GetJumpCutGravityScaleAttribute(), GSTNCombatTags::SetByCaller_Grant_GravityScale, EGameplayModOp::MultiplyCompound);
+	AddByCaller(UGSTN_CombatAttributeSet::GetFallGravityScaleAttribute(), GSTNCombatTags::SetByCaller_Grant_GravityScale, EGameplayModOp::MultiplyCompound);
 }

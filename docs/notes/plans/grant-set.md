@@ -76,6 +76,19 @@ The move, the effects and the jump are rollback from G1/G2.
 - Known gaps for G2: the registry signature is not in the match handshake yet; a set's spin bindings are added after GSTNLink's spin
   suppression (priority 100), so a set must add its own `IgnoreTags` there.
 
+## G2 as built (2026-11-29, cloud, not compiled yet)
+
+- Held: `GSTNHeldRuntime/Public/GSTN_HeldGrant.h`. The link payload stays as it is: the set index rides on its own inbox kind
+  `GSTNHeldInboxKinds::Grant` (48, `FGSTN_HeldGrantEntry {SetIndex, HandSerial}`) posted by the host with the hold, same stamp and sender;
+  it drains after the link command (33) and writes slot `Held` only if the Hand link holds that serial. `FGSTN_HeldGrant::Maintain` (held
+  tick extension, every frame, every machine) empties the slot when the Hand link no longer holds the slot's serial. Test `GSTNHeld.Runtime.Grant`.
+- `UGSTN_HeldObjectDefinition::GrantSet`; `CommandActions`/`RangedAction` marked superseded (never read, no content used them).
+- Starter effect `UGSTN_GE_GrantMovement` (CombatGAS): AirJumpCount AddBase by `Combat.SetByCaller.Grant.AirJumps`, rise/cut/fall gravity
+  scales MultiplyCompound by `Combat.SetByCaller.Grant.GravityScale`; `Validate` refuses it without both magnitudes.
+- Test content: `Tools/GAS/setup_grant_test_content.py` makes `/Game/GSTN/_Test/Combat/GS_Test_JetBox` (3 extra air jumps, gravity x0.5,
+  `Command.Special.Neutral` -> `UGSTN_GA_AimedHitscanShot`); listed in `DefaultGame.ini`; `gstn.Held.Spawn 0 120 Grant=Grant.Test.JetBox`.
+  Special, not strong: the throw has its own command and input slot, and special neutral is free while holding on the test kits.
+
 ## Open points (decided by the thread, reversible)
 
 - Slot count 4: one per source kind in use. Grows by a constant if a fifth source appears.

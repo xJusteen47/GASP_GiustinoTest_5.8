@@ -1,6 +1,7 @@
 // Held objects, world side (needs the GAS-NPP fork).
 
 #include "GSTN_HeldAbilities.h"
+#include "GSTN_HeldGrant.h"
 #include "GSTN_HeldSettings.h"
 #include "GSTN_HeldSim.h"
 #include "GSTN_HeldSlots.h"
@@ -38,6 +39,8 @@ public:
 	virtual void StartupModule() override
 	{
 		FGSTN_CombatTickExtensionRegistry::Get().Register(&TickExtension);
+		// Grant sets G2: the object's grant set reaches the holder's grant slot with the hold
+		FGSTN_HeldGrant::Register();
 		if (GEngine)
 		{
 			FGSTN_HeldLinkType::Register();
@@ -126,6 +129,7 @@ public:
 			GetMutableDefault<UGSTN_InteractSettings>()->Meanings.RemoveAll([&Kit](const FGSTN_InteractMeaning& Meaning) { return Meaning.Tag == Kit; });
 		}
 		UGSTN_HeldSettings::RemoveFromInputSettings();
+		FGSTN_HeldGrant::Unregister();
 		FGSTN_CombatTickExtensionRegistry::Get().Unregister(&TickExtension);
 		FCoreDelegates::GetOnPostEngineInit().Remove(PostEngineInitHandle);
 		FGSTN_HeldLinkType::Unregister();
