@@ -60,6 +60,7 @@ bool FGSTN_ReplayFileRoundTripTest::RunTest(const FString& Parameters)
 	Out.Map = TEXT("/Game/Levels/Test");
 	Out.StepMS = 16;
 	Out.StartFrame = 7;
+	Out.PlayersAtStart = 3;
 	Out.Streams.Add({ TEXT("MoverNetworkPredictionModel"), TEXT("Mover|BP_Char_C|Liaison|Liaison#0"), 0 });
 	Out.Streams.Add({ TEXT("GSTN_WorldSim"), TEXT("GSTN_WorldSim|AGSTN_WorldSimActor|UGSTN_WorldSimComponent|SimComponent#0"), 2 });
 
@@ -87,6 +88,7 @@ bool FGSTN_ReplayFileRoundTripTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("map"), In.Map, Out.Map);
 	TestEqual(TEXT("step"), In.StepMS, 16);
 	TestEqual(TEXT("start frame"), In.StartFrame, 7);
+	TestEqual(TEXT("players at start"), In.PlayersAtStart, 3);
 	TestEqual(TEXT("streams"), In.Streams.Num(), 2);
 	TestEqual(TEXT("stream key"), In.Streams[1].Key, Out.Streams[1].Key);
 	TestEqual(TEXT("stream first frame"), In.Streams[1].FirstFrame, 2);

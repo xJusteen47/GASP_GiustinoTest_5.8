@@ -56,7 +56,7 @@ void FGSTN_ReplayFile::Serialize(FArchive& Ar)
 		return;
 	}
 
-	Ar << Map << StepMS << StartFrame;
+	Ar << Map << StepMS << StartFrame << PlayersAtStart;
 
 	int32 NumStreams = Streams.Num();
 	Ar << NumStreams;

@@ -31,7 +31,7 @@ model's own `NetSerialize`, and an FNV-1a hash of the sync and aux state the tic
 
 | Console | Meaning |
 |---|---|
-| `gstn.Replay.Record <name>` | record the next non-client world that ticks (server or host) to `Saved/GSTNReplay/<name>.gstnrep` |
+| `gstn.Replay.Record <name> [players]` | record the next non-client world that ticks (server or host) to `Saved/GSTNReplay/<name>.gstnrep`; with `players`, its fixed clock waits until that many players have a pawn (the playback waits for as many), so every pawn starts at frame 1 |
 | `gstn.Replay.Play <name>` | feed the recorded inputs to the next non-client world and compare every state hash |
 | `gstn.Replay.Stop` | save the recording, or end the playback; the world ending does the same |
 | `gstn.Replay.Info <name>` / `gstn.Replay.Status` | header and stream table of a file / what the replay is doing |
@@ -51,8 +51,8 @@ hash matched, so the simulation computed the same state from the same inputs (on
   pawns this way) is neither input nor start state: Mover calls `UE::NetworkPrediction::NotifyExternalWrite` and the next
   `gstn.Replay.EndStateTicks` (4) ticks of that actor's streams keep their end state (type 5), loaded by the playback after the same
   ticks. Effects queued inside the tick (abilities, layered moves) are simulation and are not recorded. A loaded state goes through the driver's `RestoreFrame` (Mover moves its updated component), as on a rollback. The world values (type 4) of a frame whose end state was loaded differ by construction and are skipped (`excusedWorld`).
-- Streams match by a stable key (model, owner class, driver class and name, order of appearance). Clients join a few frames later from
-  run to run, so the playback holds the server's fixed clock (`HoldFixedTick`, logged as `held frame N`) before a frame where recorded
+- Streams match by a stable key (model, owner class, driver class and name, order of appearance). Clients join a few frames apart from
+  run to run: record with a player count so both runs start the clock only once every pawn exists. Without it, the playback holds the server's fixed clock (`HoldFixedTick`, logged as `held frame N`) before a frame where recorded
   streams started until their components exist: every stream starts at its recorded frame and the simulation times in the states stay
   equal. If they never appear (`gstn.Replay.MaxHoldSeconds`, 30 s) the clock goes on and the late stream counts in `offsetStreams`. A client that joins earlier than recorded (`earlyStreams`) keeps the recorded frame numbers: it ticks on its live input until its recorded first frame, where the recorded start snapshot (type 3) puts it in the recorded state; the world values of those early frames are skipped.
 - The query hash (type 4) counts only queries inside the fixed tick: the world sim opens each frame and the fork's `OnPostFixedTick`

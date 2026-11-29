@@ -69,7 +69,8 @@ if os.environ.get('REPLAY_LOGFRAME'):
 import gasnpp_test as g
 
 if MODE == 'record':
-    cmd(f'gstn.Replay.Record {NAME}')
+    # REPLAY_PLAYERS (default 3: host + 2 clients): the server's clock waits for every pawn, in the playback too (file header)
+    cmd(f'gstn.Replay.Record {NAME} {os.environ.get("REPLAY_PLAYERS", "3")}')
     _orig = g.suite_report
 
     def _report():

@@ -32,6 +32,9 @@ class UWorld;
  * pawns this way) reaches neither: Mover tells the hook (NotifyExternalWrite) and the next ticks of the actor's streams keep their end
  * state (type 5), which the playback loads after the same ticks.
  *
+ * Clients join a few frames apart from run to run. With a player count (gstn.Replay.Record <name> <players>) the server's fixed clock
+ * does not start until that many players have a pawn, in the recording and in the playback alike, so every pawn starts at frame 1.
+ *
  * Streams are matched by a stable key (model, owner class, driver class and name, order of first appearance), not by object name. The
  * playback holds the server's fixed clock before a frame where recorded streams started until their components exist (a client joins a
  * few frames later from run to run), so they start at their recorded frame: simulation times stored in the states stay equal. A stream
@@ -42,7 +45,8 @@ class GSTNWORLDSIM_API FGSTN_Replay : public INetworkPredictionFrameHook
 public:
 	static FGSTN_Replay& Get();
 
-	bool StartRecording(const FString& Name);
+	/** Players > 0: the server's clock does not start until that many players have a pawn, so every pawn starts at the same frame */
+	bool StartRecording(const FString& Name, int32 Players = 0);
 	bool StartPlayback(const FString& Name, FString& OutError);
 
 	/** Saves a recording, or ends a playback and logs its result. Also called when the bound world is cleaned up */
@@ -108,6 +112,9 @@ private:
 	int32 HeldFrame = INDEX_NONE;
 	double HoldStartSeconds = 0.0;
 	int32 HeldFrames = 0;
+	int32 WaitPlayers = 0;		// players the clock waits for before the first tick (recording: the argument; playback: the file's)
+	bool bPlayersReady = false;
+	double PlayersWaitStartSeconds = 0.0;
 	int64 InputsApplied = 0;
 	int64 InputsMissing = 0;
 	int64 InputReadErrors = 0;

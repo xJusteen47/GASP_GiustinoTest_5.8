@@ -7,6 +7,8 @@
 #include "HAL/PlatformTime.h"
 #include "UObject/UObjectIterator.h"
 #include "GameFramework/Actor.h"
+#include "GameFramework/GameStateBase.h"
+#include "GameFramework/PlayerState.h"
 #include "HAL/IConsoleManager.h"
 #include "Logging/StructuredLog.h"
 #include "NetworkPredictionWorldManager.h"
@@ -54,11 +56,13 @@ FString FGSTN_Replay::MakeStreamKey(const TCHAR* ModelName, const UObject* Drive
 	return FString::Printf(TEXT("%s#%d"), *Base, Count++);
 }
 
-bool FGSTN_Replay::StartRecording(const FString& Name)
+bool FGSTN_Replay::StartRecording(const FString& Name, int32 Players)
 {
 	Stop();
 	Reset();
 	Mode = EMode::Record;
+	WaitPlayers = FMath::Max(0, Players);
+	File.PlayersAtStart = WaitPlayers;
 	FilePath = FGSTN_ReplayFile::PathForName(Name);
 	CleanupHandle = FWorldDelegates::OnWorldCleanup.AddRaw(this, &FGSTN_Replay::OnWorldCleanup);
 	UE::NetworkPrediction::SetFrameHook(this);
@@ -77,6 +81,7 @@ bool FGSTN_Replay::StartPlayback(const FString& Name, FString& OutError)
 		return false;
 	}
 	Mode = EMode::Play;
+	WaitPlayers = File.PlayersAtStart;
 	BuildPlaybackIndex();
 	CleanupHandle = FWorldDelegates::OnWorldCleanup.AddRaw(this, &FGSTN_Replay::OnWorldCleanup);
 	UE::NetworkPrediction::SetFrameHook(this);
@@ -127,6 +132,9 @@ void FGSTN_Replay::Reset()
 	HeldFrame = INDEX_NONE;
 	HoldStartSeconds = 0.0;
 	HeldFrames = 0;
+	WaitPlayers = 0;
+	bPlayersReady = false;
+	PlayersWaitStartSeconds = 0.0;
 	MatchedRecordedStreams.Reset();
 	LastRecordedFrame = 0;
 	InputsApplied = InputsMissing = InputReadErrors = HashesCompared = HashMismatches = 0;
@@ -515,6 +523,32 @@ namespace GSTNReplay
 
 bool FGSTN_Replay::HoldFixedTick(UWorld* World, int32 NextFrame)
 {
+	// Before the first tick, recording and playback alike: hold until every player has a pawn, so they all start at the same frame
+	if (Mode != EMode::None && WaitPlayers > 0 && !bPlayersReady && World && World->GetNetMode() != NM_Client && !BoundWorld.IsValid())
+	{
+		int32 Players = 0;
+		if (const AGameStateBase* GameState = World->GetGameState())
+		{
+			for (const APlayerState* PlayerState : GameState->PlayerArray)
+			{
+				Players += PlayerState && PlayerState->GetPawn() ? 1 : 0;
+			}
+		}
+		const double Now = FPlatformTime::Seconds();
+		if (PlayersWaitStartSeconds == 0.0)
+		{
+			PlayersWaitStartSeconds = Now;
+		}
+		if (Players >= WaitPlayers || Now - PlayersWaitStartSeconds > GSTNReplay::MaxHoldSeconds)
+		{
+			bPlayersReady = true;
+			UE_LOGFMT(LogGSTNReplay, Display, "GSTN Replay: {Players} of {Wanted} players present, clock starts at frame {Frame} after {Seconds} s",
+				Players, WaitPlayers, NextFrame, FString::Printf(TEXT("%.2f"), Now - PlayersWaitStartSeconds));
+			return false;
+		}
+		return true;
+	}
+
 	if (Mode != EMode::Play || !World || BoundWorld.Get() != World || StartFrame == INDEX_NONE)
 	{
 		return false;
@@ -679,10 +713,10 @@ FString FGSTN_Replay::DescribeStatus() const
 namespace GSTNReplay
 {
 	static FAutoConsoleCommand RecordCommand(TEXT("gstn.Replay.Record"),
-		TEXT("gstn.Replay.Record <name>: record every authority tick of the next non-client world (inputs and state hashes) to Saved/GSTNReplay/<name>.gstnrep. Stop with gstn.Replay.Stop or when the world ends."),
+		TEXT("gstn.Replay.Record <name> [players]: with players, the server's clock waits until that many players have a pawn (the playback waits for as many); record every authority tick of the next non-client world (inputs and state hashes) to Saved/GSTNReplay/<name>.gstnrep. Stop with gstn.Replay.Stop or when the world ends."),
 		FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& Args)
 		{
-			FGSTN_Replay::Get().StartRecording(Args.Num() > 0 ? Args[0] : TEXT("last"));
+			FGSTN_Replay::Get().StartRecording(Args.Num() > 0 ? Args[0] : TEXT("last"), Args.Num() > 1 ? FCString::Atoi(*Args[1]) : 0);
 		}));
 
 	static FAutoConsoleCommand PlayCommand(TEXT("gstn.Replay.Play"),
@@ -719,8 +753,8 @@ namespace GSTNReplay
 				UE_LOGFMT(LogGSTNReplay, Error, "GSTN Replay: {Error}", Error);
 				return;
 			}
-			UE_LOGFMT(LogGSTNReplay, Display, "GSTN Replay: {Path}: map {Map}, step {Step} ms, start frame {Start}, {Frames} frames, {Inputs} inputs, {Hashes} state hashes, {Events} state snapshots, {Queries} query hashes",
-				Path, Replay.Map, Replay.StepMS, Replay.StartFrame, Replay.Frames.Num(), Replay.CountRecords(EGSTN_ReplayRecord::Input),
+			UE_LOGFMT(LogGSTNReplay, Display, "GSTN Replay: {Path}: map {Map}, step {Step} ms, start frame {Start}, {Players} players at start, {Frames} frames, {Inputs} inputs, {Hashes} state hashes, {Events} state snapshots, {Queries} query hashes",
+				Path, Replay.Map, Replay.StepMS, Replay.StartFrame, Replay.PlayersAtStart, Replay.Frames.Num(), Replay.CountRecords(EGSTN_ReplayRecord::Input),
 				Replay.CountRecords(EGSTN_ReplayRecord::StateHash), Replay.CountRecords(EGSTN_ReplayRecord::Event),
 				Replay.CountRecords(EGSTN_ReplayRecord::SimQueryHash));
 			for (int32 i = 0; i < Replay.Streams.Num(); ++i)

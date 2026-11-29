@@ -64,17 +64,19 @@ struct FGSTN_ReplayFrame
 };
 
 /**
- * Header (magic GSRP, version, map, step ms, absolute start frame, stream table), then the frames in order, each with its records.
+ * Header (magic GSRP, version, map, step ms, absolute start frame, players at start, stream table), then the frames in order, each with its records.
  * Byte archive, little endian. A recording is written whole when it stops, so the stream table is complete.
  */
 struct GSTNWORLDSIM_API FGSTN_ReplayFile
 {
 	static constexpr uint32 Magic = 0x50525347;	// "GSRP"
-	static constexpr uint32 Version = 1;
+	static constexpr uint32 Version = 2;
 
 	FString Map;
 	int32 StepMS = 0;
 	int32 StartFrame = 0;
+	/** Players (with a pawn) the server waited for before its first tick, 0 = no wait. The playback waits for as many (v2) */
+	int32 PlayersAtStart = 0;
 	TArray<FGSTN_ReplayStream> Streams;
 	TArray<FGSTN_ReplayFrame> Frames;
 
