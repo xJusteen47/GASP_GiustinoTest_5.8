@@ -335,6 +335,30 @@ COSTO: not measured (build, 1 test run, 1 record, 8 plays, offline analysis).
   C++ side (the parent mode), and run plays until one hits the boundary; candidates are the component getters the Blueprint calls
   (IsCrouching, HasGameplayTag) and the smooth-walking spring state in the blackboard.
 
+## Round 16 (46012e36: GSTN_SWL smooth-walk log with frame and engine frame), 2026-11-29
+
+ESITO: walk-start divergence explained. The first differing field is `desired` (the desired velocity, 165 -> 400 on a Walk -> Run gait change) one frame early in the play. Desired is built from the mode's MaxSpeedOverride (SimpleWalkingMode.cpp:67-68) before BP_MovementMode_Walking.GenerateWalkMove rewrites it for the tick, and the same GenerateWalkMove also runs outside the simulation once per engine frame through Mover's trajectory prediction (UMoverComponent::GetPredictedTrajectory, MoverComponent.cpp:2409/2507, used by MoverPoseSearchTrajectoryPredictor.cpp:26 for motion matching), which writes MaxSpeedOverride from the latest input. So the first tick of an engine frame sees the new gait's speed one tick early. The step cap run reproduced a different, earlier divergence (spawn placement), not this one.
+SUBAGENTI: none.
+COSTO: not measured (build, 1 record, 3 plays, offline analysis).
+
+- Record f8q (4 input-only scenarios, REPLAY_PLAYERS 3, mover.Debug.SmoothWalkLog 1): "3 of 3 players present, clock starts at
+  frame 1 after 5.51 s", 10 streams, 2425 frames, 10 snapshots (0 outside writes), 28 queued outside changes (168 end states),
+  0 unreplayable.
+- Plays with `np.MaxFixedStepsPerFrame 1;mover.Debug.SmoothWalkLog 1`, twice, identical: `RESULT DIVERGED hashes=14404 / 14173
+  mismatches=321 first=1 stream=...BackendLiaisonComponent#1 ... endStates=132 excusedWorld=16 liveWrites=0 ... matchedLiveWrites=4`;
+  Mover#1 149, Mover#2 23, world 149. The capped sim runs slower than real time, so both stopped at ~55 % of the recording (inputs
+  13110 / 12900 of 24250). First difference: server frame 2, the client pawns start at x -788 instead of -800 (spawn placement before
+  the clock, a different issue); first GSTN_SWL difference for pawn C_1 at frame 5 (decel), downstream of it.
+- Play without the cap: `RESULT DIVERGED hashes=26654 mismatches=252 first=530 stream=...BackendLiaisonComponent#1 ... endStates=168
+  excusedWorld=20 liveWrites=0 ... matchedLiveWrites=4`; Mover#1 126, world 126 (another walk-start case, not an OK run).
+- GSTN_SWL, pawn C_1, role=3, server frames 527-533, record vs play: identical until 530 (vel 165, desired 165, accel 3000, decel
+  500, turn 20, dt 0.0167); at 531 the play has `desired=V(X=400.00)` (record still 165); the record reaches desired 400 at 532; from
+  532 vel/intVelIn/springVelIn differ (play 167.22/215 at 532, record the same values at 533). Engine frames: record 527-533 all in
+  393; play 529-530 in 381, 531 opens 382.
+- Fix options (to decide): have GenerateWalkMove not keep per-tick values on the mode object (compute MaxSpeedOverride from the
+  input before the desired velocity, e.g. in the C++ parent from the tick's input, or reset it at the start of every sim tick), or
+  give the trajectory prediction its own copy of the mode state.
+
 ## Next (for the coordinator / owner)
 000. (round 5) Early join: the pawn must not exist before its recorded frame (delay the client's spawn/possession on the server to the
    recorded first frame), or start record and play after the full join. Then check ASC#1 at 152 again.
