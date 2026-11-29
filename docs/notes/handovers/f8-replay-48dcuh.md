@@ -384,6 +384,19 @@ COSTO: not measured (build, 1 test run, 1 record, 6 plays, 4 smoke runs, 2 PIE l
 - PIE look (listen, host pawn moving sideways, then sprint): walk speed ~401 cm/s, sprint ~800 cm/s, run and sprint poses normal;
   screenshots in `docs/notes/handovers/f8-look-r17/` (a first try walked into the client pawns at the shared spawn: discarded).
 
+## Round 18 (4c8d2b09: temporary Mover traces removed), final build, 2026-11-29
+
+- Build OK, no compile error. Tests `GSTNWorldSim.Replay+GSTNCore`: PASS ok=5 fail=0.
+- f8r played twice, no cvars: both `RESULT OK hashes=26654 mismatches=0 first=-1 stream=- inputs=24250 missing=0 readErrors=0
+  events=10 endStates=168 excusedWorld=20 liveWrites=0 unmatchedRecorded=0 unmatchedReplay=0 offsetStreams=0 earlyStreams=0
+  heldFrames=0 firstUnreplayable=-1 matchedLiveWrites=4`.
+
+## Whole F8 laptop thread (rounds 1-18, 2026-11-28/29)
+
+ESITO: input-only replay of a 3-player listen match (DefaultLevel, 4 input-only scenarios) is bit-exact on the laptop: 8 of 8 plays OK on the final code (rounds 17-18), including frames where the old engine-frame-boundary bug triggered; tests PASS 5/5. Causes found and fixed along the way: queries outside the fixed tick (engine-frame sweep), client join offset (early and late), harness resets through Mover queued effects, end-state read-back hash, state restore through RestoreFrame, ASC grants outside the tick (unreplayable marker), BP slide transition reading the double-buffered component state, the walking Blueprint's JustLanded timer (PR #73) and the trajectory prediction writing the walking mode's MaxSpeedOverride. Open: scenarios that need server-side kits/loadouts are not replayable yet (unreplayable grants); the 1-step cap shows a separate spawn-placement difference; hit_basic and the four input-only scenarios fail their own harness checks without a loadout.
+SUBAGENTI: none.
+COSTO: not measured (one thread; about 18 builds, ~25 recordings, ~60 plays, ~10 smoke runs, one read-only editor session; long waits for the laptop lock).
+
 ## Next (for the coordinator / owner)
 000. (round 5) Early join: the pawn must not exist before its recorded frame (delay the client's spawn/possession on the server to the
    recorded first frame), or start record and play after the full join. Then check ASC#1 at 152 again.
