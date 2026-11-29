@@ -7,12 +7,21 @@
 #include "DefaultMovementSet/Settings/CommonLegacyMovementSettings.h"
 #include "Math/SpringMath.h"
 #include "NetworkPredictionWorldManager.h"
+#include "HAL/IConsoleManager.h"
+#include "MoverLog.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(SmoothWalkingMode)
 
 // Movers that don't run local simulation ticks (e.g. interpolated network sim proxies) never generate moves,
 // so the DidGenerateMove staleness flag is meaningless for them and their replicated spring state must be
 // trusted as received.
+// Read-only diagnostic (GASP_Giustino2 harness): logs the spring reset decision of every walk move, so a server and a
+// client log can be compared substep by substep. It is printed between the GSTN_MFL PRE/POST lines of the same pawn,
+// which carry the frame number.
+static TAutoConsoleVariable<int32> CVarSmoothWalkLog(
+	TEXT("mover.Debug.SmoothWalkLog"), 0,
+	TEXT("1 = log the SmoothWalking spring reset decision and the intermediate velocity of every walk move."));
+
 static inline bool IsSmoothWalkingMoverSimulatingLocally(const UMoverComponent* MoverComp)
 {
 	if (MoverComp && MoverComp->GetOwnerRole() == ROLE_SimulatedProxy && UNetworkPredictionWorldManager::ActiveInstance)
@@ -59,7 +68,18 @@ void USmoothWalkingMode::GenerateWalkMove_Implementation(FMoverTickStartData& St
 	// If the state was not there already or is stale, we need to initialize some of the intermediate state to whatever we have as the current state to avoid 
 	// a discontinuity. Unfortunately there is no way currently to initialize the angular velocities or accelerations right now as these are not 
 	// carried between movement modes in FMoverDefaultSyncState.
-	if (bIsSmoothWalkingStateNew || (!bDidGenerateMoveSinceLastFrame && IsSmoothWalkingMoverSimulatingLocally(GetMoverComponent())))
+	const bool bResetSpring = bIsSmoothWalkingStateNew || (!bDidGenerateMoveSinceLastFrame && IsSmoothWalkingMoverSimulatingLocally(GetMoverComponent()));
+	if (CVarSmoothWalkLog.GetValueOnAnyThread() != 0 && !SimContext.Blackboard.IsPredictive())
+	{
+		const UMoverComponent* LogComp = GetMoverComponent();
+		UE_LOG(LogMover, Log, TEXT("GSTN_SWL %s role=%d new=%d didGen=%d reset=%d vel=%s intVelIn=%s springVelIn=%s desired=%s dt=%.4f"),
+			LogComp ? *GetNameSafe(LogComp->GetOwner()) : TEXT("?"), LogComp ? (int32)LogComp->GetOwnerRole() : -1,
+			bIsSmoothWalkingStateNew, bDidGenerateMoveSinceLastFrame, bResetSpring,
+			*InOutVelocity.ToCompactString(), *SpringState.IntermediateVelocity.ToCompactString(),
+			*SpringState.SpringVelocity.ToCompactString(), *DesiredVelocity.ToCompactString(), DeltaSeconds);
+	}
+
+	if (bResetSpring)
 	{
 		SpringState.SpringVelocity = InOutVelocity;
 		SpringState.SpringAcceleration = FVector::ZeroVector;
