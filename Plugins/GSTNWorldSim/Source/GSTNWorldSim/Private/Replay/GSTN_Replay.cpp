@@ -648,10 +648,12 @@ void FGSTN_Replay::LogPlaybackResult()
 {
 	const int32 UnmatchedRecorded = File.Streams.Num() - MatchedRecordedStreams.Num();
 	const bool bOk = HashesCompared > 0 && HashMismatches == 0 && InputReadErrors == 0 && LiveWrites == 0;
+	// UE_LOGFMT takes at most 16 arguments: the stream start counters go in as one preformatted field
+	const FString StartCounters = FString::Printf(TEXT("offsetStreams=%d earlyStreams=%d heldFrames=%d"), OffsetStreams, EarlyStreams, HeldFrames);
 	UE_LOGFMT(LogGSTNReplay, Display,
-		"GSTN Replay: RESULT {Result} hashes={Hashes} mismatches={Mismatches} first={First} stream={Stream} inputs={Inputs} missing={Missing} readErrors={ReadErrors} events={Events} endStates={EndStates} excusedWorld={Excused} liveWrites={LiveWrites} unmatchedRecorded={UnmatchedRecorded} unmatchedReplay={UnmatchedReplay} offsetStreams={Offset} earlyStreams={Early} heldFrames={Held}",
+		"GSTN Replay: RESULT {Result} hashes={Hashes} mismatches={Mismatches} first={First} stream={Stream} inputs={Inputs} missing={Missing} readErrors={ReadErrors} events={Events} endStates={EndStates} excusedWorld={Excused} liveWrites={LiveWrites} unmatchedRecorded={UnmatchedRecorded} unmatchedReplay={UnmatchedReplay} {StartCounters}",
 		bOk ? TEXT("OK") : TEXT("DIVERGED"), HashesCompared, HashMismatches, FirstMismatchFrame, FirstMismatchStream.IsEmpty() ? FString(TEXT("-")) : FirstMismatchStream,
-		InputsApplied, InputsMissing, InputReadErrors, EventsApplied, EndStatesApplied, ExcusedWorldValues, LiveWrites, UnmatchedRecorded, UnmatchedReplayStreams, OffsetStreams, EarlyStreams, HeldFrames);
+		InputsApplied, InputsMissing, InputReadErrors, EventsApplied, EndStatesApplied, ExcusedWorldValues, LiveWrites, UnmatchedRecorded, UnmatchedReplayStreams, StartCounters);
 	for (const TPair<int32, int64>& Pair : MismatchesPerStream)
 	{
 		const FString StreamName = Pair.Key == GSTN_ReplayWorldStream ? FString(TEXT("world")) : File.Streams[Pair.Key].Key;
