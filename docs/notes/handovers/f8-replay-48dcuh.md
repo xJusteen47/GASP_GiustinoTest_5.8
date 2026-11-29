@@ -93,7 +93,31 @@ COSTO: not measured (incremental build 459 s, 1 test run, 1 record + 2 plays).
   counts within 3 of play 1 (Combat#1 1661, #2 1649, world 924, Mover#0 59, #1 410, #2 222, ASC#1 1370, #2 114).
 - The ASC#2 write seen in round 3 (record 952, play 1164) did not come back: it was the end-state read-back bug.
 
+## Round 5 (65fa29b1: early streams keep the recorded frame numbers, start from the recorded snapshot), 2026-11-29
+
+ESITO: playback now repeatable (two plays identical to the last digit) but DIVERGED first=21: the early client pawns exist in the world 2 frames before the recording and push the host pawn; restoring their state at the recorded frame does not undo that.
+SUBAGENTI: none.
+COSTO: not measured (2 incremental builds, 2 test runs, 2 valid plays; 2 plays on the stale binary discarded).
+
+- 65fa29b1 did not compile: the RESULT line had 17 UE_LOGFMT arguments (limit 16). Fix ae72c25d: offsetStreams/earlyStreams/
+  heldFrames go in as one preformatted field, same text. Then build OK (34 s), tests PASS 5/5. (Two plays run before the fix used the
+  round-4 binary: discarded.)
+- Play f8h ×2 (identical): 6 lines "joined 2 frames before its recorded start: it starts from the recorded snapshot at frame 23";
+  `RESULT DIVERGED hashes=18451 mismatches=4729 first=21 stream=...BackendLiaisonComponent#0 inputs=16782 missing=0 readErrors=0
+  events=11 endStates=108 excusedWorld=22 liveWrites=0 unmatchedRecorded=0 unmatchedReplay=0 offsetStreams=0 earlyStreams=6
+  heldFrames=0`. Per stream: Mover#0 60 (21-80), world 911 (23-80, 279-636...), Mover#1 412 (45-80, 279-636), Mover#2 224 (45-80),
+  NpAbilitySystem#1 1370 (152-636, 807-931...), CombatSim#1 1243 (279-636, 807-932), CombatSim#2 395, NpAbilitySystem#2 114.
+- Query diff: the client pawns spawn at (-800, 0, 90), on the host pawn (x -800). In the record they appear at server frame 24 and
+  push the host to -812, -821...; in the play they appear at 22 and the host is pushed 2 frames earlier (-812 at 23, -827.75 at 25
+  vs -812). The snapshot at 23 puts the clients back to their recorded state, not the host, and the restore frame itself shows two
+  extra sweeps at the clients' live place (rotated yaw -90, z 89.18). Everything realigns at the harness reset (~87); then
+  NpAbilitySystem#1 diverges alone at 152 (no movement difference) and world/Mover#1/CombatSim#1 at 279: suspect ASC#1 state the
+  snapshot does not cover, left over from the 2 live frames.
+- f8i not recorded (the play is not OK yet).
+
 ## Next (for the coordinator / owner)
+000. (round 5) Early join: the pawn must not exist before its recorded frame (delay the client's spawn/possession on the server to the
+   recorded first frame), or start record and play after the full join. Then check ASC#1 at 152 again.
 00. (round 4) An early join cannot be fixed by holding the server. Either delay the client pawn's spawn/possession on the server until
    the recorded first frame of its streams (together with the hold for a late join), or start the record and the play only once
    every player's streams exist (start frame = full join).
