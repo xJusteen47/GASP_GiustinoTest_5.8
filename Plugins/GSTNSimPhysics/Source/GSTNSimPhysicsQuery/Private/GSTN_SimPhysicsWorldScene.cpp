@@ -5,6 +5,8 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PrimitiveComponent.h"
 #include "Components/SceneComponent.h"
+#include "Components/ShapeComponent.h"
+#include "Components/SkinnedMeshComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/Actor.h"
@@ -29,6 +31,8 @@ namespace GSTNSimPhysicsWorldScene
 	static constexpr double LandscapeTraceHalfRange = 300.0;
 	/** Border vertices are sampled this fraction of a cell inside the component, so a ray never runs along the height field's edge */
 	static constexpr double LandscapeBorderInset = 1.0e-3;
+	/** Room for kinematic bodies on top of the level's static ones (live at once; removed ones free their Jolt slot) */
+	static constexpr int32 KinematicBodyCapacity = 8192;
 
 	/** Which components are in the J1 copy: static level collision that queries can see */
 	bool IsCopied(const UPrimitiveComponent& Component)
@@ -51,17 +55,106 @@ namespace GSTNSimPhysicsWorldScene
 		int32 Candidate = INDEX_NONE;
 		int32 Item = INDEX_NONE;
 	};
+
+	/** Stable order of components: actor path without the PIE prefix (a PIE client and a cooked server agree), then component name */
+	void SortCandidates(TArray<FCandidate>& Candidates)
+	{
+		Candidates.Sort([](const FCandidate& A, const FCandidate& B)
+		{
+			const int32 ByActor = A.ActorKey.Compare(B.ActorKey, ESearchCase::CaseSensitive);
+			return ByActor != 0 ? ByActor < 0 : A.ComponentKey.Compare(B.ComponentKey, ESearchCase::CaseSensitive) < 0;
+		});
+	}
+
+	FCandidate MakeCandidate(AActor& Actor, UPrimitiveComponent& Component)
+	{
+		FCandidate Candidate;
+		Candidate.ActorKey = UWorld::RemovePIEPrefix(Actor.GetPathName());
+		Candidate.ComponentKey = Component.GetName();
+		Candidate.Component = &Component;
+		return Candidate;
+	}
+
+	FGSTN_JoltBodyFilter MakeFilter(const UPrimitiveComponent& Component)
+	{
+		FGSTN_JoltBodyFilter Filter;
+		Filter.ObjectType = Component.GetCollisionObjectType();
+		Filter.Responses = Component.GetCollisionResponseToChannels();
+		Filter.ComponentId = Component.GetUniqueID();
+		Filter.ActorId = Component.GetOwner() ? Component.GetOwner()->GetUniqueID() : 0;
+		return Filter;
+	}
+
+	bool SameFilter(const FGSTN_JoltBodyFilter& A, const FGSTN_JoltBodyFilter& B)
+	{
+		if (A.ObjectType != B.ObjectType || A.ComponentId != B.ComponentId || A.ActorId != B.ActorId)
+		{
+			return false;
+		}
+		for (int32 Channel = 0; Channel < 32; ++Channel)
+		{
+			if (A.Responses.GetResponse(ECollisionChannel(Channel)) != B.Responses.GetResponse(ECollisionChannel(Channel)))
+			{
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** The simple collision shapes of a component in world space (each instance of an instanced mesh), with the item of each */
+	void CollectShapes(UPrimitiveComponent& Primitive, const UBodySetup& BodySetup, TArray<FGSTN_JoltShapeDesc>& OutShapes, TArray<int32>& OutItems,
+		int32& OutUnsupported)
+	{
+		auto AddShapes = [&](const FTransform& Transform, int32 Item)
+		{
+			const int32 First = OutShapes.Num();
+			FGSTN_JoltScene::AppendShapesFromAggGeom(BodySetup.AggGeom, Transform, OutShapes, OutUnsupported);
+			for (int32 Index = First; Index < OutShapes.Num(); ++Index)
+			{
+				OutItems.Add(Item);
+			}
+		};
+		if (const UInstancedStaticMeshComponent* Instances = Cast<UInstancedStaticMeshComponent>(&Primitive))
+		{
+			for (int32 Instance = 0; Instance < Instances->GetInstanceCount(); ++Instance)
+			{
+				FTransform Transform;
+				if (Instances->GetInstanceTransform(Instance, Transform, /*bWorldSpace*/ true))
+				{
+					AddShapes(Transform, Instance);
+				}
+			}
+		}
+		else
+		{
+			AddShapes(Primitive.GetComponentTransform(), INDEX_NONE);
+		}
+	}
+
+	/** What a kinematic component's shapes were built from, apart from its body setup: scale and, for a shape component, its size */
+	FVector ShapeExtentOf(const UPrimitiveComponent& Component)
+	{
+		const UShapeComponent* Shape = Cast<UShapeComponent>(&Component);
+		return Shape ? Shape->GetCollisionShape().GetExtent() : FVector::ZeroVector;
+	}
 }
 
-FGSTN_SimPhysicsWorldScene::~FGSTN_SimPhysicsWorldScene() = default;
+FGSTN_SimPhysicsWorldScene::~FGSTN_SimPhysicsWorldScene()
+{
+	if (UWorld* World = SceneWorld.Get())
+	{
+		World->RemoveOnActorSpawnedHandler(ActorSpawnedHandle);
+	}
+}
 
 TUniquePtr<FGSTN_SimPhysicsWorldScene> FGSTN_SimPhysicsWorldScene::Build(const UWorld& World)
 {
 	using namespace GSTNSimPhysicsWorldScene;
 	const double StartSeconds = FPlatformTime::Seconds();
 
-	// 1. Candidates in a stable order: actor path (without the PIE prefix, so a PIE client and a cooked server agree), then component name
+	// 1. Candidates in a stable order: static ones for the level copy, Movable ones for the kinematic bodies
 	TArray<FCandidate> Candidates;
+	TArray<FCandidate> KinematicCandidates;
 	for (TActorIterator<AActor> It(&World); It; ++It)
 	{
 		AActor* Actor = *It;
@@ -72,20 +165,22 @@ TUniquePtr<FGSTN_SimPhysicsWorldScene> FGSTN_SimPhysicsWorldScene::Build(const U
 		TInlineComponentArray<UPrimitiveComponent*> Primitives(Actor);
 		for (UPrimitiveComponent* Primitive : Primitives)
 		{
-			if (IsValid(Primitive) && IsCopied(*Primitive))
+			if (!IsValid(Primitive))
 			{
-				FCandidate& Candidate = Candidates.AddDefaulted_GetRef();
-				Candidate.ActorKey = UWorld::RemovePIEPrefix(Actor->GetPathName());
-				Candidate.ComponentKey = Primitive->GetName();
-				Candidate.Component = Primitive;
+				continue;
+			}
+			if (IsCopied(*Primitive))
+			{
+				Candidates.Add(MakeCandidate(*Actor, *Primitive));
+			}
+			else if (IsKinematicCandidate(*Primitive))
+			{
+				KinematicCandidates.Add(MakeCandidate(*Actor, *Primitive));
 			}
 		}
 	}
-	Candidates.Sort([](const FCandidate& A, const FCandidate& B)
-	{
-		const int32 ByActor = A.ActorKey.Compare(B.ActorKey, ESearchCase::CaseSensitive);
-		return ByActor != 0 ? ByActor < 0 : A.ComponentKey.Compare(B.ComponentKey, ESearchCase::CaseSensitive) < 0;
-	});
+	SortCandidates(Candidates);
+	SortCandidates(KinematicCandidates);
 
 	// 2. Shapes of each candidate, in candidate order, instance order, element order
 	TUniquePtr<FGSTN_SimPhysicsWorldScene> Scene = MakeUnique<FGSTN_SimPhysicsWorldScene>();
@@ -102,10 +197,7 @@ TUniquePtr<FGSTN_SimPhysicsWorldScene> FGSTN_SimPhysicsWorldScene::Build(const U
 			if (BuildLandscapeShape(Primitive, Body.Shape))
 			{
 				Body.Shape.bHeightFieldAsMesh = bLandscapeAsMesh;
-				Body.Filter.ObjectType = Primitive.GetCollisionObjectType();
-				Body.Filter.Responses = Primitive.GetCollisionResponseToChannels();
-				Body.Filter.ComponentId = Primitive.GetUniqueID();
-				Body.Filter.ActorId = Primitive.GetOwner() ? Primitive.GetOwner()->GetUniqueID() : 0;
+				Body.Filter = MakeFilter(Primitive);
 				Body.Candidate = CandidateIndex;
 				Pending.Add(MoveTemp(Body));
 				++Landscapes;
@@ -127,50 +219,27 @@ TUniquePtr<FGSTN_SimPhysicsWorldScene> FGSTN_SimPhysicsWorldScene::Build(const U
 			continue;
 		}
 
-		FGSTN_JoltBodyFilter Filter;
-		Filter.ObjectType = Primitive.GetCollisionObjectType();
-		Filter.Responses = Primitive.GetCollisionResponseToChannels();
-		Filter.ComponentId = Primitive.GetUniqueID();
-		Filter.ActorId = Primitive.GetOwner() ? Primitive.GetOwner()->GetUniqueID() : 0;
-
-		auto AddShapes = [&](const FTransform& Transform, int32 Item)
+		const FGSTN_JoltBodyFilter Filter = MakeFilter(Primitive);
+		TArray<FGSTN_JoltShapeDesc> Shapes;
+		TArray<int32> Items;
+		int32 Unsupported = 0;
+		CollectShapes(Primitive, *BodySetup, Shapes, Items, Unsupported);
+		if (Unsupported > 0)
 		{
-			TArray<FGSTN_JoltShapeDesc> Shapes;
-			int32 Unsupported = 0;
-			FGSTN_JoltScene::AppendShapesFromAggGeom(BodySetup->AggGeom, Transform, Shapes, Unsupported);
-			if (Unsupported > 0)
-			{
-				SkippedCandidates.Add(CandidateIndex);
-			}
-			for (FGSTN_JoltShapeDesc& Shape : Shapes)
-			{
-				FPendingBody& Body = Pending.AddDefaulted_GetRef();
-				Body.Shape = MoveTemp(Shape);
-				Body.Filter = Filter;
-				Body.Candidate = CandidateIndex;
-				Body.Item = Item;
-			}
-		};
-
-		if (const UInstancedStaticMeshComponent* Instances = Cast<UInstancedStaticMeshComponent>(&Primitive))
-		{
-			for (int32 Instance = 0; Instance < Instances->GetInstanceCount(); ++Instance)
-			{
-				FTransform Transform;
-				if (Instances->GetInstanceTransform(Instance, Transform, /*bWorldSpace*/ true))
-				{
-					AddShapes(Transform, Instance);
-				}
-			}
+			SkippedCandidates.Add(CandidateIndex);
 		}
-		else
+		for (int32 Index = 0; Index < Shapes.Num(); ++Index)
 		{
-			AddShapes(Primitive.GetComponentTransform(), INDEX_NONE);
+			FPendingBody& Body = Pending.AddDefaulted_GetRef();
+			Body.Shape = MoveTemp(Shapes[Index]);
+			Body.Filter = Filter;
+			Body.Candidate = CandidateIndex;
+			Body.Item = Items[Index];
 		}
 	}
 
-	// 3. Jolt bodies; the body index is the index into BodyRefs
-	Scene->Jolt = MakeUnique<FGSTN_JoltScene>(Pending.Num());
+	// 3. Static Jolt bodies; the body index is the index into BodyRefs
+	Scene->Jolt = MakeUnique<FGSTN_JoltScene>(Pending.Num() + KinematicBodyCapacity);
 	for (const FPendingBody& Body : Pending)
 	{
 		const int32 Index = Scene->Jolt->AddStaticBody(Body.Shape, Body.Filter);
@@ -186,8 +255,23 @@ TUniquePtr<FGSTN_SimPhysicsWorldScene> FGSTN_SimPhysicsWorldScene::Build(const U
 		Ref.Actor = Component->GetOwner();
 		Ref.Item = Body.Item;
 	}
+	Scene->NumStaticBodies = Scene->BodyRefs.Num();
+
+	// 4. Kinematic bodies of the Movable components there already are (J3), after every static body, in the same stable order
+	Scene->SceneWorld = const_cast<UWorld*>(&World);
+	for (const FCandidate& Candidate : KinematicCandidates)
+	{
+		Scene->AddKinematic(*Candidate.Component);
+	}
 	Scene->Jolt->Finish();
 	Scene->Hash = Scene->Jolt->GetSceneHash();
+
+	// Spawned actors are looked at on the next refresh, when their components exist (deferred spawns included)
+	Scene->ActorSpawnedHandle = Scene->SceneWorld->AddOnActorSpawnedHandler(FOnActorSpawned::FDelegate::CreateLambda(
+		[Spawned = Scene->SpawnedActors](AActor* Actor)
+		{
+			Spawned->Add(Actor);
+		}));
 
 	TArray<int32> SkippedSorted = SkippedCandidates.Array();
 	SkippedSorted.Sort();
@@ -197,9 +281,9 @@ TUniquePtr<FGSTN_SimPhysicsWorldScene> FGSTN_SimPhysicsWorldScene::Build(const U
 	}
 
 	const FString MapName = UWorld::RemovePIEPrefix(World.GetMapName());
-	UE_LOG(LogGSTNSimPhysics, Display, TEXT("GSTNSimPhysics: scene %s hash %08x bodies %d skipped %d (landscapes %d as %s, built in %.0f ms)"),
-		*MapName, Scene->Hash, Scene->GetNumBodies(), Scene->Skipped.Num(), Landscapes, bLandscapeAsMesh ? TEXT("meshes") : TEXT("height fields"),
-		(FPlatformTime::Seconds() - StartSeconds) * 1000.0);
+	UE_LOG(LogGSTNSimPhysics, Display, TEXT("GSTNSimPhysics: scene %s hash %08x bodies %d skipped %d kinematic %d (landscapes %d as %s, built in %.0f ms)"),
+		*MapName, Scene->Hash, Scene->NumStaticBodies, Scene->Skipped.Num(), Scene->GetNumKinematicComponents(), Landscapes,
+		bLandscapeAsMesh ? TEXT("meshes") : TEXT("height fields"), (FPlatformTime::Seconds() - StartSeconds) * 1000.0);
 	if (Scene->Skipped.Num() > 0)
 	{
 		// Once per scene: these colliders are invisible to Jolt queries (complex as simple, tapered capsules, rejected shapes)
@@ -344,6 +428,7 @@ void FGSTN_SimPhysicsWorldScene::FillHit(FHitResult& Hit, int32 Body, const FCol
 bool FGSTN_SimPhysicsWorldScene::Trace(const FVector& Start, const FVector& End, const FQuat& Rot, const FCollisionShape& Shape,
 	const FGSTN_JoltQueryFilter& Filter, const FCollisionQueryParams& Params, EGSTN_JoltQueryMode Mode, TArray<FHitResult>& OutHits) const
 {
+	RefreshKinematic();
 	TArray<FGSTN_JoltSceneHit> Hits;
 	const bool bBlocking = Jolt->Trace(Start, End, Rot, Shape, Filter, Mode, Hits);
 	OutHits.Reset(Hits.Num());
@@ -358,6 +443,7 @@ bool FGSTN_SimPhysicsWorldScene::Trace(const FVector& Start, const FVector& End,
 bool FGSTN_SimPhysicsWorldScene::Overlap(const FVector& Pos, const FQuat& Rot, const FCollisionShape& Shape, const FGSTN_JoltQueryFilter& Filter,
 	EGSTN_JoltQueryMode Mode, TArray<FOverlapResult>& OutOverlaps) const
 {
+	RefreshKinematic();
 	TArray<FGSTN_JoltSceneOverlap> Found;
 	const bool bBlocking = Jolt->Overlap(Pos, Rot, Shape, Filter, Mode, Found);
 	OutOverlaps.Reset();
@@ -604,9 +690,327 @@ bool FGSTN_SimPhysicsWorldScene::MoveComponent(USceneComponent& Component, const
 	const FVector OldLocation = Component.GetComponentLocation();
 	const FQuat OldRotation = Component.GetComponentQuat();
 	Component.SetWorldLocationAndRotation(NewLocation, NewRotation, /*bSweep*/ false, nullptr, Teleport);
+	// The moved component's own bodies follow now: the next pawn of the same frame sweeps against where this one ended, as with Chaos
+	SyncMovedComponent(Component);
 	if (OutHit)
 	{
 		*OutHit = Hit;
 	}
 	return !Component.GetComponentLocation().Equals(OldLocation) || !Component.GetComponentQuat().Equals(OldRotation);
+}
+
+// Kinematic bodies (J3)
+
+bool FGSTN_SimPhysicsWorldScene::IsKinematicCandidate(UPrimitiveComponent& Component)
+{
+	if (!Component.IsRegistered() || !Component.IsQueryCollisionEnabled() || Component.Mobility != EComponentMobility::Movable
+		|| Component.IsSimulatingPhysics() || Component.IsA<USkinnedMeshComponent>())
+	{
+		return false;
+	}
+	// Skinned meshes (physics asset bodies per bone) are left out; complex-as-simple collision has no triangles here (README)
+	const UBodySetup* BodySetup = Component.GetBodySetup();
+	return BodySetup && BodySetup->GetCollisionTraceFlag() != CTF_UseComplexAsSimple;
+}
+
+bool FGSTN_SimPhysicsWorldScene::AddEntryBodies(FKinematicEntry& Entry, UPrimitiveComponent& Component) const
+{
+	using namespace GSTNSimPhysicsWorldScene;
+	const FTransform& Transform = Component.GetComponentTransform();
+	const FTransform Unscaled(Transform.GetRotation(), Transform.GetLocation());
+	Entry.Filter = MakeFilter(Component);
+	Entry.LastLocation = Transform.GetLocation();
+	Entry.LastRotation = Transform.GetRotation();
+	Entry.LastScale = Transform.GetScale3D();
+	Entry.LastShapeExtent = ShapeExtentOf(Component);
+	Entry.LastBodySetup = Component.GetBodySetup();
+	if (!Entry.LastBodySetup)
+	{
+		return false;
+	}
+
+	TArray<FGSTN_JoltShapeDesc> Shapes;
+	TArray<int32> Items;
+	int32 Unsupported = 0;
+	CollectShapes(Component, *Entry.LastBodySetup, Shapes, Items, Unsupported);
+	bool bAdded = false;
+	for (int32 Index = 0; Index < Shapes.Num(); ++Index)
+	{
+		const int32 Body = Jolt->AddKinematicBody(Shapes[Index], Entry.Filter);
+		if (Body == INDEX_NONE)
+		{
+			continue;
+		}
+		check(Body == BodyRefs.Num());
+		FBodyRef& Ref = BodyRefs.AddDefaulted_GetRef();
+		Ref.Component = &Component;
+		Ref.Actor = Component.GetOwner();
+		Ref.Item = Items[Index];
+		Entry.Bodies.Add(Body);
+		Entry.Relative.Add(FTransform(Shapes[Index].Rotation, Shapes[Index].Location).GetRelativeTransform(Unscaled));
+		bAdded = true;
+	}
+	return bAdded;
+}
+
+bool FGSTN_SimPhysicsWorldScene::AddKinematic(UPrimitiveComponent& Component) const
+{
+	const TObjectKey<UPrimitiveComponent> Key(&Component);
+	if (KinematicByComponent.Contains(Key))
+	{
+		return false;
+	}
+	// Known even without bodies (no simple shape), so it is not looked at again on every move
+	FKinematicEntry Entry;
+	Entry.Component = &Component;
+	Entry.Key = Key;
+	const bool bAdded = AddEntryBodies(Entry, Component);
+	KinematicByComponent.Add(Key, Kinematic.Add(MoveTemp(Entry)));
+	return bAdded;
+}
+
+void FGSTN_SimPhysicsWorldScene::RemoveKinematic(FKinematicEntry& Entry) const
+{
+	for (const int32 Body : Entry.Bodies)
+	{
+		Jolt->RemoveKinematicBody(Body);
+	}
+	Entry.Bodies.Reset();
+	Entry.Relative.Reset();
+}
+
+bool FGSTN_SimPhysicsWorldScene::SyncKinematic(FKinematicEntry& Entry) const
+{
+	using namespace GSTNSimPhysicsWorldScene;
+	if (!Entry.bAlive)
+	{
+		return false;
+	}
+	UPrimitiveComponent* Component = Entry.Component.Get();
+	if (!Component)
+	{
+		const bool bHadBodies = Entry.Bodies.Num() > 0;
+		RemoveKinematic(Entry);
+		Entry.bAlive = false;
+		KinematicByComponent.Remove(Entry.Key);
+		return bHadBodies;
+	}
+
+	// Still a kinematic body? (the body setup's trace flag is not looked at again: it does not change at runtime)
+	const bool bQualifies = Component->IsRegistered() && Component->IsQueryCollisionEnabled() && Component->Mobility == EComponentMobility::Movable
+		&& !Component->IsSimulatingPhysics();
+	if (!bQualifies)
+	{
+		if (Entry.bDisabled)
+		{
+			return false;
+		}
+		const bool bHadBodies = Entry.Bodies.Num() > 0;
+		RemoveKinematic(Entry);
+		Entry.bDisabled = true;
+		return bHadBodies;
+	}
+	if (Entry.bDisabled)
+	{
+		// Qualifies again (a respawned pawn's capsule): new bodies, new indices
+		Entry.bDisabled = false;
+		return AddEntryBodies(Entry, *Component);
+	}
+
+	const FTransform& Transform = Component->GetComponentTransform();
+	const UShapeComponent* ShapeComponent = Cast<UShapeComponent>(Component);
+	const bool bShapeChanged = Transform.GetScale3D() != Entry.LastScale
+		|| (ShapeComponent ? ShapeComponent->GetCollisionShape().GetExtent() != Entry.LastShapeExtent : Component->GetBodySetup() != Entry.LastBodySetup);
+	if (bShapeChanged)
+	{
+		// Same number of shapes (a capsule that changed size): the bodies keep their indices; otherwise new bodies
+		const UBodySetup* BodySetup = Component->GetBodySetup();
+		TArray<FGSTN_JoltShapeDesc> Shapes;
+		TArray<int32> Items;
+		int32 Unsupported = 0;
+		if (BodySetup)
+		{
+			CollectShapes(*Component, *BodySetup, Shapes, Items, Unsupported);
+		}
+		if (BodySetup && Shapes.Num() == Entry.Bodies.Num())
+		{
+			const FTransform Unscaled(Transform.GetRotation(), Transform.GetLocation());
+			for (int32 Index = 0; Index < Shapes.Num(); ++Index)
+			{
+				Jolt->SetKinematicShape(Entry.Bodies[Index], Shapes[Index]);
+				Entry.Relative[Index] = FTransform(Shapes[Index].Rotation, Shapes[Index].Location).GetRelativeTransform(Unscaled);
+			}
+			Entry.LastLocation = Transform.GetLocation();
+			Entry.LastRotation = Transform.GetRotation();
+			Entry.LastScale = Transform.GetScale3D();
+			Entry.LastShapeExtent = ShapeExtentOf(*Component);
+			Entry.LastBodySetup = BodySetup;
+		}
+		else
+		{
+			RemoveKinematic(Entry);
+			AddEntryBodies(Entry, *Component);
+			return true;
+		}
+	}
+
+	const FGSTN_JoltBodyFilter Filter = MakeFilter(*Component);
+	if (!SameFilter(Filter, Entry.Filter))
+	{
+		Entry.Filter = Filter;
+		for (const int32 Body : Entry.Bodies)
+		{
+			Jolt->SetBodyFilter(Body, Filter);
+		}
+	}
+
+	// Exact compare: any change, however small, moves the bodies, so Jolt never answers for a place the component has left
+	const FVector Location = Transform.GetLocation();
+	const FQuat Rotation = Transform.GetRotation();
+	const bool bMoved = Location.X != Entry.LastLocation.X || Location.Y != Entry.LastLocation.Y || Location.Z != Entry.LastLocation.Z
+		|| Rotation.X != Entry.LastRotation.X || Rotation.Y != Entry.LastRotation.Y || Rotation.Z != Entry.LastRotation.Z
+		|| Rotation.W != Entry.LastRotation.W;
+	if (bMoved)
+	{
+		const FTransform Unscaled(Rotation, Location);
+		for (int32 Index = 0; Index < Entry.Bodies.Num(); ++Index)
+		{
+			const FTransform BodyTransform = Entry.Relative[Index] * Unscaled;
+			Jolt->MoveKinematicBody(Entry.Bodies[Index], BodyTransform.GetLocation(), BodyTransform.GetRotation());
+		}
+		Entry.LastLocation = Location;
+		Entry.LastRotation = Rotation;
+	}
+	return false;
+}
+
+bool FGSTN_SimPhysicsWorldScene::ScanForKinematic(const TArray<AActor*>& Actors) const
+{
+	using namespace GSTNSimPhysicsWorldScene;
+	TArray<FCandidate> Found;
+	for (AActor* Actor : Actors)
+	{
+		if (!IsValid(Actor))
+		{
+			continue;
+		}
+		TInlineComponentArray<UPrimitiveComponent*> Primitives(Actor);
+		for (UPrimitiveComponent* Primitive : Primitives)
+		{
+			if (IsValid(Primitive) && !KinematicByComponent.Contains(TObjectKey<UPrimitiveComponent>(Primitive)) && IsKinematicCandidate(*Primitive))
+			{
+				Found.Add(MakeCandidate(*Actor, *Primitive));
+			}
+		}
+	}
+	SortCandidates(Found);
+	bool bAdded = false;
+	for (const FCandidate& Candidate : Found)
+	{
+		bAdded |= AddKinematic(*Candidate.Component);
+	}
+	return bAdded;
+}
+
+bool FGSTN_SimPhysicsWorldScene::RefreshKinematicImpl() const
+{
+	bool bChanged = false;
+	if (UWorld* World = SceneWorld.Get())
+	{
+		TArray<AActor*> Actors;
+		if (bFullScanPending)
+		{
+			bFullScanPending = false;
+			SpawnedActors->Reset();
+			for (TActorIterator<AActor> It(World); It; ++It)
+			{
+				Actors.Add(*It);
+			}
+		}
+		else if (SpawnedActors->Num() > 0)
+		{
+			for (const TWeakObjectPtr<AActor>& Actor : *SpawnedActors)
+			{
+				if (AActor* Spawned = Actor.Get())
+				{
+					Actors.Add(Spawned);
+				}
+			}
+			SpawnedActors->Reset();
+		}
+		if (Actors.Num() > 0)
+		{
+			bChanged |= ScanForKinematic(Actors);
+		}
+	}
+	for (FKinematicEntry& Entry : Kinematic)
+	{
+		bChanged |= SyncKinematic(Entry);
+	}
+	return bChanged;
+}
+
+void FGSTN_SimPhysicsWorldScene::RefreshKinematic() const
+{
+	RefreshKinematicImpl();
+}
+
+void FGSTN_SimPhysicsWorldScene::OnBeginFrame()
+{
+	const bool bChanged = RefreshKinematicImpl();
+
+	// Entries of destroyed components go (their body indices stay unused); the order of the others does not change
+	if (Kinematic.ContainsByPredicate([](const FKinematicEntry& Entry) { return !Entry.bAlive; }))
+	{
+		Kinematic.RemoveAll([](const FKinematicEntry& Entry) { return !Entry.bAlive; });
+		KinematicByComponent.Reset();
+		for (int32 Index = 0; Index < Kinematic.Num(); ++Index)
+		{
+			KinematicByComponent.Add(Kinematic[Index].Key, Index);
+		}
+	}
+	// Bodies came or went: rebuild the broadphase tree once, here rather than per query
+	if (bChanged)
+	{
+		Jolt->Finish();
+	}
+}
+
+void FGSTN_SimPhysicsWorldScene::SyncMovedComponent(USceneComponent& Component) const
+{
+	UPrimitiveComponent* Primitive = Cast<UPrimitiveComponent>(&Component);
+	if (!Primitive)
+	{
+		return;
+	}
+	if (const int32* Index = KinematicByComponent.Find(TObjectKey<UPrimitiveComponent>(Primitive)))
+	{
+		SyncKinematic(Kinematic[*Index]);
+	}
+	else if (IsKinematicCandidate(*Primitive))
+	{
+		AddKinematic(*Primitive);
+	}
+}
+
+uint32 FGSTN_SimPhysicsWorldScene::GetKinematicHash() const
+{
+	RefreshKinematic();
+	return Jolt->GetKinematicHash();
+}
+
+int32 FGSTN_SimPhysicsWorldScene::GetNumKinematicComponents() const
+{
+	int32 Count = 0;
+	for (const FKinematicEntry& Entry : Kinematic)
+	{
+		Count += Entry.bAlive && Entry.Bodies.Num() > 0 ? 1 : 0;
+	}
+	return Count;
+}
+
+bool FGSTN_SimPhysicsWorldScene::HasKinematicBodies(const UPrimitiveComponent* Component) const
+{
+	const int32* Index = Component ? KinematicByComponent.Find(TObjectKey<UPrimitiveComponent>(Component)) : nullptr;
+	return Index && Kinematic[*Index].bAlive && Kinematic[*Index].Bodies.Num() > 0;
 }

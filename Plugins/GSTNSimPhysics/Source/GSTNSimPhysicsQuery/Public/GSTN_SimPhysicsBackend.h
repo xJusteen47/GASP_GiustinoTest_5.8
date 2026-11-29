@@ -40,4 +40,10 @@ struct GSTNSIMPHYSICSQUERY_API FGSTN_SimPhysicsBackend
 	/** World's mode (Chaos when it has no scene) and scene (null in mode Chaos) */
 	static EGSTN_SimQueryBackendMode GetMode(const UWorld& World);
 	static const FGSTN_SimPhysicsWorldScene* GetScene(const UWorld& World);
+
+	/**
+	 * Bound to FGSTN_SimQuery::OnBeginFrame by the module: once per simulated frame of a world with a scene, the kinematic bodies are
+	 * refreshed (new and gone components, transforms) and the broadphase rebuilt if bodies came or went. Nothing for a mode-0 world
+	 */
+	static void BeginFrame(const UWorld* World, int32 Frame);
 };

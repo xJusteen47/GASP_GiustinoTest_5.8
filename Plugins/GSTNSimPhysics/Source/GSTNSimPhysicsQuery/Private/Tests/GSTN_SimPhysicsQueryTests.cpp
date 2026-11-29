@@ -1,7 +1,9 @@
-// J1/J2 tests on a throwaway game world: the level copy picks up a static collider, and Jolt answers a ray, a sweep and a MoveComponent
-// where Chaos does (within the compare mode's tolerances), on the same world.
+// J1/J2/J3 tests on a throwaway game world: the level copy picks up a static collider, Jolt answers a ray, a sweep and a MoveComponent
+// where Chaos does (within the compare mode's tolerances), on the same world, and Movable colliders follow their components as kinematic
+// bodies.
 
 #include "Components/BoxComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/SphereComponent.h"
 #include "Engine/CollisionProfile.h"
 #include "Engine/Engine.h"
@@ -72,14 +74,16 @@ bool FGSTN_SimPhysicsLevelCopyTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Building the same world twice gives the same hash"), Again->GetHash(), Scene->GetHash());
 
 	bool bFloorCopied = false;
-	bool bBallCopied = false;
-	for (int32 Body = 0; Body < Scene->GetNumBodies(); ++Body)
+	bool bBallStatic = false;
+	for (int32 Body = 0; Body < Scene->GetNumStaticBodies(); ++Body)
 	{
 		bFloorCopied |= Scene->GetBodyComponent(Body) == Rig.Floor;
-		bBallCopied |= Scene->GetBodyComponent(Body) == Rig.Ball;
+		bBallStatic |= Scene->GetBodyComponent(Body) == Rig.Ball;
 	}
-	TestTrue(TEXT("The static floor is in the scene"), bFloorCopied);
-	TestFalse(TEXT("The movable ball is not (moving bodies are J3)"), bBallCopied);
+	TestTrue(TEXT("The static floor is in the level copy"), bFloorCopied);
+	TestFalse(TEXT("The movable ball is not in the level copy"), bBallStatic);
+	TestTrue(TEXT("...it is a kinematic body (J3)"), Scene->HasKinematicBodies(Rig.Ball));
+	TestFalse(TEXT("...and the floor is not"), Scene->HasKinematicBodies(Rig.Floor));
 	return true;
 }
 
@@ -138,6 +142,107 @@ bool FGSTN_SimPhysicsAgreesWithChaosTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Jolt move reports movement"), Scene->MoveComponent(*Rig.Ball, Delta, Rig.Ball->GetComponentQuat(), true, &PlacedHit, MOVECOMP_NoFlags,
 		ETeleportType::None));
 	TestTrue(TEXT("Jolt move: the component is where ComputeMove said"), Rig.Ball->GetComponentLocation().Equals(JoltLocation, 1e-3));
+	return true;
+}
+
+namespace GSTNSimPhysicsQueryTests
+{
+	/** A pawn-like actor: a Movable capsule root (radius 34, half height 88) blocking everything, at Location */
+	UCapsuleComponent* SpawnPawnCapsule(UWorld& World, const FVector& Location, const TCHAR* Name)
+	{
+		AActor* Actor = World.SpawnActor<AActor>(AActor::StaticClass(), FTransform::Identity);
+		UCapsuleComponent* Capsule = NewObject<UCapsuleComponent>(Actor, Name);
+		Capsule->SetMobility(EComponentMobility::Movable);
+		Capsule->InitCapsuleSize(34.f, 88.f);
+		Capsule->SetCollisionProfileName(UCollisionProfile::BlockAll_ProfileName);
+		Capsule->SetWorldLocation(Location);
+		Actor->SetRootComponent(Capsule);
+		Capsule->RegisterComponent();
+		return Capsule;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_SimPhysicsKinematicTest, "GSTNSimPhysics.Query.Kinematic", GSTNSimPhysicsQueryTests::Flags)
+bool FGSTN_SimPhysicsKinematicTest::RunTest(const FString& Parameters)
+{
+	FRig Rig;
+	UCapsuleComponent* Pawn = SpawnPawnCapsule(*Rig.World, FVector(0.0, 300.0, 120.0), TEXT("PawnCapsule"));
+	const TUniquePtr<FGSTN_SimPhysicsWorldScene> Scene = FGSTN_SimPhysicsWorldScene::Build(*Rig.World);
+	TestTrue(TEXT("The pawn capsule is a kinematic body"), Scene->HasKinematicBodies(Pawn));
+	const uint32 LevelHash = Scene->GetHash();
+
+	// A 10 cm sphere swept along X through the capsule's centre height: it touches the capsule 44 cm before its axis
+	const FVector Start(-400.0, 300.0, 120.0);
+	const FVector End(400.0, 300.0, 120.0);
+	const FCollisionShape Probe = FCollisionShape::MakeSphere(10.f);
+	FCollisionQueryParams Params;
+	Params.AddIgnoredComponent(Rig.Ball);
+	auto ExpectCapsuleAt = [&](const TCHAR* What, double CapsuleX)
+	{
+		FHitResult Jolt;
+		const bool bJolt = Scene->SweepSingleByChannel(Jolt, Start, End, FQuat::Identity, ECC_Pawn, Probe, Params, FCollisionResponseParams::DefaultResponseParam);
+		if (TestTrue(*FString::Printf(TEXT("%s: Jolt hits the capsule"), What), bJolt))
+		{
+			TestTrue(*FString::Printf(TEXT("%s: the capsule component"), What), Jolt.GetComponent() == Pawn);
+			TestEqual(*FString::Printf(TEXT("%s: distance"), What), double(Jolt.Distance), CapsuleX - 44.0 - Start.X, JoltDistanceTolerance);
+		}
+		// Chaos on the same world, for the log (its scene follows the component on its own)
+		FHitResult Chaos;
+		const bool bChaos = Rig.World->SweepSingleByChannel(Chaos, Start, End, FQuat::Identity, ECC_Pawn, Probe, Params);
+		AddInfo(FString::Printf(TEXT("%s: Chaos hit %d distance %.3f, Jolt hit %d distance %.3f"), What, int32(bChaos), Chaos.Distance, int32(bJolt),
+			Jolt.Distance));
+	};
+	ExpectCapsuleAt(TEXT("At spawn"), 0.0);
+	const uint32 FirstPlaceHash = Scene->GetKinematicHash();
+
+	// 1. Teleported outside MoveComponent (a rollback restore, a spawn point): the next query finds the body at the new place
+	Pawn->SetWorldLocation(FVector(200.0, 300.0, 120.0));
+	ExpectCapsuleAt(TEXT("Teleported"), 200.0);
+	TestNotEqual(TEXT("The kinematic hash follows the capsule"), Scene->GetKinematicHash(), FirstPlaceHash);
+
+	// 2. Moved through the backend's MoveComponent: the body follows at once
+	FHitResult MoveHit;
+	Scene->MoveComponent(*Pawn, FVector(-100.0, 0.0, 0.0), Pawn->GetComponentQuat(), true, &MoveHit, MOVECOMP_NoFlags, ETeleportType::None);
+	TestTrue(TEXT("MoveComponent: nothing in the way"), !MoveHit.bBlockingHit);
+	ExpectCapsuleAt(TEXT("Moved"), 100.0);
+
+	// Back where it started: the same kinematic hash; the level hash never moved
+	Pawn->SetWorldLocation(FVector(0.0, 300.0, 120.0));
+	TestEqual(TEXT("Same place, same kinematic hash"), Scene->GetKinematicHash(), FirstPlaceHash);
+	TestEqual(TEXT("The scene hash covers the level only"), Scene->GetHash(), LevelHash);
+
+	// A pawn's own sweeps never see its own capsule: they ignore their owner (Mover's queries, MoveComponent), so a sweep that starts inside
+	// the capsule is not a start-penetrating hit on it
+	const FCollisionQueryParams SelfParams(NAME_None, false, Pawn->GetOwner());
+	TestFalse(TEXT("A sweep ignoring the pawn's actor passes through its own capsule"), Scene->SweepTestByChannel(FVector(0.0, 300.0, 120.0),
+		FVector(0.0, 300.0, 170.0), FQuat::Identity, ECC_Pawn, Probe, SelfParams, FCollisionResponseParams::DefaultResponseParam));
+	TestTrue(TEXT("...and the same sweep without the ignore starts inside it"), Scene->SweepTestByChannel(FVector(0.0, 300.0, 120.0),
+		FVector(0.0, 300.0, 170.0), FQuat::Identity, ECC_Pawn, Probe, FCollisionQueryParams::DefaultQueryParam, FCollisionResponseParams::DefaultResponseParam));
+
+	// 3. Spawned after the build: found on the next refresh (its components exist by then)
+	Scene->OnBeginFrame();
+	UCapsuleComponent* Late = SpawnPawnCapsule(*Rig.World, FVector(0.0, -300.0, 120.0), TEXT("LateCapsule"));
+	TestFalse(TEXT("Spawned: not known before a refresh"), Scene->HasKinematicBodies(Late));
+	FHitResult LateHit;
+	TestTrue(TEXT("Spawned: the next query sees it"), Scene->SweepSingleByChannel(LateHit, FVector(-400.0, -300.0, 120.0), FVector(400.0, -300.0, 120.0),
+		FQuat::Identity, ECC_Pawn, Probe, Params, FCollisionResponseParams::DefaultResponseParam) && LateHit.GetComponent() == Late);
+
+	// 4. Collision switched off and on again (a pawn that dies and respawns): no body while off, a body again when on
+	Pawn->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	FHitResult OffHit;
+	TestFalse(TEXT("Collision off: no hit"), Scene->SweepSingleByChannel(OffHit, Start, End, FQuat::Identity, ECC_Pawn, Probe, Params,
+		FCollisionResponseParams::DefaultResponseParam));
+	Pawn->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+	ExpectCapsuleAt(TEXT("Collision on again"), 0.0);
+
+	// 5. Destroyed: its bodies go on the next refresh
+	Pawn->DestroyComponent();
+	Scene->OnBeginFrame();
+	TestFalse(TEXT("Destroyed: no bodies"), Scene->HasKinematicBodies(Pawn));
+	FHitResult GoneHit;
+	TestFalse(TEXT("Destroyed: the sweep passes"), Scene->SweepSingleByChannel(GoneHit, Start, End, FQuat::Identity, ECC_Pawn, Probe, Params,
+		FCollisionResponseParams::DefaultResponseParam));
+	TestTrue(TEXT("The late capsule is still there"), Scene->HasKinematicBodies(Late));
 	return true;
 }
 

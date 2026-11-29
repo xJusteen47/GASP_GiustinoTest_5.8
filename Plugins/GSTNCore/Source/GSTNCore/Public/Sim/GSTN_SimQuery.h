@@ -13,6 +13,9 @@ class UPrimitiveComponent;
 class USceneComponent;
 class UWorld;
 
+/** FGSTN_SimQuery::OnBeginFrame: the world and the simulation frame about to be simulated (again, after a rollback) */
+DECLARE_MULTICAST_DELEGATE_TwoParams(FGSTN_SimFrameBeginDelegate, const UWorld* /*World*/, int32 /*Frame*/);
+
 /**
  * Who answers the simulation's queries. The default (no backend set) is the world's Chaos scene. A deterministic backend (the
  * GSTNSimPhysics plugin with Jolt, plan project files fisica/jolt-piano-2026-11-28.md) registers itself with FGSTN_SimQuery::SetBackend
@@ -143,8 +146,18 @@ struct GSTNCORE_API FGSTN_SimQuery
 
 	// Determinism hash (gstn.SimQuery.Hash). Outside the simulation's state: nothing simulated ever reads it
 
-	/** Start the hash of Frame for World (a frame simulated again starts over). Called once per simulation frame, before any query */
+	/**
+	 * Start the hash of Frame for World (a frame simulated again starts over). Called once per simulation frame, before any query; it also
+	 * fires OnBeginFrame, whether the hash is on or not
+	 */
 	static void BeginFrame(const UWorld* World, int32 Frame);
+
+	/**
+	 * Fired by BeginFrame, at the start of every simulation frame of a world (simulated for the first time or again after a rollback),
+	 * before any query of that frame. A backend with state that follows the world (GSTNSimPhysicsQuery: the Jolt bodies of pawns, minions
+	 * and platforms) refreshes it here. Game thread; nothing simulated may depend on who listens
+	 */
+	static FGSTN_SimFrameBeginDelegate& OnBeginFrame();
 
 	/** The hash and query count of Frame for World, if it is still in the ring (the last 256 frames) */
 	static bool GetFrameHash(const UWorld* World, int32 Frame, uint32& OutHash, int32& OutQueries);

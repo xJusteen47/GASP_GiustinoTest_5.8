@@ -39,7 +39,7 @@ namespace GSTNJoltScene
 	static constexpr JPH::uint NumObjectLayers = 32;
 	static constexpr JPH::BroadPhaseLayer StaticBroadPhase(0);
 
-	/** Everything is static, so one broadphase layer; queries filter on object layers and bodies, not on broadphase layers */
+	/** Nothing simulates, so one broadphase layer for static and kinematic bodies; queries filter on object layers and bodies */
 	class FBroadPhaseLayers final : public JPH::BroadPhaseLayerInterface
 	{
 	public:
@@ -94,6 +94,9 @@ struct FGSTN_JoltScene::FImpl
 		EGSTN_JoltShapeType Type = EGSTN_JoltShapeType::Box;
 		JPH::RefConst<JPH::Shape> Shape;
 		FGSTN_JoltBodyFilter Filter;
+		bool bKinematic = false;
+		/** False once a kinematic body was removed: the index stays, Jolt no longer has the body */
+		bool bAlive = true;
 		/** A height field built as a triangle mesh: its source samples and scale, which is what the hash covers for it */
 		bool bHeightFieldMesh = false;
 		int32 SampleCount = 0;
@@ -101,6 +104,7 @@ struct FGSTN_JoltScene::FImpl
 		TArray<float> Heights;
 	};
 	TArray<FBody> Bodies;
+	int32 NumAlive = 0;
 
 	/** Body filter of one query: UE's response rule on the body's user data (its index). BlockingOnly for Test and Single */
 	class FBodyFilter final : public JPH::BodyFilter
@@ -112,7 +116,7 @@ struct FGSTN_JoltScene::FImpl
 		virtual bool ShouldCollideLocked(const JPH::Body& Body) const override
 		{
 			const int32 Index = int32(Body.GetUserData());
-			if (!Scene.Bodies.IsValidIndex(Index))
+			if (!Scene.Bodies.IsValidIndex(Index) || !Scene.Bodies[Index].bAlive)
 			{
 				return false;
 			}
@@ -189,7 +193,7 @@ struct FGSTN_JoltScene::FImpl
 	}
 
 	/**
-	 * The Jolt shape of a body. Static scene shapes have no convex radius: UE's boxes and hulls have sharp edges, a
+	 * The Jolt shape of a body (static or kinematic). Static scene shapes have no convex radius: UE's boxes and hulls have sharp edges, a
 	 * radius would round them by up to 5 cm. OutBody gets the type and, for a height field built as a mesh, what its hash covers
 	 */
 	static JPH::Ref<JPH::Shape> MakeBodyShape(const FGSTN_JoltShapeDesc& Desc, FBody& OutBody)
@@ -322,7 +326,7 @@ struct FGSTN_JoltScene::FImpl
 		return Result.Get();
 	}
 
-	/** One body's part of the scene hash. J1's bytes for the shape types it had: J2's SceneHash value must not move */
+	/** One body's part of the scene and kinematic hashes. J1's bytes for the shape types it had: J2's SceneHash value must not move */
 	void HashBody(FGSTN_BitHash& Hash, const FBody& Body) const
 	{
 		const JPH::BodyInterface& Interface = System.GetBodyInterfaceNoLock();
@@ -402,6 +406,49 @@ struct FGSTN_JoltScene::FImpl
 		Hash.Bytes(Values, sizeof(Values));
 	}
 
+	/** Creates and adds one body; INDEX_NONE when full or the shape is rejected */
+	int32 AddBody(const FGSTN_JoltShapeDesc& Desc, const FGSTN_JoltBodyFilter& Filter, bool bKinematic)
+	{
+		using namespace GSTNJoltScene;
+		if (NumAlive >= MaxBodies || int32(Filter.ObjectType) >= int32(NumObjectLayers))
+		{
+			return INDEX_NONE;
+		}
+		if (bKinematic && Desc.Type == EGSTN_JoltShapeType::HeightField)
+		{
+			return INDEX_NONE;
+		}
+		FBody NewBody;
+		const JPH::Ref<JPH::Shape> Shape = MakeBodyShape(Desc, NewBody);
+		if (!Shape)
+		{
+			return INDEX_NONE;
+		}
+
+		const int32 Index = Bodies.Num();
+		JPH::BodyCreationSettings Settings(Shape, JPH::RVec3(GSTNJolt::ToJolt(Desc.Location)), GSTNJolt::ToJolt(Desc.Rotation),
+			bKinematic ? JPH::EMotionType::Kinematic : JPH::EMotionType::Static, JPH::ObjectLayer(Filter.ObjectType));
+		Settings.mUserData = JPH::uint64(Index);
+		// Never stepped: a kinematic body stays inactive, the broadphase still holds it for queries
+		const JPH::BodyID Id = System.GetBodyInterfaceNoLock().CreateAndAddBody(Settings, JPH::EActivation::DontActivate);
+		if (Id.IsInvalid())
+		{
+			return INDEX_NONE;
+		}
+		NewBody.Id = Id;
+		NewBody.Shape = Shape;
+		NewBody.Filter = Filter;
+		NewBody.bKinematic = bKinematic;
+		Bodies.Add(MoveTemp(NewBody));
+		++NumAlive;
+		return Index;
+	}
+
+	bool IsLiveKinematic(int32 Body) const
+	{
+		return Bodies.IsValidIndex(Body) && Bodies[Body].bAlive && Bodies[Body].bKinematic;
+	}
+
 	FHitResult ToRayHit(const GSTNJoltScene::FRawHit& Raw, const FVector& Start, const FVector& End, const JPH::RRayCast& Ray,
 		JPH::SubShapeID SubShape) const
 	{
@@ -470,39 +517,83 @@ FGSTN_JoltScene::~FGSTN_JoltScene()
 	JPH::BodyInterface& Interface = Impl->System.GetBodyInterfaceNoLock();
 	for (const FImpl::FBody& Body : Impl->Bodies)
 	{
-		Interface.RemoveBody(Body.Id);
-		Interface.DestroyBody(Body.Id);
+		if (Body.bAlive)
+		{
+			Interface.RemoveBody(Body.Id);
+			Interface.DestroyBody(Body.Id);
+		}
 	}
 }
 
 int32 FGSTN_JoltScene::AddStaticBody(const FGSTN_JoltShapeDesc& Desc, const FGSTN_JoltBodyFilter& Filter)
 {
-	using namespace GSTNJoltScene;
-	if (Impl->Bodies.Num() >= Impl->MaxBodies || int32(Filter.ObjectType) >= int32(NumObjectLayers))
+	return Impl->AddBody(Desc, Filter, /*bKinematic*/ false);
+}
+
+int32 FGSTN_JoltScene::AddKinematicBody(const FGSTN_JoltShapeDesc& Desc, const FGSTN_JoltBodyFilter& Filter)
+{
+	return Impl->AddBody(Desc, Filter, /*bKinematic*/ true);
+}
+
+void FGSTN_JoltScene::MoveKinematicBody(int32 Body, const FVector& Location, const FQuat& Rotation)
+{
+	if (!Impl->IsLiveKinematic(Body))
 	{
-		return INDEX_NONE;
+		return;
 	}
-	FImpl::FBody NewBody;
-	const JPH::Ref<JPH::Shape> Shape = FImpl::MakeBodyShape(Desc, NewBody);
+	// Updates the broadphase (NotifyBodiesAABBChanged) right away: no Update step, the next query sees the new place
+	Impl->System.GetBodyInterfaceNoLock().SetPositionAndRotation(Impl->Bodies[Body].Id, JPH::RVec3(GSTNJolt::ToJolt(Location)),
+		GSTNJolt::ToJolt(Rotation), JPH::EActivation::DontActivate);
+}
+
+bool FGSTN_JoltScene::SetKinematicShape(int32 Body, const FGSTN_JoltShapeDesc& Desc)
+{
+	if (!Impl->IsLiveKinematic(Body) || Desc.Type == EGSTN_JoltShapeType::HeightField)
+	{
+		return false;
+	}
+	FImpl::FBody& Target = Impl->Bodies[Body];
+	FImpl::FBody Built;
+	const JPH::Ref<JPH::Shape> Shape = FImpl::MakeBodyShape(Desc, Built);
 	if (!Shape)
 	{
-		return INDEX_NONE;
+		return false;
 	}
+	JPH::BodyInterface& Interface = Impl->System.GetBodyInterfaceNoLock();
+	Interface.SetShape(Target.Id, Shape, /*inUpdateMassProperties*/ false, JPH::EActivation::DontActivate);
+	Interface.SetPositionAndRotation(Target.Id, JPH::RVec3(GSTNJolt::ToJolt(Desc.Location)), GSTNJolt::ToJolt(Desc.Rotation), JPH::EActivation::DontActivate);
+	Target.Type = Built.Type;
+	Target.Shape = Shape;
+	return true;
+}
 
-	const int32 Index = Impl->Bodies.Num();
-	JPH::BodyCreationSettings Settings(Shape, JPH::RVec3(GSTNJolt::ToJolt(Desc.Location)), GSTNJolt::ToJolt(Desc.Rotation), JPH::EMotionType::Static,
-		JPH::ObjectLayer(Filter.ObjectType));
-	Settings.mUserData = JPH::uint64(Index);
-	const JPH::BodyID Id = Impl->System.GetBodyInterfaceNoLock().CreateAndAddBody(Settings, JPH::EActivation::DontActivate);
-	if (Id.IsInvalid())
+void FGSTN_JoltScene::SetBodyFilter(int32 Body, const FGSTN_JoltBodyFilter& Filter)
+{
+	if (!Impl->Bodies.IsValidIndex(Body) || !Impl->Bodies[Body].bAlive || int32(Filter.ObjectType) >= int32(GSTNJoltScene::NumObjectLayers))
 	{
-		return INDEX_NONE;
+		return;
 	}
-	NewBody.Id = Id;
-	NewBody.Shape = Shape;
-	NewBody.Filter = Filter;
-	Impl->Bodies.Add(MoveTemp(NewBody));
-	return Index;
+	FImpl::FBody& Target = Impl->Bodies[Body];
+	if (Target.Filter.ObjectType != Filter.ObjectType)
+	{
+		Impl->System.GetBodyInterfaceNoLock().SetObjectLayer(Target.Id, JPH::ObjectLayer(Filter.ObjectType));
+	}
+	Target.Filter = Filter;
+}
+
+void FGSTN_JoltScene::RemoveKinematicBody(int32 Body)
+{
+	if (!Impl->IsLiveKinematic(Body))
+	{
+		return;
+	}
+	FImpl::FBody& Target = Impl->Bodies[Body];
+	JPH::BodyInterface& Interface = Impl->System.GetBodyInterfaceNoLock();
+	Interface.RemoveBody(Target.Id);
+	Interface.DestroyBody(Target.Id);
+	Target.bAlive = false;
+	Target.Shape = JPH::RefConst<JPH::Shape>();
+	--Impl->NumAlive;
 }
 
 void FGSTN_JoltScene::Finish()
@@ -515,9 +606,31 @@ int32 FGSTN_JoltScene::GetNumBodies() const
 	return Impl->Bodies.Num();
 }
 
+bool FGSTN_JoltScene::IsBodyAlive(int32 Body) const
+{
+	return Impl->Bodies.IsValidIndex(Body) && Impl->Bodies[Body].bAlive;
+}
+
+bool FGSTN_JoltScene::IsKinematicBody(int32 Body) const
+{
+	return Impl->Bodies.IsValidIndex(Body) && Impl->Bodies[Body].bKinematic;
+}
+
 const FGSTN_JoltBodyFilter& FGSTN_JoltScene::GetBodyFilter(int32 Body) const
 {
 	return Impl->Bodies[Body].Filter;
+}
+
+FTransform FGSTN_JoltScene::GetBodyTransform(int32 Body) const
+{
+	if (!IsBodyAlive(Body))
+	{
+		return FTransform::Identity;
+	}
+	const JPH::BodyInterface& Interface = Impl->System.GetBodyInterfaceNoLock();
+	const JPH::RVec3 Position = Interface.GetPosition(Impl->Bodies[Body].Id);
+	return FTransform(GSTNJolt::FromJolt(Interface.GetRotation(Impl->Bodies[Body].Id)),
+		GSTNJolt::FromJolt(JPH::Vec3(float(Position.GetX()), float(Position.GetY()), float(Position.GetZ()))));
 }
 
 uint32 FGSTN_JoltScene::GetSceneHash() const
@@ -526,7 +639,25 @@ uint32 FGSTN_JoltScene::GetSceneHash() const
 	FGSTN_BitHash Hash;
 	for (const FImpl::FBody& Body : Impl->Bodies)
 	{
-		Impl->HashBody(Hash, Body);
+		if (!Body.bKinematic)
+		{
+			Impl->HashBody(Hash, Body);
+		}
+	}
+	return Hash.Value;
+}
+
+uint32 FGSTN_JoltScene::GetKinematicHash() const
+{
+	FGSTN_BitHash Hash;
+	for (int32 Index = 0; Index < Impl->Bodies.Num(); ++Index)
+	{
+		const FImpl::FBody& Body = Impl->Bodies[Index];
+		if (Body.bKinematic && Body.bAlive)
+		{
+			Hash.Add(Index);
+			Impl->HashBody(Hash, Body);
+		}
 	}
 	return Hash.Value;
 }

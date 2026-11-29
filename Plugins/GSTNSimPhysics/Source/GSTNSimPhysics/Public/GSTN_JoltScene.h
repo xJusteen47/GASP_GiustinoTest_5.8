@@ -130,11 +130,15 @@ struct GSTNSIMPHYSICS_API FGSTN_JoltSceneOverlap
 };
 
 /**
- * A Jolt PhysicsSystem holding only static bodies, queried like UWorld. Same determinism settings as FGSTN_JoltWorld (J0): the same bodies
- * added in the same order give the same Jolt state bit for bit, and GetSceneHash proves it across machines.
- *  - Object layer = the body's collision object type (one of 32 channels); one broadphase layer, since nothing moves or simulates.
- *  - Body index (the order of AddStaticBody) is the Jolt user data, so a hit maps back to the caller's table without pointers.
+ * A Jolt PhysicsSystem holding static and kinematic bodies, queried like UWorld. Same determinism settings as FGSTN_JoltWorld (J0): the same
+ * bodies added in the same order give the same Jolt state bit for bit, and GetSceneHash proves it across machines.
+ *  - Object layer = the body's collision object type (one of 32 channels); one broadphase layer, since nothing simulates.
+ *  - Body index (the order of AddStaticBody / AddKinematicBody) is the Jolt user data, so a hit maps back to the caller's table without
+ *    pointers. An index is never reused: a removed kinematic body leaves a hole in the numbering, so the bodies added after it keep theirs.
  *  - One body per shape element: a component with three boxes is three bodies with consecutive indices.
+ *  - Kinematic bodies (J3: pawn capsules, minions, platform colliders) are placed by the caller (MoveKinematicBody) and never step. There
+ *    is no PhysicsSystem::Update at all: Jolt's BodyInterface::SetPositionAndRotation updates the broadphase at once, so the next query
+ *    sees the body at its new place (plan section 4.4).
  *
  * Results follow UE's conventions (cm, Z up, FHitResult): Time is the fraction of Start..End, Location is the shape's centre at the hit
  * (the impact point for a line), ImpactPoint is on the body, Normal opposes the sweep (from the impact toward the shape's centre),
@@ -158,18 +162,50 @@ public:
 	 */
 	int32 AddStaticBody(const FGSTN_JoltShapeDesc& Shape, const FGSTN_JoltBodyFilter& Filter);
 
-	/** Rebuilds the broadphase after the last AddStaticBody (deterministic: call it at the same point on every machine) */
+	/**
+	 * Adds one kinematic body placed at the shape's Location and Rotation (sphere, box, capsule or convex; a height field can only be
+	 * static). Returns its index, INDEX_NONE when the scene is full or the shape is rejected. Indices are handed out in call order and
+	 * never reused, so the order of the calls is the caller's determinism contract
+	 */
+	int32 AddKinematicBody(const FGSTN_JoltShapeDesc& Shape, const FGSTN_JoltBodyFilter& Filter);
+
+	/** Places a kinematic body (its origin, the shape's frame) and updates the broadphase: the next query sees it there */
+	void MoveKinematicBody(int32 Body, const FVector& Location, const FQuat& Rotation);
+
+	/** Replaces a kinematic body's shape (a pawn capsule that changed size) and places it at the shape's Location and Rotation */
+	bool SetKinematicShape(int32 Body, const FGSTN_JoltShapeDesc& Shape);
+
+	/** Replaces a body's filter data (a component whose responses or object type changed); the object layer follows the object type */
+	void SetBodyFilter(int32 Body, const FGSTN_JoltBodyFilter& Filter);
+
+	/** Removes a kinematic body from Jolt; its index stays unused */
+	void RemoveKinematicBody(int32 Body);
+
+	/** Rebuilds the broadphase after the last AddStaticBody, and after kinematic bodies were added or removed (deterministic: call it at the
+	 *  same point on every machine) */
 	void Finish();
 
+	/** Every index handed out so far, removed kinematic bodies included */
 	int32 GetNumBodies() const;
+	bool IsBodyAlive(int32 Body) const;
+	bool IsKinematicBody(int32 Body) const;
 	const FGSTN_JoltBodyFilter& GetBodyFilter(int32 Body) const;
+	/** Where Jolt holds a body (its origin), in Unreal units; identity for an invalid or removed body */
+	FTransform GetBodyTransform(int32 Body) const;
 
 	/**
-	 * FNV-1a over every body in index order: its filter data (object type, responses), shape type, the shape's numbers as Jolt holds them
-	 * (metres, Y up, after Jolt built the shape; every sample of a height field) and its position and rotation. Two machines that built
-	 * the same level must agree
+	 * FNV-1a over every static body in index order: its filter data (object type, responses), shape type, the shape's numbers as Jolt holds
+	 * them (metres, Y up, after Jolt built the shape; every sample of a height field) and its position and rotation. Two machines that built
+	 * the same level must agree. Kinematic bodies are left out: they come and go and move, see GetKinematicHash
 	 */
 	uint32 GetSceneHash() const;
+
+	/**
+	 * The same per-body hash over the live kinematic bodies only, in index order, with their current place: a per-frame "dynamic hash",
+	 * kept apart from the scene hash so the level's hash stays one number per map. Equal on two machines only if both added the same
+	 * kinematic bodies in the same order (J4 checks that)
+	 */
+	uint32 GetKinematicHash() const;
 
 	/**
 	 * A line (Shape is a line or nearly zero) or a shape swept from Start to End with rotation Rot. Returns whether a blocking hit was

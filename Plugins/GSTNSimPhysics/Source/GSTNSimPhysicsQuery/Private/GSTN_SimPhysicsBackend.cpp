@@ -487,15 +487,16 @@ namespace GSTNSimPhysicsBackend
 	static FSwitchBackend SwitchBackend;
 }
 
-using namespace GSTNSimPhysicsBackend;
+// No file-scope using-directive: in the module's unity build it would reach the files compiled after this one
 
 IGSTN_SimQueryBackend& FGSTN_SimPhysicsBackend::Get()
 {
-	return SwitchBackend;
+	return GSTNSimPhysicsBackend::SwitchBackend;
 }
 
 void FGSTN_SimPhysicsBackend::RegisterWorld(const UWorld& World)
 {
+	using namespace GSTNSimPhysicsBackend;
 	const int32 Value = CVarBackend.GetValueOnGameThread();
 	if (Value != 1 && Value != 2)
 	{
@@ -515,6 +516,7 @@ void FGSTN_SimPhysicsBackend::RegisterWorld(const UWorld& World)
 
 void FGSTN_SimPhysicsBackend::UnregisterWorld(const UWorld& World)
 {
+	using namespace GSTNSimPhysicsBackend;
 	const TObjectKey<UWorld> Key(&World);
 	const FWorldEntry* Entry = Find(World);
 	if (Entry && Entry->Mode == EGSTN_SimQueryBackendMode::Compare)
@@ -527,12 +529,20 @@ void FGSTN_SimPhysicsBackend::UnregisterWorld(const UWorld& World)
 
 EGSTN_SimQueryBackendMode FGSTN_SimPhysicsBackend::GetMode(const UWorld& World)
 {
-	const FWorldEntry* Entry = Find(World);
+	const GSTNSimPhysicsBackend::FWorldEntry* Entry = GSTNSimPhysicsBackend::Find(World);
 	return Entry ? Entry->Mode : EGSTN_SimQueryBackendMode::Chaos;
 }
 
 const FGSTN_SimPhysicsWorldScene* FGSTN_SimPhysicsBackend::GetScene(const UWorld& World)
 {
-	const FWorldEntry* Entry = Find(World);
+	const GSTNSimPhysicsBackend::FWorldEntry* Entry = GSTNSimPhysicsBackend::Find(World);
 	return Entry ? Entry->Scene.Get() : nullptr;
+}
+
+void FGSTN_SimPhysicsBackend::BeginFrame(const UWorld* World, int32 Frame)
+{
+	if (GSTNSimPhysicsBackend::FWorldEntry* Entry = World ? GSTNSimPhysicsBackend::Find(*World) : nullptr)
+	{
+		Entry->Scene->OnBeginFrame();
+	}
 }

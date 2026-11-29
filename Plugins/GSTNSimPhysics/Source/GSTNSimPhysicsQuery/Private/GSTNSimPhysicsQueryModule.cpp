@@ -17,15 +17,20 @@ public:
 	virtual void StartupModule() override
 	{
 		FGSTN_SimQuery::SetBackend(&FGSTN_SimPhysicsBackend::Get());
+		FrameBeginHandle = FGSTN_SimQuery::OnBeginFrame().AddStatic(&FGSTN_SimPhysicsBackend::BeginFrame);
 	}
 
 	virtual void ShutdownModule() override
 	{
+		FGSTN_SimQuery::OnBeginFrame().Remove(FrameBeginHandle);
 		if (&FGSTN_SimQuery::GetBackend() == &FGSTN_SimPhysicsBackend::Get())
 		{
 			FGSTN_SimQuery::SetBackend(nullptr);
 		}
 	}
+
+private:
+	FDelegateHandle FrameBeginHandle;
 };
 
 IMPLEMENT_MODULE(FGSTNSimPhysicsQueryModule, GSTNSimPhysicsQuery)

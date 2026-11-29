@@ -1,5 +1,6 @@
-// J1/J2 tests of the Jolt scene: UE's filter rule, query results in Unreal units, the order of multi results, MoveComponent's hit choice
-// and pull-back, the body setup conversion, the scene hash and landscape height fields. No world: hand-built scenes with known answers.
+// J1/J2/J3 tests of the Jolt scene: UE's filter rule, query results in Unreal units, the order of multi results, MoveComponent's hit
+// choice and pull-back, the body setup conversion, the scene hash, landscape height fields and kinematic bodies. No world: hand-built
+// scenes with known answers.
 
 #include "GSTN_JoltScene.h"
 #include "Misc/AutomationTest.h"
@@ -429,6 +430,16 @@ namespace GSTNJoltSceneTests
 		}
 		return Shape;
 	}
+
+	FGSTN_JoltShapeDesc Capsule(const FVector& Location, float Radius, float HalfLength)
+	{
+		FGSTN_JoltShapeDesc Shape;
+		Shape.Type = EGSTN_JoltShapeType::Capsule;
+		Shape.Location = Location;
+		Shape.Radius = Radius;
+		Shape.HalfLength = HalfLength;
+		return Shape;
+	}
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_JoltSceneHeightFieldTest, "GSTNSimPhysics.Scene.HeightField", GSTNJoltSceneTests::Flags)
@@ -522,6 +533,84 @@ bool FGSTN_JoltSceneHeightFieldTest::RunTest(const FString& Parameters)
 	TooSmall.Heights.SetNum(9);
 	FGSTN_JoltScene Rejecting(2);
 	TestEqual(TEXT("Fewer than 4 samples a side is rejected"), Rejecting.AddStaticBody(TooSmall, BlockAll()), int32(INDEX_NONE));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_JoltSceneKinematicTest, "GSTNSimPhysics.Scene.Kinematic", GSTNJoltSceneTests::Flags)
+bool FGSTN_JoltSceneKinematicTest::RunTest(const FString& Parameters)
+{
+	// Body 0 the floor (static), 1 a pawn capsule (kinematic, radius 40, centre 100 cm up); a sphere of 10 cm swept along X at Z 100
+	FGSTN_JoltScene Scene(8);
+	Scene.AddStaticBody(Box(FVector(0, 0, -50), FVector(1000, 1000, 50)), BlockAll());
+	Scene.Finish();
+	const uint32 LevelHash = Scene.GetSceneHash();
+	const uint32 NoKinematicHash = Scene.GetKinematicHash();
+
+	FGSTN_JoltBodyFilter PawnFilter = BlockAll(ECC_Pawn);
+	PawnFilter.ComponentId = 42;
+	PawnFilter.ActorId = 43;
+	const int32 Pawn = Scene.AddKinematicBody(Capsule(FVector(0, 0, 100), 40.f, 50.f), PawnFilter);
+	TestEqual(TEXT("The capsule is body 1"), Pawn, 1);
+	TestTrue(TEXT("...kinematic"), Scene.IsKinematicBody(Pawn));
+	TestEqual(TEXT("Kinematic bodies are not in the scene hash"), Scene.GetSceneHash(), LevelHash);
+
+	const FVector Start(-500, 0, 100);
+	const FVector End(500, 0, 100);
+	const FCollisionShape Ball = FCollisionShape::MakeSphere(10.f);
+	FGSTN_JoltSceneHit Hit;
+	auto ExpectHitAt = [&](const TCHAR* What, double CapsuleX)
+	{
+		if (TestTrue(*FString::Printf(TEXT("%s: the sweep hits the capsule"), What), Single(Scene, Start, End, Ball, ECC_Pawn, Hit)))
+		{
+			TestEqual(*FString::Printf(TEXT("%s: body"), What), Hit.Body, Pawn);
+			TestEqual(*FString::Printf(TEXT("%s: time"), What), double(Hit.Hit.Time), (CapsuleX - 50.0 - Start.X) / 1000.0, TimeTolerance);
+		}
+	};
+	ExpectHitAt(TEXT("Added"), 0.0);
+	const uint32 FirstPlaceHash = Scene.GetKinematicHash();
+	TestNotEqual(TEXT("The kinematic hash sees the capsule"), FirstPlaceHash, NoKinematicHash);
+
+	// Moved twice between queries, never an Update or Finish: the broadphase follows each move
+	Scene.MoveKinematicBody(Pawn, FVector(300, 0, 100), FQuat::Identity);
+	ExpectHitAt(TEXT("Moved once"), 300.0);
+	TestTrue(TEXT("Moved once: Jolt holds the new place"), Scene.GetBodyTransform(Pawn).GetLocation().Equals(FVector(300, 0, 100), LocationTolerance));
+	const uint32 SecondPlaceHash = Scene.GetKinematicHash();
+	TestNotEqual(TEXT("The kinematic hash follows the move"), SecondPlaceHash, FirstPlaceHash);
+	Scene.MoveKinematicBody(Pawn, FVector(-300, 0, 100), FQuat::Identity);
+	ExpectHitAt(TEXT("Moved twice"), -300.0);
+	TestEqual(TEXT("Moves leave the scene hash alone"), Scene.GetSceneHash(), LevelHash);
+	Scene.MoveKinematicBody(Pawn, FVector(0, 0, 100), FQuat::Identity);
+	TestEqual(TEXT("Back at the first place: the first kinematic hash"), Scene.GetKinematicHash(), FirstPlaceHash);
+
+	// Its own component and actor are ignored, as the move of the pawn that owns it ignores itself
+	FGSTN_JoltQueryFilter SelfFilter = Channel(ECC_Pawn);
+	SelfFilter.IgnoredComponents.Add(42);
+	TArray<FGSTN_JoltSceneHit> Hits;
+	TestFalse(TEXT("A query ignoring the capsule's component passes through"), Scene.Trace(Start, End, FQuat::Identity, Ball, SelfFilter,
+		EGSTN_JoltQueryMode::Single, Hits));
+
+	// A bigger capsule (a pawn that changed size) is hit earlier; responses that ignore Pawn let the sweep through
+	FGSTN_JoltShapeDesc Bigger = Capsule(FVector(0, 0, 100), 60.f, 50.f);
+	TestTrue(TEXT("Shape replaced"), Scene.SetKinematicShape(Pawn, Bigger));
+	if (TestTrue(TEXT("Bigger: hit"), Single(Scene, Start, End, Ball, ECC_Pawn, Hit)))
+	{
+		TestEqual(TEXT("Bigger: time"), double(Hit.Hit.Time), (0.0 - 70.0 - Start.X) / 1000.0, TimeTolerance);
+	}
+	FGSTN_JoltBodyFilter Ghost = PawnFilter;
+	Ghost.Responses.SetResponse(ECC_Pawn, ECR_Ignore);
+	Scene.SetBodyFilter(Pawn, Ghost);
+	TestFalse(TEXT("Ignoring Pawn: no hit"), Scene.Trace(Start, End, FQuat::Identity, Ball, Channel(ECC_Pawn), EGSTN_JoltQueryMode::Single, Hits));
+	Scene.SetBodyFilter(Pawn, PawnFilter);
+
+	// Removed: gone from queries and from the kinematic hash; the next body does not reuse its index
+	Scene.RemoveKinematicBody(Pawn);
+	TestFalse(TEXT("Removed: not alive"), Scene.IsBodyAlive(Pawn));
+	TestFalse(TEXT("Removed: the sweep passes"), Scene.Trace(Start, End, FQuat::Identity, Ball, Channel(ECC_Pawn), EGSTN_JoltQueryMode::Single, Hits));
+	TestEqual(TEXT("Removed: the kinematic hash is the empty one again"), Scene.GetKinematicHash(), NoKinematicHash);
+	const int32 Next = Scene.AddKinematicBody(Capsule(FVector(200, 0, 100), 40.f, 50.f), PawnFilter);
+	TestEqual(TEXT("A new body takes a new index"), Next, 2);
+	ExpectHitAt(TEXT("New body"), 200.0);
+	TestEqual(TEXT("A height field cannot be kinematic"), Scene.AddKinematicBody(Ramp(FVector::ZeroVector, 0.0, false), BlockAll()), int32(INDEX_NONE));
 	return true;
 }
 

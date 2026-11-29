@@ -246,8 +246,19 @@ bool FGSTN_SimQuery::IsHashEnabled()
 	return GSTNSimQuery::bHash;
 }
 
+FGSTN_SimFrameBeginDelegate& FGSTN_SimQuery::OnBeginFrame()
+{
+	static FGSTN_SimFrameBeginDelegate Delegate;
+	return Delegate;
+}
+
 void FGSTN_SimQuery::BeginFrame(const UWorld* World, int32 Frame)
 {
+	FGSTN_SimFrameBeginDelegate& FrameBegin = OnBeginFrame();
+	if (World && FrameBegin.IsBound())
+	{
+		FrameBegin.Broadcast(World, Frame);
+	}
 	if (!GSTNSimQuery::bHash || !World || Frame < 0)
 	{
 		return;
