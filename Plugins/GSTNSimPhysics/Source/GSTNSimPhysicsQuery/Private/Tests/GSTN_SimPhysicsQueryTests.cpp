@@ -14,7 +14,7 @@
 
 namespace GSTNSimPhysicsQueryTests
 {
-	constexpr EAutomationTestFlags Flags = EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter;
+	constexpr EAutomationTestFlags TestFlags = EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter;
 	constexpr double JoltDistanceTolerance = 0.5;
 	const double NormalDot = FMath::Cos(FMath::DegreesToRadians(2.0));
 
@@ -63,7 +63,7 @@ namespace GSTNSimPhysicsQueryTests
 
 using namespace GSTNSimPhysicsQueryTests;
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_SimPhysicsLevelCopyTest, "GSTNSimPhysics.Query.LevelCopy", GSTNSimPhysicsQueryTests::Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_SimPhysicsLevelCopyTest, "GSTNSimPhysics.Query.LevelCopy", GSTNSimPhysicsQueryTests::TestFlags)
 bool FGSTN_SimPhysicsLevelCopyTest::RunTest(const FString& Parameters)
 {
 	FRig Rig;
@@ -83,7 +83,7 @@ bool FGSTN_SimPhysicsLevelCopyTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_SimPhysicsAgreesWithChaosTest, "GSTNSimPhysics.Query.AgreesWithChaos", GSTNSimPhysicsQueryTests::Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_SimPhysicsAgreesWithChaosTest, "GSTNSimPhysics.Query.AgreesWithChaos", GSTNSimPhysicsQueryTests::TestFlags)
 bool FGSTN_SimPhysicsAgreesWithChaosTest::RunTest(const FString& Parameters)
 {
 	FRig Rig;
