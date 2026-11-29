@@ -311,6 +311,30 @@ Details and the exports (DSL per graph, Set-members nodes, Event Tick subgraphs)
 Editor opened with Tools/AnimPipeline/editor_session.py and closed through its quit file; no asset changed (`git status` clean but the
 export folder).
 
+## Round 15 (3b1f2ec5: main merged, PR #73 FGSTN_LandingSyncState drives the walking Blueprint's JustLanded), final check, 2026-11-29
+
+ESITO: 6 of 8 plays OK (3 of 5 untraced, 3 of 3 traced); the 2 divergent plays fail at the same frame with the same one-step-early walk start, and in all 9 runs (record + 8 plays) a play diverges exactly when the walk-start frame 436 opens a new engine frame and the record's does not: one more value refreshed per engine frame and read by the walking move on the first tick of a batch. Tests PASS 5/5.
+SUBAGENTI: none.
+COSTO: not measured (build, 1 test run, 1 record, 8 plays, offline analysis).
+
+- Build OK. Tests `GSTNWorldSim.Replay+GSTNCore`: PASS ok=5 fail=0.
+- Record f8p (4 input-only scenarios, REPLAY_PLAYERS 3, trace off): "3 of 3 players present, clock starts at frame 1 after 6.90 s",
+  10 streams, 2332 frames, 10 snapshots (0 outside writes), 28 queued outside changes (168 end states), 0 unreplayable.
+- Plays 1, 2, 4 and traced plays 1-3: `RESULT OK hashes=25631 mismatches=0 first=-1 stream=- inputs=23320 missing=0 readErrors=0
+  events=10 endStates=168 excusedWorld=20 liveWrites=0 unmatchedRecorded=0 unmatchedReplay=0 offsetStreams=0 earlyStreams=0
+  heldFrames=0 firstUnreplayable=-1 matchedLiveWrites=4`.
+- Plays 3 and 5: same fields but `RESULT DIVERGED mismatches=250 first=435 stream=...BackendLiaisonComponent#1`; Mover#1 125,
+  world 125.
+- Query diff (play 3), server frame 436, pawn #1 starting to walk from x -1611.20: Move delta record 2.7500 then 2.7871; play 2.7871
+  then 2.9071 (one acceleration step early, the same numbers as rounds 11 and 12).
+- Engine frame of 435 / 436 in each run: record 341/341, play 1 339/339, play 2 348/348, play 3 335/336, play 4 322/322, play 5
+  337/338, traced 276/276, 275/275, 262/262. Divergent exactly when 436 is the first sim frame of an engine frame.
+- So JustLanded in the sync state (PR #73) is in, but another input of the walk start is refreshed once per engine frame. Not
+  found in this round: the traced plays did not hit the boundary. Next: trace the values BP_MovementMode_Walking hands to the C++
+  parent GenerateWalkMove (MaxSpeedOverride, Acceleration, Deceleration, TurningStrength, desired and in/out velocity) from the
+  C++ side (the parent mode), and run plays until one hits the boundary; candidates are the component getters the Blueprint calls
+  (IsCrouching, HasGameplayTag) and the smooth-walking spring state in the blackboard.
+
 ## Next (for the coordinator / owner)
 000. (round 5) Early join: the pawn must not exist before its recorded frame (delay the client's spawn/possession on the server to the
    recorded first frame), or start record and play after the full join. Then check ASC#1 at 152 again.
