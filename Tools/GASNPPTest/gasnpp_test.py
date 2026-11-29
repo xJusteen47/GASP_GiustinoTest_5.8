@@ -278,8 +278,32 @@ def report(pos_tol=2.0, proxy_pos_tol=None):
 # random and two pawns often spawn on one, pushed ~25 cm apart and still interpenetrating. A scenario that walks one of them into the
 # other pushes it the whole way: the owner of the pushed pawn cannot predict the push (it sees the pusher interpolated, in the past), so
 # Mover reconciles every few frames (bursts of 40-70) and the pushed pawn moves inside a hitstop window. Not netcode: the start pose.
-# Scenarios that do not place the pawns themselves need reset_lanes() first (run_suite does it before every scenario).
+# Scenarios that do not place the pawns themselves need a reset first: reset_starts() (one PlayerStart each) for a direct call, or run_suite.
+# reset_lanes() measures each lane from the pawn's own spawn, so on L_Test_Combat a pawn that spawned on (-300, 0) gets lane 1 at (-1800, 0)
+# and falls while walking (3 of 5 checked second PIEs, 2026-11-29): it does not undo a random spawn.
 START_APART_CM = 150.0
+
+
+def reset_starts():
+    """Authoritative reset of every pawn (as reset_lanes: pose, velocity zero, Walking, test state) onto its own PlayerStart of the map: keys sorted,
+    starts sorted by location, pawn i on start i. Every pawn ends on a spot ChoosePlayerStart would give it if its occupancy test worked, whatever
+    start it got. Returns the target per key for lanes_settled. Needs at least as many PlayerStarts as pawns."""
+    starts = sorted((a.get_actor_location() for a in unreal.GameplayStatics.get_all_actors_of_class(worlds()[0], unreal.PlayerStart)),
+                    key=lambda v: (round(v.x), round(v.y)))
+    keys = lane_keys()
+    if len(starts) < len(keys):
+        raise RuntimeError(f'{len(keys)} pawns, only {len(starts)} PlayerStarts: use reset_lanes()')
+    targets = {}
+    for key, st in zip(keys, starts):
+        c = comps(worlds()[0])[key]
+        sp = c.get_spawn_location()
+        off = unreal.Vector(st.x - sp.x, st.y - sp.y, 0.0)
+        c.server_reset_test_state(off)
+        targets[key] = (sp.x + off.x, sp.y + off.y, sp.z)
+    for w in worlds():
+        for c in comps(w).values():
+            c.set_stats_probe_enabled(False)
+    return targets
 
 
 def pawn_overlaps(min_cm=START_APART_CM):
@@ -299,7 +323,7 @@ def _warn_overlaps(name):
     """Logs a warning when pawns start on top of each other (see pawn_overlaps); returns the pairs."""
     pairs = pawn_overlaps()
     if pairs:
-        unreal.log_warning(f'GASNPP {name}: pawns start on one spot {pairs}: Mover reconciles and positions of this run are not valid, run reset_lanes() first')
+        unreal.log_warning(f'GASNPP {name}: pawns start on one spot {pairs}: Mover reconciles and positions of this run are not valid, run reset_starts() first')
     return pairs
 
 
@@ -1140,7 +1164,7 @@ def scenario_combat_spike(client=1, dash_button='Dash'):
     run = _Run('combat_spike', client)
     # Valid only from separate start spots: a pawn spawned on the same PlayerStart is pushed by the walk (see pawn_overlaps)
     overlaps = _warn_overlaps('combat_spike')
-    run.check('pawns start apart (reset_lanes before a direct call)', not overlaps, f'{overlaps}' if overlaps else '')
+    run.check('pawns start apart (reset_starts before a direct call)', not overlaps, f'{overlaps}' if overlaps else '')
 
     def dash_checks(t0, t1):
         return [
