@@ -172,8 +172,16 @@ void FGSTN_RunStageMover::PreMovement(UMoverComponent& MoverComp, float Factor)
 	const FGSTN_LocomotionSimTuning* Tuning = FGSTN_LocomotionAttach::Find(MoverComp.GetOwner());
 	UGSTN_CombatSimComponent* Combat = Tuning ? FindCombat(MoverComp) : nullptr;
 	UGSTN_MoverSimStateTracker* Tracker = Combat ? Combat->GetMoverTracker() : nullptr;
+	// Diagnostics (thread 26hd7a): with gstn.Debug.MoverFrameLog 1, say whether the stage values are written this substep and which stage
+	// they come from, so a server and a client log show when the walking mode properties (Deceleration...) were left unwritten on one side
+	static IConsoleVariable* FrameLog = IConsoleManager::Get().FindConsoleVariable(TEXT("gstn.Debug.MoverFrameLog"));
+	const bool bLog = FrameLog && FrameLog->GetInt() != 0;
 	if (!Tracker)
 	{
+		if (bLog)
+		{
+			UE_LOG(LogTemp, Display, TEXT("GSTN_RS %s stage values skipped: tuning=%d combat=%d tracker=0"), *GetNameSafe(MoverComp.GetOwner()), Tuning ? 1 : 0, Combat ? 1 : 0);
+		}
 		return;
 	}
 	// The stage of the start of this frame: the tracker holds the end of the previous one, and follows rollbacks
@@ -195,6 +203,13 @@ void FGSTN_RunStageMover::PreMovement(UMoverComponent& MoverComp, float Factor)
 		float CameraYaw = 0.f;
 		Combat->GetFrameStick(Stick, CameraYaw);
 		DashTop /= FMath::Clamp(static_cast<float>(Stick.Size()), 0.1f, 1.f);
+	}
+	if (bLog)
+	{
+		const int32 LogStage = State ? State->Stage : 0;
+		UE_LOG(LogTemp, Display, TEXT("GSTN_RS %s stage=%d enabled=%d factor=%.4f ground=%.2f brake=%.1f mode=%s"), *GetNameSafe(MoverComp.GetOwner()), LogStage,
+			Tuning->RunStages.IsEnabled() ? 1 : 0, Factor, GroundSpeed,
+			Tuning->RunStages.IsEnabled() ? Tuning->RunStages.GetStage(LogStage).ReleaseBrake * (Factor > 0.f ? Factor : 1.f) : -1.f, *Start.MovementMode.ToString());
 	}
 	ApplyStageValues(MoverComp, *Tuning, State ? State->Stage : 0, Factor, GroundSpeed,
 		State ? FGSTN_RunStageLogic::GetAccelerationRamp(Tuning->RunStages, *State, IsReadableSteps()) : 1.f,

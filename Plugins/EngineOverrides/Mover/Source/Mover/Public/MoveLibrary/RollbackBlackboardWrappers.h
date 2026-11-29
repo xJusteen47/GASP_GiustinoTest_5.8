@@ -114,6 +114,12 @@ public:
 		return Blackboard->CreateEntry<EntryT>(EntryName, InSettings);
 	}
 
+	/** True when this wrapper serves a predictive (trajectory) pass rather than the real simulation. Used by diagnostics. */
+	bool IsPredictive() const
+	{
+		return bInPredictiveMode;
+	}
+
 	bool HasEntry(FName EntryName) const
 	{
 		if (Blackboard == nullptr)

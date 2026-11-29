@@ -89,3 +89,10 @@ Target from the owner's benchmark (many players at 120 Hz on weak hardware): und
   `PostFixedTickBroadcast`, `NpASC_*` inside the ability system step.
 - `np.ASC.Stats` (console): per ability system, the counts its sync state scales with.
 - Measurement files of every round: desktop `Documents/Unreal Projects/_scratch/flicker/` (fase1..fase7, traces and CSVs).
+
+## 7. Round 2 (2026-11-29 night, laptop)
+
+Combat history ring done (combat -12 % per step). Tag map Reset measured at -0.002 ms per step and dropped. The two Mover calls per pawn
+per step are one Blueprint producer plus the combat C++ producer, and the Blueprint GenerateWalkMove plus its Parent call: no double run.
+New: `GSTN_RunPresentation` ticks for ~0.29 ms per pawn per frame on the laptop, half the simulation cost. Details and numbers:
+`docs/notes/handovers/flicker-lag-2.md`.

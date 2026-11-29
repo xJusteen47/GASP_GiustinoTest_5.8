@@ -129,7 +129,12 @@ void UGSTN_MoverSimStateTracker::HandlePostMovement(const FMoverTimeStep& TimeSt
 void UGSTN_MoverSimStateTracker::HandlePostSimulationRollback(const FMoverTimeStep& CurrentTimeStep, const FMoverTimeStep& ExpungedTimeStep)
 {
 	// The Mover component has just taken the restored state: the next step re-simulates from it. The step that produced it began
-	// one step before the base time of the next one
+	// one step before the base time of the next one. The NP liaison passes that next step with StepMs = 0 (only its frame and base
+	// time are known there), so the step length comes from the last simulated tick (fixed tick: every step has the same length).
+	// With StepMs = 0 the restored step looked like it began at the next base time: a launch or knockback that started in the restored
+	// frame was not seen by the first re-simulated frame, so a client that rolled back right after a hit never set bKnocked (or the
+	// external launch) and rolled back a second time on it (harness di: 2 rollbacks per hit, 2026-11-28)
+	const double StepMs = CurrentTimeStep.StepMs > 0.f ? CurrentTimeStep.StepMs : ExpungedTimeStep.StepMs;
 	SyncState = Mover->GetSyncState();
-	CaptureFrameFacts(SyncState, CurrentTimeStep.BaseSimTimeMs - CurrentTimeStep.StepMs);
+	CaptureFrameFacts(SyncState, CurrentTimeStep.BaseSimTimeMs - StepMs);
 }

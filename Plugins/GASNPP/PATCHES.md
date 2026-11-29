@@ -106,6 +106,17 @@ The fork counted fixed tick time in whole ms (`FixedStepMS = (int32)(1000 / Rate
 
 Nothing changes on the wire (the replicated sim time is still the whole ms stamp of the frame). Tests: `GSTNCombat.NP.SimClock.*`, `GSTNCombat.NP.Hits.LagComp.TimeRoundTrip`.
 
+## 8. Render decoupling (render thread "Interpolare la grafica tra i tick", 2026-11-28)
+
+Owner rule: graphics fully decoupled from gameplay. At 105 fps against the fixed tick (62.5 Hz then) the synced montage pose stood still on ~30-40 % of
+the rendered frames. Everything a character shows now sits at the same time: the last two ticks blended by the leftover time.
+
+| Patch | Why | Where |
+|---|---|---|
+| Synced montage shows NP's presentation state | `PresentMontageTime` ran a render-speed clock clamped to the latest tick. The latest tick is never ahead of real time, so the clock always sat on it and the pose moved only on frames that ran a tick (and was a tick ahead of the smoothed root). With a smoothed state (and now a proxy's interpolated one, `FinalizeInterpolatedProxyFrame`) `ComputePresentedTime` returns the interpolated time (`bInterpolated`): anchors as before, never back while the simulation goes forward (a forward restart holds until the blend reaches it). The old clock stays for a raw state (smoothing off). | `ASC/Private/MontageSimulator/NetMontageSimulator.cpp/.h`, `ASC/Private/Abilities/NpAbilitySystemComponent.cpp` |
+| Montage blend never plays backwards | `FMontageSimSyncState::Interpolate` lerped any two times of the same montage: a loop wrap, a section jump or a restart into itself played the clip backwards for a tick. Only a forward step is blended. | `ASC/Private/MontageSimulator/NetMontageSimulatorData.cpp` |
+| `FFixedTickState::GetPresentationAlpha()` | The smoothing alpha divided the accumulator by the int `FixedStepMS`; the tick loop consumes the dilated real-time step, so with time dilation the blend did not reach 1 (or clamped early). One helper, used by the smoothing service and by projectiles. | `NP/Public/NetworkPredictionTickState.h`, `NP/Public/Services/NetworkPredictionService_Smooth.inl` |
+
 ## Verifying a change to the fork
 
 Run the PIE harness (`Tools/GASNPPTest/gasnpp_test.py`, dedicated server + 2 clients, `m.net(60, 15, 2)`) with scenarios

@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"
+#include "Kismet/BlueprintFunctionLibrary.h"
 #include "Jump/GSTN_JumpDesigner.h"
 #include "Movement/GSTN_AnalogWalkTypes.h"
 #include "Movement/GSTN_RunStageTypes.h"
@@ -12,6 +13,7 @@
 
 class AActor;
 class UGSTN_PrimaryKitDefinition;
+class UGSTN_WeaponDefinition;
 struct FGSTN_CompileInput;
 struct FGSTN_LoadoutExtensionContext;
 
@@ -22,6 +24,14 @@ struct FGSTN_LoadoutExtensionContext;
  * a Project Setting and no key is named: the boost is a command tag, its key is in the kit's input data.
  *
  * P2 adds the skid and the air control (RunStages.Skid / RunStages.Air), P3 the attack momentum (RunStages.AttackMomentum).
+ *
+ * Inheritance (owner 2026-11-28, card answer A "Blueprint children, field by field"): the class is Blueprintable, so the generic profile is a
+ * Blueprint class (BP_Locomotion_Default, parent this class) and each kit's profile is a Blueprint child of it (BP_Locomotion_<Kit>). A field
+ * the child never touched follows the parent: change the default and every kit that did not tune that field changes too; the details panel
+ * shows the yellow reset arrow on the fields a kit did tune. The kit names the class (FGSTN_LocomotionKitExtension::ProfileClass) and the
+ * values used are its class default object. The old data asset instances (DA_Locomotion_*) still work through Profile, as a fallback, until
+ * the conversion (Tools/GAS/locomotion_profile_classes.py) has run on the owner's machine. A support weapon does not get a class of its own:
+ * it changes the kit's values while it is active (FGSTN_LocomotionWeaponExtension), so one weapon works on top of every kit.
  */
 /*
  * Details panel layout (owner 2026-11-24, "duplicates and poor organisation"): the three tuning structs are pushed out
@@ -33,7 +43,7 @@ struct FGSTN_LoadoutExtensionContext;
  * structs and of this class did not show even with "show all advanced", so neither is used. Never rename a property to tidy the panel:
  * categories and display names are free, a rename needs a CoreRedirect and breaks the setup scripts that set values by name.
  */
-UCLASS(BlueprintType, AutoCollapseCategories = ("ModeBindings", "Legacy"), meta = (PrioritizeCategories = "RunStages Skid Walk Air Jump"))
+UCLASS(BlueprintType, Blueprintable, AutoCollapseCategories = ("ModeBindings", "Legacy"), meta = (PrioritizeCategories = "RunStages Skid Walk Air Jump"))
 class GSTNCOMBATGAS_API UGSTN_LocomotionProfile : public UPrimaryDataAsset
 {
 	GENERATED_BODY()
@@ -41,8 +51,48 @@ class GSTNCOMBATGAS_API UGSTN_LocomotionProfile : public UPrimaryDataAsset
 public:
 	UGSTN_LocomotionProfile();
 
+	/** Slots of Stages; StageCount says how many are used */
+	static constexpr int32 MaxRunStages = 6;
+
+	/** How many of the Stages slots are run stages (stage 1 = Stages[0]). 0 = run stages off */
+	UPROPERTY(EditAnywhere, Category = "RunStages", meta = (ClampMin = "0", ClampMax = "6"))
+	int32 StageCount = 0;
+
+	/**
+	 * Stage 1, 2, 3... in fixed slots, only the first StageCount are used. Fixed slots and not a list so a kit's Blueprint child inherits
+	 * every value of every stage on its own: a list is saved whole by a child as soon as one element differs, and stops following the
+	 * default (checked on disk 2026-11-29, Tools/GAS/locomotion_profile_classes.py check1/check2). Becomes RunStages.Stages in the tuning
+	 */
+	UPROPERTY(EditAnywhere, Category = "RunStages")
+	FGSTN_RunStage Stages[6];
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RunStages", meta = (ShowOnlyInnerProperties))
 	FGSTN_RunStagesTuning RunStages;
+
+	/** 1 once the stages live in the fixed slots; an asset saved before has 0 and its old list is moved in on load */
+	UPROPERTY()
+	int32 StagesLayoutVersion = 0;
+
+	/** Stage Index (0 based) for tools: Python cannot reach a fixed array. Index past the slots = the default stage */
+	UFUNCTION(BlueprintCallable, Category = "Locomotion|Tools")
+	FGSTN_RunStage GetStage(int32 Index) const;
+
+	/** Writes slot Index (tools, the conversion script). False past the slots */
+	UFUNCTION(BlueprintCallable, Category = "Locomotion|Tools")
+	bool SetStage(int32 Index, const FGSTN_RunStage& Stage);
+
+	/** StageCount and every slot from Source (the conversion script: a data asset's stages into a class). Equal slots stay inherited */
+	UFUNCTION(BlueprintCallable, Category = "Locomotion|Tools")
+	void CopyStagesFrom(const UGSTN_LocomotionProfile* Source);
+
+	/** The stages as the simulation reads them: the first StageCount slots */
+	void GetUsedStages(TArray<FGSTN_RunStage>& OutStages) const;
+
+	/**
+	 * Moves an asset saved with the old list (RunStages.Stages, version 0) into the slots. Data asset instances only: a Blueprint class is
+	 * newer than the slots, and its stale list must never overwrite slots it inherits. Called by PostLoad
+	 */
+	void MigrateLegacyStages();
 
 	/**
 	 * Properties of the walking mode (Blueprint gait variables or Mover's own) that get the stage's MaxSpeed * stats factor. The
@@ -90,6 +140,10 @@ public:
 #if WITH_EDITOR
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent) override;
 #endif
+
+private:
+	/** RunStages.Stages = the used slots, so the old list shown to tools and text exports never disagrees with the slots */
+	void SyncLegacyStages();
 };
 
 /** Values of a profile as the simulation reads them (no object reference: nothing has to keep the asset alive) */
@@ -118,9 +172,92 @@ struct GSTNCOMBATGAS_API FGSTN_LocomotionKitExtension : public FGSTN_KitExtensio
 {
 	GENERATED_BODY()
 
-	/** The kit's profile. Empty = the default profile values (FGSTN_RunStagesTuning::MakeDefault and the GASP gait names) */
+	/**
+	 * The kit's profile as a Blueprint class (BP_Locomotion_<Kit>, a child of BP_Locomotion_Default): its class defaults are the values.
+	 * Wins over Profile when set
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Locomotion")
+	TSoftClassPtr<UGSTN_LocomotionProfile> ProfileClass;
+
+	/**
+	 * The old way: a profile data asset (DA_Locomotion_*), used when ProfileClass is empty. Kept so a kit not converted yet moves as
+	 * before. Both empty = the C++ default values (FGSTN_RunStagesTuning::MakeDefault and the GASP gait names)
+	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Locomotion")
 	TSoftObjectPtr<UGSTN_LocomotionProfile> Profile;
+
+	/** The profile this entry names (class defaults, else the asset, else the C++ defaults). Loads: outside the simulation only */
+	const UGSTN_LocomotionProfile& ResolveProfile() const;
+};
+
+/** What a weapon does to one value of the kit's profile. Keep is not an option: a value with no change is kept */
+UENUM(BlueprintType)
+enum class EGSTN_LocomotionChangeOp : uint8
+{
+	/** Kit value * Value (numbers only) */
+	Multiply,
+	/** Kit value + Value (numbers only) */
+	Add,
+	/** Value replaces the kit value (for a yes/no field, 0 = no, anything else = yes; for a choice, its index) */
+	Override
+};
+
+/** One changed value of the profile: Path names the field as the asset stores it, struct by struct, e.g. Stages[2].MaxSpeed */
+USTRUCT(BlueprintType)
+struct GSTNCOMBATGAS_API FGSTN_LocomotionValueChange
+{
+	GENERATED_BODY()
+
+	/** The field (the dropdown lists every number, yes/no and choice of the profile; arrays by index, at the C++ default length) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Locomotion", meta = (GetOptions = "GSTNCombatGAS.GSTN_LocomotionLayerLibrary.GetChangeablePaths"))
+	FString Path;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Locomotion")
+	EGSTN_LocomotionChangeOp Op = EGSTN_LocomotionChangeOp::Multiply;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Locomotion")
+	float Value = 1.f;
+};
+
+/**
+ * A weapon's layer on top of the kit's profile (owner 2026-11-28: "one for the support weapons that uses the kit's as base"): while the
+ * weapon is active the pawn moves with the kit's values plus these changes, every other value is the kit's. An entry of the weapon's
+ * extension array; a weapon without it leaves the kit's values. Ignored for the support weapons when the match rules say support weapons
+ * never change stats (EGSTN_SupportWeaponStats::KitOnly). Applied where the loadout is compiled, on every machine from the same data
+ * (FGSTN_LocomotionLoadout), so host and clients hold the same tuning per weapon; the active weapon picks it frame by frame
+ * (FGSTN_LocomotionAttach::SetActiveWeapon, written by the combat tick from its sync state, so rollback replays it).
+ */
+USTRUCT(BlueprintType)
+struct GSTNCOMBATGAS_API FGSTN_LocomotionWeaponExtension : public FGSTN_KitExtension
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Locomotion", meta = (TitleProperty = "{Path} {Op} {Value}"))
+	TArray<FGSTN_LocomotionValueChange> Changes;
+};
+
+/** The weapon layer's field access, by reflection on the profile class (game thread, outside the simulation) */
+UCLASS()
+class GSTNCOMBATGAS_API UGSTN_LocomotionLayerLibrary : public UBlueprintFunctionLibrary
+{
+	GENERATED_BODY()
+
+public:
+	/**
+	 * Every path a weapon may change: the numbers, yes/no and choices of the profile, structs opened, arrays by index at the C++ default
+	 * length. Not the mode bindings (names), not the read-only derived jump values (they follow the inputs)
+	 */
+	UFUNCTION()
+	static TArray<FString> GetChangeablePaths();
+
+	/** Reads one value as a number (yes/no as 0/1, a choice as its index). False when the path does not name a changeable field */
+	static bool GetValue(const UGSTN_LocomotionProfile& Profile, const FString& Path, double& OutValue);
+
+	/**
+	 * Applies the changes in order to Profile (a transient copy, never an asset). Returns the changes that did not apply (unknown path,
+	 * index past the array, Multiply/Add on a yes/no or a choice) as readable lines; those are skipped, the others still apply
+	 */
+	static TArray<FString> ApplyChanges(UGSTN_LocomotionProfile& Profile, TConstArrayView<FGSTN_LocomotionValueChange> Changes);
 };
 
 /**
@@ -130,10 +267,28 @@ struct GSTNCOMBATGAS_API FGSTN_LocomotionKitExtension : public FGSTN_KitExtensio
 class GSTNCOMBATGAS_API FGSTN_LocomotionAttach
 {
 public:
-	/** The tuning attached to Owner, null when its kit has no locomotion entry (run stages off) */
+	/**
+	 * The tuning attached to Owner for its active weapon (the kit's when that weapon has no layer), null when its kit has no locomotion
+	 * entry (run stages off)
+	 */
 	static const FGSTN_LocomotionSimTuning* Find(const AActor* Owner);
 
+	/** One tuning for every weapon, kit and weapon too */
 	static void Apply(const AActor* Owner, const FGSTN_LocomotionSimTuning& Tuning);
+
+	/**
+	 * One tuning per weapon of the loadout, in loadout order ([0] the primary). The active weapon index is kept when it is still in range,
+	 * else 0: the combat tick writes it again on its next frame anyway
+	 */
+	static void Apply(const AActor* Owner, TArray<FGSTN_LocomotionSimTuning>&& PerWeapon);
+
+	/**
+	 * Which weapon's tuning Find returns. Written by the combat simulation at the end of every simulated frame (and by its finalize for a
+	 * proxy that only interpolates) from its sync state's ActiveWeaponIndex, before Mover ticks the same frame: like the frame's stick, a
+	 * re-simulation writes it again for the frame it replays, so it is never state of its own. An index past the list falls back to [0]
+	 */
+	static void SetActiveWeapon(const AActor* Owner, int32 WeaponIndex);
+
 	static void Clear(const AActor* Owner);
 
 	/** Drops every attachment (tests only) */
@@ -144,6 +299,17 @@ public:
 struct GSTNCOMBATGAS_API FGSTN_LocomotionLoadout
 {
 	static const FGSTN_LocomotionKitExtension* FindKitExtension(const UGSTN_PrimaryKitDefinition* Kit);
+
+	/** The weapon's layer, null when it has none */
+	static const FGSTN_LocomotionWeaponExtension* FindWeaponExtension(const UGSTN_WeaponDefinition* Weapon);
+
+	/**
+	 * The tuning of each weapon of the loadout: the kit's profile with the weapon's layer on top ([0] the primary). bSupportLayers false
+	 * skips the layers of the weapons after the primary (EGSTN_SupportWeaponStats::KitOnly). Problems of a layer (an unknown path) go to
+	 * OutWarnings and that change is skipped. Loads: outside the simulation only
+	 */
+	static void BuildPerWeapon(const UGSTN_LocomotionProfile& KitProfile, TConstArrayView<const UGSTN_WeaponDefinition*> Weapons, bool bSupportLayers,
+		TArray<FGSTN_LocomotionSimTuning>& OutPerWeapon, TArray<FString>* OutWarnings = nullptr);
 
 	/** The loadout extension the module registers: attaches the kit's profile values to the loadout's owner, or detaches */
 	static void AttachFromLoadout(const FGSTN_LoadoutExtensionContext& Context, FGSTN_CompileInput& Input);
