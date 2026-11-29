@@ -2283,7 +2283,7 @@ def _field_is(run, field, want, label, span=1.0):
     return run.at(label, f)
 
 
-def _tap_on_descent(run, client, key, mask, store, label, up=(0.0, 0.0, 1.0), timeout=1.5, speed=100.0):
+def _tap_on_descent(run, client, key, mask, store, label, up=(0.0, 0.0, 1.0), timeout=1.5, speed=100.0, ready=None):
     """Timeline step: taps `mask` on client `client` at the first editor tick where its own copy of the pawn descends (velocity along `up`
     below -speed), at most `timeout` s after the step. 2026-11-28: the kit jumps fall on the kit's heavy fall gravity, the whole descent of
     a 0.3 s held jump lasts about 0.29 s, and a fast fall tapped at a fixed time arrived after the landing. store[label] = scenario time of the
@@ -2298,7 +2298,7 @@ def _tap_on_descent(run, client, key, mask, store, label, up=(0.0, 0.0, 1.0), ti
                 v = snap(worlds()[client])[key]['velocity']
                 along = sum(v[i] * up[i] for i in range(3))
                 done = run.now() - t0 > timeout
-                if along < -speed and not done:
+                if along < -speed and not done and (ready is None or ready()):
                     combat_tap(client, mask)
                     store[label] = run.now()
                 if store[label] is not None or done:
@@ -2592,9 +2592,12 @@ def scenario_tilted_gravity_jump(client=1, tilt_deg=30.0):
         (T + 1.0, _field_is(run, 'airJumpsUsed', 1, 'one air jump used')),
         # Armed after the air jump is in (desktop round 5, 2026-11-29: armed at T + 0.75 the tap could fall on the first jump's way down just before
         # the air jump took off, and the air jump's take-off clears the fast fall; the first fast sample after the tap was then the air jump's rise)
-        (T + 1.0, _tap_on_descent(run, client, key, crouch, taps, 'fast fall', up=up)),
-        (T + 2.4, _field_is(run, 'fastFalling', True, 'fast falling', span=1.4)),
-        (T + 2.4, lambda: ('fast fall tap', run.note(f"descent tap at {taps.get('fast fall')} (scenario s; armed at {T + 1.0})"))),
+        # Round 6: armed at T + 1.0 the pawn had already landed (the air jump's descent under the heavy fall gravity is short). So it is armed
+        # with the air jump and fires on the first descent the owner's copy shows after its air jump is counted
+        (T + 0.5, _tap_on_descent(run, client, key, crouch, taps, 'fast fall', up=up,
+                                  ready=lambda: (run.latest('cli') or {}).get('jump', {}).get('airJumpsUsed') == 1)),
+        (T + 2.0, _field_is(run, 'fastFalling', True, 'fast falling', span=1.5)),
+        (T + 2.0, lambda: ('fast fall tap', run.note(f"descent tap at {taps.get('fast fall')} (scenario s; armed at {T + 0.5})"))),
         (T + 3.5, _apex_pair(run, apex, 'tilted jump', T - 0.05, T, T + 2.0, up)),
         (T + 3.5, run.at('the displacement at the apex is along local up', displacement_along_up)),
         (T + 3.5, run.at('the fast fall descends along local up', descent_along_up)),
@@ -6163,7 +6166,9 @@ def scenario_impact_wall_mode(client=1, tap_delay=2.0):
     ia_move, attack = unreal.load_asset(IA['move']), button_mask('Attack')
     st, h = {'phase': 'idle', 'tw': None, 'reached': False}, {'h': None, 'v': None}
     rec = []
-    dist = 135.0   # the face of the wall ahead of the attacker: the climber slides at about 100, inside the 140 cm radius of the spin
+    # the face of the wall ahead of the attacker. Rounds 5 and 6 (desktop, 2026-11-29): with the face at 135 the climber slid at 103 cm ahead and
+    # the spin met it at no height; hit_on_wall_hit, same move, hits a climber about 80 cm from the attacker. So the face is at 110
+    dist = 110.0
 
     arec = []
 
