@@ -6178,8 +6178,9 @@ def scenario_impact_wall_mode(client=1, tap_delay=2.0):
     st, h = {'phase': 'idle', 'tw': None, 'reached': False}, {'h': None, 'v': None}
     rec = []
     # the face of the wall ahead of the attacker. Rounds 5 and 6 (desktop, 2026-11-29): with the face at 135 the climber slid at 103 cm ahead and
-    # the spin met it at no height; hit_on_wall_hit, same move, hits a climber about 80 cm from the attacker. So the face is at 110
-    dist = 110.0
+    # the spin met it at no height; hit_on_wall_hit, same move, hits a climber about 80 cm from the attacker. With the face at 110 (rounds 12-14,
+    # laptop) the climber, placed 70 cm ahead, starts 40 cm from the face and never gets onto the wall. Back to 135: the climber must reach it
+    dist = 135.0
 
     arec = []
 
