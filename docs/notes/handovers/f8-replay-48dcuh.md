@@ -50,6 +50,32 @@ COSTO: not measured (incremental build 487 s, 1 test run, 1 record + 1 play).
   "outside write") and it is not part of the input: the recording never sees it.
 - A second play was not run (lock handed to locomotion-ereditarieta); it would not change this cause.
 
+## Round 3 (93fafece: end states after changes queued outside the simulation, main merged), 2026-11-29
+
+ESITO: the harness reset is now in the recording (Mover#0 no mismatch), but DIVERGED first=87 (ASC + world): end states loaded after the tick leave the collision queries of the window and the pawn's place after it different; ASC outside writes jump from 1 to 38.
+SUBAGENTI: none.
+COSTO: not measured (build 1326 s, 1 test run, 1 record + 1 play, offline diff).
+
+- Build OK (Mover + NP + main, 22 min), no fixes. Tests `GSTNWorldSim.Replay+GSTNCore` PASS 5/5. Step is now 17 ms (60 Hz clock).
+- Record f8g: 10 streams, 1689 frames, 48 state snapshots (38 outside writes, the rest first ticks), 15 queued outside changes
+  (108 end states), 15 "change queued on BP_GASNPP_TestCharacter_C outside the simulation: the next 4 ticks of its 3 streams keep their
+  end state" lines. The outside writes are now on NpAbilitySystem#0/#1/#2 before frames 88, 89, 90, 91 and 639-642 (the 4 ticks after
+  each reset window), plus CombatSim#1 before 809 and NpAbilitySystem#2 before 952. f8f had 1.
+- Play f8g: `held frame 20 for 0.66 s`; `RESULT DIVERGED hashes=18458 mismatches=7476 first=87 stream=...NpAbilitySystem#0
+  inputs=16770 missing=0 readErrors=0 events=48 endStates=108 liveWrites=1 unmatchedRecorded=0 unmatchedReplay=0 offsetStreams=0
+  heldFrames=1`. liveWrites: "the playback itself wrote ...NpAbilitySystem#2 outside the simulation before frame 1164".
+- Mismatch frames (first 2000 logged): NpAbilitySystem#0 and #2 only 87-90 (then equal); NpAbilitySystem#1 87-90 and 155-538; world
+  87-537; Mover#1 91-538, Mover#2 91-537; CombatSim#1 281-538; Mover#0 none.
+- Query diff: server frames 1-87 identical. 88-90: the record's queries are at the lane places, the play's at the old places (the
+  play runs the tick at the old place and loads the end state after it, so the window's queries differ by construction). From 91
+  the play's pawns are at the lanes but not on the recorded spot: z 87.13 (teleport target) with floor distance 0.5025 vs the
+  record's 87.125 / 0.5, x off by up to 3.9 (lane 1: -2291.06 vs -2294.93). Mover#0's hash still matches: the capsule the queries
+  use is not where the loaded sync state says (suspect: the end state is loaded into the sync state but the updated component is
+  moved from an earlier/later one, or not finalized).
+- Suspect for the 38 outside writes: in record the end state is read back like the input (bit exact) and the next tick's start hash
+  is compared against the hash taken before that read-back, so ASC (lossy serialize) shows a write on each of the 4 following ticks.
+- Second play not run (it diverged).
+
 ## Next (for the coordinator / owner)
 0. (round 2) Record Mover queued instant effects: e.g. the recorder stores the state a tick produced when the Mover consumed instant
    effects in it (an "end state" event the playback loads after the same tick), or the harness resets go through a path the hook sees.
