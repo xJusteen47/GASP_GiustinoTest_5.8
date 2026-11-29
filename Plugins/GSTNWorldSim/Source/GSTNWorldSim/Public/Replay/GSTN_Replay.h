@@ -119,10 +119,11 @@ private:
 	int64 EndStatesApplied = 0;
 	int64 ExternalWritesRecorded = 0;
 	int64 ExcusedWorldValues = 0;
-	TSet<int32> EndStateFrames;	// playback: recorded frames where an end state was loaded
+	TSet<int32> ExcusedWorldFrames;	// playback: recorded frames whose world values differ by construction (end state loaded, early join)
 	int64 HashMismatches = 0;
 	int32 UnmatchedReplayStreams = 0;
 	int32 OffsetStreams = 0;
+	int32 EarlyStreams = 0;
 	int32 FirstMismatchFrame = INDEX_NONE;
 	FString FirstMismatchStream;
 	TMap<int32, int64> MismatchesPerStream;

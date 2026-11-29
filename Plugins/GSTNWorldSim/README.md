@@ -54,7 +54,7 @@ hash matched, so the simulation computed the same state from the same inputs (on
 - Streams match by a stable key (model, owner class, driver class and name, order of appearance). Clients join a few frames later from
   run to run, so the playback holds the server's fixed clock (`HoldFixedTick`, logged as `held frame N`) before a frame where recorded
   streams started until their components exist: every stream starts at its recorded frame and the simulation times in the states stay
-  equal. If they never appear (`gstn.Replay.MaxHoldSeconds`, 30 s) the clock goes on and the late stream counts in `offsetStreams`.
+  equal. If they never appear (`gstn.Replay.MaxHoldSeconds`, 30 s) the clock goes on and the late stream counts in `offsetStreams`. A client that joins earlier than recorded (`earlyStreams`) keeps the recorded frame numbers: it ticks on its live input until its recorded first frame, where the recorded start snapshot (type 3) puts it in the recorded state; the world values of those early frames are skipped.
 - The query hash (type 4) counts only queries inside the fixed tick: the world sim opens each frame and the fork's `OnPostFixedTick`
   closes it (`FGSTN_SimQuery::EndFrame`). Before, the GASP character Blueprint's `TryFindFloor`, run once per engine frame, landed in
   whichever simulation frame ran last.

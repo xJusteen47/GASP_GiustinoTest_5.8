@@ -132,8 +132,8 @@ void FGSTN_Replay::Reset()
 	InputsApplied = InputsMissing = InputReadErrors = HashesCompared = HashMismatches = 0;
 	EventsRecorded = EventsApplied = LiveWrites = 0;
 	EndStatesRecorded = EndStatesApplied = ExternalWritesRecorded = ExcusedWorldValues = 0;
-	EndStateFrames.Reset();
-	UnmatchedReplayStreams = OffsetStreams = 0;
+	ExcusedWorldFrames.Reset();
+	UnmatchedReplayStreams = OffsetStreams = EarlyStreams = 0;
 	FirstMismatchFrame = INDEX_NONE;
 	FirstMismatchStream.Reset();
 	MismatchesPerStream.Reset();
@@ -244,7 +244,16 @@ FGSTN_Replay::FLiveStream* FGSTN_Replay::ResolveStream(const TCHAR* ModelName, U
 		New.Index = *Recorded;
 		New.FrameOffset = RelFrame - File.Streams[*Recorded].FirstFrame;
 		MatchedRecordedStreams.Add(*Recorded);
-		if (New.FrameOffset != 0)
+		if (New.FrameOffset < 0)
+		{
+			// Joined earlier than recorded (the hold only covers a late join): it keeps the recorded frame numbers, ticks on its live input
+			// until its recorded first frame, and the start snapshot recorded there (type 3) puts it in the recorded state
+			++EarlyStreams;
+			UE_LOGFMT(LogGSTNReplay, Display, "GSTN Replay: {Key} joined {Frames} frames before its recorded start: it starts from the recorded snapshot at frame {First}",
+				Key, -New.FrameOffset, File.Streams[*Recorded].FirstFrame);
+			New.FrameOffset = 0;
+		}
+		else if (New.FrameOffset != 0)
 		{
 			++OffsetStreams;
 			UE_LOGFMT(LogGSTNReplay, Warning, "GSTN Replay: {Key} starts {Offset} frames off its recorded start: replayed from its own first frame, interactions with other streams may diverge",
@@ -349,6 +358,13 @@ void FGSTN_Replay::PreTick(const TCHAR* ModelName, UObject* Driver, int32 Frame,
 		}
 	}
 
+	if (RecordedFrame < File.Streams[Stream->Index].FirstFrame)
+	{
+		// An early join before its recorded first tick: nothing recorded yet, and its queries make this frame's world values differ
+		ExcusedWorldFrames.Add(RecordedFrame);
+		return;
+	}
+
 	const FGSTN_ReplayRecordData* Record = RecordedFrame >= 0 ? FindRecord(RecordedFrame, EGSTN_ReplayRecord::Input, static_cast<uint16>(Stream->Index)) : nullptr;
 	if (!Record)
 	{
@@ -389,7 +405,7 @@ void FGSTN_Replay::PostTick(const TCHAR* ModelName, UObject* Driver, int32 Frame
 			else
 			{
 				++EndStatesApplied;
-				EndStateFrames.Add(RecordedFrame);
+				ExcusedWorldFrames.Add(RecordedFrame);
 			}
 		}
 	}
@@ -596,7 +612,7 @@ void FGSTN_Replay::SubmitWorldValue(const UWorld* World, int32 Frame, EGSTN_Repl
 	}
 	// The queries of a tick whose end state the playback loads ran from the unchanged state (the queued change it cannot reproduce):
 	// that frame's world values differ by construction
-	if (EndStateFrames.Contains(RelFrame))
+	if (ExcusedWorldFrames.Contains(RelFrame))
 	{
 		++ExcusedWorldValues;
 		return;
@@ -633,9 +649,9 @@ void FGSTN_Replay::LogPlaybackResult()
 	const int32 UnmatchedRecorded = File.Streams.Num() - MatchedRecordedStreams.Num();
 	const bool bOk = HashesCompared > 0 && HashMismatches == 0 && InputReadErrors == 0 && LiveWrites == 0;
 	UE_LOGFMT(LogGSTNReplay, Display,
-		"GSTN Replay: RESULT {Result} hashes={Hashes} mismatches={Mismatches} first={First} stream={Stream} inputs={Inputs} missing={Missing} readErrors={ReadErrors} events={Events} endStates={EndStates} excusedWorld={Excused} liveWrites={LiveWrites} unmatchedRecorded={UnmatchedRecorded} unmatchedReplay={UnmatchedReplay} offsetStreams={Offset} heldFrames={Held}",
+		"GSTN Replay: RESULT {Result} hashes={Hashes} mismatches={Mismatches} first={First} stream={Stream} inputs={Inputs} missing={Missing} readErrors={ReadErrors} events={Events} endStates={EndStates} excusedWorld={Excused} liveWrites={LiveWrites} unmatchedRecorded={UnmatchedRecorded} unmatchedReplay={UnmatchedReplay} offsetStreams={Offset} earlyStreams={Early} heldFrames={Held}",
 		bOk ? TEXT("OK") : TEXT("DIVERGED"), HashesCompared, HashMismatches, FirstMismatchFrame, FirstMismatchStream.IsEmpty() ? FString(TEXT("-")) : FirstMismatchStream,
-		InputsApplied, InputsMissing, InputReadErrors, EventsApplied, EndStatesApplied, ExcusedWorldValues, LiveWrites, UnmatchedRecorded, UnmatchedReplayStreams, OffsetStreams, HeldFrames);
+		InputsApplied, InputsMissing, InputReadErrors, EventsApplied, EndStatesApplied, ExcusedWorldValues, LiveWrites, UnmatchedRecorded, UnmatchedReplayStreams, OffsetStreams, EarlyStreams, HeldFrames);
 	for (const TPair<int32, int64>& Pair : MismatchesPerStream)
 	{
 		const FString StreamName = Pair.Key == GSTN_ReplayWorldStream ? FString(TEXT("world")) : File.Streams[Pair.Key].Key;
