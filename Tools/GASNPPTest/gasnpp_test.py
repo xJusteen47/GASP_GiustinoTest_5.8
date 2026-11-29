@@ -2568,7 +2568,7 @@ def scenario_tilted_gravity_jump(client=1, tilt_deg=30.0):
 
     def descent_along_up():
         def f(side):
-            fast = fast_samples(side, taps.get('fast fall') or T + 1.35, T + 2.6, 400.0)
+            fast = fast_samples(side, taps.get('fast fall') or T + 1.35, T + 3.0, 400.0)
             if not fast:
                 return False, 'no fast descent sample'
             a = _angle_deg(fast[0], tuple(-x for x in up))
@@ -2590,8 +2590,11 @@ def scenario_tilted_gravity_jump(client=1, tilt_deg=30.0):
         (T + 0.8, run.at("the launch goes along local up", launch_direction)),
         (T + 0.45, lambda: ('air jump', combat_tap(client, jump))),
         (T + 1.0, _field_is(run, 'airJumpsUsed', 1, 'one air jump used')),
-        (T + 0.75, _tap_on_descent(run, client, key, crouch, taps, 'fast fall', up=up)),
-        (T + 1.9, _field_is(run, 'fastFalling', True, 'fast falling', span=1.15)),
+        # Armed after the air jump is in (desktop round 5, 2026-11-29: armed at T + 0.75 the tap could fall on the first jump's way down just before
+        # the air jump took off, and the air jump's take-off clears the fast fall; the first fast sample after the tap was then the air jump's rise)
+        (T + 1.0, _tap_on_descent(run, client, key, crouch, taps, 'fast fall', up=up)),
+        (T + 2.4, _field_is(run, 'fastFalling', True, 'fast falling', span=1.4)),
+        (T + 2.4, lambda: ('fast fall tap', run.note(f"descent tap at {taps.get('fast fall')} (scenario s; armed at {T + 1.0})"))),
         (T + 3.5, _apex_pair(run, apex, 'tilted jump', T - 0.05, T, T + 2.0, up)),
         (T + 3.5, run.at('the displacement at the apex is along local up', displacement_along_up)),
         (T + 3.5, run.at('the fast fall descends along local up', descent_along_up)),
@@ -6120,7 +6123,11 @@ IMPACT_SPIN_HEIGHT = 190.0
 HIT_ON_WALL_TAP_HEIGHT = 230.0
 # Round 4 (laptop, 2026-11-29): the attacker's move started on the authority 0.286 s after the tap and its spin hit about 19 frames later, 0.6 s in
 # all, so the climber aimed for at 0.45 s was already on the floor. hit_on_wall_hit keeps IMPACT_TAP_LEAD_S, with which it passed in round 3
-IMPACT_WALL_MODE_LEAD_S = 0.60   # hit_on_wall_hit's Root box: passed at 230 in round 3, kept
+IMPACT_WALL_MODE_LEAD_S = 0.62
+# Desktop round 5: the spin opened (move start 0.30 s + 20 frames) with the authority climber at about 178 cm and missed; in round 4 it hit with the
+# authority at about 100. The hit is judged where the attacker client saw the climber (lag compensation), higher than the authority by the delay times
+# 600 cm/s, so the authority must be low when the spin opens: aim at 120, just above where the slide ends (about 95)
+IMPACT_WALL_MODE_SPIN_HEIGHT = 120.0   # hit_on_wall_hit's Root box: passed at 230 in round 3, kept
 IMPACT_TAP_LEAD_S = 0.45
 IMPACT_SLIDE_MAX_SPEED = 600.0   # the v2 wall slide's steady downward speed (laptop run 26hd7a, 2026-11-28)
 
@@ -6245,7 +6252,7 @@ def scenario_impact_wall_mode(client=1, tap_delay=2.0):
                 # 2026-11-28: the climber now runs up the wall to about 720 cm and slides down speeding up to a steady -600 cm/s: _slide_tap
                 srv = snap(worlds()[0])[key]
                 vz = srv['velocity'][2]
-                tap, predicted, acc = _slide_tap(st, now, srv['location'][2], vz, IMPACT_SPIN_HEIGHT, IMPACT_WALL_MODE_LEAD_S)
+                tap, predicted, acc = _slide_tap(st, now, srv['location'][2], vz, IMPACT_WALL_MODE_SPIN_HEIGHT, IMPACT_WALL_MODE_LEAD_S)
                 if now - st['tw'] > 0.2 and mode == wm and tap and 'F' not in st:
                     st['F'] = _latest_frame(0, akey)
                     st['t_tap'] = now
