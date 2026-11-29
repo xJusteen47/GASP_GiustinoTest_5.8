@@ -245,16 +245,92 @@ namespace
 	}
 }
 
+static_assert(sizeof(UGSTN_LocomotionProfile::Stages) / sizeof(FGSTN_RunStage) == UGSTN_LocomotionProfile::MaxRunStages, "MaxRunStages is the size of Stages");
+
 UGSTN_LocomotionProfile::UGSTN_LocomotionProfile()
 {
 	RunStages = FGSTN_RunStagesTuning::MakeDefault();
+	StageCount = FMath::Min(RunStages.Stages.Num(), MaxRunStages);
+	for (int32 Index = 0; Index < StageCount; ++Index)
+	{
+		Stages[Index] = RunStages.Stages[Index];
+	}
 	SetGaspDefaults(SpeedProperties, AccelerationProperties, TurningProperties, BrakeProperties);
+}
+
+FGSTN_RunStage UGSTN_LocomotionProfile::GetStage(int32 Index) const
+{
+	return Index >= 0 && Index < MaxRunStages ? Stages[Index] : FGSTN_RunStage();
+}
+
+bool UGSTN_LocomotionProfile::SetStage(int32 Index, const FGSTN_RunStage& Stage)
+{
+	if (Index < 0 || Index >= MaxRunStages)
+	{
+		return false;
+	}
+	Modify();
+	Stages[Index] = Stage;
+	StagesLayoutVersion = 1;
+	SyncLegacyStages();
+	return true;
+}
+
+void UGSTN_LocomotionProfile::CopyStagesFrom(const UGSTN_LocomotionProfile* Source)
+{
+	if (!Source)
+	{
+		return;
+	}
+	Modify();
+	StageCount = Source->StageCount;
+	for (int32 Index = 0; Index < MaxRunStages; ++Index)
+	{
+		Stages[Index] = Source->Stages[Index];
+	}
+	StagesLayoutVersion = 1;
+	SyncLegacyStages();
+}
+
+void UGSTN_LocomotionProfile::GetUsedStages(TArray<FGSTN_RunStage>& OutStages) const
+{
+	OutStages.Reset();
+	for (int32 Index = 0; Index < FMath::Clamp(StageCount, 0, MaxRunStages); ++Index)
+	{
+		OutStages.Add(Stages[Index]);
+	}
+}
+
+void UGSTN_LocomotionProfile::SyncLegacyStages()
+{
+	GetUsedStages(RunStages.Stages);
+}
+
+void UGSTN_LocomotionProfile::MigrateLegacyStages()
+{
+	if (StagesLayoutVersion >= 1 || HasAnyFlags(RF_ClassDefaultObject))
+	{
+		return;
+	}
+	const int32 Count = RunStages.Stages.Num();
+	if (Count > MaxRunStages)
+	{
+		UE_LOG(LogGSTNLocomotionProfile, Warning, TEXT("%s: %d run stages, only the first %d are kept"), *GetPathName(), Count, MaxRunStages);
+	}
+	StageCount = FMath::Min(Count, MaxRunStages);
+	for (int32 Index = 0; Index < MaxRunStages; ++Index)
+	{
+		Stages[Index] = Index < StageCount ? RunStages.Stages[Index] : FGSTN_RunStage();
+	}
+	StagesLayoutVersion = 1;
 }
 
 FGSTN_LocomotionSimTuning FGSTN_LocomotionSimTuning::FromProfile(const UGSTN_LocomotionProfile& Profile)
 {
 	FGSTN_LocomotionSimTuning Tuning;
 	Tuning.RunStages = Profile.RunStages;
+	// The slots are the stages; the old list in RunStages is only kept for assets not moved yet and for tools
+	Profile.GetUsedStages(Tuning.RunStages.Stages);
 	Tuning.SpeedProperties = Profile.SpeedProperties;
 	Tuning.AccelerationProperties = Profile.AccelerationProperties;
 	Tuning.TurningProperties = Profile.TurningProperties;
@@ -274,6 +350,8 @@ FGSTN_LocomotionSimTuning FGSTN_LocomotionSimTuning::FromProfile(const UGSTN_Loc
 void UGSTN_LocomotionProfile::PostLoad()
 {
 	Super::PostLoad();
+	MigrateLegacyStages();
+	SyncLegacyStages();
 	FGSTN_JumpDesigner::Refresh(JumpDesigner);
 }
 
@@ -281,6 +359,9 @@ void UGSTN_LocomotionProfile::PostLoad()
 void UGSTN_LocomotionProfile::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
 {
 	Super::PostEditChangeProperty(PropertyChangedEvent);
+	// An edited asset is on the slots from now on, and the old list follows them
+	StagesLayoutVersion = 1;
+	SyncLegacyStages();
 	// The read-only derived fields follow every edit
 	FGSTN_JumpDesigner::Refresh(JumpDesigner);
 }

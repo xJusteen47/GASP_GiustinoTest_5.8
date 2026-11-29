@@ -14,7 +14,7 @@ What it does (idempotent; a class that already exists keeps its values, a kit al
   The DA_Locomotion_* assets are not deleted.
 
 Check of the engine's inheritance on disk (two runs, two processes: the second one loads what the first saved):
-  LOCO_PHASE=check1  makes _Check/BP_LocoCheck_Parent and its child, the child overrides Stages[1].MaxSpeed, both saved; then the parent's
+  LOCO_PHASE=check1  makes _Check/BP_LocoCheck_Parent and its child, the child overrides stage slot 1's MaxSpeed, both saved; then the parent's
                      Stages[0].MaxSpeed and Jump height change and only the parent is saved again
   LOCO_PHASE=check2  loads the child: it must show the parent's new Stages[0].MaxSpeed and height (inherited) and its own Stages[1]
                      (overridden); deletes the _Check folder
@@ -77,6 +77,12 @@ def _copy_groups(source, target_cdo, only_if_differs_from=None):
         if not L.set_property_text(target_cdo, group, text):
             raise RuntimeError('%s: could not write %s' % (target_cdo.get_name(), group))
         written.append(group)
+    # The run stages live in fixed slots (field-by-field inheritance; a list would be saved whole). Every slot is copied: a slot equal to
+    # the parent's is not saved by the child, so it stays inherited. The source asset moved its old list into the slots when it loaded
+    target_cdo.copy_stages_from(source)
+    if only_if_differs_from is None or any(source.get_stage(i).export_text() != only_if_differs_from.get_stage(i).export_text() for i in range(6)) \
+            or source.get_editor_property('stage_count') != only_if_differs_from.get_editor_property('stage_count'):
+        written.append('Stages')
     return written
 
 
@@ -178,17 +184,14 @@ def convert(lines):
 
 
 def _stage_speed(cdo, index):
-    return float(cdo.get_editor_property('run_stages').get_editor_property('stages')[index].get_editor_property('max_speed'))
+    return float(cdo.get_stage(index).get_editor_property('max_speed'))
 
 
 def _set_stage_speed(cdo, index, value):
-    rs = cdo.get_editor_property('run_stages')
-    stages = list(rs.get_editor_property('stages'))
-    stage = stages[index]
+    stage = cdo.get_stage(index)
     stage.set_editor_property('max_speed', value)
-    stages[index] = stage
-    rs.set_editor_property('stages', stages)
-    cdo.set_editor_property('run_stages', rs)
+    if not cdo.set_stage(index, stage):
+        raise RuntimeError('set_stage %d refused' % index)
 
 
 def check1(lines):
@@ -217,6 +220,7 @@ def check2(lines):
     lines.append('child after reload: Stages[0] %.1f (want 333, inherited), Stages[1] %.1f (want 777, own), height %.1f (want 222, inherited)'
                  % (s0, s1, height))
     EAL.delete_directory(CHECK_FOLDER)
+    EAL.delete_directory(CHECK_FOLDER)  # the first call empties it, the second drops the folder
     return 'locomotion_profile_classes check2: ' + ('inheritance on disk OK' if ok else 'INHERITANCE BROKEN')
 
 

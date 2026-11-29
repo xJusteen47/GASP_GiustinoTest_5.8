@@ -51,8 +51,48 @@ class GSTNCOMBATGAS_API UGSTN_LocomotionProfile : public UPrimaryDataAsset
 public:
 	UGSTN_LocomotionProfile();
 
+	/** Slots of Stages; StageCount says how many are used */
+	static constexpr int32 MaxRunStages = 6;
+
+	/** How many of the Stages slots are run stages (stage 1 = Stages[0]). 0 = run stages off */
+	UPROPERTY(EditAnywhere, Category = "RunStages", meta = (ClampMin = "0", ClampMax = "6"))
+	int32 StageCount = 0;
+
+	/**
+	 * Stage 1, 2, 3... in fixed slots, only the first StageCount are used. Fixed slots and not a list so a kit's Blueprint child inherits
+	 * every value of every stage on its own: a list is saved whole by a child as soon as one element differs, and stops following the
+	 * default (checked on disk 2026-11-29, Tools/GAS/locomotion_profile_classes.py check1/check2). Becomes RunStages.Stages in the tuning
+	 */
+	UPROPERTY(EditAnywhere, Category = "RunStages")
+	FGSTN_RunStage Stages[6];
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RunStages", meta = (ShowOnlyInnerProperties))
 	FGSTN_RunStagesTuning RunStages;
+
+	/** 1 once the stages live in the fixed slots; an asset saved before has 0 and its old list is moved in on load */
+	UPROPERTY()
+	int32 StagesLayoutVersion = 0;
+
+	/** Stage Index (0 based) for tools: Python cannot reach a fixed array. Index past the slots = the default stage */
+	UFUNCTION(BlueprintCallable, Category = "Locomotion|Tools")
+	FGSTN_RunStage GetStage(int32 Index) const;
+
+	/** Writes slot Index (tools, the conversion script). False past the slots */
+	UFUNCTION(BlueprintCallable, Category = "Locomotion|Tools")
+	bool SetStage(int32 Index, const FGSTN_RunStage& Stage);
+
+	/** StageCount and every slot from Source (the conversion script: a data asset's stages into a class). Equal slots stay inherited */
+	UFUNCTION(BlueprintCallable, Category = "Locomotion|Tools")
+	void CopyStagesFrom(const UGSTN_LocomotionProfile* Source);
+
+	/** The stages as the simulation reads them: the first StageCount slots */
+	void GetUsedStages(TArray<FGSTN_RunStage>& OutStages) const;
+
+	/**
+	 * Moves an asset saved with the old list (RunStages.Stages, version 0) into the slots. Data asset instances only: a Blueprint class is
+	 * newer than the slots, and its stale list must never overwrite slots it inherits. Called by PostLoad
+	 */
+	void MigrateLegacyStages();
 
 	/**
 	 * Properties of the walking mode (Blueprint gait variables or Mover's own) that get the stage's MaxSpeed * stats factor. The
@@ -100,6 +140,10 @@ public:
 #if WITH_EDITOR
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent) override;
 #endif
+
+private:
+	/** RunStages.Stages = the used slots, so the old list shown to tools and text exports never disagrees with the slots */
+	void SyncLegacyStages();
 };
 
 /** Values of a profile as the simulation reads them (no object reference: nothing has to keep the asset alive) */
@@ -158,7 +202,7 @@ enum class EGSTN_LocomotionChangeOp : uint8
 	Override
 };
 
-/** One changed value of the profile: Path names the field as the asset stores it, struct by struct, e.g. RunStages.Stages[2].MaxSpeed */
+/** One changed value of the profile: Path names the field as the asset stores it, struct by struct, e.g. Stages[2].MaxSpeed */
 USTRUCT(BlueprintType)
 struct GSTNCOMBATGAS_API FGSTN_LocomotionValueChange
 {
