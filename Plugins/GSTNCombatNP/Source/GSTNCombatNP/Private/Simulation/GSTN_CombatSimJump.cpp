@@ -198,11 +198,15 @@ void UGSTN_CombatSimComponent::ApplyJumpGravity(UMoverComponent& MoverComp, doub
 		return;
 	}
 
-	// The terminal speed lowers the scale on the step that would pass it: from the velocity Mover holds at the start of the step and the
-	// authored gravity (the base the phases scale), so it is the same on every machine and in every re-simulation
+	// The terminal speed lowers the scale on the step that would pass it: from the velocity of the simulated state (the tracker: the end
+	// of the previous frame, restored by a rollback) and the authored gravity (the base the phases scale), so it is the same on every
+	// machine and in every re-simulation. Not UMoverComponent::GetVelocity: during a re-simulation that is the newest frame from before the
+	// rollback, so a client's re-simulated fall passed the cap the server applied (spike_stats, laptop round 12: -1723 vs -2000 cm/s)
+	const UGSTN_MoverSimStateTracker* Tracker = GetJumpTracker();
+	const FVector Velocity = Tracker ? Tracker->GetVelocity() : MoverComp.GetVelocity();
 	const FVector CurrentGravity = MoverComp.GetGravityAcceleration();
 	const FVector AuthoredGravity = GravityBase.bValid ? GravityBase.Base : CurrentGravity;
-	const double DownSpeed = AuthoredGravity.IsNearlyZero() ? 0.0 : MoverComp.GetVelocity().Dot(AuthoredGravity.GetSafeNormal());
+	const double DownSpeed = AuthoredGravity.IsNearlyZero() ? 0.0 : Velocity.Dot(AuthoredGravity.GetSafeNormal());
 	bool bWrite = false;
 	const FVector Gravity = FGSTN_GravityPhases::Resolve(GravityBase, CurrentGravity, FGSTN_JumpLogic::LimitedGravityScale(State, Params, DownSpeed, AuthoredGravity.Size(), DeltaSeconds), bWrite);
 	if (bWrite)

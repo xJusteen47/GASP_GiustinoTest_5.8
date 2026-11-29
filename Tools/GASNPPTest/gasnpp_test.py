@@ -2028,7 +2028,8 @@ def scenario_spike_stats(client_a=1, client_b=2):
             same = close((sv['probe']['stats'] or {}).get('maxSpeed'), (ov['probe']['stats'] or {}).get('maxSpeed'), 0.01) and \
                 close((sv['probe']['stats'] or {}).get('gravityZ'), (ov['probe']['stats'] or {}).get('gravityZ'), 0.01)
             ok &= not d and same
-            out.append(f"{name}: diff {d or 'none'}, MaxSpeed/gravity {'same' if same else 'DIFFERENT'}")
+            out.append(f"{name}: diff {d or 'none'}, MaxSpeed/gravity {'same' if same else 'DIFFERENT'}, mode {sv.get('mode')}/{ov.get('mode')}, "
+                       f"velocity {sv.get('velocity')}/{ov.get('velocity')}")
         return ok, '; '.join(out)
 
     def force(index, extra):
@@ -2056,11 +2057,13 @@ def scenario_spike_stats(client_a=1, client_b=2):
         (7.5, force(client_a, 10)),
         (10.5, run.at('the pawns jump to different heights', lambda: (lambda a, b: (b > 5.0 and a > 1.8 * b, f'apex A {a:.0f} cm, B {b:.0f} cm (want A > 1.8 B)'))(
             _apex(run, 'srv', 6.5, 6.5, 10.0), _apex(run, 'srvB', 6.5, 6.5, 10.0)))),
-        (10.6, run.at('server and owner agree at the end', agree)),
-        (10.6, _reconcile_check(run, marks, 'steady', 'no reconcile after the change besides the forced ones and offset resyncs', 0, 0, 'unexplained')),
-        (10.7, lambda: ('cleanup', (_srv(key_a).server_set_stats_preset(0), _srv(key_b).server_set_stats_preset(0)))),
-        (12.2, lambda: ('stats probe off', _set_stats_probe([key_a, key_b], False))),
-        (12.8, run.finish()),
+        # Compared once both pawns are back on the ground (laptop round 12): A's jump at gravity x0.5 peaks near 18 m and is still falling at
+        # 10.6 s, and the owner runs ahead of the server by the latency, so a mid-air comparison at one wall time measured the fall (339 cm)
+        (13.0, run.at('server and owner agree at the end', agree)),
+        (13.0, _reconcile_check(run, marks, 'steady', 'no reconcile after the change besides the forced ones and offset resyncs', 0, 0, 'unexplained')),
+        (13.1, lambda: ('cleanup', (_srv(key_a).server_set_stats_preset(0), _srv(key_b).server_set_stats_preset(0)))),
+        (14.6, lambda: ('stats probe off', _set_stats_probe([key_a, key_b], False))),
+        (15.2, run.finish()),
     ]
     run.note('pawn B runs on the same Mover settings class as A but on its own component instance; L5 (modifier queued from outside) is not covered')
     run.run(steps)
