@@ -34,6 +34,8 @@
 #include "ChaosVisualDebugger/MoverCVDRuntimeTrace.h"
 #include "MoverSchedulingUtils.h"
 #include "NetworkPredictionFrameHook.h"
+#include "NetworkPredictionWorldManager.h"
+#include "MoveLibrary/MoverBlackboard.h"
 
 #if WITH_EDITOR
 #include "Misc/DataValidation.h"
@@ -1688,6 +1690,24 @@ DEFINE_FUNCTION(UMoverComponent::execK2_QueueLayeredMove)
 	P_NATIVE_END;
 }
 
+// GAS-NPP fork (F8 replay): every way to queue a change into the simulation from outside its tick (a mode, a modifier, a layered move, a
+// cancel) on the authority reaches neither the input nor the state the next tick starts from. Report it to the frame hook (inert outside a
+// replay, ignored inside the tick) and, with mover.Debug.TraceFloorCache, log who did it with a callstack.
+static void GSTN_NotifyOutsideQueue(UMoverComponent* MoverComp, const TCHAR* What)
+{
+	if (!MoverComp || MoverComp->GetOwnerRole() != ROLE_Authority)
+	{
+		return;
+	}
+	const UWorld* World = MoverComp->GetWorld();
+	const UNetworkPredictionWorldManager* Manager = World ? World->GetSubsystem<UNetworkPredictionWorldManager>() : nullptr;
+	if (Manager && !Manager->IsInSimulationTick())
+	{
+		UE::Mover::TraceFloorCache(MoverComp, What, true);
+	}
+	UE::NetworkPrediction::NotifyExternalWrite(World, MoverComp);
+}
+
 void UMoverComponent::ScheduleLayeredMove(TSharedPtr<FLayeredMoveBase> LayeredMove)
 {
 	ensureMsgf(IsInGameThread(), TEXT("UMoverComponent::ScheduleLayeredMove should only be called from the game thread. Inspect code for incorrect calls."));
@@ -1728,6 +1748,7 @@ void UMoverComponent::QueueScheduledLayeredMove(const FScheduledLayeredMove& Sch
 	{
 		Simulation->QueueLayeredMove(ScheduledLayeredMove);
 	}
+	GSTN_NotifyOutsideQueue(this, TEXT("outside queue: layered move"));
 
 #if !UE_BUILD_SHIPPING
 	ENetMode NetMode = GetWorld() ? GetWorld()->GetNetMode() : NM_MAX;
@@ -1773,6 +1794,7 @@ FMovementModifierHandle UMoverComponent::QueueMovementModifier(TSharedPtr<FMovem
 {
 	if (Simulation)
 	{
+		GSTN_NotifyOutsideQueue(this, TEXT("outside queue: movement modifier"));
 		return Simulation->QueueMovementModifier(Modifier);
 	}
 
@@ -1785,6 +1807,7 @@ void UMoverComponent::CancelModifierFromHandle(FMovementModifierHandle ModifierH
 	{
 		Simulation->CancelModifierFromHandle(ModifierHandle);
 	}
+	GSTN_NotifyOutsideQueue(this, TEXT("outside queue: cancel modifier"));
 }
 
 void UMoverComponent::CancelFeaturesWithTag(FGameplayTag TagToCancel, bool bRequireExactMatch)
@@ -1793,6 +1816,7 @@ void UMoverComponent::CancelFeaturesWithTag(FGameplayTag TagToCancel, bool bRequ
 	{
 		Simulation->CancelFeaturesWithTag(TagToCancel, bRequireExactMatch);
 	}
+	GSTN_NotifyOutsideQueue(this, TEXT("outside queue: cancel features with tag"));
 }
 
 bool UMoverComponent::HasFeaturesWithTag(FGameplayTag TagToMatch, bool bRequireExactMatch) const
@@ -2024,6 +2048,7 @@ void UMoverComponent::DoQueueNextMode(FName DesiredModeName, bool bShouldReenter
 	{
 		Simulation->QueueNextMode({ DesiredModeName, bShouldReenter });
 	}
+	GSTN_NotifyOutsideQueue(this, TEXT("outside queue: next mode"));
 }
 
 UBaseMovementMode* UMoverComponent::AddMovementModeFromClass(FName ModeName, TSubclassOf<UBaseMovementMode> MovementMode)
