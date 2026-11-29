@@ -194,7 +194,7 @@ void FCharacterDefaultInputs::Decay(float DecayAmount)
 // GSTN fork (half-turn frame, 2026-11-15): an orientation change larger than this between the two states Interpolate blends is a snap (a facing set
 // by the simulation, e.g. the back-hit turn of a victim), not a turn: the blended frame takes the newer orientation instead of a pose half-way
 // round. The capture of the example kit's hit showed the victim side-on for one frame between facing away and facing the attacker. A turn at
-// 60 degrees per 16 ms tick is 3750 deg/s, far above any turn rate of the game. Presentation only (smoothing, interpolated proxies); 0 = off
+// 60 degrees per 16.7 ms tick is 3600 deg/s, far above any turn rate of the game. Presentation only (smoothing, interpolated proxies); 0 = off
 static float GSTNOrientationSnapDegrees = 60.f;
 FAutoConsoleVariableRef CVarGSTNOrientationSnapDegrees(
 	TEXT("Mover.Interpolation.OrientationSnapDegrees"),

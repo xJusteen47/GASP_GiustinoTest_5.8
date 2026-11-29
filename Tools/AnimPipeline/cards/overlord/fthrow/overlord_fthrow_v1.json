@@ -5,7 +5,7 @@
  "rig": "/Game/Characters/UE5_Mannequins/Rigs/CR_Mannequin_Body",
  "fps": 60,
  "timing_csv": "refs/ufd/OverlordFThrow_timing.csv",
- "faf_game": 46,
+ "faf_game": 44,
  "effector": "head",
  "source_anim": "/Game/AnimPipeline/Pilot/AS_Pilot_OverlordFThrowV1",
  "_design": "Overlord F. throw (owner 1C 2A 3A, 2026-11-23): both hands on the victim's neck; a4 jerk (shoulders up, hands tug, knees load); a8-a14 short head-back charge on the back foot (moving hold a12-a14); a17 the trunk passes the vertical mid-step; a19 = g20 impact, forehead on the victim's face from above, front foot planted 30 cm ahead; a20 overshoot; a23 villain hands open forward, head still going down; a28-a39 rise, foot back, settle; a44 = g46 FAF; a50 idle.",

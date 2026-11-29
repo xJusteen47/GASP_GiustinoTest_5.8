@@ -375,6 +375,13 @@ public:
 	void TapScriptedButtons(int32 Mask);
 
 	/**
+	 * Debug (gstn.Wall.Jump / gstn.Wall.Detach): adds FGSTN_MoverButtonInputs flags to the Mover command this machine produces. Pressed flags
+	 * go into the next command only, held flags stay until changed. They travel in the command, so the server and the replays see them:
+	 * never a global read inside the simulation
+	 */
+	void AddDebugMoverButtons(uint8 PressedFlags, uint8 HeldFlags);
+
+	/**
 	 * The combat clock of the frame being simulated: the Network Prediction frame minus every hitstop frame so far
 	 * (Core.PausedFramesTotal), so it stands still while the combatant is in hitstop and a wait counted on it does not elapse then.
 	 * Same contract as GetActivationContext: call it from inside the simulation (an ability's activation or tick), where it is
@@ -1195,6 +1202,12 @@ private:
 	FFrameAim FrameAim;
 
 	/**
+	 * The view context of the frame's command (FGSTN_InputViewContext: context, not device input), for the lag compensation of the same
+	 * frame (ResolveAttackerSnapshot). Written at the top of every combat tick like FrameAim; never a source of state
+	 */
+	FGSTN_InputViewContext FrameViewContext;
+
+	/**
 	 * The pushbox move of the frame the simulation is on (ReadFramePush). Written by every combat tick before Mover's tick of the same frame
 	 * reads it, a resimulated frame included; never a source of state, so it needs no rollback (as FrameAim)
 	 */
@@ -1388,6 +1401,11 @@ private:
 	int8 LastAimStickY = 0;
 	int8 LastMoveStickX = 0;
 	int8 LastMoveStickY = 0;
+	/** FGSTN_MoverButtonInputs flags of the last command, copied into the Mover command (wall jump and detach read them there) */
+	uint8 LastMoverButtonFlags = 0;
+	/** Debug requests (gstn.Wall.Jump / Detach) put into the next produced command, so they are predicted and replayed like a real press */
+	uint8 DebugMoverPress = 0;
+	uint8 DebugMoverHeld = 0;
 
 	/**
 	 * Input side only (shapes the produced command, never read by the sim): a reaction or a get-up held the facing, and the stick has not
@@ -1401,8 +1419,9 @@ private:
 	void RunAttackerStep(const FNetSimTimeStep& TimeStep, FGSTN_CombatSyncCore& Core, const FGSTN_StepSnapshot* Snapshot, const FGSTN_HitGroupMask& GroupMask);
 
 	/**
-	 * The snapshot this attacker hits against: the shared one, or for a remote player's pawn on the authority (rules with lag compensation) an
-	 * overlay of it rewound to the interpolation time of the input being simulated (GSTN_LagCompensation.cpp). Never writes the shared snapshot
+	 * The snapshot this attacker hits against: the shared one, or for a player the handshake marked as remote (FGSTN_LoadoutInputProfileExt::
+	 * bRemoteView, read from the frame's table set) on rules with lag compensation an overlay of it rewound by the view delay of the command
+	 * being simulated (FrameViewContext, GSTN_LagCompensation.cpp). Never writes the shared snapshot
 	 */
 	const FGSTN_StepSnapshot* ResolveAttackerSnapshot(const FNetSimTimeStep& TimeStep, const FGSTN_StepSnapshot* Shared);
 

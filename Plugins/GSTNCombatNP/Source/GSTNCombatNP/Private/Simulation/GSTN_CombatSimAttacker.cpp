@@ -1,6 +1,7 @@
 // Combat simulation (GAS-NPP fork): the part of the combat component that runs the attacker side of the tick (combat-m4-hits 6).
 
 #include "Simulation/GSTN_CombatSimComponent.h"
+#include "Sim/GSTN_SimQuery.h"
 
 #include "Components/CapsuleComponent.h"
 
@@ -86,7 +87,7 @@ bool UGSTN_CombatSimComponent::ProbeFloorAhead(float AheadCm, float DepthCm)
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(GSTNLedgeProbe), false, GetOwner());
 	FCollisionResponseParams Responses;
 	Body->InitSweepCollisionParams(Params, Responses);
-	return Body->GetWorld()->LineTraceTestByChannel(Start, End, Body->GetCollisionObjectType(), Params, Responses);
+	return FGSTN_SimQuery::LineTraceTestByChannel(Body->GetWorld(), Start, End, Body->GetCollisionObjectType(), Params, Responses);
 }
 
 bool UGSTN_CombatSimComponent::ProbeTouchdownThisFrame(int32 Frame, float StepSeconds)
@@ -134,7 +135,7 @@ bool UGSTN_CombatSimComponent::ProbeTouchdownThisFrame(int32 Frame, float StepSe
 	FCollisionResponseParams Responses;
 	Body->InitSweepCollisionParams(Params, Responses);
 	FHitResult Hit;
-	const bool bHit = Body->GetWorld()->SweepSingleByChannel(Hit, Start, End, Upright, Body->GetCollisionObjectType(),
+	const bool bHit = FGSTN_SimQuery::SweepSingleByChannel(Body->GetWorld(), Hit, Start, End, Upright, Body->GetCollisionObjectType(),
 		FCollisionShape::MakeCapsule(Shape.Radius, FMath::Max(Shape.HalfHeight, Shape.Radius)), Params, Responses);
 	// Walkable: Mover's default slope limit (about 45 degrees); a face we start inside is Mover's to resolve, not a landing
 	constexpr double WalkableCos = 0.71;
@@ -173,7 +174,8 @@ void UGSTN_CombatSimComponent::RunAttackerStep(const FNetSimTimeStep& TimeStep, 
 	const bool bDraw = GSTNCombatDebug::IsHitboxDrawOn();
 	AttackerDebugShapes.Reset();
 	AttackerHits.Reset();
-	LastStepMs = static_cast<float>(TimeStep.StepMS);
+	// The exact step (16.67 ms at 60 Hz): the whole ms StepMS alternates 16/17 and is only for ms bookkeeping
+	LastStepMs = TimeStep.StepMSExact;
 	PredictedHits.RemoveAll([Frame](const FGSTN_PredictedHitView& View) { return View.Frame >= Frame || View.Frame < Frame - 240; });
 	if (bLog)
 	{
@@ -190,7 +192,7 @@ void UGSTN_CombatSimComponent::RunAttackerStep(const FNetSimTimeStep& TimeStep, 
 	In.Snapshot = Core.ActionState == EGSTN_ActionState::InTimeline && Core.RecoilStartFrame == INDEX_NONE ? ResolveViewOnce(TimeStep, Snapshot) : Snapshot;
 	In.Rules = CombatRules;
 	In.GroupMask = GroupMask;
-	In.StepSeconds = TimeStep.StepMS * 0.001f;
+	In.StepSeconds = static_cast<float>(TimeStep.StepSeconds);
 	In.DebugShapes = (bLog || bDraw) ? &AttackerDebugShapes : nullptr;
 	// A timeline that ended into its recoil has no hitboxes any more
 	if (Core.ActionState == EGSTN_ActionState::InTimeline && Core.RecoilStartFrame == INDEX_NONE)

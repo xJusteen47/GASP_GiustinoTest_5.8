@@ -81,7 +81,7 @@ struct GSTNBACKPACKCORE_API FGSTN_BackpackChargeTrack : public FGSTN_TimelineTra
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Backpack")
 	EGSTN_BackpackRefill Refill = EGSTN_BackpackRefill::OverTime;
 
-	/** OverTime: frames per charge back (simulation frames, 62.5 per second) */
+	/** OverTime: frames per charge back (simulation frames, 60 per second) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Backpack", meta = (ClampMin = "1", ClampMax = "65535", ForceUnits = "Frames", EditCondition = "Refill == EGSTN_BackpackRefill::OverTime"))
 	int32 RefillFrames = 625;
 
@@ -114,7 +114,7 @@ struct GSTNBACKPACKCORE_API FGSTN_BackpackDomeTrack : public FGSTN_TimelineTrack
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dome|Pushback", meta = (ClampMin = "0", ClampMax = "2550", ForceUnits = "cm/s"))
 	float PushbackSpeed = 700.f;
 
-	/** Frames the push lasts (simulation frames, 62.5 per second) */
+	/** Frames the push lasts (simulation frames, 60 per second) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dome|Pushback", meta = (ClampMin = "1", ClampMax = "127", ForceUnits = "Frames"))
 	int32 PushbackFrames = 12;
 

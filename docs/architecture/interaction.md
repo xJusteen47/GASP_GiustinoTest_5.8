@@ -127,7 +127,7 @@ per-actor key (*Unsure* whether name or guid is stable under World Partition; th
 A record is immutable (a moved item is a removal plus a new record) and carries three stamps in server frame numbers, like every stamp in the combat sync state:
 `FromFrame` (focusable), `ActionableFrom` (tag projected, >= `FromFrame`), `ToFrame` (exclusive). The registry is **not rolled back**; it is append-only and
 stamp-gated, which is what makes reading it from the simulation safe: the candidate set at F depends on the records and F, not on when the machine learned them. The
-server stamps outside the simulation (spawn code), so CLAUDE.md rule 1 is untouched: `FromFrame = CurrentFrame + MinAgeFrames` (default 40, 640 ms at the 62.5 Hz
+server stamps outside the simulation (spawn code), so CLAUDE.md rule 1 is untouched: `FromFrame = CurrentFrame + MinAgeFrames` (default 40, 667 ms at the 60 Hz
 tick), `ToFrame` at removal, tombstones kept `TombstoneFrames` so a late reader sees a removal by stamp, not by absence. A client simulates about one round trip
 ahead of the server, so a record is safe if it arrives before the client simulates `FromFrame`: `MinAgeFrames` must cover the supported round trip plus jitter (spike
 I1). Objectives arm ahead of time with `ActionableFrom` (game-modes §2.4); items still rolling are not records until settled. *Unsure*: the accessor for the server's

@@ -8,6 +8,7 @@
 #include "Movement/GSTN_LayeredMove_MomentumSlide.h"
 #include "Mover/GSTN_MoverSimStateTracker.h"
 #include "Simulation/GSTN_CombatTableSet.h"
+#include "Sim/GSTN_SimRate.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogGSTNDodgeLanding, Log, All);
 
@@ -37,8 +38,8 @@ int32 UGSTN_CombatSimComponent::OpenDodgeLanding(int32 LandedFrame, int32 MoveLa
 		const FVector Velocity = Tracker->GetVelocity();
 		LandingSpeed = static_cast<float>(FVector::VectorPlaneProject(Velocity, Tracker->GetUpDirection()).Size());
 	}
-	// The simulation step (62.5 Hz, untouchable), the same constant on every machine
-	constexpr float SimTickRate = 62.5f;
+	// The simulation rate (60 Hz), the same constant on every machine
+	constexpr float SimTickRate = static_cast<float>(FGSTN_SimRate::Hz);
 	const int32 EndLag = FGSTN_DodgeLandingLogic::ResolveLandingLag(Kit, MoveLandingLagFrames, LandingSpeed, SimTickRate);
 	const FGSTN_CombatSyncState* Pending = NetworkPredictionProxy.ReadSyncState<FGSTN_CombatSyncState>(ENetworkPredictionStateRead::Simulation);
 	if (!AbilitySystem || !Pending || !AbilitySystem->IsInSimulationTick() || AbilitySystem->GetIsRestoringFrame())

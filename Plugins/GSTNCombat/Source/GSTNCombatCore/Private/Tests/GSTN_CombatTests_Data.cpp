@@ -6,6 +6,7 @@
 #include "Kits/GSTN_DesignerIdentity.h"
 #include "Loadout/GSTN_LoadoutData.h"
 #include "Loadout/GSTN_LoadoutExtensionData.h"
+#include "Loadout/GSTN_LoadoutInputProfile.h"
 #include "Tests/GSTN_LoadoutExtensionTestTypes.h"
 #include "Serialization/BitReader.h"
 #include "Serialization/BitWriter.h"
@@ -583,6 +584,90 @@ bool FGSTN_CoreDataTypedExtensionsTest::RunTest(const FString& Parameters)
 	Original.GetExtensionBlockBytes(BlockA);
 	Other.GetExtensionBlockBytes(BlockB);
 	TestTrue(TEXT("block bytes differ with the extensions"), BlockA.Num() > 0 && BlockA != BlockB);
+	return true;
+}
+
+// F1 handshake: the input profile travels in the loadout under its own wire id and versioned payload, and comes back equal
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_CoreDataInputProfileNetTest, "GSTNCombat.Core.Data.InputProfileNetSerialize", GSTN_CORE_TEST_FLAGS)
+bool FGSTN_CoreDataInputProfileNetTest::RunTest(const FString& Parameters)
+{
+	const FGameplayTag Button = FGameplayTag::RequestGameplayTag(TEXT("Input.Button.Special"), false);
+	FGSTN_LoadoutData Original = MakeLoadout();
+	FGSTN_LoadoutInputProfileExt Entry;
+	Entry.Profile.Device = EGSTN_InputDevice::MouseKeyboard;
+	Entry.Profile.ButtonOverrides.Add({ FName(TEXT("Movement.Dodge")), Button });
+	Entry.Profile.CommandPicks.Add({ GSTNCommandTags::Special_Neutral.GetTag(), FName(TEXT("DoubleTap")) });
+	GSTNLoadoutExtension::Set(Original.Extensions, Entry);
+
+	int64 Bits = 0;
+	const TArray<uint8> Bytes = WriteNet(Original, Bits);
+	FGSTN_LoadoutData Copy;
+	{
+		FBitReader Reader(Bytes.GetData(), Bits);
+		bool bSuccess = false;
+		Copy.NetSerialize(Reader, nullptr, bSuccess);
+		TestTrue(TEXT("the loadout with a profile reads back"), bSuccess && !Reader.IsError());
+	}
+	const FGSTN_LoadoutInputProfileExt* Read = GSTNLoadoutExtension::Find<FGSTN_LoadoutInputProfileExt>(Copy.Extensions);
+	TestNotNull(TEXT("the profile entry survives"), Read);
+	if (Read)
+	{
+		TestTrue(TEXT("the profile is equal"), Read->Profile == Entry.Profile);
+	}
+	TestTrue(TEXT("the loadout is equal"), Copy == Original);
+	return true;
+}
+
+// Lag compensation handshake (owner decision 4A): the host's view flag rides in the input profile entry (payload 2), a payload 1 still
+// reads (as a local view), and the host stamps it without touching a local player's loadout
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_CoreDataInputProfileViewFlagTest, "GSTNCombat.Core.Data.InputProfileRemoteView", GSTN_CORE_TEST_FLAGS)
+bool FGSTN_CoreDataInputProfileViewFlagTest::RunTest(const FString& Parameters)
+{
+	FGSTN_LoadoutInputProfileExt Entry;
+	Entry.Profile.Device = EGSTN_InputDevice::MouseKeyboard;
+	Entry.bRemoteView = true;
+	TArray<uint8> Bytes;
+	{
+		FMemoryWriter Writer(Bytes);
+		Entry.SerializePayload(Writer);
+	}
+	FGSTN_LoadoutInputProfileExt Read;
+	{
+		FMemoryReader Reader(Bytes);
+		Read.SerializePayload(Reader);
+		TestFalse(TEXT("payload 2 reads"), Reader.IsError());
+	}
+	TestTrue(TEXT("the view flag round trips"), Read.bRemoteView);
+	TestTrue(TEXT("with the profile"), Read.Profile == Entry.Profile);
+
+	// A payload 1 (a save, an older peer): device, then no overrides and no picks, no flag
+	TArray<uint8> Version1;
+	{
+		FMemoryWriter Writer(Version1);
+		uint8 Version = 1;
+		uint8 Device = static_cast<uint8>(EGSTN_InputDevice::MouseKeyboard);
+		int32 None = 0;
+		Writer << Version << Device << None << None;
+	}
+	FGSTN_LoadoutInputProfileExt Old;
+	Old.bRemoteView = true;
+	{
+		FMemoryReader Reader(Version1);
+		Old.SerializePayload(Reader);
+		TestFalse(TEXT("payload 1 still reads"), Reader.IsError());
+	}
+	TestTrue(TEXT("payload 1: the device"), Old.Profile.Device == EGSTN_InputDevice::MouseKeyboard);
+	TestFalse(TEXT("payload 1: a local view"), Old.bRemoteView);
+
+	// The host's stamp
+	TArray<FInstancedStruct> Extensions;
+	FGSTN_LoadoutInputProfileExt::StampHostView(Extensions, false);
+	TestEqual(TEXT("a local player without a profile gets no entry"), Extensions.Num(), 0);
+	FGSTN_LoadoutInputProfileExt::StampHostView(Extensions, true);
+	TestTrue(TEXT("a remote player without a profile gets one, flagged"), FGSTN_LoadoutInputProfileExt::ResolveRemoteView(Extensions));
+	TestTrue(TEXT("with the default profile"), FGSTN_LoadoutInputProfileExt::Resolve(Extensions) == FGSTN_InputProfile());
+	FGSTN_LoadoutInputProfileExt::StampHostView(Extensions, false);
+	TestFalse(TEXT("the host can clear it"), FGSTN_LoadoutInputProfileExt::ResolveRemoteView(Extensions));
 	return true;
 }
 

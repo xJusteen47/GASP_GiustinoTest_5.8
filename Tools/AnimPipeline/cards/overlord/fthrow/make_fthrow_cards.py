@@ -4,7 +4,7 @@ choices 1C (impact game frame 20, FAF 46), 2A (planted, ONE step <= 40 cm), 3A (
 Identity traits (rule 13a): 1) both hands on the neck until the impact; 2) headbutt from above to below on a wide arc; 3) planted, one step.
 Zetterburn's 28-frame backward charge is NOT kept: the charge is a8-a14.
 
-Game frames -> anim frames: round(g * 0.96). Impact g20 -> a19, FAF g46 -> a44, clip 0..50 (a45-a50 = tail back to idle).
+Game frames = anim frames since the 60 Hz tick (2026-11-28; at 62.5 Hz it was round(g * 0.96)). Impact a19, FAF a44, clip 0..50 (a45-a50 = tail back to idle).
 
 Geometry (component space of the author Poser: X = character's LEFT, Y = forward, Z = up, origin at the feet).
 The victim is placed by the grab code at its neck = the kit's HoldPointCm (grabber root space = capsule centre, X fwd, Y right).
@@ -143,7 +143,7 @@ if __name__ == "__main__":
     card = {
         "move": "overlord_fthrow_v1", "class": "tilt",
         "anim": "/Game/AnimPipeline/Rig/Overlord/FThrow/AS_OverlordFThrowV1_Build", "rig": "/Game/Characters/UE5_Mannequins/Rigs/CR_Mannequin_Body",
-        "fps": 60, "timing_csv": "refs/ufd/OverlordFThrow_timing.csv", "faf_game": 46, "effector": "head",
+        "fps": 60, "timing_csv": "refs/ufd/OverlordFThrow_timing.csv", "faf_game": 44, "effector": "head",
         "source_anim": "/Game/AnimPipeline/Pilot/AS_Pilot_OverlordFThrowV1",
         "_design": ("Overlord F. throw (owner 1C 2A 3A, 2026-11-23): both hands on the victim's neck; a4 jerk (shoulders up, hands tug, "
                     "knees load); a8-a14 short head-back charge on the back foot (moving hold a12-a14); a17 the trunk passes the vertical "

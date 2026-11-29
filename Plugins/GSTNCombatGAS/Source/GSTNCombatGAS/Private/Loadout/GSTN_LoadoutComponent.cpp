@@ -2,6 +2,8 @@
 
 #include "Loadout/GSTN_LoadoutComponent.h"
 #include "Loadout/GSTN_LoadoutInputFeel.h"
+#include "Loadout/GSTN_LoadoutInputProfile.h"
+#include "Layout/GSTN_ButtonLayout.h"
 #include "Input/GSTN_InputOptionsSubsystem.h"
 #include "Engine/LocalPlayer.h"
 #include "GameFramework/PlayerController.h"
@@ -236,20 +238,36 @@ void UGSTN_LoadoutComponent::ServerRequestLoadout_Implementation(const FGSTN_Loa
 
 bool UGSTN_LoadoutComponent::ApplyRequested(const FGSTN_LoadoutData& Requested, TArray<FString>& OutErrors)
 {
-	// The player's input feel is not a loadout screen's business: a request that lacks it keeps the applied one
-	if (!GSTNLoadoutExtension::Find<FGSTN_LoadoutInputFeelExt>(Requested.Extensions))
+	const FGSTN_LoadoutData Full = WithPlayerEntries(Requested);
+	return ServerLoadoutApplier ? ServerLoadoutApplier(Full, OutErrors) : AcceptLoadout(Full, OutErrors);
+}
+
+FGSTN_LoadoutData UGSTN_LoadoutComponent::WithPlayerEntries(const FGSTN_LoadoutData& Requested) const
+{
+	// The player's input feel and input profile are not a loadout screen's business: a request that lacks them keeps the applied ones
+	// (or the ones the client sent before its first loadout)
+	FGSTN_LoadoutData Out = Requested;
+	if (!GSTNLoadoutExtension::Find<FGSTN_LoadoutInputFeelExt>(Out.Extensions))
 	{
 		const FGSTN_LoadoutInputFeelExt* AppliedFeel = GSTNLoadoutExtension::Find<FGSTN_LoadoutInputFeelExt>(Applied.Extensions);
 		if (AppliedFeel || bHasPendingInputFeel)
 		{
 			FGSTN_LoadoutInputFeelExt Feel;
 			Feel.StickThresholds = bHasPendingInputFeel ? PendingInputFeel : AppliedFeel->StickThresholds;
-			FGSTN_LoadoutData WithFeel = Requested;
-			GSTNLoadoutExtension::Set(WithFeel.Extensions, Feel);
-			return ServerLoadoutApplier ? ServerLoadoutApplier(WithFeel, OutErrors) : AcceptLoadout(WithFeel, OutErrors);
+			GSTNLoadoutExtension::Set(Out.Extensions, Feel);
 		}
 	}
-	return ServerLoadoutApplier ? ServerLoadoutApplier(Requested, OutErrors) : AcceptLoadout(Requested, OutErrors);
+	if (!GSTNLoadoutExtension::Find<FGSTN_LoadoutInputProfileExt>(Out.Extensions))
+	{
+		const FGSTN_LoadoutInputProfileExt* AppliedProfile = GSTNLoadoutExtension::Find<FGSTN_LoadoutInputProfileExt>(Applied.Extensions);
+		if (AppliedProfile || bHasPendingInputProfile)
+		{
+			FGSTN_LoadoutInputProfileExt Entry;
+			Entry.Profile = bHasPendingInputProfile ? PendingInputProfile : AppliedProfile->Profile;
+			GSTNLoadoutExtension::Set(Out.Extensions, Entry);
+		}
+	}
+	return Out;
 }
 
 void UGSTN_LoadoutComponent::ServerSetInputFeel_Implementation(const FGSTN_StickThresholds& Thresholds)
@@ -271,6 +289,32 @@ void UGSTN_LoadoutComponent::ServerSetInputFeel_Implementation(const FGSTN_Stick
 	FGSTN_LoadoutInputFeelExt Feel;
 	Feel.StickThresholds = Clean;
 	GSTNLoadoutExtension::Set(Next.Extensions, Feel);
+	TArray<FString> Errors;
+	if (!ApplyRequested(Next, Errors))
+	{
+		ClientLoadoutRejected(Errors);
+	}
+}
+
+void UGSTN_LoadoutComponent::ServerSetInputProfile_Implementation(const FGSTN_InputProfile& Profile)
+{
+	// Sanitized here, on the host, against the match's layout: a client can only pick what the designer offers
+	const FGSTN_InputProfile Clean = Profile.Sanitized(UGSTN_ButtonLayout::Get());
+	if (FGSTN_LoadoutInputProfileExt::Resolve(Applied.Extensions) == Clean
+		&& (GSTNLoadoutExtension::Find<FGSTN_LoadoutInputProfileExt>(Applied.Extensions) || Clean == FGSTN_InputProfile()))
+	{
+		return;
+	}
+	PendingInputProfile = Clean;
+	bHasPendingInputProfile = true;
+	if (!HasLoadout())
+	{
+		return;
+	}
+	FGSTN_LoadoutData Next = Applied;
+	FGSTN_LoadoutInputProfileExt Entry;
+	Entry.Profile = Clean;
+	GSTNLoadoutExtension::Set(Next.Extensions, Entry);
 	TArray<FString> Errors;
 	if (!ApplyRequested(Next, Errors))
 	{
@@ -403,17 +447,22 @@ bool UGSTN_LoadoutComponent::AcceptLoadout(const FGSTN_LoadoutData& Requested, T
 		OutErrors.Add(TEXT("A loadout is accepted on the server only."));
 		return false;
 	}
-	if (HasLoadout() && Requested == Applied)
+	// The host's view of the player's connection (lag compensation, owner decision 4A) is stamped here, on every accept path (a request, an
+	// input profile, a kit taken from the ground), so a loadout never carries the client's own claim and the flag changes only with a revision
+	FGSTN_LoadoutData Stamped = Requested;
+	FGSTN_LoadoutInputProfileExt::StampHostView(Stamped.Extensions, IsRemotePlayer());
+
+	if (HasLoadout() && Stamped == Applied)
 	{
 		return true;
 	}
 
-	if (!ValidateLoadout(Requested, OutErrors))
+	if (!ValidateLoadout(Stamped, OutErrors))
 	{
 		return false;
 	}
 
-	Applied = Requested;
+	Applied = Stamped;
 	++Revision;
 	// Called here and not left to OnRep_Applied: the server (a listen host included) never receives the OnRep of its own write
 	ApplyAppliedLoadout();
@@ -521,6 +570,22 @@ void UGSTN_LoadoutComponent::ApplyAppliedLoadout()
 	SyncLocalInputFeel();
 }
 
+bool UGSTN_LoadoutComponent::IsRemotePlayer() const
+{
+	// A player controller that is not local to the host is a remote client's; AI has no player controller, the listen host's is local
+	const AActor* Owner = GetOwner();
+	const APlayerController* PlayerController = nullptr;
+	if (const APlayerState* PlayerState = Cast<APlayerState>(Owner))
+	{
+		PlayerController = PlayerState->GetPlayerController();
+	}
+	else if (const APawn* Pawn = Cast<APawn>(Owner))
+	{
+		PlayerController = Cast<APlayerController>(Pawn->GetController());
+	}
+	return PlayerController && !PlayerController->IsLocalController();
+}
+
 void UGSTN_LoadoutComponent::SyncLocalInputFeel()
 {
 	// Only the owning player's machine knows their options; it asks the server when the applied loadout carries other values
@@ -551,6 +616,11 @@ void UGSTN_LoadoutComponent::SyncLocalInputFeel()
 	if (HasLoadout() && FGSTN_LoadoutInputFeelExt::Resolve(Applied.Extensions) != Wanted)
 	{
 		ServerSetInputFeel(Wanted);
+	}
+	const FGSTN_InputProfile WantedProfile = Options->MakeProfile().Sanitized(UGSTN_ButtonLayout::Get());
+	if (HasLoadout() && FGSTN_LoadoutInputProfileExt::Resolve(Applied.Extensions) != WantedProfile)
+	{
+		ServerSetInputProfile(WantedProfile);
 	}
 }
 

@@ -151,6 +151,14 @@ void FGSTN_CombatRulesValidation::Validate(const UGSTN_CombatRules& Rules, TArra
 	{
 		Add(OutMessages, true, TEXT("Lag compensation is on with a MaxRewindMs of 0: nothing could be rewound"));
 	}
+	if (Rules.bUseLagCompensation && Rules.MaxRewindMsPvP <= 0)
+	{
+		Add(OutMessages, false, TEXT("Lag compensation is on with a MaxRewindMsPvP of 0: remote players' attacks on other fighters hit the present"));
+	}
+	if (Rules.bUseLagCompensation && Rules.MaxRewindMsPvP > Rules.MaxRewindMs)
+	{
+		Add(OutMessages, false, TEXT("MaxRewindMsPvP is above MaxRewindMs: the history ring holds MaxRewindMs only, so the PvP cap is MaxRewindMs"));
+	}
 
 	if (Rules.KnockbackModel)
 	{

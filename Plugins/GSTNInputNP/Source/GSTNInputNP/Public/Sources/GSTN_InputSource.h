@@ -27,6 +27,34 @@ struct FGSTN_InputSourceContext
 	const FGSTN_CommandTable* Table = nullptr;
 };
 
+/**
+ * Measures the view context of a command produced now (FGSTN_InputViewContext): not device input, the clock of what the player sees. Read
+ * from Network Prediction's fixed tick state when the command is sampled, which is the same pair of clocks the fork sends once per RPC as
+ * the interpolation time (UNetworkPredictionWorldManager passes Interpolation.InterpolatedTimeMS to every input service's ProduceInput).
+ */
+struct GSTNINPUTNP_API FGSTN_InputViewSampler
+{
+	/**
+	 * The context for Owner's command of the frame about to be produced. The present (0) on a server or a standalone game, where every
+	 * pawn is simulated and nothing on screen is interpolated: the listen host's own pawn and AI never ask for a rewind
+	 */
+	static FGSTN_InputViewContext Sample(const AActor* Owner);
+
+	/**
+	 * The pure rule: FrameSimTimeMS (the sim time of the frame the command is for, in server frames: (PendingFrame + Offset) * step) minus
+	 * InterpolatedTimeMS (the server time of the proxies on screen). The present when the view is the authority's own or when no
+	 * interpolated view exists yet (0: the first frames of a connection, which would otherwise ask for the whole match as delay)
+	 */
+	static FGSTN_InputViewContext FromClocks(bool bAuthorityView, int32 FrameSimTimeMS, int32 InterpolatedTimeMS)
+	{
+		if (bAuthorityView || InterpolatedTimeMS <= 0)
+		{
+			return FGSTN_InputViewContext();
+		}
+		return FGSTN_InputViewContext::FromDelayMs(FrameSimTimeMS - InterpolatedTimeMS);
+	}
+};
+
 UINTERFACE(MinimalAPI)
 class UGSTN_InputSource : public UInterface
 {
@@ -54,7 +82,8 @@ public:
  * input (the network test harness presses buttons that way). A tap shorter than a tick would be lost by that read alone, so
  * the Started event of every button action is bound on the controller's input component once there is one, and ORed into
  * the command's pressed mask. The mapping contexts only need to be active for the player (the fork's ability input is not
- * involved). Does nothing on a machine where the pawn is not locally controlled.
+ * involved). Does nothing on a machine where the pawn is not locally controlled. Also stamps the command's view context
+ * (FGSTN_InputViewSampler), which is not read from any device.
  */
 UCLASS(BlueprintType, EditInlineNew, DefaultToInstanced)
 class GSTNINPUTNP_API UGSTN_PlayerInputSource : public UObject, public IGSTN_InputSource

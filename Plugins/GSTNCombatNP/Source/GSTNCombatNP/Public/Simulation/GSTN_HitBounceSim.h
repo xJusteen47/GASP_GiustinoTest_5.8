@@ -6,6 +6,7 @@
 #include "Simulation/GSTN_CombatTickExtension.h"
 #include "Sync/GSTN_SyncFragment.h"
 #include "Timeline/GSTN_HitBounce.h"
+#include "Sim/GSTN_SimRate.h"
 #include "GSTN_HitBounceSim.generated.h"
 
 struct FGSTN_AttackerHit;
@@ -105,8 +106,8 @@ class GSTNCOMBATNP_API FGSTN_HitBounceTickExtension : public IGSTN_CombatTickExt
 public:
 	static constexpr int32 ExtensionPriority = 140;
 
-	/** The fixed simulation step (62.5 Hz) the frame counts of the track are written in */
-	static constexpr double FrameSeconds = 0.016;
+	/** The fixed simulation step (60 Hz) the frame counts of the track are written in */
+	static constexpr double FrameSeconds = FGSTN_SimRate::StepSeconds;
 
 	virtual ~FGSTN_HitBounceTickExtension() = default;
 

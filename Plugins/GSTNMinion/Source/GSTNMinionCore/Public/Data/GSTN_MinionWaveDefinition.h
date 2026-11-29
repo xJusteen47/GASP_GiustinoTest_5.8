@@ -37,7 +37,7 @@ struct GSTNMINIONCORE_API FGSTN_MinionWaveEntry
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Minion|Wave")
 	FName SpawnPointTag;
 
-	/** Fixed frames after the wave starts at which this entry spawns (62.5 frames = 1 s). The spawn queue then spreads it over a few frames */
+	/** Fixed frames after the wave starts at which this entry spawns (60 frames = 1 s). The spawn queue then spreads it over a few frames */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Minion|Wave", meta = (ClampMin = "0", ForceUnits = "Frames"))
 	int32 DelayFrames = 0;
 

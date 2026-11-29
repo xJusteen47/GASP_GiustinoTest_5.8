@@ -30,7 +30,7 @@ struct FSyncedMontagePresentationStep
 
 /**
  * GSTN fork (montage start jitter, 2026-11-15): what ComputePresentedTime reads. Times are montage seconds, Rate montage seconds per real second.
- * The render rate (60 Hz) is not the simulation rate (62.5 Hz), so a rendered frame holds 0, 1 or 2 ticks and the smoothed simulation time of the
+ * The render rate is not tied to the simulation rate (60 Hz), so a rendered frame holds 0, 1 or 2 ticks and the smoothed simulation time of the
  * first frames of a move depended on where in that cycle the press fell (captures: the first frame showed 0.00, the next 0.18 or 1.25 animation
  * frames, dead frames later). The presentation runs its own clock instead: the first rendered frame of a start shows the start, then every frame
  * advances by Rate times its delta, kept inside the last MaxLagSeconds before the latest simulated time (never ahead of the simulation)
@@ -56,7 +56,7 @@ struct FSyncedMontagePresentationClockInput
 	 */
 	bool bInterpolated = false;
 	float InterpolatedTime = 0.f;
-	/** How far behind the simulation the clock may run: two simulation steps at Rate (one step is too tight for a 60/62.5 cadence) */
+	/** How far behind the simulation the clock may run: two simulation steps at Rate (one step is too tight when render and simulation are not in step) */
 	float MaxLagSeconds = 0.f;
 };
 /**

@@ -289,10 +289,10 @@ void UGSTN_MinionCombatSubsystem::HandlePostFixedTick(int32 ServerFrame, int32 E
 {
 	if (const UNetworkPredictionWorldManager* Manager = GetWorld() ? GetWorld()->GetSubsystem<UNetworkPredictionWorldManager>() : nullptr)
 	{
-		const int32 StepMs = Manager->GetFixedTickState().FixedStepMS;
-		if (StepMs > 0)
+		// The exact step (1/60 s at 60 Hz), never the rounded whole ms
+		if (Manager->GetFixedTickState().FixedStepSeconds > 0.0)
 		{
-			SetFixedStepSeconds(static_cast<float>(StepMs) / 1000.f);
+			SetFixedStepSeconds(static_cast<float>(Manager->GetFixedTickState().FixedStepSeconds));
 		}
 	}
 	TickBatch(ServerFrame, bResimulating);
@@ -2685,10 +2685,10 @@ void UGSTN_MinionCombatSubsystem::FreeSlot(int32 Slot)
 // ---------------------------------------------------------------------------------------------------------------------------------
 // Lag compensation (spike 5)
 
-void UGSTN_MinionCombatSubsystem::GatherRewoundCandidates(const FBox& Bounds, float RewindMs, int32 FixedStepMS, TArray<FGSTN_MinionRewoundPose>& OutPoses)
+void UGSTN_MinionCombatSubsystem::GatherRewoundCandidates(const FBox& Bounds, float RewindMs, int32 RateMilliHz, TArray<FGSTN_MinionRewoundPose>& OutPoses)
 {
 	OutPoses.Reset();
-	if (!bActive || FixedStepMS <= 0 || LastBatchFrame == INDEX_NONE || !Bounds.IsValid)
+	if (!bActive || RateMilliHz <= 0 || LastBatchFrame == INDEX_NONE || !Bounds.IsValid)
 	{
 		return;
 	}
@@ -2696,8 +2696,8 @@ void UGSTN_MinionCombatSubsystem::GatherRewoundCandidates(const FBox& Bounds, fl
 	const double StartSeconds = FPlatformTime::Seconds();
 
 	// The frame whose end the attacker's client displayed (one conversion shared with the fighters' RewindActors), never in the future
-	const int32 RewindFrame = FMath::Min(FGSTN_LagCompTime::FrameOfTime(RewindMs, FixedStepMS), LastBatchFrame);
-	const double AgeSeconds = static_cast<double>(FMath::Max(LastBatchFrame - RewindFrame, 0) * FixedStepMS) / 1000.0;
+	const int32 RewindFrame = FMath::Min(FGSTN_LagCompTime::FrameOfTime(RewindMs, RateMilliHz), LastBatchFrame);
+	const double AgeSeconds = static_cast<double>(FMath::Max(LastBatchFrame - RewindFrame, 0)) * FNetworkPredictionSimClock::StepSeconds(RateMilliHz);
 
 	// Candidates come from where minions are NOW: a minion that was inside the bounds at the rewind frame cannot have moved further than
 	// MaxSpeed x age since. The hash holds feet, so the hurt bound of the largest type is added too

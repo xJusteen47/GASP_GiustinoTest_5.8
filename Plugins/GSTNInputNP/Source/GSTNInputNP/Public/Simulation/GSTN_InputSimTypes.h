@@ -12,6 +12,43 @@
 #include "Misc/StringBuilder.h"
 
 /**
+ * Context of an input command: what the player was looking at when the command was sampled, so the authority can judge the command
+ * against that view (lag compensation, jolt-piano 2026-11-28 section 13, owner decision 4A). It is NOT input from a controller or a
+ * keyboard: no device produces it, the bindings, the command buffer and the input history never read it, and the input debug display does
+ * not show it as a button or a stick. The input source fills it from Network Prediction's interpolation clock at sampling time; only
+ * the combat model's lag compensation reads it.
+ *
+ * It travels inside the command, not beside it (the fork's per-RPC interpolation float), so a frame's command alone says how far back the
+ * attacker saw the world: an input-only replay gives the same hit without recording roles or interpolation times.
+ */
+struct FGSTN_InputViewContext
+{
+	/**
+	 * How far behind the frame of this command the world the player saw was: the sim time of the command's frame minus the interpolation
+	 * time of the remote pawns on screen, in whole milliseconds (0 = the present: the host's own pawn, AI, a client with no interpolated
+	 * view yet). Milliseconds because both clocks the fork keeps are integer milliseconds, so the value is exact and needs no step size to
+	 * decode; 16 bits cover 65 s, far beyond any rewind cap (the authority clamps it, so a client cannot buy more than the rules allow)
+	 */
+	uint16 ViewDelayMs = 0;
+
+	/** Largest delay the field holds; a larger measured delay is written as this and then clamped by the authority's cap anyway */
+	static constexpr int32 MaxViewDelayMs = TNumericLimits<uint16>::Max();
+
+	/** The context for a delay measured in milliseconds: negative reads as 0 (a view ahead of the frame is the present) */
+	static FGSTN_InputViewContext FromDelayMs(int32 DelayMs)
+	{
+		FGSTN_InputViewContext Context;
+		Context.ViewDelayMs = static_cast<uint16>(FMath::Clamp(DelayMs, 0, MaxViewDelayMs));
+		return Context;
+	}
+
+	bool IsPresent() const { return ViewDelayMs == 0; }
+
+	bool operator==(const FGSTN_InputViewContext& Other) const { return ViewDelayMs == Other.ViewDelayMs; }
+	bool operator!=(const FGSTN_InputViewContext& Other) const { return !(*this == Other); }
+};
+
+/**
  * Input of a model that runs the input simulation, produced once per fixed tick by the controlling machine (local player or
  * server AI). A host model uses it directly as its Network Prediction input type.
  *
@@ -59,6 +96,13 @@ struct FGSTN_InputCmd
 	 * the aim stick steers a move only while it is set (owner decision 2026-11-10), and moves that will aim with the reticle read it too
 	 */
 	bool bPrecisionAim = false;
+
+	/**
+	 * Context of the command, not device input (FGSTN_InputViewContext): the view the player had when it was sampled. Costs one bit while
+	 * the view is the present (host pawn, AI); a remote client's command carries 16 bits more, every frame, because the input buffer
+	 * gives no previous command to delta against (same reason as the aim)
+	 */
+	FGSTN_InputViewContext ViewContext;
 
 	void NetSerialize(const FNetSerializeParams& P)
 	{
@@ -109,6 +153,17 @@ struct FGSTN_InputCmd
 		uint8 bPrecision = bPrecisionAim ? 1 : 0;
 		P.Ar.SerializeBits(&bPrecision, 1);
 		bPrecisionAim = bPrecision != 0;
+
+		uint8 bHasViewDelay = ViewContext.IsPresent() ? 0 : 1;
+		P.Ar.SerializeBits(&bHasViewDelay, 1);
+		if (bHasViewDelay)
+		{
+			P.Ar << ViewContext.ViewDelayMs;
+		}
+		else
+		{
+			ViewContext.ViewDelayMs = 0;
+		}
 	}
 
 	void ToString(FAnsiStringBuilderBase& Out) const
@@ -123,6 +178,11 @@ struct FGSTN_InputCmd
 		{
 			Out.Append(" Precision");
 		}
+		if (!ViewContext.IsPresent())
+		{
+			// Set apart from the device input on purpose: it is the context the command was sampled in
+			Out.Appendf(" | Context: ViewDelay %dms", static_cast<int32>(ViewContext.ViewDelayMs));
+		}
 		Out.Append("\n");
 	}
 
@@ -130,7 +190,8 @@ struct FGSTN_InputCmd
 	 * Network Prediction hook: the server reuses this input for a frame the client's input did not reach it in time for
 	 * (gas-npp.md rule 9). The taps and the forced command already acted on the frame they came from; the held buttons,
 	 * stick, camera and aim are state and carry over, and a held button repeated does not press again (the press is the edge
-	 * against the history's held mask).
+	 * against the history's held mask). The view context carries over too: a repeated command was given looking at the world
+	 * with the same delay, and clearing it would make the authority hit the present for that one frame.
 	 */
 	void PrepareRepeatedInput()
 	{

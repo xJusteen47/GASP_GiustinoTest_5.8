@@ -26,7 +26,7 @@ LINK = unreal.GSTN_LinkContentLibrary
 UNIT_SCALE = 22.5  # Smash knockback units -> cm/s (feel-f2, UGSTN_KnockbackModel_PercentScaling UnitScale)
 
 # Ganondorf, Smash Ultimate. Frames from Ultimate Frame Data (ultimateframedata.com/ganondorf): (release frame, total frames, damage = hit + throw);
-# BKB / KBG / angle of the throw hitbox from SmashWiki (ssbwiki.com/Ganondorf_(SSBU)/<Throw>). Frames 1:1 (Smash 60 Hz, our fixed tick 62.5 Hz).
+# BKB / KBG / angle of the throw hitbox from SmashWiki (ssbwiki.com/Ganondorf_(SSBU)/<Throw>). Frames 1:1 (Smash 60 Hz, our fixed tick 60 Hz).
 # Angle: our elevation from the thrower's facing.
 #                total release damage  BKB  KBG  angle   Smash source
 GANON = {
@@ -52,7 +52,7 @@ COMMANDS = {'Neutral': 'Command.Link.Throw.Neutral', 'CrouchForward': 'Command.L
 # (Ganon's earliest release is 13, so the turn is over before it). Neutral stick: the facing stays, i.e. the held enemy's direction (the
 # recommended option of the open point; the other was "the last stick movement")
 TURN_FRAMES = 8
-TURN_DEG_PER_S = 180.0 / (TURN_FRAMES / 62.5)
+TURN_DEG_PER_S = 180.0 / (TURN_FRAMES / 60.0)
 
 # Standing grab: startup 8, active 8-10, total 38 (UFD). Dash grab 11-13 / 46 and pivot grab 12-14 / 41 have no move of their own here yet
 GRAB = {'total': 38, 'first_actionable': 38, 'active_start': 8, 'active_end': 11}

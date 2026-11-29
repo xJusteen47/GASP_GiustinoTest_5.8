@@ -44,7 +44,7 @@ void FGSTN_PreviewPose::SetMontage(UAnimMontage* InMontage, FName InSection, flo
 	Montage = InMontage;
 	Section = InSection;
 	PlayRate = InPlayRate > 0.f ? InPlayRate : 1.f;
-	TickRate = InTickRate > 0.f ? InTickRate : 62.5f;
+	TickRate = InTickRate > 0.f ? InTickRate : 60.f;
 }
 
 void FGSTN_PreviewPose::ConfigurePlayer(UDebugSkelMeshComponent& Mesh)

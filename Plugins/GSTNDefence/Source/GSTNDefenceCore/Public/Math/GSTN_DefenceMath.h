@@ -14,7 +14,7 @@ class UGSTN_DefenceRules;
 /**
  * Stateless shield, parry, tech and landing math of the defence plugin (m6 spec 3 "Math", 5.3, 5.4, 6). Every function takes its
  * inputs as arguments and reads no world, actor or component: the same inputs give the same result on every machine and in a
- * resimulation. Doubles and integers throughout; frames are fixed-tick frames (62.5 Hz).
+ * resimulation. Doubles and integers throughout; frames are fixed-tick frames (60 Hz).
  *
  * The shield is a bubble of FIXED size (owner decision 2026-10-26): no function here takes the shield value or the stick to size,
  * shift or tilt the bubble. The value only decides the break, the stun and the pushback.

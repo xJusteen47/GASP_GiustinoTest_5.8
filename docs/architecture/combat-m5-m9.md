@@ -103,7 +103,7 @@ tests, acceptance) in its own file, reusing this outline.
   flash flag), reduced frequency, client interpolation; hit presentation for player hits.
 - **Interaction**: player → minion hits resolved on the server (lag compensation on minions); minion → player hits
   delivered to the player's inbox on the server.
-- Budget to define with a profiling spike: target N minions at 62.5 Hz on the dedicated server, network bytes per
+- Budget to define with a profiling spike: target N minions at 60 Hz on the dedicated server, network bytes per
   minion per second.
 - Promotion to fighter (elite/boss) = swap to the full combat component on spawn.
 

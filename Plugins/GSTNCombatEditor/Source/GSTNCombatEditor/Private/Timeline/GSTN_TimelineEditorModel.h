@@ -62,7 +62,7 @@ struct FGSTN_Selection
  * Frame to pixel mapping shared by the ruler, the lanes and the phase bar, so they cannot disagree (combat-m5-editor 5.2). Plain
  * numbers: the widgets pass their own width. A frame occupies [f, f + 1) on the ruler.
  */
-/** What the ruler labels a frame with. The frame number is always the simulation frame (62.5 Hz), the unit every track stores */
+/** What the ruler labels a frame with. The frame number is always the simulation frame (60 Hz), the unit every track stores */
 enum class EGSTN_RulerDisplay : uint8
 {
 	/** "24" above "0.38 s" (the default, like the Montage editor) */
@@ -377,7 +377,7 @@ private:
 	int32 PlayheadFrame = 0;
 	int32 PlayRangeStart = 0;
 	int32 PlayRangeEnd = 0;
-	float TickRate = 62.5f;
+	float TickRate = 60.f;
 	bool bAutoKey = true;
 	FGSTN_TimelineDragTransaction Drag;
 };

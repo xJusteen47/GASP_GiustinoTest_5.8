@@ -815,7 +815,8 @@ float ASyncedProjectileBase::GetFixedStepMS() const
 {
 	if (UNetworkPredictionWorldManager* NPManage = GetWorld()->GetSubsystem<UNetworkPredictionWorldManager>())
 	{
-		return NPManage->GetFixedTickState().FixedStepMS;
+		// GAS-NPP fork (exact fixed tick rate): the exact step, ages are Frame * step in ms
+		return (float)NPManage->GetFixedTickState().FixedStepRealTimeMS;
 	}
 	return 0.f;
 }

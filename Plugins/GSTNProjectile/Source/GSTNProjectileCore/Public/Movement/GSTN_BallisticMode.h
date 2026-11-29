@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Hits/GSTN_HitData.h"
 #include "Hits/GSTN_HitShape.h"
+#include "Sim/GSTN_SimRate.h"
 
 #include "GSTN_BallisticMode.generated.h"
 
@@ -100,9 +101,9 @@ struct GSTNPROJECTILECORE_API FGSTN_BallisticSegment
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Projectile")
 	FVector GravityAccel = FVector::ZeroVector;
 
-	/** Seconds per fixed-tick frame (0.016 at 62.5 Hz) */
+	/** Seconds per fixed-tick frame (1/60 at 60 Hz). Travels as the rate in milli-Hz, so both ends hold the same double */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Projectile")
-	double StepSeconds = 0.016;
+	double StepSeconds = FGSTN_SimRate::StepSeconds;
 
 	/**
 	 * The spawn's only wire payload (slice 3): the frame packed, each vector component as a packed integer of 1/100 cm (or cm/s,

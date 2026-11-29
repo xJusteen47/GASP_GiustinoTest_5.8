@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "MoveLibrary/AsyncMovementUtils.h"
+#include "MoveLibrary/MoverSceneQueryHook.h"
 #include "MoveLibrary/MovementRecord.h"
 #include "MoveLibrary/MovementUtils.h"
 #include "MoverComponent.h"
@@ -354,7 +355,7 @@ bool UAsyncMovementUtils::TestMoveComponent_Internal(const FMovingComponentSet& 
 
 		TGuardValue<bool> GuardIgnoreTouches(CollisionParams.QueryParams.bIgnoreTouches, true);
 
-		const bool bHadBlockingHit = MyWorld->SweepMultiByChannel(AllHits, TraceStart, TraceEnd, InitialRotationQuat, 
+		const bool bHadBlockingHit = UE::Mover::GetSceneQueryHook().SweepMultiByChannel(*MyWorld, AllHits, TraceStart, TraceEnd, InitialRotationQuat, 
 			CollisionParams.Channel, CollisionParams.Shape, CollisionParams.QueryParams, CollisionParams.ResponseParams);
 
 		if (AllHits.Num() > 0)

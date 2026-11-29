@@ -3,6 +3,7 @@
 #pragma once
 #include "NetworkPredictionBuffer.h"
 #include "NetworkPredictionDeltaSerializationData.h"
+#include "NetworkPredictionSimClock.h"
 
 
 // TimeStep info that is passed into SimulationTick
@@ -32,11 +33,43 @@ struct FNetSimTimeStep
 	
 	float InterpolationTimeMS = 0.f;
 
+	// GAS-NPP fork (exact fixed tick rate): StepMS and TotalSimulationTime are integer ms stamps derived from the frame
+	// (NetworkPredictionSimClock.h). At a rate whose step is not a whole ms (60 Hz) StepMS alternates (16, 17, 17) so ms sums stay
+	// exact; anything that integrates motion or scales by elapsed time per tick must use StepSeconds / StepMSExact instead.
+	// Independent (variable) tick fills these from its integer ms step, so they are always valid.
+
+	// Exact step in seconds (1 / Hz for the fixed tick)
+	double StepSeconds = 0.0;
+
+	// Exact step in ms (16.666.. at 60 Hz)
+	float StepMSExact = 0.f;
+
+	// Start time of this tick in microseconds, exact (< 1 us) at any frame
+	int64 TotalSimulationTimeUS = 0;
+
+	// Fixed tick rate in milli-Hz the times were derived from; 0 for the independent (variable) tick
+	int32 RateMilliHz = 0;
+
 	FNetSimTimeStep(int32 InStepMS, int32 InTotalSimulationTime, int32 InFrame)
 		: StepMS(InStepMS)
 		, TotalSimulationTime(InTotalSimulationTime)
 		, Frame(InFrame)
+		, StepSeconds((double)InStepMS / 1000.0)
+		, StepMSExact((float)InStepMS)
+		, TotalSimulationTimeUS((int64)InTotalSimulationTime * 1000)
 	{
+	}
+
+	// Fixed tick step for output frame InFrame, all times derived from the start frame InFrame - 1
+	static FNetSimTimeStep MakeFixed(int32 InFrame, int32 RateMilliHz)
+	{
+		const int32 StartFrame = InFrame - 1;
+		FNetSimTimeStep Step(FNetworkPredictionSimClock::FrameStepMS(StartFrame, RateMilliHz), FNetworkPredictionSimClock::FrameToMS(StartFrame, RateMilliHz), InFrame);
+		Step.StepSeconds = FNetworkPredictionSimClock::StepSeconds(RateMilliHz);
+		Step.StepMSExact = (float)FNetworkPredictionSimClock::StepMSExact(RateMilliHz);
+		Step.TotalSimulationTimeUS = FNetworkPredictionSimClock::FrameToUS(StartFrame, RateMilliHz);
+		Step.RateMilliHz = RateMilliHz;
+		return Step;
 	}
 };
 
@@ -61,19 +94,26 @@ struct FServiceTimeStep
 //
 // Notes about Fix Ticking in NetworkPrediction:
 //	1. FixedTick mode will accumulate real time and run 0-N Sim frames per engine frame.
-//		a. Since NP uses int32 ms and the engine will use float DeltaTimeSeconds, NP will slowly lose time compared to the rest of the engine
+//	2. GAS-NPP fork (exact fixed tick rate): the sim clock is the frame number; every sim time is derived from it with
+//	   FNetworkPredictionSimClock (never accumulated), so 60 Hz keeps exact seconds and every machine computes the same stamps.
+//	   The real time accumulator is double and only paces local ticking; peers line up on frame numbers (Offset) and time dilation.
 //
 //
 // ---------------------------------------------------------------------------
 struct FFixedTickState
 {
-	// FixedStepMS that simulations should use
+	// Fixed tick rate in milli-Hz (60000 = 60 Hz, 62500 = 62.5 Hz). The source of every fixed tick time below.
+	int32 FixedTickRateMilliHz = 30000;
+
+	// Nominal step rounded to whole ms, for logs, heuristics and buffer sizing only. Never multiply it by a frame number:
+	// use FrameToMS / FrameToUS. Sims get their step from FNetSimTimeStep (StepSeconds).
 	int32 FixedStepMS = 33;
 
-	// Realtime steps. That is, one of these = one FixedStepMS in simulation time.
-	// This means sim time ticks slightly slower than real time.
-	// This is seemingly the best choice
-	float FixedStepRealTimeMS = 1/30.f;
+	// Exact step in seconds (1 / Hz)
+	double FixedStepSeconds = 1.0 / 30.0;
+
+	// Realtime steps. That is, one of these = one fixed step in simulation time (exact ms, 16.666.. at 60 Hz).
+	double FixedStepRealTimeMS = 1000.0 / 30.0;
 
 	// Next frame to be ticked (used as input to generated PendingFrame+1)
 	int32 PendingFrame=0;
@@ -88,12 +128,12 @@ struct FFixedTickState
 
 	int32 LastOffset = 0;
 
-	// Accumulates raw delta time into our fixed steps
-	float UnspentTimeMS = 0.f;
+	// Accumulates raw delta time into our fixed steps (double: a float loses sub-ms precision in long sessions)
+	double UnspentTimeMS = 0.0;
 
 	struct FInterpolationState
 	{
-		float AccumulatedTimeMS = 0.f; // accumulated real time
+		double AccumulatedTimeMS = 0.0; // accumulated real time
 		int32 LatestRecvFrameAP = INDEX_NONE;	// Latest server frame we received, set by the AP
 		int32 LatestRecvFrameSP = INDEX_NONE;	// Latest server frame we received, set by the SP
 		int32 ToFrame = INDEX_NONE;	// Where we are interpolating to (ToFrame-1 -> ToFrame. Both should be valid at all times for anyone interpolating)
@@ -107,7 +147,7 @@ struct FFixedTickState
 	struct FTimeDilationState
 	{
 		float TimeDilation = 1.f; 
-		float FixedStepDilatedTimeMS = 1/30.f;
+		double FixedStepDilatedTimeMS = 1000.0 / 30.0;
 	};
 
 	FTimeDilationState TimeDilationState;
@@ -128,17 +168,35 @@ struct FFixedTickState
 
 	FNetSimTimeStep GetNextTimeStep() const
 	{
-		return FNetSimTimeStep{FixedStepMS, GetTotalSimTimeMS(),  PendingFrame+1 + Offset};
+		return FNetSimTimeStep::MakeFixed(PendingFrame+1 + Offset, FixedTickRateMilliHz);
 	}
 
 	FServiceTimeStep GetNextServiceTimeStep() const
 	{
-		return FServiceTimeStep{PendingFrame, PendingFrame+1,(PendingFrame+Offset+1) * FixedStepMS};
+		return FServiceTimeStep{PendingFrame, PendingFrame+1, FrameToMS(PendingFrame+Offset+1)};
 	}
 
 	int32 GetTotalSimTimeMS() const
 	{
-		return (PendingFrame+Offset) * FixedStepMS; 
+		return FrameToMS(PendingFrame+Offset);
+	}
+
+	// Start time of server frame ServerFrame in ms (the stamp history, cues and lag comp use)
+	int32 FrameToMS(int32 ServerFrame) const
+	{
+		return FNetworkPredictionSimClock::FrameToMS(ServerFrame, FixedTickRateMilliHz);
+	}
+
+	// Start time of server frame ServerFrame in microseconds
+	int64 FrameToUS(int32 ServerFrame) const
+	{
+		return FNetworkPredictionSimClock::FrameToUS(ServerFrame, FixedTickRateMilliHz);
+	}
+
+	// Fractional server frames covered by TimeMS
+	double MSToFrames(double TimeMS) const
+	{
+		return FNetworkPredictionSimClock::MSToFrames(TimeMS, FixedTickRateMilliHz);
 	}
 
 	//Delta Serialization

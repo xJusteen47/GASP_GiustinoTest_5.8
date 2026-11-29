@@ -1,7 +1,7 @@
 # Render decoupling: draw between the last two sim ticks (2026-11-28, desktop via Remote Control, worktree GASP_Giustino2_ehhteg)
 
 Branch `claude/project-thread-ehhteg`, PR #71 (stacked on #70). Audit: `docs/notes/render-decoupling-audit-2026-11-28.md`; fork patches
-`Plugins/GASNPP/PATCHES.md` section 7.
+`Plugins/GASNPP/PATCHES.md` section 8.
 
 - Cause: the synced montage clock ran at render speed clamped to the latest tick, which is never ahead of real time, so the pose moved only
   on frames that ran a tick (~40 % frozen at 105 fps) and sat a tick ahead of the smoothed root.

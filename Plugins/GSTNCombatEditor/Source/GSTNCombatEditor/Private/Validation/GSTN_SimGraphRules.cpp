@@ -181,7 +181,7 @@ FGSTN_SimGraphRules::FTaskHint FGSTN_SimGraphRules::FindTaskHint(FName TaskClass
 		}
 		else if (Name.StartsWith(TEXT("WaitFor")) && Name.Contains(TEXT("Duration")))
 		{
-			Flag(EGSTN_Severity::Warning, WaitCombatFrames, LOCTEXT("ReasonSeconds", "it counts seconds (rounded to 16 ms) and keeps counting in hitstop, so it drifts from the move"));
+			Flag(EGSTN_Severity::Warning, WaitCombatFrames, LOCTEXT("ReasonSeconds", "it counts seconds (rounded to a frame) and keeps counting in hitstop, so it drifts from the move"));
 		}
 		return Hint;
 	}

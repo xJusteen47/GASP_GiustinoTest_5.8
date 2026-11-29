@@ -2,6 +2,7 @@
 
 
 #include "DefaultMovementSet/Modes/NavWalkingMode.h"
+#include "MoveLibrary/MoverSceneQueryHook.h"
 #include "MoverComponent.h"
 #include "NavigationSystem.h"
 #include "AI/NavigationSystemBase.h"
@@ -477,7 +478,7 @@ void UNavWalkingMode::FindBestNavMeshLocation(const FVector& TraceStart, const F
 	ResponseParams.CollisionResponse.SetResponse(ECC_WorldDynamic, bProjectNavMeshOnBothWorldChannels ? ECR_Overlap : ECR_Ignore);
 
 	TArray<FHitResult> MultiTraceHits;
-	GetWorld()->LineTraceMultiByChannel(MultiTraceHits, TraceStart, TraceEnd, ECC_WorldStatic, Params, ResponseParams);
+	UE::Mover::GetSceneQueryHook().LineTraceMultiByChannel(*GetWorld(), MultiTraceHits, TraceStart, TraceEnd, ECC_WorldStatic, Params, ResponseParams);
 
 	struct FRemoveNotBlockingResponseNavMeshTrace
 	{

@@ -54,6 +54,15 @@ namespace
 	}
 }
 
+namespace
+{
+	/** The fixed tick rate in milli-Hz a step stands for (0.016 s = 62500, 1/60 s = 60000), at least 1 */
+	uint32 StepToMilliHz(double StepSeconds)
+	{
+		return static_cast<uint32>(FMath::Clamp<int64>(FMath::RoundToInt64(1.0 / FMath::Max(StepSeconds, 1e-6) * 1000.0), 1, MAX_int32));
+	}
+}
+
 bool FGSTN_BallisticSegment::NetSerialize(FArchive& Ar, UPackageMap* Map, bool& bOutSuccess)
 {
 	uint64 Frame = Ar.IsSaving() ? ZigZag(StartFrame) : 0;
@@ -61,12 +70,14 @@ bool FGSTN_BallisticSegment::NetSerialize(FArchive& Ar, UPackageMap* Map, bool& 
 	SerializeUnits(Ar, Start);
 	SerializeUnits(Ar, Velocity);
 	SerializeUnits(Ar, GravityAccel);
-	uint32 StepMs = Ar.IsSaving() ? static_cast<uint32>(FMath::Max<int64>(FMath::RoundToInt64(StepSeconds * 1000.0), 1)) : 0;
-	Ar.SerializeIntPacked(StepMs);
+	// The step travels as the fixed tick rate in milli-Hz (60000 = 60 Hz), not in whole ms: 1/60 s is not a whole ms, and 1000 / rate
+	// rebuilds the very double the fork's clock gives (FNetworkPredictionSimClock::StepSeconds), so both ends draw the same arc
+	uint32 RateMilliHz = Ar.IsSaving() ? StepToMilliHz(StepSeconds) : 0;
+	Ar.SerializeIntPacked(RateMilliHz);
 	if (Ar.IsLoading())
 	{
 		StartFrame = static_cast<int32>(UnZigZag(Frame));
-		StepSeconds = static_cast<double>(StepMs) / 1000.0;
+		StepSeconds = 1000.0 / static_cast<double>(FMath::Max<uint32>(RateMilliHz, 1));
 	}
 	bOutSuccess = !Ar.IsError();
 	return true;
@@ -78,7 +89,7 @@ FGSTN_BallisticSegment FGSTN_BallisticMode::Quantize(const FGSTN_BallisticSegmen
 	Out.Start = QuantizeVector(Segment.Start);
 	Out.Velocity = QuantizeVector(Segment.Velocity);
 	Out.GravityAccel = QuantizeVector(Segment.GravityAccel);
-	Out.StepSeconds = static_cast<double>(FMath::Max<int64>(FMath::RoundToInt64(Segment.StepSeconds * 1000.0), 1)) / 1000.0;
+	Out.StepSeconds = 1000.0 / static_cast<double>(StepToMilliHz(Segment.StepSeconds));
 	return Out;
 }
 

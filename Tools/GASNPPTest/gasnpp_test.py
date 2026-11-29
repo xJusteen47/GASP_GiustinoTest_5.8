@@ -3817,7 +3817,7 @@ def scenario_hit_on_wall_hit(client=1, wall_x=1010.0, wall_y=-880.0, tap_delay=1
         """How the owner met the hit. It cannot predict a hit from another client: it learns of it from a correction whose base is the newest authority
         frame it received, restores that state and re-simulates forward; frames before the base are never re-run. So when the base is past the hitstop
         window (the authority runs several fixed ticks in one engine frame and replicates only the last one: a slow editor frame on the listen host,
-        8 frames are 128 ms at 62.5 Hz), the owner never simulates a hitstop tick; that is the netcode, not a missed state. Returns the window, the
+        8 frames are 133 ms at 60 Hz), the owner never simulates a hitstop tick; that is the netcode, not a missed state. Returns the window, the
         final timelines by frame and the owner's base (the first frame of its final timeline that carries the hit's tags)."""
         w = win()
         if not w or not w[1]:
@@ -5083,7 +5083,7 @@ def _lagcomp_info(wi, key):
 
 def scenario_hit_lagcomp(client=1):
     """M4 H10, lag compensation and presentation of the attacker side. The remote client attacks the other client (three hits); the authority resolves
-    the attacker against the victims as it saw them (rewound view, capped at the rules' MaxRewindMs). Judged on:
+    the attacker against the victims as it saw them (rewound by the view delay in its commands, capped at the rules' MaxRewindMsPvP). Judged on:
       - the authority built rewound views for the attacker (its counter moved, the applied time is inside the cap) and never for the host pawn
       - the attacker's client showed each hit through its presentation component (started == hits, the meshes it paused were released)
       - the attacker's predicted hitstop window equals the authority's (the clean case; a mismatch is logged, a hit that was corrected is not a failure)
@@ -5102,7 +5102,9 @@ def scenario_hit_lagcomp(client=1):
 
     def rewound():
         lc = _lagcomp_info(0, akey)
-        cap = float(hit_rules().get_editor_property('max_rewind_ms'))
+        # Fighters are rewound at most MaxRewindMsPvP, never past the ring MaxRewindMs (UGSTN_CombatRules::GetFighterRewindCapMs, owner decision 5A)
+        rules = hit_rules()
+        cap = min(float(rules.get_editor_property('MaxRewindMsPvP')), float(rules.get_editor_property('max_rewind_ms')))
         ok = lc[0] - st['lc0'][0] >= len(names) and 0 < lc[2] and lc[3] - lc[2] <= cap + 1e-3
         return ok, f'rewound attacker steps {st["lc0"][0]:.0f} -> {lc[0]:.0f}, requested {lc[1]:.1f} ms, applied {lc[2]:.1f} ms, current {lc[3]:.1f} ms (depth {lc[3] - lc[2]:.1f} ms, cap {cap:.0f}; the view the attacker showed was {lc[3] - lc[1]:.1f} ms behind)'
 

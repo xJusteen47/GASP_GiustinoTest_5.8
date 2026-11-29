@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Movement/GSTN_BallisticMode.h"
 #include "Subsystems/WorldSubsystem.h"
+#include "Sim/GSTN_SimRate.h"
 
 #include "GSTN_ProjectileSubsystem.generated.h"
 
@@ -203,7 +204,7 @@ private:
 
 	uint32 NextSerial = 1;
 	int32 LastFrame = INDEX_NONE;
-	double StepSeconds = 0.016;
+	double StepSeconds = FGSTN_SimRate::StepSeconds;
 	FDelegateHandle PostFixedTickHandle;
 	TArray<int32> CandidateScratch;
 };

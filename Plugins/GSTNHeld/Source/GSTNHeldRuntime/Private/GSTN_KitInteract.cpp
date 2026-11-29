@@ -69,7 +69,7 @@ void UGSTN_KitInteractableComponent::WithSimFrame(TFunctionRef<void()> Call)
 		return;
 	}
 	// The stamps must be in the frames GSTNLink's probe queries with (the combat simulation's), as the held objects' records are: GSTNInteract's
-	// own clock (server time x 62.5) runs ahead of them, which would keep a new kit unframeable for as long as the gap
+	// own clock (server time x 60) runs ahead of them, which would keep a new kit unframeable for as long as the gap
 	Interact->SetFrameOverride(FMath::Max(Kits->GetSimFrame() + 1, 0));
 	Call();
 	Interact->ClearFrameOverride();

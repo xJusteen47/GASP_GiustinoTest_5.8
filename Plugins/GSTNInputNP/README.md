@@ -116,6 +116,16 @@ source adds to the local player at priority `AutoMappingPriority` (100). The act
 still gets the right stick. The toggle itself is local (the precision reticle); its result rides in the command as `bPrecisionAim` (1 bit, written by
 the combat layer, slice 3b), so the simulation can gate on it: the steer only acts while it is set.
 
+### View context (not device input)
+
+`FGSTN_InputCmd::ViewContext` (`FGSTN_InputViewContext`) is the **context** a command was sampled in, not input from a controller or a
+keyboard: `ViewDelayMs`, how far behind the command's frame the world the player saw was (the frame's sim time minus Network Prediction's
+interpolation time, in whole milliseconds, uint16). No device produces it; bindings, the command buffer and the input history never read it,
+and `ToString` prints it apart (`| Context: ViewDelay ...ms`). The player source stamps it at sampling time (`FGSTN_InputViewSampler`): 0 on a
+server or standalone (the listen host's own pawn, AI) and on a client before it has an interpolated view. One bit at 0, 16 bits more
+otherwise, every command (no delta base, like the aim). A repeated input keeps it. Only the combat model's lag compensation reads it
+(GSTNCombatNP README, "Lag compensation"; jolt-piano 2026-11-28 section 13, owner decision 4A).
+
 ### Activation context and the buttons an ability holds
 
 An ability that must end when its trigger button is released finds the component through

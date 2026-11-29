@@ -26,7 +26,7 @@ enum class EGSTN_LedgeAction : uint8
  * ProbeAhead cm in front of the character (along its facing) down to ProbeDepth cm under its feet. No floor there = a ledge (or a hole) ahead,
  * and Action decides what the move does. Outside the window, or in the air, nothing is probed (the Ground Rule of the move still applies when the
  * character walks off). The probe uses Mover's pose at the end of the previous frame, like every ground rule of the clock, so the character
- * travels at most one frame further: keep ProbeAhead above the move's speed per frame (850 cm/s = 14 cm per frame at 62.5 Hz). The probe runs
+ * travels at most one frame further: keep ProbeAhead above the move's speed per frame (850 cm/s = 14 cm per frame at 60 Hz). The probe runs
  * from the second frame of the move (timeline frame 1) and never on a hitstop frame.
  * A track of no known kind: the player ignores it, the combat clock reads it by struct. Simulation data only, rollback-safe
  */

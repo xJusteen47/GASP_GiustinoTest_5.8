@@ -478,7 +478,7 @@ Project Settings > Plugins > GSTN Combat Editor (`UGSTN_CombatEditorSettings`, `
 | `bBakeOnSave` | on | Bake sockets when a timeline is saved (E8); baking is a button otherwise |
 | `bAutoKeyDefault` | on | A gizmo drag on a frame without a key creates the key first (E7) |
 | `TrackColors`, `GenericTrackColor` | one per M3 track kind | Row colours by track struct name |
-| `FallbackTickRateHz` | 62.5 | Used only when the Network Prediction settings object cannot be read |
+| `FallbackTickRateHz` | 60 | Used only when the Network Prediction settings object cannot be read |
 | `MirrorNamePairs`, `MirrorForwardAxis` | `_l/_r`, `Left/Right`, `.L/.R`; +X | Hurtbox mirroring (E9) |
 | `SkeletonMirrorRules` | empty (every skeleton Auto, global pairs) | Per skeleton: switch mirroring `Off`, or give it its own name pairs (E9) |
 | `HurtboxSaneRadiusCm` | 600 | Farther than this from the root a hurtbox is reported as probably misplaced (E9) |
@@ -489,7 +489,7 @@ Lists use `+Name=` in an ini; to replace a default list, `!Name=ClearArray` firs
 
 ## Tick rate
 
-`UGSTN_CombatEditorSettings::GetSimulationTickRate()` returns the Fixed tick rate the simulation runs at, 62.5 Hz here, with no
+`UGSTN_CombatEditorSettings::GetSimulationTickRate()` returns the Fixed tick rate the simulation runs at, 60 Hz here, with no
 world (spike S2, [m5-spike-report.md](../../docs/notes/m5-spike-report.md)). Frame `f` of a timeline starts at `f / rate`
 seconds.
 

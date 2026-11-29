@@ -44,7 +44,7 @@ struct FGSTN_MinionHistoryRecord
 class GSTNMINIONRUNTIME_API FGSTN_MinionHistory
 {
 public:
-	/** Frames kept per slot: 32 at 62.5 Hz is 512 ms, above the 400 ms MaxRewindMs of the standard rules */
+	/** Frames kept per slot: 32 at 60 Hz is 533 ms, above the 400 ms MaxRewindMs of the standard rules */
 	static constexpr int32 DefaultDepth = 32;
 
 	/** Cell edge of the position hash (cm) */

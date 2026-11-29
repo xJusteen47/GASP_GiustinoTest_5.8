@@ -586,7 +586,7 @@ bool UGSTN_LinkPresentationComponent::BeginPredictedWindow(const FGSTN_LinkFragm
 	PredictSection = NAME_None;
 	PredictPlayRate = 1.f;
 	const UNetworkPredictionWorldManager* Manager = GetWorld() ? GetWorld()->GetSubsystem<UNetworkPredictionWorldManager>() : nullptr;
-	PredictStepSeconds = Manager ? Manager->GetFixedTickState().FixedStepMS * 0.001f : 0.016f;
+	PredictStepSeconds = Manager ? static_cast<float>(Manager->GetFixedTickState().FixedStepSeconds) : 1.f / 60.f;
 
 	// The partner's montage: soft, requested now and used from the first tick it is in memory (never a synchronous load on the game thread)
 	if (const FGSTN_CombatTimelineData* Data = ResolvePartnerTimeline(Window.PartnerAbility); Data && !Data->Montage.IsNull())

@@ -4,7 +4,7 @@
 `GetActorLocation` of the character. The actor location is the centre of the movement capsule, and it jumps:
 
 - when the capsule changes size (crouch, dair tuck, dropkick, knockdown, getting up): tens of cm in one frame while the body does not move;
-- at every simulation step (the game logic runs at 62.5 Hz, the screen at 144 Hz): only the drawn mesh is smoothed between steps.
+- at every simulation step (the game logic runs at 60 Hz, the screen at 144 Hz): only the drawn mesh is smoothed between steps.
 
 Use instead (Blueprint category **GSTN | Camera**, C++ `UGSTN_CameraAnchorLibrary`):
 

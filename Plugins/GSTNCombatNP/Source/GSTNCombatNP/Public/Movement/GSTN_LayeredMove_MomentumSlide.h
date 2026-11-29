@@ -137,7 +137,7 @@ struct GSTNCOMBATNP_API FGSTN_LayeredMove_MomentumSlide : public FLayeredMoveBas
 	/** How far under the feet the ledge probe looks, cm (as the push back) */
 	static constexpr double LedgeProbeDepth = 60.0;
 
-	/** Iteration cap of the speed recomputation: no slide lasts this many frames at 62.5 Hz (about 10 s) */
+	/** Iteration cap of the speed recomputation: no slide lasts this many frames at 60 Hz (about 10 s) */
 	static constexpr int32 MaxSimulatedFrames = 625;
 
 	/** The speed of a live frame of this slide */

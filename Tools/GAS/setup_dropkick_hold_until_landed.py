@@ -31,8 +31,8 @@ TIMELINE = f'{DIR}/TL_Overlord_Dropkick'
 CLIPS = {name: f'{DIR}/AS_OverlordDropkick_{name}' for name in ('Startup', 'Loop', 'Land')}
 ANIM_FPS = 60.0
 FOLLOW_THROUGH = int(os.environ.get('DROPKICK_HOLD_FOLLOW_THROUGH', '6'))   # loop frames played once before the hold
-# Air timeout (owner 2026-11-16): still in the air this many 62.5 Hz frames after the start (2 s), the move ends to air idle. 0 = off
-MAX_AIR_FRAMES = int(os.environ.get('DROPKICK_MAX_AIR_FRAMES', '125'))
+# Air timeout (owner 2026-11-16): still in the air this many 60 Hz frames after the start (2 s), the move ends to air idle. 0 = off
+MAX_AIR_FRAMES = int(os.environ.get('DROPKICK_MAX_AIR_FRAMES', '120'))
 OUT = os.path.join(unreal.Paths.project_saved_dir(), 'AnimR2', 'setup_dropkick_hold_until_landed.txt')
 _lines = []
 

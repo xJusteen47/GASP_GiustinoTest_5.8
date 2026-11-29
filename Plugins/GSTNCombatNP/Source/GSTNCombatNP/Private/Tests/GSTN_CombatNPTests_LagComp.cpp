@@ -1,8 +1,11 @@
 // Automation tests of the lag compensation of the attacker side (combat-m4-hits 9, M4 H10): the per-attacker overlay, the history ring
-// that rewinds the reaction state with the transform, who rewinds and how far. No world: the subsystem is a plain object and the
-// entities are stand-ins that implement the snapshot source interface.
+// that rewinds the reaction state with the transform, who rewinds (the handshake's flag) and how far (the view context of the command,
+// capped by the PvP cap). No world: the subsystem is a plain object and the entities are stand-ins that implement the snapshot source
+// interface.
 
 #include "Misc/AutomationTest.h"
+#include "Serialization/BitReader.h"
+#include "Serialization/BitWriter.h"
 #include "Presentation/GSTN_HitPresentation.h"
 #include "Rules/GSTN_CombatRules.h"
 #include "Simulation/GSTN_LagCompensation.h"
@@ -145,45 +148,107 @@ bool FGSTN_LagCompHostNeverRewindsTest::RunTest(const FString& Parameters)
 	UGSTN_CombatRules* Rules = NewObject<UGSTN_CombatRules>(GetTransientPackage());
 	Rules->bUseLagCompensation = true;
 	Rules->MaxRewindMs = 400;
+	Rules->MaxRewindMsPvP = 200;
 
-	TestTrue(TEXT("a remote player's pawn on the authority rewinds"), GSTNLagComp::ShouldRewind(ROLE_Authority, ROLE_AutonomousProxy, Rules));
-	// The listen-server host's own pawn and an AI pawn are authority with a simulated remote role: they hit the present they show
-	TestFalse(TEXT("the host pawn does not"), GSTNLagComp::ShouldRewind(ROLE_Authority, ROLE_SimulatedProxy, Rules));
-	TestFalse(TEXT("a pawn that replicates nowhere does not"), GSTNLagComp::ShouldRewind(ROLE_Authority, ROLE_None, Rules));
-	TestFalse(TEXT("a predicting client does not (its view is already the interpolated one)"), GSTNLagComp::ShouldRewind(ROLE_AutonomousProxy, ROLE_Authority, Rules));
-	TestFalse(TEXT("a simulated proxy does not tick"), GSTNLagComp::ShouldRewind(ROLE_SimulatedProxy, ROLE_Authority, Rules));
-	TestFalse(TEXT("no rules, no rewind"), GSTNLagComp::ShouldRewind(ROLE_Authority, ROLE_AutonomousProxy, nullptr));
+	// Who rewinds is the handshake's flag (bRemoteView of the revision's table set), not a network role
+	TestTrue(TEXT("a player the handshake marked as remote rewinds"), GSTNLagComp::ShouldRewind(true, Rules));
+	// The listen-server host's own pawn and AI get the flag false: they hit the present they show
+	TestFalse(TEXT("flag false (host pawn, AI): no rewind"), GSTNLagComp::ShouldRewind(false, Rules));
+	TestFalse(TEXT("no rules, no rewind"), GSTNLagComp::ShouldRewind(true, nullptr));
 
 	Rules->bUseLagCompensation = false;
-	TestFalse(TEXT("rules that switch it off"), GSTNLagComp::ShouldRewind(ROLE_Authority, ROLE_AutonomousProxy, Rules));
+	TestFalse(TEXT("rules that switch it off"), GSTNLagComp::ShouldRewind(true, Rules));
 	Rules->bUseLagCompensation = true;
+	Rules->MaxRewindMsPvP = 0;
+	TestFalse(TEXT("a PvP window of 0 ms rewinds no fighter"), GSTNLagComp::ShouldRewind(true, Rules));
+	Rules->MaxRewindMsPvP = 200;
 	Rules->MaxRewindMs = 0;
-	TestFalse(TEXT("a window of 0 ms rewinds nothing"), GSTNLagComp::ShouldRewind(ROLE_Authority, ROLE_AutonomousProxy, Rules));
+	TestFalse(TEXT("a ring of 0 ms rewinds nothing"), GSTNLagComp::ShouldRewind(true, Rules));
+	return true;
+}
+
+// Owner decision 4A: the rewind time comes from the view context of the command being simulated and the step's own time, nothing else
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_LagCompDelayFromCommandTest, "GSTNCombat.NP.Hits.LagComp.DelayFromCommand", GSTN_NP_TEST_FLAGS)
+bool FGSTN_LagCompDelayFromCommandTest::RunTest(const FString& Parameters)
+{
+	FGSTN_InputCmd Cmd;
+	Cmd.ViewContext = FGSTN_InputViewContext::FromDelayMs(112);
+	TestEqual(TEXT("the command's delay is subtracted from the step's time"), GSTNLagComp::RewindTimeOfCommand(1600.f, Cmd.ViewContext, 200), 1488.f);
+	TestEqual(TEXT("a command at the present rewinds nothing"), GSTNLagComp::RewindTimeOfCommand(1600.f, FGSTN_InputViewContext(), 200), 1600.f);
+
+	// The same command on the same frame gives the same time whatever else is going on: an input-only replay rewinds the same way
+	FGSTN_InputCmd Replayed;
+	{
+		FBitWriter Writer(1024, true);
+		FGSTN_InputCmd(Cmd).NetSerialize(FNetSerializeParams(Writer));
+		FBitReader Reader(Writer.GetData(), Writer.GetNumBits());
+		Replayed.NetSerialize(FNetSerializeParams(Reader));
+	}
+	TestEqual(TEXT("a replayed command rewinds to the same time"), GSTNLagComp::RewindTimeOfCommand(1600.f, Replayed.ViewContext, 200), 1488.f);
+
+	// And the overlay built at that time shows the victim where the attacker saw it: frames 10..20, 16 ms each, x = frame * 10
+	UGSTN_CombatWorldSubsystem* Subsystem = NewObject<UGSTN_CombatWorldSubsystem>(GetTransientPackage());
+	FLagFakeSource Attacker, Victim;
+	Subsystem->RegisterEntity(AttackerId, Attacker, nullptr, FGenericTeamId(1), nullptr);
+	Subsystem->RegisterEntity(VictimId, Victim, nullptr, FGenericTeamId(2), nullptr);
+	Subsystem->RequestHistory(400);
+	PlayFrames(*Subsystem, Victim, 10, 20);
+	FGSTN_InputCmd FourFramesBehind;
+	FourFramesBehind.ViewContext = FGSTN_InputViewContext::FromDelayMs(4 * static_cast<int32>(LagStepMs));
+	FGSTN_StepSnapshot Overlay;
+	GSTNLagComp::BuildOverlay(Subsystem->GetSnapshot(), AttackerId, GSTNLagComp::RewindTimeOfCommand(20 * LagStepMs, FourFramesBehind.ViewContext, 200), *Subsystem, NoPose, Overlay);
+	TestEqual(TEXT("4 frames of view delay: the victim of frame 16"), Overlay.Find(VictimId)->Transform.GetLocation().X, 160.0);
+	return true;
+}
+
+// Owner decision (5A, raised 2026-11-28): a delay past the PvP cap is clamped to it (350 ms), the PvE ring keeps 400 ms
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_LagCompDelayOverCapTest, "GSTNCombat.NP.Hits.LagComp.DelayOverCapClamped", GSTN_NP_TEST_FLAGS)
+bool FGSTN_LagCompDelayOverCapTest::RunTest(const FString& Parameters)
+{
+	UGSTN_CombatRules* Rules = NewObject<UGSTN_CombatRules>(GetTransientPackage());
+	TestEqual(TEXT("standard PvE cap and ring: 400 ms"), Rules->MaxRewindMs, 400);
+	TestEqual(TEXT("standard PvP cap: 350 ms"), Rules->MaxRewindMsPvP, 350);
+	TestEqual(TEXT("the fighters' cap is the PvP one"), Rules->GetFighterRewindCapMs(), 350);
+
+	const FGSTN_InputViewContext Claimed = FGSTN_InputViewContext::FromDelayMs(380);
+	TestEqual(TEXT("380 ms claimed, 350 ms applied"), GSTNLagComp::RewindTimeOfCommand(2000.f, Claimed, Rules->GetFighterRewindCapMs()), 1650.f);
+	const FGSTN_InputViewContext Huge = FGSTN_InputViewContext::FromDelayMs(60000);
+	TestEqual(TEXT("a saturated delay is still only the cap"), GSTNLagComp::RewindTimeOfCommand(2000.f, Huge, Rules->GetFighterRewindCapMs()), 1650.f);
+	const FGSTN_InputViewContext Inside = FGSTN_InputViewContext::FromDelayMs(309);
+	TestEqual(TEXT("inside the cap the delay stands (309 ms, measured at 60 ms of RTT)"), GSTNLagComp::RewindTimeOfCommand(2000.f, Inside, Rules->GetFighterRewindCapMs()), 1691.f);
+
+	// The PvP cap never reaches past the ring the overlay reads
+	Rules->MaxRewindMsPvP = 600;
+	TestEqual(TEXT("a PvP cap above the ring is the ring"), Rules->GetFighterRewindCapMs(), 400);
 	return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_LagCompTimeRoundTripTest, "GSTNCombat.NP.Hits.LagComp.TimeRoundTrip", GSTN_NP_TEST_FLAGS)
 bool FGSTN_LagCompTimeRoundTripTest::RunTest(const FString& Parameters)
 {
-	// The steps the spike measured (33, 16, 17 ms): every frame maps to its stamp and back, and a time anywhere between two stamps
-	// maps to a frame at most half a step away
-	for (const int32 StepMs : { 33, 16, 17 })
+	// The rates the project uses or used (30, 60 and 62.5 Hz, in milli-Hz): every frame maps to its stamp and back, and a time anywhere
+	// between two stamps maps to a frame at most half a step away (plus the sub-ms floor of the stamps)
+	for (const int32 RateMilliHz : { 30000, 60000, 62500 })
 	{
+		const float StepMs = static_cast<float>(FNetworkPredictionSimClock::StepMSExact(RateMilliHz));
 		int32 Mismatch = 0;
 		float WorstFrames = 0.f;
 		for (int32 Frame = 0; Frame < 3600; ++Frame)
 		{
-			const int32 Stamp = FGSTN_LagCompTime::TimeOfFrame(Frame, StepMs);
-			Mismatch += FGSTN_LagCompTime::FrameOfTime(static_cast<float>(Stamp), StepMs) != Frame ? 1 : 0;
-			const float Between = static_cast<float>(Stamp) + 0.37f * static_cast<float>(StepMs);
-			const int32 Mapped = FGSTN_LagCompTime::FrameOfTime(Between, StepMs);
-			WorstFrames = FMath::Max(WorstFrames, FMath::Abs(Between - static_cast<float>(FGSTN_LagCompTime::TimeOfFrame(Mapped, StepMs))) / static_cast<float>(StepMs));
+			const int32 Stamp = FGSTN_LagCompTime::TimeOfFrame(Frame, RateMilliHz);
+			Mismatch += FGSTN_LagCompTime::FrameOfTime(static_cast<float>(Stamp), RateMilliHz) != Frame ? 1 : 0;
+			const float Between = static_cast<float>(Stamp) + 0.37f * StepMs;
+			const int32 Mapped = FGSTN_LagCompTime::FrameOfTime(Between, RateMilliHz);
+			WorstFrames = FMath::Max(WorstFrames, FMath::Abs(Between - static_cast<float>(FGSTN_LagCompTime::TimeOfFrame(Mapped, RateMilliHz))) / StepMs);
 		}
-		TestEqual(*FString::Printf(TEXT("step %d: every frame round trips"), StepMs), Mismatch, 0);
-		TestTrue(*FString::Printf(TEXT("step %d: a time between stamps is within half a frame"), StepMs), WorstFrames <= 0.5f);
+		TestEqual(*FString::Printf(TEXT("rate %d mHz: every frame round trips"), RateMilliHz), Mismatch, 0);
+		TestTrue(*FString::Printf(TEXT("rate %d mHz: a time between stamps is within half a frame"), RateMilliHz), WorstFrames <= 0.5f + 1.f / StepMs);
 	}
-	TestEqual(TEXT("frame 30 of a 33 ms step ends at 990 ms"), FGSTN_LagCompTime::TimeOfFrame(30, 33), 990);
-	TestEqual(TEXT("a step of 0 maps to no frame"), FGSTN_LagCompTime::FrameOfTime(990.f, 0), static_cast<int32>(INDEX_NONE));
+	TestEqual(TEXT("frame 30 at 62.5 Hz ends at 480 ms (16 ms steps, the old clock)"), FGSTN_LagCompTime::TimeOfFrame(30, 62500), 480);
+	TestEqual(TEXT("frame 60 at 60 Hz ends at exactly 1000 ms"), FGSTN_LagCompTime::TimeOfFrame(60, 60000), 1000);
+	TestEqual(TEXT("frame 1 at 60 Hz ends at 16 ms (floor of 16.67)"), FGSTN_LagCompTime::TimeOfFrame(1, 60000), 16);
+	TestEqual(TEXT("an hour at 60 Hz has no drift"), FGSTN_LagCompTime::TimeOfFrame(216000, 60000), 3600000);
+	TestEqual(TEXT("a rate of 0 maps to no frame"), FGSTN_LagCompTime::FrameOfTime(990.f, 0), static_cast<int32>(INDEX_NONE));
 	return true;
 }
 

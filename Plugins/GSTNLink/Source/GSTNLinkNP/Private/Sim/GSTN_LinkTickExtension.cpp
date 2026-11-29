@@ -30,6 +30,7 @@
 #include "Sim/GSTN_LinkFragment.h"
 #include "Sim/GSTN_LinkMash.h"
 #include "Sim/GSTN_LinkShakeOff.h"
+#include "Sim/GSTN_SimQuery.h"
 #include "Sim/GSTN_LinkInboxKinds.h"
 #include "Sim/GSTN_LinkThrow.h"
 #include "Sim/GSTN_LinkSnapshotContributor.h"
@@ -1076,7 +1077,7 @@ void FGSTN_LinkTickExtension::OnCombatHook(EGSTN_CombatHookPoint Point, FGSTN_Co
 					}
 					// Static world geometry only: every machine has the same, so the hit is predicted and re-simulated alike (pawns move, they never count)
 					FCollisionQueryParams Params(SCENE_QUERY_STAT(GSTNGrabSpinWall), false, Owner);
-					return World->SweepTestByObjectType(Start, End, FQuat::Identity, FCollisionObjectQueryParams(ECC_WorldStatic),
+					return FGSTN_SimQuery::SweepTestByObjectType(World, Start, End, FQuat::Identity, FCollisionObjectQueryParams(ECC_WorldStatic),
 						FCollisionShape::MakeSphere(Radius), Params);
 				}, Group, bMask) && bMask)
 			{

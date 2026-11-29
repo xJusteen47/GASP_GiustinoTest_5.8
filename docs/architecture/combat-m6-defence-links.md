@@ -7,7 +7,7 @@ resolve an *Open* question of the outline and are for the user to confirm; the m
 [open-questions-m4-m10.md](open-questions-m4-m10.md) (section M6).
 
 > **Conventions:** "move" means a **timeline ability** (`UGSTN_GA_BaseCombat`, combat.md §11). Frames are NPP fixed-tick
-> frames (62.5 Hz). "End of F-1" is the state the combat tick reads (combat.md §5.2). All new timers are **frame stamps**
+> frames (60 Hz). "End of F-1" is the state the combat tick reads (combat.md §5.2). All new timers are **frame stamps**
 > in the combat sync state (combat.md §5.5), never GE durations.
 
 > **Revision 2026-10-22 (owner direction, [game-design-direction.md](game-design-direction.md) §3, §4, §6, §6b; it wins over this
@@ -379,7 +379,7 @@ nothing where the target's instance does not drain inboxes (same rule as hit del
 
 Owner direction (2026-10-22): the shield, "where present (in PvP, not in PvE), works like Smash". This section is that shield as the default
 kit's reference implementation; it exists only if `IsShieldAvailable` (§1d). Ultimate's numbers below are **recalled, unverified**
-starting points (Ultimate runs at 60 Hz, this model at 62.5 Hz: counts carry over one to one and are tuned in data); the structure is what
+starting points (Ultimate runs at 60 Hz, and so does this model since 2026-11-28: counts carry over one to one); the structure is what
 the owner asked for.
 
 | Mechanic | Super Smash Bros. Ultimate | Here (*Proposal*) |

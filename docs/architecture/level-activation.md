@@ -96,7 +96,7 @@ Zones are **server-authoritative objects with scheduled steps**.
 
 **Choosing the delay** (designer data per zone, FLP.2 accepted). It depends on who the object affects:
 - an object that changes the ground **under other players** (the panels) needs a delay that covers the latency (*Proposal*: 20
-  frames, about 0.32 s at 62.5 Hz, which covers a 150 ms one-way trip) so everyone sees the flip on the same frame. The owner's delay
+  frames, about 0.33 s at 60 Hz, which covers a 150 ms one-way trip) so everyone sees the flip on the same frame. The owner's delay
   idea is exactly this, and the telegraph (blink, shake in the owner's colour) makes it readable;
 - an object that **carries only its owner** (the one-player platform) can use 0: the owner predicts it and others see it a little late, which only
   matters to a second player riding along.

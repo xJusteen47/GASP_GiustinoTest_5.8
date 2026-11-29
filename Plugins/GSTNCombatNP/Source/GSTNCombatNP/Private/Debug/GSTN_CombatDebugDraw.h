@@ -26,7 +26,7 @@ namespace GSTNCombatDebug
 
 	/**
 	 * gstn.Combat.Debug.FollowMesh (default 1): where the debug shapes of a fighter are drawn. The simulation places them on the simulated root
-	 * (fixed tick, 62.5 Hz); Mover draws the character through a visual mesh smoothed between the last two ticks, so the two are up to a tick
+	 * (fixed tick, 60 Hz); Mover draws the character through a visual mesh smoothed between the last two ticks, so the two are up to a tick
 	 * apart (~10 cm at run speed). 1 = drawn on the presented mesh (they stay on the body), 0 = on the simulated root (where the hits are).
 	 * Returns the offset to add (presented root - simulated root), zero when off or when the owner has no Mover visual smoothing.
 	 */

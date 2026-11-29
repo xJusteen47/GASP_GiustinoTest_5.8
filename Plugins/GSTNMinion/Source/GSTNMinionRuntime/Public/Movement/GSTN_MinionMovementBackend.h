@@ -7,6 +7,7 @@
 #include "Engine/EngineTypes.h"
 #include "Templates/Function.h"
 #include "Timeline/GSTN_Pushbox.h"
+#include "Sim/GSTN_SimRate.h"
 #include "GSTN_MinionMovementBackend.generated.h"
 
 class UGSTN_MinionDefinition;
@@ -116,7 +117,7 @@ struct GSTNMINIONRUNTIME_API FGSTN_MinionMoveContext
 	/** By slot: last frame the slot ran a batch. dt of a slot = FixedStepSeconds x (Frame - LastRunFrame), at least one step */
 	TConstArrayView<int32> LastRunFrame;
 	int32 Frame = 0;
-	float FixedStepSeconds = 1.f / 62.5f;
+	float FixedStepSeconds = FGSTN_SimRate::StepSecondsF;
 
 	/** Gravity acceleration (cm/s^2) at a world position. Unset = (0, 0, World->GetGravityZ()) */
 	TFunction<FVector(const FVector&)> GravityAt;

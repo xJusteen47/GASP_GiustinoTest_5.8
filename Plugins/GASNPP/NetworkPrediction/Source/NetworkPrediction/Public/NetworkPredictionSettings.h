@@ -26,7 +26,7 @@ struct FNetworkPredictionSettings
 
 	// Frame rate to use when running Fixed Tick simulations. Note: Engine::FixedFrameRate will take precedence if Engine::bUseFixedFrameRate is enabled.
 	UPROPERTY(config, EditAnywhere, Category = FixedTick)
-	float FixedTickFrameRate = 62.5;
+	float FixedTickFrameRate = 60.f;
 
 	// Default NetworkLOD for simulated proxy simulations.
 	UPROPERTY(config, EditAnywhere, Category = FixedTick)

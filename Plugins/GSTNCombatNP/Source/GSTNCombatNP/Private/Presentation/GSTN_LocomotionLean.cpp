@@ -54,7 +54,7 @@ FVector FGSTN_LocomotionLeanSolver::Step(const FGSTN_LocomotionLeanSettings& Set
 	PrevVelocity = Horizontal;
 	bHasPrev = true;
 
-	// The presented velocity changes in 62.5 Hz steps: a frame-rate independent low pass turns the steps into a steady acceleration
+	// The presented velocity changes in 60 Hz steps: a frame-rate independent low pass turns the steps into a steady acceleration
 	const float Alpha = Settings.AccelSmoothingSeconds > 0.f ? 1.f - FMath::Exp(-Dt / Settings.AccelSmoothingSeconds) : 1.f;
 	FilteredAccel += (Accel - FilteredAccel) * Alpha;
 

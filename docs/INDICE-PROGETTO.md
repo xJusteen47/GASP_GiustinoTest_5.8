@@ -59,7 +59,7 @@ base viene dal Game Animation Sample di Epic (**GASP**), che non si tocca: tutto
 |---|---|
 | **GASP** | Game Animation Sample di Epic: personaggio, animazioni e mappe di partenza. Cartelle `Content/Blueprints`, `Input`, `Levels`: non si modificano (regola 14, `docs/notes/gasp-divergenze.md`). |
 | **Mover** | Sistema di movimento di Unreal che sostituisce il CharacterMovement. Copia modificata in `Plugins/EngineOverrides/Mover`. |
-| **NP / Network Prediction** | Il motore della simulazione in rete: ogni macchina simula lo stesso tick (62,5 Hz) e torna indietro (**rollback**) quando arriva un dato diverso. Tutto ciò che è "simulazione" deve dare lo stesso risultato su ogni macchina. |
+| **NP / Network Prediction** | Il motore della simulazione in rete: ogni macchina simula lo stesso tick (60 Hz esatti: il tempo si ricava dal numero del frame, vedi `Plugins/GASNPP/PATCHES.md` §7) e torna indietro (**rollback**) quando arriva un dato diverso. Tutto ciò che è "simulazione" deve dare lo stesso risultato su ogni macchina. |
 | **GAS** | Gameplay Ability System: abilità (`GA_`), effetti (`GE_`), tag. Qui è un **fork** che gira dentro NP (`Plugins/GASNPP`). |
 | **Tag** (gameplay tag) | Etichetta gerarchica tipo `Command.Attack.Light`. Quasi tutti dichiarati in C++ (nativi). |
 | **Comando** | Ciò che il giocatore vuole fare (es. `Command.Attack`), ricavato da tasti + stick dal plugin di input. |
@@ -87,7 +87,7 @@ Tasti/stick ─▶ GSTNInput (comandi, buffer) ─▶ GSTNInputNP (input nella s
                                                    │ comando → abilità (tabella del kit)
                                                    ▼
 Kit (GSTNCombatGAS) ─▶ abilità GA_ (GSTNCombatNP/Abilities) ─▶ timeline della mossa (GSTNCombat/Timeline)
-                                                   │ ogni tick (62,5 Hz)
+                                                   │ ogni tick (60 Hz)  
                                                    ▼
              GSTN_CombatSimComponent (GSTNCombatNP/Simulation): mira, hitbox vs hurtbox, hitstop
                  │ spinte via Mover (layered move)          │ estensioni: Defence, Link, Parts, SpinDrill...
@@ -190,7 +190,7 @@ In gioco: tasti e stick diventano comandi, con buffer, priorità e blocchi.
 ### 5.12 Presentazione: VFX, suoni, vibrazione · OK (superfici/vibrazione SCRITTO)
 - `Plugins/GSTNPresentation`: evento (`Presentation.Event.*`) → Niagara/suono/scossa camera, tabella `UGSTN_PresentationTable`. Hitstop e colpi visivi: `NP/Presentation/GSTN_HitPresentation*.h`.
 - **Posizione presentata (punto unico, 2026-11-24, SCRITTO):** tutto ciò che è estetico e deve seguire il personaggio disegnato legge `UMoverComponent::GetPresentedTransform()` / `GetPresentedVelocity()` (radice e velocità interpolate dallo smoothing di Mover, senza scosse di hitstop o offset cosmetici della mesh; BlueprintPure). Lo usano il marker di profondità (`GSTNDepthMarkerMover`), le forme di debug (`gstn.Combat.Debug.FollowMesh`) e la capsula greybox. Mai dalla simulazione.
-- **Grafica disaccoppiata dalla simulazione (2026-11-28):** tutto ciò che si disegna sta allo stesso tempo, gli ultimi due tick fusi con `FFixedTickState::GetPresentationAlpha()` (un tick dietro la simulazione). Montaggi sincronizzati (`ComputePresentedTime` con `bInterpolated`), radice Mover, proiettili GSTN, piattaforme su binari. Audit e aperti: `docs/notes/render-decoupling-audit-2026-11-28.md`; patch del fork: `Plugins/GASNPP/PATCHES.md` §7.
+- **Grafica disaccoppiata dalla simulazione (2026-11-28):** tutto ciò che si disegna sta allo stesso tempo, gli ultimi due tick fusi con `FFixedTickState::GetPresentationAlpha()` (un tick dietro la simulazione). Montaggi sincronizzati (`ComputePresentedTime` con `bInterpolated`), radice Mover, proiettili GSTN, piattaforme su binari. Audit e aperti: `docs/notes/render-decoupling-audit-2026-11-28.md`; patch del fork: `Plugins/GASNPP/PATCHES.md` §8.
 - Passi per superficie e vibrazione pad (`GSTN_SurfaceFeedbackComponent.h`, `gstn.Audio.*`, `gstn.Haptics.*`): SCRITTO (`docs/notes/handovers/surface-feedback-1.md`). Rendering: `gstn.Render.Profile 0-4` (`Private/Rendering/GSTN_RenderProfile.cpp`).
 
 ### 5.13 Cosmetica e skin · OK la base, il resto è ricerca
@@ -209,6 +209,7 @@ In gioco: tasti e stick diventano comandi, con buffer, priorità e blocchi.
 ### 5.16 Strumenti: build, test, catture, MCP
 | Cosa | Dove | Doc |
 |---|---|---|
+| Aggiornare il progetto a main + build (owner, doppio clic) | `Aggiorna e compila.bat` → `Tools/CI/Aggiorna-Progetto.ps1` | testa dello script |
 | Build/test/cattura a tempo | `Tools/CI/Run-Timed.ps1 -Preset Build/Test/Capture`, esito con `Check-TestLog.ps1` | testa dello script |
 | Guardia git (file dell'owner, segreti) | `Tools/CI/Test-GitGuard.ps1`, `Install-GitHooks.ps1` | CLAUDE.md |
 | Prova di rete (50 scenari) | `Tools/GASNPPTest/gasnpp_test.py`, `m3_suite_driver.py` | `docs/architecture/testing.md` |

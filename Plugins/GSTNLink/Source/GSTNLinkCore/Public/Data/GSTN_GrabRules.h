@@ -8,7 +8,7 @@
 #include "GSTN_GrabRules.generated.h"
 
 /**
- * How the grabbed side mashes free (m6 spec 8, Mash). Frames are fixed-tick frames (62.5 Hz).
+ * How the grabbed side mashes free (m6 spec 8, Mash). Frames are fixed-tick frames (60 Hz).
  *
  * The initial end frame of a grab is LinkFrame + clamp(BaseFrames + FramesPerDamagePercent x DamagePercent, MinFrames, MaxFrames)
  * scaled by the grabbed entity's resistance; each unconsumed press of one of the buttons (and, with bCountFlicks, each stick flick)

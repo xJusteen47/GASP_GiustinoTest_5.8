@@ -35,6 +35,7 @@
 #include "NetworkPredictionWorldManager.h"
 #include "World/GSTN_CombatWorldSubsystem.h"
 #include "World/GSTN_StepSnapshot.h"
+#include "Sim/GSTN_SimRate.h"
 
 static TAutoConsoleVariable<int32> CVarHeldDebug(TEXT("gstn.Held.Debug"), 0,
 	TEXT("1 = draws every held object of the world each fixed frame: state (Idle green, Held yellow, Flying red, Broken grey) and id, a line to its ")
@@ -228,8 +229,8 @@ void UGSTN_HeldSubsystem::DrawDebugFrame(int32 Frame) const
 {
 #if ENABLE_DRAW_DEBUG
 	UWorld* World = GetWorld();
-	// One fixed frame (62.5 Hz), so the drawing neither flickers nor piles up
-	const float Life = 0.016f;
+	// One fixed frame, so the drawing neither flickers nor piles up
+	const float Life = FGSTN_SimRate::StepSecondsF;
 	for (const TWeakObjectPtr<UGSTN_HeldObjectComponent>& Weak : Objects)
 	{
 		const UGSTN_HeldObjectComponent* Object = Weak.Get();

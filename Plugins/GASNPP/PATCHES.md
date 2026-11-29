@@ -41,7 +41,7 @@ Re-applying the owned-tag patch on a fork update: in `UNpAbilitySystemComponent:
 | Patch | Why | Where |
 |---|---|---|
 | `UNpAbilitySystemComponent::OnSimulationPreTick` (`d6039e2`) | The ASC sync state is closed and its tick is not virtual. The delegate fires at the start of every (re)simulated tick, after the time step is cached and before input events and abilities, so an earlier-sorted simulation (the combat model, priority 47) can issue its frame's activations, cancels and montage changes inside the ASC tick. | `ASC/Public/Abilities/NpAbilitySystemComponent.h`, `ASC/Private/Abilities/NpAbilitySystemComponent.cpp` |
-| `UNetworkPredictionWorldManager::OnPostFixedTick(ServerFrame, EndTimeMS, bResimulating)` (M8 G1) | No delegate fires per fixed sim frame (`FixedFinalize` runs once per engine frame). A batch simulation outside NP (M8 minions, platform poses) needs a point after every model ticked frame F and the lag-comp history captured it, in the forward loop and for every re-simulated frame. `EndTimeMS = F * FixedStepMS`, the stamp `RewindActors` reads. Inert when unbound. Spike: `docs/notes/m8-spike-report.md` (spike 2). | `NP/Public/NetworkPredictionWorldManager.h`, `NP/Private/NetworkPredictionWorldManager.cpp` |
+| `UNetworkPredictionWorldManager::OnPostFixedTick(ServerFrame, EndTimeMS, bResimulating)` (M8 G1) | No delegate fires per fixed sim frame (`FixedFinalize` runs once per engine frame). A batch simulation outside NP (M8 minions, platform poses) needs a point after every model ticked frame F and the lag-comp history captured it, in the forward loop and for every re-simulated frame. `EndTimeMS = FrameToMS(F)` (section 6), the stamp `RewindActors` reads. Inert when unbound. Spike: `docs/notes/m8-spike-report.md` (spike 2). | `NP/Public/NetworkPredictionWorldManager.h`, `NP/Private/NetworkPredictionWorldManager.cpp` |
 
 ## 4. Spike S-FP: forward prediction of simulated proxies (inert)
 
@@ -90,9 +90,25 @@ Owner rule: rendering may drop, simulation ticks never change, so no patch here 
 | Attribute list cached per set class | `FAttributeSetSyncData` and the modified-attribute types walked the set class by reflection (`GetAttributesFromSetClass`) for every set, every step and every serialize. A locked per-class cache of shared immutable lists, weak-keyed so an unloaded or recompiled class drops its entry. | `ASC/Private/DataTypes/EffectsDataTypes.cpp` |
 | `np.ASC.Stats` | Logs per ability system the counts its sync state scales with (specs, instances, effects, tags, cues, attribute sets). | `ASC/Private/Abilities/NpAbilitySystemComponent.cpp` |
 
-## 7. Render decoupling (render thread "Interpolare la grafica tra i tick", 2026-11-28)
+## 7. Exact fixed tick rate: the frame is the clock (2026-11-28, owner decision A)
 
-Owner rule: graphics fully decoupled from gameplay. At 105 fps against the 62.5 Hz tick the synced montage pose stood still on ~30-40 % of
+The fork counted fixed tick time in whole ms (`FixedStepMS = (int32)(1000 / Rate)`, sim time `Frame * FixedStepMS`), so the project ran at 62.5 Hz, the nearest rate with a whole ms step. At 60 Hz that would have told every simulation 16 ms per 16.67 ms tick (4% slow motion, timers and lag comp off). Now every fixed tick time is derived from the frame number, never accumulated, so any rate is exact and identical on every machine. 62.5 Hz gives bit for bit the old stamps (tested).
+
+| Patch | Why | Where |
+|---|---|---|
+| `FNetworkPredictionSimClock` | `TimeUS(F) = floor(F * 1e9 / RateMilliHz)`, `TimeMS(F) = floor(TimeUS / 1000)`, whole ms step = difference of two stamps (16, 17, 17 at 60 Hz, sums telescope), `StepSeconds = 1000 / RateMilliHz`. Rate in milli-Hz so 62.5 stays exact. | `NP/Public/NetworkPredictionSimClock.h` (new) |
+| `FFixedTickState`: `FixedTickRateMilliHz`, `FixedStepSeconds`, `FrameToMS/FrameToUS/MSToFrames`; `FixedStepRealTimeMS`, `UnspentTimeMS`, interpolation accumulator and dilated step in double | All stamps (`GetTotalSimTimeMS`, service end time, interpolation time, buffered ms, lag comp current time, trace) go through the clock. `FixedStepMS` is now only the rounded nominal step for logs and heuristics: never multiply it by a frame. | `NP/Public/NetworkPredictionTickState.h`, `NP/Private/NetworkPredictionWorldManager.cpp`, `NP/Public/NetworkPredictionWorldManager.h` (`GetSyncStateAtTime`) |
+| `FNetSimTimeStep`: `StepSeconds`, `StepMSExact`, `TotalSimulationTimeUS`, `RateMilliHz`, `MakeFixed` | The whole ms `StepMS` / `TotalSimulationTime` stay (stamps, cues, history) but anything that integrates uses `StepSeconds` / `StepMSExact`. Independent tick fills them from its whole ms step. | `NP/Public/NetworkPredictionTickState.h` |
+| Services | Rollback view restore takes the previous stamp from the clock (the step is not constant in ms); fixed interpolation fraction in frames; smoothing alpha over the exact step; trace stamps from the clock. | `NP/Public/Services/NetworkPredictionService_{Rollback,Interpolate,Smooth,Input}.inl`, `NP/Public/NetworkPredictionSerialization.h` |
+| ASC | `FAbilitySystemTimeStep::StepMs` exact, new `StepMsWhole` for effect periods (no more flooring 16.67 to 16); `GetFixedStepMs` and projectile `GetFixedStepMS` return the exact step. | `ASC/Public/DataTypes/AbilitySimulationDataTypes.h`, `ASC/Private/Abilities/NpAbilitySystemComponent.cpp`, `ASC/Private/ProjectilesSimulator/SyncedProjectileBase.cpp` |
+| Mover liaison | `FMoverTimeStep::StepMs` = exact step (Mover integrates with it), `BaseSimTimeMs` = NP stamp. | `Plugins/EngineOverrides/Mover/.../MoverNetworkPredictionLiaison.cpp` |
+| Default rate 60 | `FixedTickFrameRate` default and `Config/DefaultNetworkPrediction.ini` at 60. Project code without a time step reads `FGSTN_SimRate` (`Plugins/GSTNCore/.../Sim/GSTN_SimRate.h`). | `NP/Public/NetworkPredictionSettings.h` |
+
+Nothing changes on the wire (the replicated sim time is still the whole ms stamp of the frame). Tests: `GSTNCombat.NP.SimClock.*`, `GSTNCombat.NP.Hits.LagComp.TimeRoundTrip`.
+
+## 8. Render decoupling (render thread "Interpolare la grafica tra i tick", 2026-11-28)
+
+Owner rule: graphics fully decoupled from gameplay. At 105 fps against the fixed tick (62.5 Hz then) the synced montage pose stood still on ~30-40 % of
 the rendered frames. Everything a character shows now sits at the same time: the last two ticks blended by the leftover time.
 
 | Patch | Why | Where |
