@@ -285,7 +285,17 @@ void UNetworkPredictionWorldManager::ReconcileSimulationsPostNetworkUpdate_Inter
 	UE_NP_TRACE_FIXED_TICK_OFFSET(FixedTickState.Offset, OffsetChanged);
 	if (OffsetChanged)
 	{
-		UE_NP_LOG_THROTTLED(Warning, 1.0, TEXT("ReconcileFromInputOffset Old Offset %d, New Offset %d"),FixedTickState.LastOffset,FixedTickState.Offset)
+		// GSTN: with np.PrintReconciles every change is logged. The reconcile audit (gasnpp_test.report_reconciles) explains
+		// a mismatch by the offset change of the same tick; the throttle is one per call site, shared by every client world of
+		// a PIE process, so a second change within 1 s (a startup hitch, two clients) was dropped and its reconciles looked unexplained.
+		if (NetworkPredictionCVars::PrintReconciles())
+		{
+			UE_LOG(LogNetworkPrediction, Warning, TEXT("ReconcileFromInputOffset Old Offset %d, New Offset %d"), FixedTickState.LastOffset, FixedTickState.Offset);
+		}
+		else
+		{
+			UE_NP_LOG_THROTTLED(Warning, 1.0, TEXT("ReconcileFromInputOffset Old Offset %d, New Offset %d"),FixedTickState.LastOffset,FixedTickState.Offset)
+		}
 	}
 	FixedTickState.LastOffset = FixedTickState.Offset;
 
