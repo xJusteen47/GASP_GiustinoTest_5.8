@@ -142,10 +142,6 @@ public:
 	 */
 	static float LedgeLift(const FVector& CapsuleBottom, const FVector& TopPoint, const FVector& Up, float MaxPop, float Skin = 1.f);
 
-protected:
-	/** Runs the corner and ledge correction for this frame; moves the updated component only when one applies */
-	void ApplyAirNudges(const FSimulationTickParams& Params) const;
-
 	/**
 	 * Whether the snap must be blocked on this frame. bPreviousFrameGrounded: the last finished frame ended on the ground (Mover.IsOnGround, as
 	 * the body capsule modifier reads it); bHitboxActive: the running move has an attack hitbox on the frame. Pure, for the tests
@@ -160,4 +156,8 @@ protected:
 	 * (the parent's own test), else Velocity unchanged. Pure, for the tests
 	 */
 	static FVector NudgeStartVelocity(const FVector& Velocity, const FVector& Up, float NudgeSpeed);
+
+protected:
+	/** Runs the corner and ledge correction for this frame; moves the updated component only when one applies */
+	void ApplyAirNudges(const FSimulationTickParams& Params) const;
 };
