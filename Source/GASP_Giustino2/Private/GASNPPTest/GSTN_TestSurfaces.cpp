@@ -266,3 +266,24 @@ bool UGSTN_ImpactTestLibrary::SetHitImpactProfile(int32 Force, int32 ForbidMask,
 	}
 	return true;
 }
+
+float UGSTN_ImpactTestLibrary::SetHitBaseKnockback(float BaseKnockback)
+{
+	float Previous = -1.f;
+	UGSTN_GA_TestHitMove* Move = GetMutableDefault<UGSTN_GA_TestHitMove>();
+	for (TInstancedStruct<FGSTN_TimelineTrack>& Track : Move->Timeline.Tracks)
+	{
+		if (FGSTN_TimelineTrack_Hitbox* Hitbox = Track.GetMutablePtr<FGSTN_TimelineTrack_Hitbox>())
+		{
+			for (FGSTN_HitboxSpec& Spec : Hitbox->Hitboxes)
+			{
+				if (Previous < 0.f)
+				{
+					Previous = Spec.Data.BaseKnockback;
+				}
+				Spec.Data.BaseKnockback = FMath::Max(BaseKnockback, 0.f);
+			}
+		}
+	}
+	return Previous;
+}

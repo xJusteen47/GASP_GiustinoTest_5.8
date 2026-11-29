@@ -8,6 +8,8 @@
 #include "InputContainerStruct.h"
 #include "KinematicActorSimulation.h"
 #include "MoverComponent.h"
+#include "NetworkPredictionWorldManager.h"
+#include "Engine/World.h"
 #include "MoverDataModelTypes.h"
 #include "MoverLog.h"
 #include "HAL/IConsoleManager.h"
@@ -17,6 +19,12 @@
 #endif
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(MoverNetworkPredictionLiaison)
+
+float UMoverNetworkPredictionLiaisonComponent::GetFixedTickPresentationAlpha(const UWorld* World)
+{
+	const UNetworkPredictionWorldManager* Manager = World ? World->GetSubsystem<UNetworkPredictionWorldManager>() : nullptr;
+	return Manager ? Manager->GetFixedTickState().GetPresentationAlpha() : 1.f;
+}
 
 
 #define LOCTEXT_NAMESPACE "Mover"

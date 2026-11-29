@@ -109,3 +109,8 @@ void FGSTN_JumpDesigner::ApplyToParams(const FGSTN_JumpDesignerTuning& Tuning, F
 	InOutParams.CutRampFrames = Tuning.CutRampFrames;
 	InOutParams.GravityModel = Tuning.GravityModel;
 }
+
+double FGSTN_JumpDesigner::StatFactor(double Current, double Base)
+{
+	return Base > UE_SMALL_NUMBER ? FMath::Max(Current, 0.0) / Base : 1.0;
+}

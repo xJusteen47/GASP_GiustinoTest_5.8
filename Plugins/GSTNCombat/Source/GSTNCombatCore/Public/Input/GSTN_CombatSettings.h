@@ -135,6 +135,24 @@ public:
 	float StatsReferenceWalkSpeed = 600.f;
 
 	/**
+	 * The JumpVelocity a locomotion profile's jump designer is authored for (owner 2026-11-28, A: kit and weapon jump stats count on top of
+	 * the profile). > 0: the designed jump speed is scaled by the JumpVelocity stat divided by this, so the kit's own value counts as well as
+	 * its weapon's. 0 (default): only the share of the active effects counts (stat / its base value: a weapon, a pickup, a buff), because the
+	 * test kits carry 700 against the 1350 of the presets and would jump a quarter as high
+	 */
+	UPROPERTY(Config, EditAnywhere, Category = "Combat|Stats", meta = (ClampMin = "0", ForceUnits = "cm/s"))
+	float StatsReferenceJumpVelocity = 0.f;
+
+	/**
+	 * How many simulation frames after a touchdown the GASP walking mode Blueprint keeps a landing "sticky" (its JustLanded variable, which
+	 * raises Deceleration). The Blueprint times it with a RetriggerableDelay, i.e. on world time outside the simulation, which made the
+	 * server and the owning client brake differently on the same landing; the combat pawns assign it from their sync state instead
+	 * (FGSTN_LandingMover). 6 frames is about the 0.1 s the Blueprint showed on the server. 0 = never sticky
+	 */
+	UPROPERTY(Config, EditAnywhere, Category = "Combat|Movement", meta = (ClampMin = "0", ClampMax = "120", ForceUnits = "Frames"))
+	int32 LandingStickyFrames = 6;
+
+	/**
 	 * Names of floating point properties of the character's movement modes (any mode that has one) that hold a speed the stat scales:
 	 * a Blueprint walking mode's gait speeds (walk, run, sprint, crouch) that feed MaxSpeedOverride. Each is assigned its archetype
 	 * value times the stat factor on every simulated substep. Empty is valid: the modifier then scales only the plain path every
