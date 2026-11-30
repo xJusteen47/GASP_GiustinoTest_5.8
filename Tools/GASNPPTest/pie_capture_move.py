@@ -426,6 +426,15 @@ BUG_SEQUENCES = [
     # strong pressed alone in the air (10 frames after the jump): is there an airborne strong binding at all
     {'name': 'ja_air_strong', 'taps': [], 'frames': 90, 'dummy': None, 'shoot': False, 'presses': [(20, 'Jump', None), (30, 'Strong', None)]},
 ] + BUG_SEQUENCES
+# Overlord F.S (k7xp3p, KIT_Test_Playtest or KIT_Test_Overlord): Strong + stick forward on the ground tapped, held ~1 s (charge hold on
+# Smash frame 13, max 60), and F.S Aerial (jump, Strong + stick forward 12 frames later). Run on the capsule (-PlaytestLook)
+FS_SEQUENCES = [
+    {'name': 'fs_tap', 'taps': [], 'frames': 120, 'dummy': None, 'shoot': True, 'holds': [(0, 'Strong', _FWD, 3)]},
+    {'name': 'fs_hold', 'taps': [], 'frames': 180, 'dummy': None, 'shoot': True, 'holds': [(0, 'Strong', _FWD, 60)]},
+    {'name': 'fs_air', 'taps': [], 'frames': 120, 'dummy': None, 'shoot': True, 'follow': True, 'jump': (0, 0),
+     'holds': [(12, 'Strong', _FWD, 3)]},
+]
+BUG_SEQUENCES = BUG_SEQUENCES + FS_SEQUENCES
 if os.environ.get('PIE_CAPTURE_SEQUENCES'):
     SEQUENCES = [s for s in SEQUENCES + MOVE_SEQUENCES + DAIR_SEQUENCES + DROPKICK_SEQUENCES + DOUBLE_SHOT_SEQUENCES + CUE_SEQUENCES + PUSHBOX_SEQUENCES + MINION_SEQUENCES + BUG_SEQUENCES + GRAB_SEQUENCES if s['name'] in os.environ['PIE_CAPTURE_SEQUENCES'].split(',')]
 elif 'DoubleShot' in KIT:
@@ -1321,6 +1330,22 @@ def _tick(_dt):
                     _log(f'{seq["name"]}: jump on v{frame}, held {held} frames')
                 elif held > 0 and frame == PRE + at + held:
                     g.combat_clear(0)
+            # F.S charge (k7xp3p): 'holds' = [(frame after PRE, button, stick or None, frames held)]: the button is pressed and kept down
+            # (a charge hold reads the held button), the stick with it; both let go together
+            for at, button, stick, held in seq.get('holds', []):
+                if frame == PRE + at:
+                    if stick is not None:
+                        g.hold(0, 'move', stick)
+                    g.combat_tap(0, g.button_mask(button))
+                    if held > 0:
+                        g.combat_hold(0, g.button_mask(button))
+                    _log(f'{seq["name"]}: {button} down{" + stick " + str(stick) if stick else ""} on v{frame}, held {held} frames')
+                elif frame == PRE + at + max(held, 2):
+                    if held > 0:
+                        g.combat_clear(0)
+                    if stick is not None:
+                        g.release(0, 'move')
+                    _log(f'{seq["name"]}: {button} released on v{frame}')
             _boosts = seq.get('boost')
             _boosts = [] if _boosts is None else ([_boosts] if isinstance(_boosts, int) else list(_boosts))   # dash per stage: several presses
             if seq.get('boost_stage') is not None and st.get('boost_stage_at') is None:
