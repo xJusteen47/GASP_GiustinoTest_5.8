@@ -110,7 +110,7 @@
   },
   "/Game/GSTN/Characters/Overlord/Moves/Ref/TL_Overlord_RefFSGanon": {
    "script": "setup_overlord_ref_moves",
-   "sha256": "b41ac2a79b92ba7414b1b345a574b2253bed858739880fd968de72a072e24af4"
+   "sha256": "d05455c9f58ab2c7f7cfc0c67e64d1cd1129afd85952de62da2d6a8c13adc004"
   },
   "/Game/GSTN/Characters/Overlord/Moves/Ref/TL_Overlord_RefNLAirGanon": {
    "script": "setup_overlord_ref_moves",
