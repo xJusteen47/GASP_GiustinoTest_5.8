@@ -1,0 +1,18 @@
+(fn `GetTraversalCheckInputs`
+  (returns (ReturnValue :type "/Game/Blueprints/Data/S_TraversalCheckInputs Structure"))
+  (locals (Direction :type "Vector Structure"))
+  (bind (_moveinputtype _moveinput) (break `CharacterDefaultInputs` (`self.MoverDefaultInputs_PostSim`)))
+  (bind _charactermover (`self.CharacterMover`))
+  (bind _returnvalue (`MoverComponent.GetVelocity` _charactermover))
+  (bind _returnvalue_x (`KismetMathLibrary.BreakVector` (`KismetMathLibrary.LessLess_VectorRotator` _returnvalue (`self.K2_GetActorRotation`))))
+  ;[1 1 1] This function changes the height, distance, and direction of the initial traversal trace based on the Movement Mode and Velocity.
+  (switch `/Game/Blueprints/Data/E_MovementMode` (`self.Get_CurrentMovementMode`)
+    (:`NewEnumerator4`
+      _)
+    (:`NewEnumerator5`
+      (return (make `/Game/Blueprints/Data/S_TraversalCheckInputs` (select `bool` (!= _moveinput _) :`false` (`self.GetActorForwardVector`) :`true` (`KismetMathLibrary.Normal` _moveinput)) 75.0 (0.0 0.0 0.0) (0.0 0.0 50.0) 30.0 86.0)))
+    (:`NewEnumerator6`
+      _)
+    (:`NewEnumerator7`
+      _))
+  (return (make `/Game/Blueprints/Data/S_TraversalCheckInputs` (select `bool` (> (`KismetMathLibrary.VSizeXY` _returnvalue) 50.0) :`false` (`KismetMathLibrary.GetForwardVector` (`MoverComponent.GetTargetOrientation` _charactermover)) :`true` (`KismetMathLibrary.Normal` _returnvalue)) (`KismetMathLibrary.MapRangeClamped` _returnvalue_x 0.0 375.0 75.0 300.0) (0.0 0.0 0.0) (0.0 0.0 0.0) 30.0 60.0)))

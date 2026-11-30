@@ -17,7 +17,7 @@ Status: **experimental (0.1)**, `EnabledByDefault: true` (a plugin that needs it
 simulation tick makes (line traces, sweeps, overlaps; UWorld's signatures with the world first). Today it forwards to Chaos unchanged; it
 is where a deterministic backend would answer if Chaos queries diverge between machines. `gstn.SimQuery.Hash 1` folds every query (inputs
 and answer, bit for bit, summed so order does not matter) into a per-frame hash opened by `BeginFrame` (the world sim of `GSTNWorldSim`
-calls it, first in each frame); `gstn.SimQuery.Dump [N]` logs the last N frames per world, to compare two machines. Simulation code calls
+calls it, first in each frame, and closes it after every model ticked the frame, so queries made outside the fixed tick count in no frame); `gstn.SimQuery.Dump [N]` logs the last N frames per world, to compare two machines; `gstn.SimQuery.LogFrame F` logs every query of frame F (all hashed values, hit component, engine frame, thread) as `SimQueryLog` lines, to diff two runs query by query. Simulation code calls
 it; presentation, camera, animation, debug and editor code keep calling UWorld. Mover's own sweeps (`Plugins/EngineOverrides/Mover`, an
 engine plugin that cannot list GSTNCore) reach it through Mover's scene query hook, installed by GSTNCombatNP (`FGSTN_MoverSimQueryHook`),
 including the move of the updated component (`FGSTN_SimQuery::MoveComponent`). Who answers is an `IGSTN_SimQueryBackend`

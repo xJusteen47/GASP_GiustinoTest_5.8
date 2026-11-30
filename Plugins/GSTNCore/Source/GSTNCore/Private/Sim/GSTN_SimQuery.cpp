@@ -5,9 +5,12 @@
 #include "Components/PrimitiveComponent.h"
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
+#include "GameFramework/Actor.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/ScopeLock.h"
 #include "UObject/ObjectKey.h"
+
+#include <type_traits>
 
 DEFINE_LOG_CATEGORY_STATIC(LogGSTNSimQuery, Log, All);
 
@@ -17,11 +20,28 @@ namespace GSTNSimQuery
 	static FAutoConsoleVariableRef CVarHash(TEXT("gstn.SimQuery.Hash"), bHash,
 		TEXT("Fold every simulation collision query (inputs and answer, bit for bit) into a per-frame hash, to find the first frame where two machines diverge (gstn.SimQuery.Dump)."));
 
+	static int32 LogFrame = -1;
+	static FAutoConsoleVariableRef CVarLogFrame(TEXT("gstn.SimQuery.LogFrame"), LogFrame,
+		TEXT("With gstn.SimQuery.Hash 1: log every simulation query of this simulation frame (kind, every hashed input and answer, the hit component, engine frame, thread), one line each, to compare two runs query by query at the first frame whose hash differs. -1 = off."));
+
+	static int32 LogFrames = 1;
+	static FAutoConsoleVariableRef CVarLogFrames(TEXT("gstn.SimQuery.LogFrames"), LogFrames,
+		TEXT("With gstn.SimQuery.LogFrame F: log the frames F to F+N-1 (default 1). For a divergence whose first frame changes from run to run."));
+
 	enum class EKind : uint32
 	{
 		LineTest = 1, LineSingle, LineMulti, LineSingleObject, SweepTest, SweepSingle, SweepMulti, SweepSingleObject, OverlapTest,
 		OverlapMulti, OverlapMultiObject, SweepTestObject, ComponentOverlapMulti, Move,
 	};
+
+	static const TCHAR* KindName(EKind Kind)
+	{
+		static const TCHAR* Names[] = { TEXT("?"), TEXT("LineTest"), TEXT("LineSingle"), TEXT("LineMulti"), TEXT("LineSingleObject"),
+			TEXT("SweepTest"), TEXT("SweepSingle"), TEXT("SweepMulti"), TEXT("SweepSingleObject"), TEXT("OverlapTest"), TEXT("OverlapMulti"),
+			TEXT("OverlapMultiObject"), TEXT("SweepTestObject"), TEXT("ComponentOverlapMulti"), TEXT("Move") };
+		const uint32 Index = (uint32)Kind;
+		return Index < UE_ARRAY_COUNT(Names) ? Names[Index] : Names[0];
+	}
 
 	constexpr int32 RingSize = 256;
 
@@ -45,6 +65,8 @@ namespace GSTNSimQuery
 	struct FQueryHasher
 	{
 		uint32 Value = 2166136261u;
+		/** gstn.SimQuery.LogFrame: every hashed value is also written here, in hashing order, so two runs' lines diff value by value */
+		FString* Trail = nullptr;
 
 		void Bytes(const void* Data, int32 Size)
 		{
@@ -54,9 +76,20 @@ namespace GSTNSimQuery
 				Value = (Value ^ Byte[Index]) * 16777619u;
 			}
 		}
-		template<typename T> void Add(const T& Pod) { Bytes(&Pod, sizeof(T)); }
-		void Add(const FVector& V) { Add(V.X); Add(V.Y); Add(V.Z); }
-		void Add(const FQuat& Q) { Add(Q.X); Add(Q.Y); Add(Q.Z); Add(Q.W); }
+		template<typename T> void Add(const T& Pod)
+		{
+			Bytes(&Pod, sizeof(T));
+			if (Trail)
+			{
+				// %.17g prints a double that reads back to the same bits, so a one-bit difference is visible in the log too
+				if constexpr (std::is_floating_point_v<T>) { Trail->Appendf(TEXT(" %.17g"), double(Pod)); }
+				else if constexpr (std::is_integral_v<T> || std::is_enum_v<T>) { Trail->Appendf(TEXT(" %lld"), (long long)Pod); }
+				else { Trail->Append(TEXT(" <pod>")); }
+			}
+		}
+		void Note(const TCHAR* Text) { if (Trail) { Trail->Appendf(TEXT(" %s"), Text); } }
+		void Add(const FVector& V) { Note(TEXT("(")); Add(V.X); Add(V.Y); Add(V.Z); Note(TEXT(")")); }
+		void Add(const FQuat& Q) { Note(TEXT("q(")); Add(Q.X); Add(Q.Y); Add(Q.Z); Add(Q.W); Note(TEXT(")")); }
 
 		void Add(const FCollisionShape& Shape)
 		{
@@ -66,7 +99,13 @@ namespace GSTNSimQuery
 
 		void Add(const FHitResult& Hit)
 		{
-			// Geometry only: which component was hit is a pointer, different on every machine
+			// Geometry only: which component was hit is a pointer, different on every machine (the log names it, the hash does not)
+			if (Trail)
+			{
+				const UPrimitiveComponent* HitComponent = Hit.GetComponent();
+				Note(*FString::Printf(TEXT("hit[%s.%s]"), HitComponent && HitComponent->GetOwner() ? *HitComponent->GetOwner()->GetName() : TEXT("-"),
+					HitComponent ? *HitComponent->GetName() : TEXT("-")));
+			}
 			Add((uint8)Hit.bBlockingHit);
 			Add((uint8)Hit.bStartPenetrating);
 			Add(Hit.Time);
@@ -80,6 +119,12 @@ namespace GSTNSimQuery
 
 		void Add(const FOverlapResult& Overlap)
 		{
+			if (Trail)
+			{
+				const UPrimitiveComponent* OverlapComponent = Overlap.GetComponent();
+				Note(*FString::Printf(TEXT("overlap[%s.%s]"), OverlapComponent && OverlapComponent->GetOwner() ? *OverlapComponent->GetOwner()->GetName() : TEXT("-"),
+					OverlapComponent ? *OverlapComponent->GetName() : TEXT("-")));
+			}
 			Add((uint8)Overlap.bBlockingHit);
 			Add(Overlap.ItemIndex);
 		}
@@ -89,17 +134,24 @@ namespace GSTNSimQuery
 	 * Adds one query to its world's current frame. Queries are summed, not chained, so the hash does not depend on the order queries of
 	 * one frame ran in (a parallel step stays comparable); what it detects is a query that was asked or answered differently
 	 */
-	static void Fold(const UWorld* World, uint32 QueryHash)
+	static int32 Fold(const UWorld* World, uint32 QueryHash)
 	{
 		FScopeLock ScopeLock(&Lock);
 		FWorldHashes* Hashes = Worlds.Find(World);
 		if (!Hashes || Hashes->CurrentFrame == INDEX_NONE)
 		{
-			return;
+			return INDEX_NONE;
 		}
 		FFrameHash& Entry = Hashes->Ring[Hashes->CurrentFrame % RingSize];
 		Entry.Hash += QueryHash;
-		++Entry.Queries;
+		return Entry.Queries++;
+	}
+
+	static int32 GetCurrentFrame(const UWorld* World)
+	{
+		FScopeLock ScopeLock(&Lock);
+		const FWorldHashes* Hashes = Worlds.Find(World);
+		return Hashes ? Hashes->CurrentFrame : INDEX_NONE;
 	}
 
 	template<typename FillFunc>
@@ -111,8 +163,19 @@ namespace GSTNSimQuery
 		}
 		FQueryHasher Hasher;
 		Hasher.Add((uint32)Kind);
+		const int32 Frame = LogFrame >= 0 ? GetCurrentFrame(World) : INDEX_NONE;
+		FString Trail;
+		const bool bLog = Frame != INDEX_NONE && Frame >= LogFrame && Frame < LogFrame + FMath::Max(LogFrames, 1);
+		Hasher.Trail = bLog ? &Trail : nullptr;
 		Fill(Hasher);
-		Fold(World, Hasher.Value);
+		const int32 QueryIndex = Fold(World, Hasher.Value);
+		if (bLog)
+		{
+			// Engine frame and thread show a query that lands in this simulation frame from outside the fixed tick (presentation, async)
+			const TCHAR* Role = World->GetNetMode() == NM_Client ? TEXT("client") : World->GetNetMode() == NM_ListenServer ? TEXT("host") : TEXT("server");
+			UE_LOG(LogGSTNSimQuery, Display, TEXT("SimQueryLog [%s %s] frame %d #%d %s engine %llu %s hash %08x:%s"), Role, *World->GetName(), Frame,
+				QueryIndex, KindName(Kind), (unsigned long long)GFrameCounter, IsInGameThread() ? TEXT("gt") : TEXT("worker"), Hasher.Value, *Trail);
+		}
 	}
 
 	static FAutoConsoleCommandWithWorldAndArgs DumpCommand(TEXT("gstn.SimQuery.Dump"),
@@ -266,6 +329,15 @@ void FGSTN_SimQuery::BeginFrame(const UWorld* World, int32 Frame)
 		{
 			It.RemoveCurrent();
 		}
+	}
+}
+
+void FGSTN_SimQuery::EndFrame(const UWorld* World)
+{
+	FScopeLock ScopeLock(&Lock);
+	if (FWorldHashes* Hashes = Worlds.Find(World))
+	{
+		Hashes->CurrentFrame = INDEX_NONE;
 	}
 }
 

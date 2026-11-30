@@ -1,0 +1,12 @@
+(fn `Update_FloorValues`
+  ;[1 1 1] Since various systems may need to know information about the floor the character is on, we cache them once here for perf reasons.
+  (bind (_didfindwalkablefloor _floorresult) (`FloorQueryUtils.TryFindFloor` (`self.CharacterMover`)))
+  (bind (_bblockinghit _bwalkablefloor _blinetrace _linedist _floordist _hitresult) (break `FloorCheckResult` _floorresult))
+  (bind _output_get (set `self.HasFloor` _bblockinghit))
+  (bind (_bblockinghit_2 _binitialoverlap _time _distance _location _impactpoint _normal _impactnormal) (`GameplayStatics.BreakHitResult` _hitresult))
+  (if _output_get
+    (set `self.FloorLocation` _impactpoint)
+    (set `self.FloorNormal` _impactnormal)
+    (else
+      (set `self.FloorLocation` (`SceneComponent.K2_GetComponentLocation` (`self.SkeletalMesh`)))
+      (set `self.FloorNormal` (0.0 0.0 1.0)))))

@@ -12,7 +12,9 @@
 #include "NetworkPredictionModelDefRegistry.h"
 #include "NetworkPredictionProxyInit.h"
 #include "NetworkPredictionProxyWrite.h"
+#include "NetworkPredictionWorldManager.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
+#include "Replay/GSTN_Replay.h"
 #include "Sim/GSTN_SimQuery.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogGSTNWorldSim, Log, All);
@@ -88,6 +90,19 @@ UGSTN_WorldSimComponent::UGSTN_WorldSimComponent()
 void UGSTN_WorldSimComponent::InitializeNetworkPredictionProxy()
 {
 	NetworkPredictionProxy.Init<FGSTN_WorldSimModelDef>(GetWorld(), GetReplicationProxies(), this, this);
+
+	// The world sim opens each frame of the query hash (SimulationTick); the fork's post fixed tick closes it, forward and re-simulated
+	if (UWorld* World = GetWorld())
+	{
+		if (UNetworkPredictionWorldManager* Manager = World->GetSubsystem<UNetworkPredictionWorldManager>())
+		{
+			TWeakObjectPtr<UWorld> WeakWorld(World);
+			Manager->OnPostFixedTick.AddWeakLambda(this, [WeakWorld](int32 ServerFrame, int32 EndTimeMS, bool bResimulating)
+			{
+				FGSTN_SimQuery::EndFrame(WeakWorld.Get());
+			});
+		}
+	}
 }
 
 const FGSTN_WorldSimSync* UGSTN_WorldSimComponent::GetSyncState() const
@@ -117,6 +132,21 @@ void UGSTN_WorldSimComponent::SimulationTick(const FNetSimTimeStep& TimeStep, co
 	TRACE_CPUPROFILER_EVENT_SCOPE(GSTN_WorldSim_SimulationTick);
 	const double StartSeconds = FPlatformTime::Seconds();
 
+	// Jolt plan A3: the frame before is complete here, so its query hash goes into the replay as the world's record type 4. Recording
+	// stores it, playback compares it, so an input-only replay on another machine also checks every collision answer of the frame, not
+	// only the states they produced. Needs gstn.SimQuery.Hash 1 (otherwise no hash exists); the last frame of a recording is not sent
+	if (FGSTN_SimQuery::IsHashEnabled() && TimeStep.Frame > 0)
+	{
+		const UWorld* World = GetWorld();
+		FGSTN_Replay& Replay = FGSTN_Replay::Get();
+		uint32 QueryHash = 0;
+		int32 QueryCount = 0;
+		if ((Replay.IsRecording(World) || Replay.IsPlaying(World))
+			&& FGSTN_SimQuery::GetFrameHash(World, TimeStep.Frame - 1, QueryHash, QueryCount))
+		{
+			Replay.SubmitWorldValue(World, TimeStep.Frame - 1, EGSTN_ReplayRecord::SimQueryHash, QueryHash);
+		}
+	}
 	// The world sim ticks first in every frame (lowest sort priority), so it opens the frame of the query hash (gstn.SimQuery.Hash):
 	// every simulation query of this frame, pawns included, folds into it. A re-simulated frame starts its hash again
 	FGSTN_SimQuery::BeginFrame(GetWorld(), TimeStep.Frame);

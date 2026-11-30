@@ -12,6 +12,39 @@
 #include "GSTN_InputSettings.generated.h"
 
 /**
+ * Press yield (owner 2026-11-29: "jump + attack pressed together give the aerial, not the grounded attack"). When the command that wins a press group
+ * is one of Yielding and a command of YieldTo matched in the same group and can start, the YieldTo command starts instead, whatever the tiers say.
+ * With bKeepYieldedPress the yielding command's press is not consumed with it: it stays in the buffer and starts its command on a later frame, in
+ * the new context (the jump this frame, the aerial on the next one, as Smash's jump + attack). Without it the press is consumed like any loser.
+ *
+ * A rule only reorders the commands of one press group: tiers, specificity and offsets keep ranking everything else, and a command that cannot start
+ * (no air jump left) never takes the frame from the attack. Read by the resolver every frame, so like every setting it must match on all machines.
+ */
+USTRUCT(BlueprintType)
+struct GSTNINPUTCORE_API FGSTN_PressYieldRule
+{
+	GENERATED_BODY()
+
+	/** Commands that give way; a command matches when it or one of its parents is listed (Command.Attack covers Command.Attack.Neutral) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Yield", meta = (Categories = "Command"))
+	FGameplayTagContainer Yielding;
+
+	/** Commands they give way to, matched the same way (Command.Movement.Jump) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Yield", meta = (Categories = "Command"))
+	FGameplayTagContainer YieldTo;
+
+	/** The yielding command's press stays buffered instead of being consumed with the winner, so it comes out on a later frame */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Yield")
+	bool bKeepYieldedPress = true;
+
+	/** Whether Winner gives way to Other under this rule */
+	bool Applies(const FGameplayTag& Winner, const FGameplayTag& Other) const
+	{
+		return Winner.IsValid() && Other.IsValid() && Winner.MatchesAny(Yielding) && Other.MatchesAny(YieldTo);
+	}
+};
+
+/**
  * Project-wide defaults of the input layer (Project Settings > Plugins > GSTN Input).
  *
  * Every value is a designer default: slots and moves override the buffer values individually. All times are fixed-tick
@@ -64,6 +97,15 @@ public:
 	 * Editor-time validation only, it allocates.
 	 */
 	TArray<FGSTN_ExclusiveTagGroup> GetAllExclusiveContextGroups() const;
+
+	/** Press yield rules that another plugin brings along (combat's jump + attack rule), added to PressYieldRules. Replaces Source's previous ones */
+	void SetYieldContribution(FName Source, const TArray<FGSTN_PressYieldRule>& Rules);
+
+	/**
+	 * Whether a command that won its press group (Winner) gives way to Other, pressed in the same group, under PressYieldRules or a contributed rule.
+	 * bOutKeepPress: whether the winner's press stays buffered (any matching rule that keeps it). Order independent, so every machine agrees
+	 */
+	bool FindPressYield(const FGameplayTag& Winner, const FGameplayTag& Other, bool& bOutKeepPress) const;
 
 	/** Removes what Source contributed */
 	void RemoveContribution(FName Source);
@@ -133,6 +175,13 @@ public:
 	TArray<FGameplayTag> ExclusiveButtons;
 
 	/**
+	 * Commands that give way to others pressed together with them, see FGSTN_PressYieldRule. Empty by default: the combat plugin contributes its own
+	 * (attack and strong give way to the jump, and their press stays buffered for the aerial; UGSTN_CombatSettings::PressYieldRules)
+	 */
+	UPROPERTY(Config, EditAnywhere, Category = "Input|Priority")
+	TArray<FGSTN_PressYieldRule> PressYieldRules;
+
+	/**
 	 * Legacy: wait a few frames before a single-button command when a chord containing that button could still complete.
 	 * Off by default, the startup override window of a move makes chords possible without any input delay
 	 */
@@ -177,6 +226,7 @@ private:
 		TMap<FGameplayTag, int32> Tiers;
 		TArray<FGameplayTag> ExclusiveButtons;
 		TArray<FGSTN_ExclusiveTagGroup> ExclusiveGroups;
+		TArray<FGSTN_PressYieldRule> YieldRules;
 	};
 
 	/** Every lookup combines all sources the same way (highest tier, any source), so the map's iteration order never shows */

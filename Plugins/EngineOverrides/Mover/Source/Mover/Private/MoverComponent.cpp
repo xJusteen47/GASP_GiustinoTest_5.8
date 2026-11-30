@@ -33,6 +33,9 @@
 #include "MotionWarpingComponent.h"
 #include "ChaosVisualDebugger/MoverCVDRuntimeTrace.h"
 #include "MoverSchedulingUtils.h"
+#include "NetworkPredictionFrameHook.h"
+#include "Serialization/ObjectReader.h"
+#include "Serialization/ObjectWriter.h"
 
 #if WITH_EDITOR
 #include "Misc/DataValidation.h"
@@ -1687,6 +1690,17 @@ DEFINE_FUNCTION(UMoverComponent::execK2_QueueLayeredMove)
 	P_NATIVE_END;
 }
 
+// GAS-NPP fork (F8 replay): every way to queue a change into the simulation from outside its tick (a mode, a modifier, a layered move, a
+// cancel) on the authority reaches neither the input nor the state the next tick starts from. Report it to the frame hook (inert outside a
+// replay, ignored inside the tick)
+static void GSTN_NotifyOutsideQueue(UMoverComponent* MoverComp, const TCHAR* What)
+{
+	if (MoverComp && MoverComp->GetOwnerRole() == ROLE_Authority)
+	{
+		UE::NetworkPrediction::NotifyExternalWrite(MoverComp->GetWorld(), MoverComp);
+	}
+}
+
 void UMoverComponent::ScheduleLayeredMove(TSharedPtr<FLayeredMoveBase> LayeredMove)
 {
 	ensureMsgf(IsInGameThread(), TEXT("UMoverComponent::ScheduleLayeredMove should only be called from the game thread. Inspect code for incorrect calls."));
@@ -1727,6 +1741,7 @@ void UMoverComponent::QueueScheduledLayeredMove(const FScheduledLayeredMove& Sch
 	{
 		Simulation->QueueLayeredMove(ScheduledLayeredMove);
 	}
+	GSTN_NotifyOutsideQueue(this, TEXT("outside queue: layered move"));
 
 #if !UE_BUILD_SHIPPING
 	ENetMode NetMode = GetWorld() ? GetWorld()->GetNetMode() : NM_MAX;
@@ -1772,6 +1787,7 @@ FMovementModifierHandle UMoverComponent::QueueMovementModifier(TSharedPtr<FMovem
 {
 	if (Simulation)
 	{
+		GSTN_NotifyOutsideQueue(this, TEXT("outside queue: movement modifier"));
 		return Simulation->QueueMovementModifier(Modifier);
 	}
 
@@ -1784,6 +1800,7 @@ void UMoverComponent::CancelModifierFromHandle(FMovementModifierHandle ModifierH
 	{
 		Simulation->CancelModifierFromHandle(ModifierHandle);
 	}
+	GSTN_NotifyOutsideQueue(this, TEXT("outside queue: cancel modifier"));
 }
 
 void UMoverComponent::CancelFeaturesWithTag(FGameplayTag TagToCancel, bool bRequireExactMatch)
@@ -1792,6 +1809,7 @@ void UMoverComponent::CancelFeaturesWithTag(FGameplayTag TagToCancel, bool bRequ
 	{
 		Simulation->CancelFeaturesWithTag(TagToCancel, bRequireExactMatch);
 	}
+	GSTN_NotifyOutsideQueue(this, TEXT("outside queue: cancel features with tag"));
 }
 
 bool UMoverComponent::HasFeaturesWithTag(FGameplayTag TagToMatch, bool bRequireExactMatch) const
@@ -1921,6 +1939,13 @@ void UMoverComponent::QueueScheduledInstantMovementEffect(const FScheduledInstan
 		Simulation->QueueInstantMovementEffect(InstantMovementEffect);
 	}
 
+	// GAS-NPP fork (F8 replay): an effect queued on the authority outside the simulation tick (a server teleport) reaches neither the
+	// input nor the state the next tick starts from; tell the frame hook so a recording keeps what that tick produces
+	if (GetOwnerRole() == ROLE_Authority)
+	{
+		UE::NetworkPrediction::NotifyExternalWrite(GetWorld(), this);
+	}
+
 #if !UE_BUILD_SHIPPING
 	ENetMode NetMode = GetWorld() ? GetWorld()->GetNetMode() : NM_MAX;
 	UE_LOGF(LogMover, Verbose, "(%ls) UMoverComponent::QueueScheduledInstantMovementEffect: %ls thread queueing an instant movement effect scheduled at [%ls]: %ls.",
@@ -2016,6 +2041,7 @@ void UMoverComponent::DoQueueNextMode(FName DesiredModeName, bool bShouldReenter
 	{
 		Simulation->QueueNextMode({ DesiredModeName, bShouldReenter });
 	}
+	GSTN_NotifyOutsideQueue(this, TEXT("outside queue: next mode"));
 }
 
 UBaseMovementMode* UMoverComponent::AddMovementModeFromClass(FName ModeName, TSubclassOf<UBaseMovementMode> MovementMode)
@@ -2373,6 +2399,10 @@ TArray<FTrajectorySampleInfo> UMoverComponent::GetFutureTrajectory(float FutureS
 	return GetPredictedTrajectory(PredictionParams);
 }
 
+static bool GMoverPredictionRestoresModeState = true;
+static FAutoConsoleVariableRef CVarMoverPredictionRestoresModeState(TEXT("mover.PredictTrajectory.RestoreModeState"), GMoverPredictionRestoresModeState,
+	TEXT("GAS-NPP fork: 1 (default) saves the current movement mode's properties before a trajectory prediction and restores them after, so the prediction (once per engine frame) never changes what the next simulation tick reads"));
+
 TArray<FTrajectorySampleInfo> UMoverComponent::GetPredictedTrajectory(FMoverPredictTrajectoryParams PredictionParams)
 {
 	if (Simulation)
@@ -2434,6 +2464,17 @@ TArray<FTrajectorySampleInfo> UMoverComponent::GetPredictedTrajectory(FMoverPred
 				if (PredictionParams.bDisableGravity)
 				{
 					SetGravityOverride(true, FVector::ZeroVector);
+				}
+
+				// GAS-NPP fork (F8 replay, rollback determinism): a mode's GenerateMove may write its own properties (BP_MovementMode_Walking
+				// sets MaxSpeedOverride, Acceleration, ... from the input in GenerateWalkMove, and SimpleWalkingMode reads MaxSpeedOverride
+				// before that call). This prediction runs once per engine frame with the latest input, so without a restore the first
+				// simulation tick of an engine frame read a gait speed one tick early (replay round 16). Save the mode and put it back.
+				TArray<uint8> SavedModeState;
+				UBaseMovementMode* MutableMode = const_cast<UBaseMovementMode*>(CurrentMovementMode);
+				if (GMoverPredictionRestoresModeState)
+				{
+					FObjectWriter Writer(MutableMode, SavedModeState);
 				}
 
 				TArray<FTrajectorySampleInfo> OutSamples;
@@ -2506,6 +2547,11 @@ TArray<FTrajectorySampleInfo> UMoverComponent::GetPredictedTrajectory(FMoverPred
 				}
 
 				Simulation->RollbackBlackboard->EndPrediction();
+
+				if (GMoverPredictionRestoresModeState && SavedModeState.Num() > 0)
+				{
+					FObjectReader Reader(MutableMode, SavedModeState);
+				}
 
 				return OutSamples;
 			}

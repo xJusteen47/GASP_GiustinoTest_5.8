@@ -160,6 +160,13 @@ bool FGSTN_JumpLogic::CanFastFall(const FGSTN_JumpState& State, bool bGrounded)
 	return !bGrounded && State.Phase == EGSTN_JumpPhase::Falling && !State.bFastFalling;
 }
 
+bool FGSTN_JumpLogic::IsGroundTakeoffPending(const FGSTN_JumpState& State, bool bGrounded)
+{
+	// Rising while the context still says grounded only happens between the take-off and Mover's first airborne frame: the step resets the phase
+	// to None on the ground otherwise. An air jump is airborne already
+	return State.SquatFramesLeft > 0 || (bGrounded && State.Phase == EGSTN_JumpPhase::Rising && !State.bTakeoffWasAir);
+}
+
 FGSTN_JumpState FGSTN_JumpLogic::ApplyTakeoff(const FGSTN_JumpState& In, int32 Frame, int32 Button, EGSTN_JumpKind Kind)
 {
 	FGSTN_JumpState Out = In;
@@ -236,9 +243,24 @@ float FGSTN_JumpLogic::GravityScale(const FGSTN_JumpState& State, const FGSTN_Ju
 	}
 }
 
+float FGSTN_JumpLogic::ApexHangScale(const FGSTN_JumpState& State, const FGSTN_JumpParams& Params, double UpSpeed)
+{
+	const FGSTN_JumpApexHang& Hang = Params.ApexHang;
+	if (!Hang.IsActive() || State.bFastFalling || State.bKnocked || State.bGliding || State.StartFrame == INDEX_NONE)
+	{
+		return 1.f;
+	}
+	// StartFrame survives from the take-off to the landing (Rising, then Falling); a launch by something else clears it (Launched)
+	if (State.Phase != EGSTN_JumpPhase::Rising && State.Phase != EGSTN_JumpPhase::Falling)
+	{
+		return 1.f;
+	}
+	return FMath::Abs(UpSpeed) < Hang.SpeedThreshold ? Hang.GravityMultiplier : 1.f;
+}
+
 float FGSTN_JumpLogic::LimitedGravityScale(const FGSTN_JumpState& State, const FGSTN_JumpParams& Params, double DownSpeed, double GravityMagnitude, double DeltaSeconds)
 {
-	const float Scale = GravityScale(State, Params);
+	const float Scale = GravityScale(State, Params) * ApexHangScale(State, Params, -DownSpeed);
 	const bool bGlide = State.bGliding && !State.bFastFalling && Params.CanGlide();
 	const float Cap = State.bFastFalling ? Params.FastFallSpeed : (bGlide && Params.GlideMaxFallSpeed > 0.f ? Params.GlideMaxFallSpeed : Params.MaxFallSpeed);
 	const double Step = GravityMagnitude * Scale * DeltaSeconds;
@@ -273,7 +295,8 @@ FGSTN_JumpApex FGSTN_JumpLogic::SimulateApex(const FVector& GravityDir, double G
 		Sample.UpSpeed = UpSpeed(Velocity, Down);
 		State = Step(State, Frame, Sample, Frame <= HoldFrames, Params, NoRules);
 
-		Velocity += Down * (GravityMagnitude * GravityScale(State, Params) * DeltaTime);
+		// The apex hang reads the speed at the start of the step, as the simulation does (LimitedGravityScale with the tracker's speed)
+		Velocity += Down * (GravityMagnitude * GravityScale(State, Params) * ApexHangScale(State, Params, Sample.UpSpeed) * DeltaTime);
 		Position += Velocity * DeltaTime;
 
 		const double Height = Position.Dot(Up);

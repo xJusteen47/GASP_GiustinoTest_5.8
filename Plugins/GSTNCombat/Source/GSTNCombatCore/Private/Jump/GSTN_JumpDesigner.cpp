@@ -20,6 +20,7 @@ namespace
 		Params.CutRampFrames = CutRampFrames;
 		Params.GravityModel = Model;
 		Params.MaxFallSpeed = 0.f;
+		Params.ApexHang = Tuning.ApexHang;
 		return Params;
 	}
 
@@ -108,6 +109,7 @@ void FGSTN_JumpDesigner::ApplyToParams(const FGSTN_JumpDesignerTuning& Tuning, F
 	InOutParams.MaxHoldFrames = Tuning.MaxHoldFrames;
 	InOutParams.CutRampFrames = Tuning.CutRampFrames;
 	InOutParams.GravityModel = Tuning.GravityModel;
+	InOutParams.ApexHang = Tuning.ApexHang;
 }
 
 double FGSTN_JumpDesigner::StatFactor(double Current, double Base)

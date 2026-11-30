@@ -1,0 +1,41 @@
+(fn `Get_MovementDirectionAndOffset`
+  (returns (MovementDirection :type "/Game/Blueprints/Data/E_MovementDirection Enum") (RotationOffset :type "Float (double-precision)"))
+  (locals (DirectionOfMovement :type "Vector Structure") (MovementDirectionAngle :type "Float (single-precision)" :default 0.0) (NewMovementDirection :type "/Game/Blueprints/Data/E_MovementDirection Enum") (MovementDirectionThresholds :type "/Game/Blueprints/Data/S_MovementDirectionThresholds Structure"))
+  (bind (_returnvalue_roll _returnvalue_pitch _returnvalue_yaw) (`KismetMathLibrary.BreakRotator` (`KismetMathLibrary.NormalizedDeltaRotator` (`KismetMathLibrary.Conv_VectorToRotator` (`local.DirectionOfMovement`)) (`KismetMathLibrary.Conv_VectorToRotator` (`.OrientationIntent` (break `CharacterDefaultInputs` (`self.MoverDefaultInputs_PreSim`)))))))
+  (bind (_returnvalue_x _returnvalue_y) (`KismetMathLibrary.BreakVector` (`MoverComponent.GetVelocity` (`self.CharacterMover`))))
+  (bind _returnvalue (`KismetMathLibrary.Normal` (`KismetMathLibrary.MakeVector` _returnvalue_x _returnvalue_y)))
+  (bind _rotationoffset (`.RotationOffset_14_9438753848B6A37A4F76569318195C60` (break `/Game/Blueprints/Data/S_MoverCustomInputs` (`self.MoverCustomInputs_PreSim`))))
+  (bind (_returnvalue_roll_2 _returnvalue_pitch_2 _returnvalue_yaw_2) (`KismetMathLibrary.BreakRotator` (`KismetMathLibrary.NormalizedDeltaRotator` (`self.K2_GetActorRotation`) (`KismetMathLibrary.Conv_VectorToRotator` (`.OrientationIntent` (break `CharacterDefaultInputs` (`self.MoverDefaultInputs_PreSim`)))))))
+  (bind _movementdirectionangle (`local.MovementDirectionAngle`))
+  (bind _movementdirectionangle_2 (`local.MovementDirectionAngle`))
+  ;[1 1 1] If the character is in the OrientToMovement Rotation Mode, then set the returned Movement Direction to F with no offset.
+  (if (`|EnumInequality` (`.RotationMode_11_A4BE1D7943913AA41D3A5BB9A6A7B0A9` (break `/Game/Blueprints/Data/S_MoverCustomInputs` (`self.MoverCustomInputs_PreSim`))) "NewEnumerator0")
+    (`|ExecutionSequence`
+      (:`then_0`
+        ;[1 1 1] First we cache the Direction Of Movement which is essentially the direction the pawn will be moving in. Since the InAir and Sliding modes have low friction, we use the velocity.
+        (bind _output_get (set `local.DirectionOfMovement` (select `/Game/Blueprints/Data/E_MovementMode` (`self.Get_CurrentMovementMode`) :`NewEnumerator4` (`.MoveInput` (break `CharacterDefaultInputs` (`self.MoverDefaultInputs_PreSim`))) :`NewEnumerator5` _returnvalue :`NewEnumerator6` _returnvalue)))
+        (if (== _output_get _)
+          (set `self.DebugAngle` 0.0)
+          (return "NewEnumerator0" 0.0)))
+      (:`then_1`
+        ;[1 1 1] Next we find the delta between the Direction of Movement and the Orientation Intent, cached as a value between -180 and 180.
+        (bind _output_get_2 (set `local.MovementDirectionAngle` _returnvalue_yaw))
+        (set `self.DebugAngle` _output_get_2)
+        ;; ClampAngleToPreventConstantFlippingAt180
+        (if (`|EnumEquality` (`.MovementDirection_2_19B243824010A37C0D54A7A28A5C6EFA` (break `/Game/Blueprints/Data/S_MoverCustomInputs` (`self.MoverCustomInputs_PreSim`))) "NewEnumerator0")
+          (bind _output_get_3 (set `local.MovementDirectionAngle` (select `bool` (> (`KismetMathLibrary.SelectFloat` _returnvalue_yaw_2 _rotationoffset (== _rotationoffset 0.0)) 0.0) :`false` (`KismetMathLibrary.SelectFloat` -179.0 _movementdirectionangle_2 (`KismetMathLibrary.InRange_FloatFloat` _movementdirectionangle_2 170.0 180.0)) :`true` (`KismetMathLibrary.SelectFloat` 179.0 _movementdirectionangle (`KismetMathLibrary.InRange_FloatFloat` _movementdirectionangle -180.0 -170.0)))))
+          (set `self.DebugAngle` _output_get_3)))
+      (:`then_2`
+        ;[1 1 1] Based on the Movement Direction Angle and the Movement Direction Thresholds, we get the desired Movement Direction.
+        (set `local.NewMovementDirection` (`self.Get_MovementDirectionFromThresholds` (`self.Get_MovementDirectionThresholds`) (`local.MovementDirectionAngle`)))
+        ;[1 1 1] This fallback ensures that the movement direction is always F when sprinting, since we have no strafe sprint coverage.
+        (if (`|EnumEquality` (`.Gait_5_13BB29FB446593C2412547A541C4C00B` (break `/Game/Blueprints/Data/S_MoverCustomInputs` (`self.MoverCustomInputs_PreSim`))) "NewEnumerator2")
+          (set `local.NewMovementDirection` "NewEnumerator0")))
+      (:`then_3`
+        ;[1 1 1] Now that we have the Movement Direction Angle and the desired Movement Direction, we can determine how to offset the pawn's rotation. We do this via curve assets for easy control, since each direction may need slightly different offset behavior. These curve assets are stored in a chooser and are selected based on the MovementDirection and MovementMode, and the Movement Direction Angle is used as the InTime for the curves. The curve value (y axis) at the InTime (x axis) determines the Rotation Offset angle passed into mover.
+        (bind _result (`|EvaluateChooser2` (make `/Game/Blueprints/Data/S_RotationOffsetCurveChooser_Inputs` (`self.Get_CurrentMovementMode`) (`local.NewMovementDirection`)))
+          (:`execute`
+            (return (`local.NewMovementDirection`) (`CurveFloat.GetFloatValue` _result (`local.MovementDirectionAngle`)))))))
+    (else
+      (set `self.DebugAngle` 0.0)
+      (return "NewEnumerator0" 0.0))))

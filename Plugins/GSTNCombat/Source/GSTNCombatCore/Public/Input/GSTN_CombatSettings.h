@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Engine/DeveloperSettings.h"
 #include "GameplayTagContainer.h"
+#include "Input/GSTN_InputSettings.h"
 #include "Input/GSTN_InputSlot.h"
 #include "Input/GSTN_MovementSlots.h"
 #include "Jump/GSTN_JumpTypes.h"
@@ -57,6 +58,15 @@ public:
 	 */
 	UPROPERTY(Config, EditAnywhere, Category = "Combat|Input", meta = (Categories = "Input.Button"))
 	TArray<FGameplayTag> ExclusiveButtons;
+
+	/**
+	 * Commands that give way to others pressed together with them, see FGSTN_PressYieldRule (owner 2026-11-29). The default: attack and strong give
+	 * way to the jump and keep their press, so jump + attack (or strong) pressed together is a jump with the aerial on the next frame, not the
+	 * grounded attack; in the air the same press is an air jump with the aerial. Empty the list for the old behaviour (the attack wins by tier and
+	 * the jump press waits in the buffer)
+	 */
+	UPROPERTY(Config, EditAnywhere, Category = "Combat|Input")
+	TArray<FGSTN_PressYieldRule> PressYieldRules;
 
 	/**
 	 * Frames of the startup override window (combat.md 8.3) of a timeline that asks for the default of its command tier
@@ -173,6 +183,14 @@ public:
 	/** Frames between a ground jump request and the take-off (the squat). 0 = the take-off is the frame of the request. A kit overrides it on its jump ability (UGSTN_GA_PlatformJump::bOverrideSquatFrames) */
 	UPROPERTY(Config, EditAnywhere, Category = "Combat|Jump", meta = (ClampMin = "0", ClampMax = "60", ForceUnits = "Frames"))
 	int32 JumpSquatFrames = 0;
+
+	/**
+	 * Commands held back from the ground jump request until the character is airborne (the squat, and the take-off frame Mover still reports on the
+	 * ground): their press waits in the buffer and starts the aerial version, as in Smash (owner 2026-11-29: jump + attack = the aerial). The
+	 * default is attack and strong; a special is not held. Empty = a press during the squat starts the grounded move, as before
+	 */
+	UPROPERTY(Config, EditAnywhere, Category = "Combat|Jump", meta = (Categories = "Command"))
+	FGameplayTagContainer JumpSquatHeldCommands;
 
 	/** Frames of press that turn an interact tap (grab) into a hold (pick up) in the default movement slots (UGSTN_MovementSlots) */
 	UPROPERTY(Config, EditAnywhere, Category = "Combat|Interact", meta = (ClampMin = "1", ClampMax = "120", ForceUnits = "Frames"))

@@ -1,0 +1,139 @@
+[
+ {
+  "typeId": "Aggiungievento|EventoTick",
+  "node": {
+   "refPath": "/Game/GSTN/Core/BP_GASNPP_TestCharacter.BP_GASNPP_TestCharacter:EventGraph.K2Node_Event_2"
+  },
+  "position": {
+   "x": 0,
+   "y": 416
+  },
+  "inputPins": [],
+  "outputPins": [
+   {
+    "name": "OutputDelegate",
+    "typeId": "Delegato",
+    "pinId": {
+     "node": {
+      "refPath": "/Game/GSTN/Core/BP_GASNPP_TestCharacter.BP_GASNPP_TestCharacter:EventGraph.K2Node_Event_2"
+     },
+     "indexId": 0,
+     "direction": "EGPD_Output"
+    },
+    "connectedPins": [],
+    "value": ""
+   },
+   {
+    "name": "then",
+    "typeId": "Exec",
+    "pinId": {
+     "node": {
+      "refPath": "/Game/GSTN/Core/BP_GASNPP_TestCharacter.BP_GASNPP_TestCharacter:EventGraph.K2Node_Event_2"
+     },
+     "indexId": 1,
+     "direction": "EGPD_Output"
+    },
+    "connectedPins": [
+     {
+      "node": {
+       "refPath": "/Game/GSTN/Core/BP_GASNPP_TestCharacter.BP_GASNPP_TestCharacter:EventGraph.K2Node_CallParentFunction_1"
+      },
+      "indexId": 0,
+      "direction": "EGPD_Input"
+     }
+    ],
+    "value": ""
+   },
+   {
+    "name": "DeltaSeconds",
+    "typeId": "Float (precisione singola)",
+    "pinId": {
+     "node": {
+      "refPath": "/Game/GSTN/Core/BP_GASNPP_TestCharacter.BP_GASNPP_TestCharacter:EventGraph.K2Node_Event_2"
+     },
+     "indexId": 2,
+     "direction": "EGPD_Output"
+    },
+    "connectedPins": [
+     {
+      "node": {
+       "refPath": "/Game/GSTN/Core/BP_GASNPP_TestCharacter.BP_GASNPP_TestCharacter:EventGraph.K2Node_CallParentFunction_1"
+      },
+      "indexId": 1,
+      "direction": "EGPD_Input"
+     }
+    ],
+    "value": "0.0"
+   }
+  ]
+ },
+ {
+  "typeId": "|CallParentFunction",
+  "node": {
+   "refPath": "/Game/GSTN/Core/BP_GASNPP_TestCharacter.BP_GASNPP_TestCharacter:EventGraph.K2Node_CallParentFunction_1"
+  },
+  "position": {
+   "x": 200,
+   "y": 416
+  },
+  "inputPins": [
+   {
+    "name": "execute",
+    "typeId": "Exec",
+    "pinId": {
+     "node": {
+      "refPath": "/Game/GSTN/Core/BP_GASNPP_TestCharacter.BP_GASNPP_TestCharacter:EventGraph.K2Node_CallParentFunction_1"
+     },
+     "indexId": 0,
+     "direction": "EGPD_Input"
+    },
+    "connectedPins": [
+     {
+      "node": {
+       "refPath": "/Game/GSTN/Core/BP_GASNPP_TestCharacter.BP_GASNPP_TestCharacter:EventGraph.K2Node_Event_2"
+      },
+      "indexId": 1,
+      "direction": "EGPD_Output"
+     }
+    ],
+    "value": ""
+   },
+   {
+    "name": "DeltaSeconds",
+    "typeId": "Float (precisione singola)",
+    "pinId": {
+     "node": {
+      "refPath": "/Game/GSTN/Core/BP_GASNPP_TestCharacter.BP_GASNPP_TestCharacter:EventGraph.K2Node_CallParentFunction_1"
+     },
+     "indexId": 1,
+     "direction": "EGPD_Input"
+    },
+    "connectedPins": [
+     {
+      "node": {
+       "refPath": "/Game/GSTN/Core/BP_GASNPP_TestCharacter.BP_GASNPP_TestCharacter:EventGraph.K2Node_Event_2"
+      },
+      "indexId": 2,
+      "direction": "EGPD_Output"
+     }
+    ],
+    "value": "0.0"
+   }
+  ],
+  "outputPins": [
+   {
+    "name": "then",
+    "typeId": "Exec",
+    "pinId": {
+     "node": {
+      "refPath": "/Game/GSTN/Core/BP_GASNPP_TestCharacter.BP_GASNPP_TestCharacter:EventGraph.K2Node_CallParentFunction_1"
+     },
+     "indexId": 0,
+     "direction": "EGPD_Output"
+    },
+    "connectedPins": [],
+    "value": ""
+   }
+  ]
+ }
+]

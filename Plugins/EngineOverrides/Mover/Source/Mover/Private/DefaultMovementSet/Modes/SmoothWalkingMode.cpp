@@ -72,8 +72,9 @@ void USmoothWalkingMode::GenerateWalkMove_Implementation(FMoverTickStartData& St
 	if (CVarSmoothWalkLog.GetValueOnAnyThread() != 0 && !SimContext.Blackboard.IsPredictive())
 	{
 		const UMoverComponent* LogComp = GetMoverComponent();
-		UE_LOG(LogMover, Log, TEXT("GSTN_SWL %s role=%d new=%d didGen=%d reset=%d vel=%s intVelIn=%s springVelIn=%s desired=%s dt=%.4f accel=%.1f decel=%.1f turn=%.2f accelSmooth=%.3f decelSmooth=%.3f outside=%.3f mode=%s"),
-			LogComp ? *GetNameSafe(LogComp->GetOwner()) : TEXT("?"), LogComp ? (int32)LogComp->GetOwnerRole() : -1,
+		UE_LOG(LogMover, Log, TEXT("GSTN_SWL %s frame=%d engine=%llu role=%d new=%d didGen=%d reset=%d vel=%s intVelIn=%s springVelIn=%s desired=%s dt=%.4f accel=%.1f decel=%.1f turn=%.2f accelSmooth=%.3f decelSmooth=%.3f outside=%.3f mode=%s"),
+			LogComp ? *GetNameSafe(LogComp->GetOwner()) : TEXT("?"), LogComp ? LogComp->GetLastTimeStep().ServerFrame : -1, (uint64)GFrameCounter,
+			LogComp ? (int32)LogComp->GetOwnerRole() : -1,
 			bIsSmoothWalkingStateNew, bDidGenerateMoveSinceLastFrame, bResetSpring,
 			*InOutVelocity.ToCompactString(), *SpringState.IntermediateVelocity.ToCompactString(),
 			*SpringState.SpringVelocity.ToCompactString(), *DesiredVelocity.ToCompactString(), DeltaSeconds,

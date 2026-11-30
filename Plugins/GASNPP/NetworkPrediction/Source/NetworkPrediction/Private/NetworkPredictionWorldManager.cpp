@@ -2,6 +2,7 @@
 
 #include "NetworkPredictionWorldManager.h"
 #include "NetworkPredictionLog.h"
+#include "NetworkPredictionFrameHook.h"
 #include "Engine/Engine.h"
 #include "Engine/NetConnection.h"
 #include "HAL/PlatformTime.h"
@@ -464,6 +465,13 @@ void UNetworkPredictionWorldManager::BeginNewSimulationFrame_Internal(float Delt
 		int32 StepsThisFrame = 0;
 		while ((FixedTickState.UnspentTimeMS + KINDA_SMALL_NUMBER) >= FixedTickState.TimeDilationState.FixedStepDilatedTimeMS)
 		{
+			// GSTN fork (F8 replay): the frame hook may hold the clock (a playback waiting for a recorded join). Inert without a hook
+			if (UE::NetworkPrediction::GFrameHook && UE::NetworkPrediction::GFrameHook->HoldFixedTick(GetWorld(), FixedTickState.GetNextTimeStep().Frame))
+			{
+				FixedTickState.UnspentTimeMS = 0.0;
+				break;
+			}
+
 			// Don't let one bad frame freeze the game: past the cap, keep less than one step of the backlog and drop the rest
 			if (MaxSteps > 0 && StepsThisFrame >= MaxSteps)
 			{

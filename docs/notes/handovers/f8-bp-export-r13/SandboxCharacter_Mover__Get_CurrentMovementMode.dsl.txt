@@ -1,0 +1,4 @@
+(fn `Get_CurrentMovementMode`
+  (returns (ReturnValue :type "/Game/Blueprints/Data/E_MovementMode Enum"))
+  ;[1 1 1] Since mover has neither a fixed set of movement modes stored in an Enum like CMC, nor a fixed name for each, Mover simply returns the name of the mode it is in. For convienence, we map these names to Enum values for use across our BP logic.
+  (return (`BlueprintMapLibrary.Map_Find` (`self.MovementModeMap`) (`MoverComponent.GetMovementModeName` (`self.CharacterMover`)))))

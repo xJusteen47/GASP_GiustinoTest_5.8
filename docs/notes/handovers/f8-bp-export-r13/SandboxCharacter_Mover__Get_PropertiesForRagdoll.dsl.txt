@@ -1,0 +1,3 @@
+(fn `Get_PropertiesForRagdoll`
+  (returns (ReturnValue :type "/Game/Blueprints/Data/S_RagdollProperties Structure"))
+  (return))

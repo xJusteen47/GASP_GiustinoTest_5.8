@@ -65,6 +65,13 @@ struct GSTNCOMBATCORE_API FGSTN_JumpLogic
 	/** Fast fall is allowed in the air, while descending, once */
 	static bool CanFastFall(const FGSTN_JumpState& State, bool bGrounded);
 
+	/**
+	 * A ground jump was asked for and the character is not airborne yet: squatting, or on the take-off frame(s) Mover still reports on the ground.
+	 * The combat gate holds the attack commands meanwhile (UGSTN_CombatSettings::JumpSquatHeldCommands), so a press made with the jump waits in the
+	 * buffer and starts the aerial once airborne instead of a grounded attack from the squat (owner 2026-11-29). bGrounded = the input context
+	 */
+	static bool IsGroundTakeoffPending(const FGSTN_JumpState& State, bool bGrounded);
+
 	/** The take-off of a request of this frame: rising from Frame, the button's hold begins, an air jump uses one of the air jumps */
 	static FGSTN_JumpState ApplyTakeoff(const FGSTN_JumpState& In, int32 Frame, int32 Button, EGSTN_JumpKind Kind);
 
@@ -80,7 +87,14 @@ struct GSTNCOMBATCORE_API FGSTN_JumpLogic
 	static float GravityScale(const FGSTN_JumpState& State, const FGSTN_JumpParams& Params);
 
 	/**
-	 * GravityScale, lowered so that one step of gravity does not take the speed along local down past the terminal speed of the state
+	 * The apex hang multiplier of gravity (FGSTN_JumpApexHang): Params.ApexHang.GravityMultiplier while the combatant's own jump (a take-off frame
+	 * is set, rising or falling) is within +-SpeedThreshold of zero speed along up, not fast falling, gliding or knocked; else 1. UpSpeed is
+	 * the speed along up at the start of the step
+	 */
+	static float ApexHangScale(const FGSTN_JumpState& State, const FGSTN_JumpParams& Params, double UpSpeed);
+
+	/**
+	 * GravityScale times ApexHangScale (at UpSpeed = -DownSpeed), lowered so that one step of gravity does not take the speed along local down past the terminal speed of the state
 	 * (FastFallSpeed while fast falling, else MaxFallSpeed; <= 0 = none). A cap on the acceleration, so nothing is written to the
 	 * velocity: DownSpeed is the speed along down at the start of the step, GravityMagnitude the authored gravity. A speed already
 	 * past the cap (a launch downwards) is kept, not reduced: the scale is 0 then. Gliding (M11 L7b) uses GlideMaxFallSpeed as the cap.

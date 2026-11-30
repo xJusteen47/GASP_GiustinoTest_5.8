@@ -146,6 +146,13 @@ struct GSTNCORE_API FGSTN_SimQuery
 	/** Start the hash of Frame for World (a frame simulated again starts over). Called once per simulation frame, before any query */
 	static void BeginFrame(const UWorld* World, int32 Frame);
 
+	/**
+	 * Close World's current frame: queries until the next BeginFrame fold into no frame. Called after every model ticked the frame (the
+	 * fork's OnPostFixedTick), so a query made outside the fixed tick (the GASP character Blueprint's TryFindFloor once per engine frame)
+	 * does not land in whichever simulation frame ran last: that made the frame hash depend on how many sim frames an engine frame ran
+	 */
+	static void EndFrame(const UWorld* World);
+
 	/** The hash and query count of Frame for World, if it is still in the ring (the last 256 frames) */
 	static bool GetFrameHash(const UWorld* World, int32 Frame, uint32& OutHash, int32& OutQueries);
 

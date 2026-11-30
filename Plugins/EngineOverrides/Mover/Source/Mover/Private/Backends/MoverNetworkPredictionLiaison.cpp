@@ -236,6 +236,10 @@ void UMoverNetworkPredictionLiaisonComponent::InitializeSimulationState(FMoverSy
 
 }
 
+static bool GMoverCachedStateEachTick = true;
+static FAutoConsoleVariableRef CVarMoverCachedStateEachTick(TEXT("mover.NP.CachedStateEachTick"), GMoverCachedStateEachTick,
+	TEXT("GAS-NPP fork: 1 (default) refreshes the Mover component's cached sync state to each fixed tick's start state, so state reads inside the simulation (HasGameplayTag in Blueprint transitions) do not depend on how ticks group into engine frames"));
+
 void UMoverNetworkPredictionLiaisonComponent::SimulationTick(const FNetSimTimeStep& TimeStep, const TNetSimInput<KinematicMoverStateTypes>& SimInput, const TNetSimOutput<KinematicMoverStateTypes>& SimOutput)
 {
 	check(MoverComp);
@@ -276,6 +280,15 @@ void UMoverNetworkPredictionLiaisonComponent::SimulationTick(const FNetSimTimeSt
 	MoverTimeStep.StepMs		= TimeStep.StepMSExact;
 	// GAS-NPP fork: the forked Network Prediction plugin reports re-simulation steps, forward it to Mover.
 	MoverTimeStep.bIsResimulating = TimeStep.IsResimulating;
+
+	// GAS-NPP fork (F8 replay, rollback determinism): the component's cached state (HasGameplayTag, GetSyncState, FindMovementModifier,
+	// read by Blueprint transitions such as BP_MovementTransition_ToSlide) was only refreshed by FinalizeFrame, once per engine frame. With
+	// several fixed ticks in one engine frame a tick read an older state than its start state, so a transition fired or not depending on how
+	// ticks were grouped into engine frames (replay round 10). Refresh it to this tick's start state: one tick per frame sees what it saw.
+	if (GMoverCachedStateEachTick)
+	{
+		MoverComp->UpdateCachedFrameState(&StartData.SyncState, &StartData.AuxState);
+	}
 
 	MoverComp->OnPreSimulate(MoverTimeStep, StartData);
 

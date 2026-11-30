@@ -68,4 +68,36 @@ bool FGSTN_FallingModePolicyTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_FallingModeAirNudgeTest, "GSTNCombat.NP.FallingMode.AirNudges",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FGSTN_FallingModeAirNudgeTest::RunTest(const FString& Parameters)
+{
+	// Owner 2026-11-29: corner and ledge correction. The pure rules; the swept behaviour is checked in game on the desktop
+	const FVector Up(0.0, 0.0, 1.0);
+
+	// The search: the smallest clear step, in a fixed order, the last one clamped to the maximum
+	TestEqual(TEXT("first clear step"), UGSTN_FallingMode::FindNudgeDistance(14.f, 2.f, [](float D) { return D >= 5.f; }), 6.f);
+	TestEqual(TEXT("last step clamped to the max"), UGSTN_FallingMode::FindNudgeDistance(13.f, 2.f, [](float D) { return D >= 12.5f; }), 13.f);
+	TestEqual(TEXT("nothing clear: -1"), UGSTN_FallingMode::FindNudgeDistance(14.f, 2.f, [](float) { return false; }), -1.f);
+	TestEqual(TEXT("off: -1"), UGSTN_FallingMode::FindNudgeDistance(0.f, 2.f, [](float) { return true; }), -1.f);
+
+	// Ceiling edges: the sweep normal tells the side; a flat underside right above the axis is a real bonk
+	const FVector EdgeOnLeft = FVector(1.0, 0.0, -1.0).GetSafeNormal();
+	TestTrue(TEXT("an edge above is a ceiling hit"), UGSTN_FallingMode::IsCeilingHit(EdgeOnLeft, Up));
+	TestFalse(TEXT("a wall is not a ceiling hit"), UGSTN_FallingMode::IsCeilingHit(FVector(1.0, 0.0, 0.0), Up));
+	TestTrue(TEXT("nudged away from the edge"), UGSTN_FallingMode::CornerNudgeDirection(EdgeOnLeft, Up).Equals(FVector(1.0, 0.0, 0.0), 1e-6));
+	TestTrue(TEXT("flat underside: no side"), UGSTN_FallingMode::CornerNudgeDirection(FVector(0.0, 0.0, -1.0), Up).IsZero());
+	TestTrue(TEXT("tilted gravity: the side is across local up"),
+		UGSTN_FallingMode::CornerNudgeDirection(FVector(0.0, 1.0, -1.0).GetSafeNormal(), FVector(0.0, 0.0, 1.0)).Equals(FVector(0.0, 1.0, 0.0), 1e-6));
+
+	// Ledges: faces only, and only tops within the pop height
+	TestTrue(TEXT("a wall face"), UGSTN_FallingMode::IsLedgeFace(FVector(-1.0, 0.0, 0.0), Up));
+	TestFalse(TEXT("a floor is not a ledge face"), UGSTN_FallingMode::IsLedgeFace(FVector(0.0, 0.0, 1.0), Up));
+	const FVector Bottom(0.0, 0.0, 100.0);
+	TestEqual(TEXT("top 12 cm above the feet: lift 13"), UGSTN_FallingMode::LedgeLift(Bottom, FVector(40.0, 0.0, 112.0), Up, 25.f), 13.f);
+	TestEqual(TEXT("top too high: none"), UGSTN_FallingMode::LedgeLift(Bottom, FVector(40.0, 0.0, 130.0), Up, 25.f), -1.f);
+	TestEqual(TEXT("top under the feet: none"), UGSTN_FallingMode::LedgeLift(Bottom, FVector(40.0, 0.0, 95.0), Up, 25.f), -1.f);
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

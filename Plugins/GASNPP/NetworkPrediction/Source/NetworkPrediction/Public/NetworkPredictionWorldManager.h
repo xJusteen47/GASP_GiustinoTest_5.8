@@ -108,6 +108,10 @@ public:
 	const FNetworkPredictionSettings& GetSettings() const { return Settings; }	
 
 	const FFixedTickState& GetFixedTickState() const { return FixedTickState; }
+
+	// GSTN fork (F8 replay): true while the manager ticks its simulations (fixed and variable, forward and re-simulated). Code that
+	// changes simulation state from outside the tick checks it to tell the frame hook (NotifyExternalWrite)
+	bool IsInSimulationTick() const { return bLockServices; }
 	
 	const FVariableTickState& GetVariableTickState() const { return VariableTickState; }
 

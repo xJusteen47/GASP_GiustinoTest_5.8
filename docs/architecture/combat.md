@@ -362,6 +362,11 @@ is **not a candidate at all**: it neither executes nor reserves a press. A comma
 (11.4) cannot execute this frame and reserves its press like any other, so the press stays buffered (time or hold
 buffer) until the lock ends.
 
+**Press yield** (owner 2026-11-29): after the ranking, the winner gives way to a lower command of its press group that a
+`FGSTN_PressYieldRule` names and that can start. Combat's default (`UGSTN_CombatSettings::PressYieldRules`): attack and strong
+give way to `Command.Movement.Jump` and keep their press, so jump + attack pressed together is the jump on that frame and the
+aerial on the next one from the buffer (in the air: air jump + aerial). Empty the list for the plain tier order.
+
 **Losers are consumed**: when a command wins, the unconsumed presses of its press group whose buttons are in the
 settings' `ExclusiveButtons` (default attack, strong, special, super) are consumed too, so the losing attack does not
 come out a few frames later from the buffer.
@@ -767,6 +772,15 @@ FGSTN_LoadoutData (what a player owns and saves)
 - The jump itself is a kit timeline ability: `UGSTN_GA_PlatformJump` (plugin) — jump squat frames, impulse from `JumpVelocity`,
   air jumps from `AirJumpCount`, buffered and cancel-window aware like every slot. Wall jumps stay in the project's
   wall modes; the project's `GA_Jump` remains for characters without a combat kit.
+- **Platformer forgiveness** (owner 2026-11-29, choice B; audit in the handover `jump-forgiveness-1`): coyote time
+  (`UGSTN_GA_PlatformJump::CoyoteFrames`), the input buffer (`DefaultBufferFrames`), the variable jump and fast fall were
+  already there. Added: the **apex hang** (`FGSTN_JumpApexHang`: gravity x `GravityMultiplier` while the speed along up is
+  within `SpeedThreshold` of zero, own jumps only, stateless; kit data `UGSTN_GA_PlatformJump::ApexHang`, replaced by the
+  jump designer's `ApexHang` when the designer is on, which solves the take-off speed with the hang in) and the **air
+  nudges** of `UGSTN_FallingMode` (`FGSTN_AirNudgeSettings`: corner correction for a rising head on a ceiling edge, ledge
+  correction for feet that barely miss a ledge; a swept move before the parent's move, outside its movement record, so
+  the velocity is untouched; never against pawns or in a knocked flight). Wall jump reach is the wall entry's
+  `ProbeDistance`.
 - Fast fall input: *Open*. Default proposal: crouch pressed while airborne and past the apex (crouch already means
   "down" in the slot set, 9.1).
 

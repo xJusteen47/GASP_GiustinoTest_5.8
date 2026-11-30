@@ -25,6 +25,7 @@
 #include "Net/UnrealNetwork.h"
 #include "ProjectilesSimulator/SyncedProjectileBase.h"
 #include "HAL/IConsoleManager.h"
+#include "NetworkPredictionFrameHook.h"
 #include "UObject/UObjectIterator.h"
 
 // Spike S-FP: lets a forward-predicted simulated proxy start abilities / apply effects from inside its own simulation tick.
@@ -1815,6 +1816,13 @@ void UNpAbilitySystemComponent::OnGiveAbility(FGameplayAbilitySpec& AbilitySpec)
 		return;
 	}
 
+	// GAS-NPP fork (F8 replay): a grant made on the authority outside the NP tick (server code, a test harness) is in no sync state, so
+	// an input-only replay cannot reproduce it: tell the frame hook (inert outside a replay)
+	if (GetOwnerRole() == ROLE_Authority)
+	{
+		UE::NetworkPrediction::NotifyExternalWrite(GetWorld(), this, ENetworkPredictionExternalWrite::NotInState);
+	}
+
 	const UGameplayAbility* SpecAbility = AbilitySpec.Ability;
 	if (SpecAbility->GetInstancingPolicy() == EGameplayAbilityInstancingPolicy::InstancedPerActor)
 	{
@@ -1897,6 +1905,12 @@ void UNpAbilitySystemComponent::ClearAbility(const FGameplayAbilitySpecHandle& H
 void UNpAbilitySystemComponent::OnRemoveAbility(FGameplayAbilitySpec& AbilitySpec)
 {
 	ensureMsgf(AbilityScopeLockCount > 0, TEXT("%hs called without an Ability List Lock.  It can produce side effects and should be locked to pin the Spec argument."), __func__);
+
+	// GAS-NPP fork (F8 replay): same as OnGiveAbility
+	if (GetOwnerRole() == ROLE_Authority)
+	{
+		UE::NetworkPrediction::NotifyExternalWrite(GetWorld(), this, ENetworkPredictionExternalWrite::NotInState);
+	}
 
 	if (!AbilitySpec.Ability)
 	{
