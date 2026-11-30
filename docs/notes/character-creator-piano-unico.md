@@ -58,3 +58,28 @@ Per i personaggi originali serve Pro. Busti e capelli fatti con Tripo vanno avvo
 3. **Template**:
    - **A: neutro per età ma già con le regole Ringo** (naso alto, occhi grandi e alti, mento corto, mandibola dritta);
    - B: neutro anatomico.
+
+## Stato alla chiusura della fase (owner 2026-11-30 20:21: stop ai modelli per i costi)
+Fatto:
+- Scelte owner:
+  - faccia a pezzi saldati, con prova prima di scegliere la tecnologia;
+  - testa separata con il suo rig;
+  - Mutable con morph real-time;
+  - testa base neutra;
+  - piano unico 1B 2A 3A.
+- Contratto F0: zone, anelli, fascia di raccordo, UV per variante, occhi e bocca 3D, mappa dei tagli (sezione 7).
+- Prova F1 sul fisso (`Saved\CharacterCreator\F1\`, progetto `CharacterCreatorSpike59`).
+- Basi CC0 scaricate (`Saved\CharacterCreator\Basi\`).
+- Script `Tools/CharacterCreator/controllo_anelli.py`, provato.
+- Template v0 della pipeline di stile: `F:\Date A Live\_CharacterCreator_Refs\16_Template_Testa\Template_Testa.blend`.
+
+Fermo, da riprendere in quest'ordine:
+1. Giudizio dell'owner sulla forma del template v0.
+2. Tagli delle 7 zone sul template (pipeline di stile), con le custom normals trasferite dalla testa intera.
+3. `controllo_anelli.py` sul template tagliato.
+4. Wrap di Tohka sul template, prova dell'occhio, master della pelle.
+5. Zone, 2 varianti e Customizable Object Mutable sul template vero.
+6. F2, su via dell'owner.
+
+Aperti: sfaccettature con morph forti; vertici di rendering in UE circa 3,8 volte quelli di Blender; Tripo Pro al primo
+personaggio originale.
