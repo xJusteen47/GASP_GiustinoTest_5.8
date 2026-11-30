@@ -5,6 +5,7 @@
 #include "Abilities/GameplayAbility.h"
 #include "Abilities/GameplayAbility_CharacterJump.h"
 #include "Abilities/GameplayAbility_Montage.h"
+#include "Grants/GSTN_GrantSet.h"
 #include "GSTN_CombatTags.h"
 #include "Input/GSTN_CombatCommandTags.h"
 #include "Input/GSTN_InputSettings.h"
@@ -56,6 +57,8 @@ namespace
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_TableAssembleFromDefinitionsTest, "GSTNCombat.GAS.Table.AssembleFromDefinitions", LoadoutTestFlags)
 bool FGSTN_TableAssembleFromDefinitionsTest::RunTest(const FString& Parameters)
 {
+	// The rows and findings are counted: no world grant set from the project settings adds its bindings
+	const FGSTN_GrantRegistryTestScope NoWorldGrantSets;
 	using namespace GSTNCommandTags;
 	const UGSTN_InputSettings& Settings = UGSTN_InputSettings::Get();
 

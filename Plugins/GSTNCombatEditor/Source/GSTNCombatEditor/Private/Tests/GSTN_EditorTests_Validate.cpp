@@ -1,5 +1,6 @@
 #include "Abilities/GameplayAbility.h"
 #include "AssetRegistry/AssetData.h"
+#include "Grants/GSTN_GrantSet.h"
 #include "Input/GSTN_CombatButtonTags.h"
 #include "Input/GSTN_CombatCommandTags.h"
 #include "Input/GSTN_CombatLockTags.h"
@@ -888,6 +889,8 @@ bool FGSTN_ValidateKitCarriesWeaponTest::RunTest(const FString& Parameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_ValidatePresetConflictTest, "GSTNCombat.Editor.Validate.PresetConflictNamesWeaponOrSuper", GSTN_VALIDATE_TEST_FLAGS)
 bool FGSTN_ValidatePresetConflictTest::RunTest(const FString& Parameters)
 {
+	// The rows and findings are counted: no world grant set from the project settings adds its bindings
+	const FGSTN_GrantRegistryTestScope NoWorldGrantSets;
 	const FGameplayTag Attack = GSTNCommandTags::Attack.GetTag();
 
 	// A clean kit with one slot, and a loadout that names it

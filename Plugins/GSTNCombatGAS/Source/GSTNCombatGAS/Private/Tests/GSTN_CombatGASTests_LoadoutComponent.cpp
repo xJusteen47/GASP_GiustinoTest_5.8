@@ -10,6 +10,7 @@
 #include "Effects/GSTN_GE_WeaponStats.h"
 #include "Engine/Engine.h"
 #include "Engine/LocalPlayer.h"
+#include "Grants/GSTN_GrantSet.h"
 #include "GSTN_CombatTags.h"
 #include "Input/GSTN_CombatCommandTags.h"
 #include "Input/GSTN_InputSettings.h"
@@ -327,6 +328,8 @@ bool FGSTN_LoadoutRulesRejectInvalidTest::RunTest(const FString& Parameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_LoadoutApplyOnHostWithoutOnRepTest, "GSTNCombat.GAS.Loadout.ApplyOnHostWithoutOnRep", LoadoutComponentTestFlags)
 bool FGSTN_LoadoutApplyOnHostWithoutOnRepTest::RunTest(const FString& Parameters)
 {
+	// The rows and findings are counted: no world grant set from the project settings adds its bindings
+	const FGSTN_GrantRegistryTestScope NoWorldGrantSets;
 	FLoadoutFixture Fixture;
 	UGSTN_TestLoadoutComponent& Component = *Fixture.Component;
 	UAbilitySystemComponent& ASC = *Fixture.Rig.ASC;
