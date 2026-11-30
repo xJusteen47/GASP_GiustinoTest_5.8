@@ -126,11 +126,11 @@
   },
   "/Game/GSTN/Characters/Overlord/Moves/Ref/TL_Overlord_RefNSpWaveH": {
    "script": "setup_overlord_wave_special",
-   "sha256": "001b3d0b7453c26bdd020e7bd5a154b1c76b4ec749ac8d663b5d1da1de13bc49"
+   "sha256": "9ef78ef45791ca4a0910740074bf39f90bbe1cc67facef3f2ffdc9595f613cb3"
   },
   "/Game/GSTN/Characters/Overlord/Moves/Ref/TL_Overlord_RefNSpWaveV": {
    "script": "setup_overlord_wave_special",
-   "sha256": "b0bba6070aa1a48661bf29ff126f76ad7c8daf4b3bbb78a3597e46d97f0a1217"
+   "sha256": "4aaf49da1ac3d815123fc64d6f2da9d61513035d9692240281b64d58ee556627"
   }
  },
  "version": 1
