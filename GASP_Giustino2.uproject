@@ -298,6 +298,10 @@
 			"Enabled": true
 		},
 		{
+			"Name": "GSTNEnemy",
+			"Enabled": true
+		},
+		{
 			"Name": "GSTNProjectile",
 			"Enabled": true
 		},
