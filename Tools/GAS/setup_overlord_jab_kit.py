@@ -50,11 +50,40 @@ MONTAGE_PLAY_RATE = SIM_HZ / ANIM_FPS
 # root_motion: off for both (owner, round 1): jab 2's 18 cm step is authored in pose space (pelvis and feet) and the clip ends on the idle at
 # the origin, so the capsule never moves (the v3 root motion dropped the capsule 12 cm, see docs/notes/handovers/anim-jab-5.md)
 # total frames, first actionable frame, active (first, last), cancel window into COMMAND (first, last) or None,
-# hit PLACEHOLDERS: radius, reach from, reach to, height, damage, knockback, angle, victim hitstop, attacker hitstop
-MOVES = {
-    1: {'total': 29, 'faf': 22, 'active': (6, 8), 'cancel': (9, 13), 'root_motion': False, 'hit': (45.0, 60.0, 110.0, 30.0, 3.0, 150.0, 30.0, 4, 3)},
-    2: {'total': 53, 'faf': 26, 'active': (9, 11), 'cancel': None, 'root_motion': False, 'hit': (50.0, 60.0, 120.0, 30.0, 7.0, 550.0, 35.0, 6, 4)},
+# hit PLACEHOLDERS: damage, knockback, angle, victim hitstop, attacker hitstop
+# boxes (hitbox-tune 2026-11-30, coordinator on the owner's "una base ragionevole"): Smash-style jab, two spheres of one hit group, Root space
+# (capsule centre, X = facing, feet at z -86): an inner "Braccio" on the arm so a point-blank hit connects and a "Pugno" on the fist ~50 cm
+# past the body, shoulder height. (name, radius, key 0 offset, last key offset); the last key sits on the last active frame.
+# Tools/GAS/hitbox_tune_jab.py writes the same boxes into the kept timelines and into GA_Playtest_GroundHit's inline timeline.
+JAB_BOXES = {
+    1: [('Pugno', 18.0, (45.0, 0.0, 40.0), (65.0, 0.0, 40.0)), ('Braccio', 15.0, (25.0, 0.0, 40.0), (35.0, 0.0, 40.0))],
+    2: [('Pugno', 20.0, (50.0, 0.0, 35.0), (72.0, 0.0, 35.0)), ('Braccio', 16.0, (28.0, 0.0, 35.0), (40.0, 0.0, 35.0))],
 }
+MOVES = {
+    1: {'total': 29, 'faf': 22, 'active': (6, 8), 'cancel': (9, 13), 'root_motion': False, 'hit': (3.0, 150.0, 30.0, 4, 3), 'boxes': JAB_BOXES[1]},
+    2: {'total': 53, 'faf': 26, 'active': (9, 11), 'cancel': None, 'root_motion': False, 'hit': (7.0, 550.0, 35.0, 6, 4), 'boxes': JAB_BOXES[2]},
+}
+
+
+def jab_hitboxes(boxes, hit, last_key_frame):
+    """GSTN_HitboxSpec list for JAB_BOXES entries: spheres, Root space, sweep on, hit group 0, the same hit data on every box"""
+    out = []
+    for name, radius, k0, k1 in boxes:
+        shape = unreal.GSTN_HitShape()
+        shape.set_editor_property('type', unreal.GSTN_ShapeType.SPHERE)
+        shape.set_editor_property('extent', unreal.Vector(radius, radius, radius))
+        keys = []
+        for frame, offset in ((0, k0), (last_key_frame, k1)):
+            key = unreal.GSTN_HitboxKey()
+            key.set_editor_property('frame', frame)
+            key.set_editor_property('offset', unreal.Vector(*offset))
+            keys.append(key)
+        box = unreal.GSTN_HitboxSpec()
+        for prop, value in (('name', name), ('shape', shape), ('space', unreal.GSTN_HitboxSpace.ROOT), ('hit_group', 0), ('data', hit),
+                            ('keys', keys), ('sweep_between_frames', True)):
+            box.set_editor_property(prop, value)
+        out.append(box)
+    return out
 OUT = os.path.join(unreal.Paths.project_saved_dir(), 'AnimJab3', 'setup_overlord_jab_kit.txt')
 _lines = []
 _guard = None   # setup_guard.Guard of the current run
@@ -144,7 +173,7 @@ def _append_tracks(data, extra):
 
 
 def _timeline(n, spec, montage):
-    radius, reach0, reach1, height, damage, knockback, angle, hitstop, attacker_hitstop = spec['hit']
+    damage, knockback, angle, hitstop, attacker_hitstop = spec['hit']
     a0, a1 = spec['active']
     data = unreal.GSTN_CombatTimelineData()
     for prop, value in (('total_frames', spec['total']), ('first_actionable_frame', spec['faf']), ('override_frames', 0), ('montage', montage),
@@ -154,20 +183,7 @@ def _timeline(n, spec, montage):
     for prop, value in (('damage', damage), ('base_knockback', knockback), ('angle_deg', angle), ('hitstop_mode', unreal.GSTN_HitstopMode.OVERRIDE),
                         ('hitstop_frames_override', hitstop), ('attacker_hitstop_frames_override', attacker_hitstop)):
         hit.set_editor_property(prop, value)
-    shape = unreal.GSTN_HitShape()
-    shape.set_editor_property('type', unreal.GSTN_ShapeType.SPHERE)
-    shape.set_editor_property('extent', unreal.Vector(radius, radius, radius))
-    keys = []
-    for frame, reach in ((0, reach0), (a1 - a0, reach1)):
-        key = unreal.GSTN_HitboxKey()
-        key.set_editor_property('frame', frame)
-        key.set_editor_property('offset', unreal.Vector(reach, 0.0, height))
-        keys.append(key)
-    box = unreal.GSTN_HitboxSpec()
-    for prop, value in (('shape', shape), ('space', unreal.GSTN_HitboxSpace.ROOT), ('hit_group', 0), ('data', hit), ('keys', keys),
-                        ('sweep_between_frames', True)):
-        box.set_editor_property(prop, value)
-    data = unreal.GSTN_TimelineUtils.add_hitbox_track(data, a0, a1 + 1, unreal.GSTN_PartSelector(), [box])
+    data = unreal.GSTN_TimelineUtils.add_hitbox_track(data, a0, a1 + 1, unreal.GSTN_PartSelector(), jab_hitboxes(spec['boxes'], hit, a1 - a0))
     if spec['cancel']:
         c0, c1 = spec['cancel']
         query = unreal.GameplayTagLibrary.make_gameplay_tag_query_match_any_tags(_container([COMMAND])).export_text()
