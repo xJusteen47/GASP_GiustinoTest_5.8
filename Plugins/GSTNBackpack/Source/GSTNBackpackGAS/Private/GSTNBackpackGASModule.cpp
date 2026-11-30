@@ -15,8 +15,7 @@ public:
 		Extension.Priority = FGSTN_BackpackLoadout::ExtensionPriority;
 		Extension.ContributeCompileInput = &FGSTN_BackpackLoadout::ContributeCompileInput;
 		Extension.ContributeRulesView = &FGSTN_BackpackLoadout::ContributeRulesView;
-		Extension.OnGranted = &FGSTN_BackpackLoadout::OnGranted;
-		Extension.OnCleared = &FGSTN_BackpackLoadout::OnCleared;
+		Extension.ContributeLoadoutGrants = &FGSTN_BackpackLoadout::ContributeLoadoutGrants;
 		FGSTN_LoadoutExtensionRegistry::Register(FGSTN_BackpackLoadout::ExtensionId, MoveTemp(Extension));
 		FGSTN_AttachmentProviderRegistry::Register(FGSTN_BackpackLoadout::AttachmentProviderId, MakeShared<FGSTN_BackpackAttachmentProvider>(), 100);
 		// The loadout screen's backpack row (M11): the backpack is chosen before the match

@@ -59,7 +59,7 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Backpack|Abilities")
 	TArray<TSoftClassPtr<UGameplayAbility>> Passives;
 
-	/** Effects applied on the authority while the backpack is carried (weight, a stat), removed when the loadout is cleared */
+	/** Effects while the backpack is carried (weight, a stat): kept applied in the rollback tick on every machine (grant sets G3) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Backpack|Abilities")
 	TArray<TSubclassOf<UGameplayEffect>> Effects;
 

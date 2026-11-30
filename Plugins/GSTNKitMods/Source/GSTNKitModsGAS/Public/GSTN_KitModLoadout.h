@@ -11,6 +11,7 @@ class UAbilitySystemComponent;
 class UGSTN_CombatTimeline;
 class UGSTN_KitModDefinition;
 struct FGSTN_LoadoutExtensionContext;
+struct FGSTN_ResolvedGrant;
 struct FGSTN_LoadoutRulesView;
 struct FGSTN_ResolvedLoadout;
 
@@ -89,11 +90,11 @@ struct GSTNKITMODSGAS_API FGSTN_KitModLoadout
 	/** The mods' warnings, and their unlocked alternatives added to the primary weapon's allowed list */
 	static void ContributeRulesView(const FGSTN_LoadoutExtensionContext& Context, FGSTN_LoadoutRulesView& View);
 
-	/** Applies each mod's StatsEffect on the authority */
-	static void OnGranted(const FGSTN_LoadoutExtensionContext& Context, UAbilitySystemComponent& AbilitySystem);
-
-	/** Removes what OnGranted applied */
-	static void OnCleared(UAbilitySystemComponent& AbilitySystem);
+	/**
+	 * Grant sets G3: each mod's StatsEffect (with its StatsMagnitudes) as an always-on loadout grant, kept applied in the rollback tick on
+	 * every machine while the mod is in the loadout. It used to be applied on the authority only, outside the tick
+	 */
+	static void ContributeLoadoutGrants(const FGSTN_LoadoutExtensionContext& Context, TArray<FGSTN_ResolvedGrant>& OutGrants);
 
 	/**
 	 * The frame data a binding starts by default: its timeline override when set, else the ability class's own (the TimelineAsset or

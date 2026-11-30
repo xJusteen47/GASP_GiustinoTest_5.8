@@ -9,6 +9,7 @@ class UAbilitySystemComponent;
 struct FGSTN_CompileInput;
 struct FGSTN_ResolvedLoadout;
 struct FGSTN_LoadoutRulesView;
+struct FGSTN_ResolvedGrant;
 
 /**
  * What a loadout extension is handed: the resolved assets and, when the loadout is applied in a world, an object of that world
@@ -49,6 +50,15 @@ struct GSTNCOMBATGAS_API FGSTN_LoadoutExtension
 	 */
 	TFunction<void(const FGSTN_LoadoutExtensionContext&, FGSTN_LoadoutRulesView&)> ContributeRulesView;
 
+	/**
+	 * Grant sets G3: what the loadout gives for as long as it is in place (a backpack's movement and effects, a mod's stats effect), as
+	 * always-on grants. Runs where the loadout is compiled, on every machine, with ContributeCompileInput's determinism rule; the grant tick
+	 * extension applies their effects and projects their tags in the rollback tick on every machine, and removes the effects of a grant the
+	 * next compiled loadout no longer has. Use it instead of OnGranted for anything the simulation reads (OnGranted runs on the authority
+	 * only, outside the tick, so a client predicted without it)
+	 */
+	TFunction<void(const FGSTN_LoadoutExtensionContext&, TArray<FGSTN_ResolvedGrant>&)> ContributeLoadoutGrants;
+
 	/** Runs on the authority after the loadout component granted the table's abilities (an attribute set, a passive effect) */
 	TFunction<void(const FGSTN_LoadoutExtensionContext&, UAbilitySystemComponent&)> OnGranted;
 
@@ -83,6 +93,9 @@ struct GSTNCOMBATGAS_API FGSTN_LoadoutExtensionRegistry
 
 	/** Runs every ContributeRulesView in order */
 	static void RunContributeRulesView(const FGSTN_LoadoutExtensionContext& Context, FGSTN_LoadoutRulesView& View);
+
+	/** Runs every ContributeLoadoutGrants in order */
+	static void RunContributeLoadoutGrants(const FGSTN_LoadoutExtensionContext& Context, TArray<FGSTN_ResolvedGrant>& OutGrants);
 
 	/** Runs every OnGranted in order */
 	static void RunOnGranted(const FGSTN_LoadoutExtensionContext& Context, UAbilitySystemComponent& AbilitySystem);

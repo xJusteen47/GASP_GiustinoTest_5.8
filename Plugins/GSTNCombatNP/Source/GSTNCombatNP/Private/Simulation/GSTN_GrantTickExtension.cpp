@@ -15,22 +15,36 @@ namespace
 		}
 	}
 
+	void ApplySpec(UAbilitySystemComponent& AbilitySystem, const FGSTN_ResolvedGrant::FEffect& Effect)
+	{
+		const FGameplayEffectSpecHandle Spec = AbilitySystem.MakeOutgoingSpec(Effect.Class, 1.f, AbilitySystem.MakeEffectContext());
+		if (!Spec.IsValid())
+		{
+			return;
+		}
+		for (const TPair<FGameplayTag, float>& Magnitude : Effect.SetByCaller)
+		{
+			Spec.Data->SetSetByCallerMagnitude(Magnitude.Key, Magnitude.Value);
+		}
+		for (const TPair<FName, float>& Magnitude : Effect.SetByCallerNames)
+		{
+			Spec.Data->SetSetByCallerMagnitude(Magnitude.Key, Magnitude.Value);
+		}
+		AbilitySystem.ApplyGameplayEffectSpecToSelf(*Spec.Data.Get());
+	}
+
 	void ApplyEffects(UAbilitySystemComponent& AbilitySystem, const FGSTN_ResolvedGrant& Grant)
 	{
 		for (const FGSTN_ResolvedGrant::FEffect& Effect : Grant.Effects)
 		{
 			AbilitySystem.RemoveActiveGameplayEffectBySourceEffect(Effect.Class, nullptr);
-			const FGameplayEffectSpecHandle Spec = AbilitySystem.MakeOutgoingSpec(Effect.Class, 1.f, AbilitySystem.MakeEffectContext());
-			if (!Spec.IsValid())
-			{
-				continue;
-			}
-			for (const TPair<FGameplayTag, float>& Magnitude : Effect.SetByCaller)
-			{
-				Spec.Data->SetSetByCallerMagnitude(Magnitude.Key, Magnitude.Value);
-			}
-			AbilitySystem.ApplyGameplayEffectSpecToSelf(*Spec.Data.Get());
+			ApplySpec(AbilitySystem, Effect);
 		}
+	}
+
+	bool HasEffectClass(const FGSTN_ResolvedGrant& Grant, const TSubclassOf<UGameplayEffect>& Class)
+	{
+		return Grant.Effects.ContainsByPredicate([&Class](const FGSTN_ResolvedGrant::FEffect& Effect) { return Effect.Class == Class; });
 	}
 
 	/** Is the set at SetIndex on in Active, from any source? Every stored source resolves through the registry index; the weapon has its own table */
@@ -94,6 +108,47 @@ void FGSTN_GrantTickExtension::Step(const AActor* Owner, UAbilitySystemComponent
 		}
 	}
 
+	// G3: the loadout's always-on grants (a backpack, a mod). State, not events: every frame an effect that is missing is applied (the first
+	// frame after a compile, a resimulated frame before it) and a retired one still active is removed, unless a set that is on now uses the class
+	// Two pieces may name the same class (two mods on one stats effect, other magnitudes): the class is right when it has exactly as many
+	// active instances as the loadout wants, else all of them are applied again
+	TMap<UClass*, TArray<const FGSTN_ResolvedGrant::FEffect*>> Wanted;
+	for (const FGSTN_ResolvedGrant& Grant : Entry->Loadout)
+	{
+		for (const FGSTN_ResolvedGrant::FEffect& Effect : Grant.Effects)
+		{
+			if (Effect.Class)
+			{
+				Wanted.FindOrAdd(Effect.Class.Get()).Add(&Effect);
+			}
+		}
+	}
+	for (const TPair<UClass*, TArray<const FGSTN_ResolvedGrant::FEffect*>>& Class : Wanted)
+	{
+		if (AbilitySystem.GetGameplayEffectCount(Class.Key, nullptr) == Class.Value.Num())
+		{
+			continue;
+		}
+		AbilitySystem.RemoveActiveGameplayEffectBySourceEffect(Class.Key, nullptr);
+		for (const FGSTN_ResolvedGrant::FEffect* Effect : Class.Value)
+		{
+			ApplySpec(AbilitySystem, *Effect);
+		}
+	}
+	for (const TSubclassOf<UGameplayEffect>& Class : Entry->Retired)
+	{
+		bool bUsed = false;
+		for (const FGSTN_ActiveGrant& Grant : Out)
+		{
+			const FGSTN_ResolvedGrant* Resolved = FGSTN_GrantAttach::Resolve(Owner, Grant.Source, Grant.SetIndex);
+			bUsed |= Resolved && HasEffectClass(*Resolved, Class);
+		}
+		if (Class && !bUsed && AbilitySystem.GetGameplayEffectCount(Class, nullptr) > 0)
+		{
+			AbilitySystem.RemoveActiveGameplayEffectBySourceEffect(Class, nullptr);
+		}
+	}
+
 	// Tags of every set the loadout knows, on or off: set, never added
 	TMap<FGameplayTag, int32> Counts;
 	const auto Project = [&](const FGSTN_ResolvedGrant& Grant, bool bOn)
@@ -114,6 +169,10 @@ void FGSTN_GrantTickExtension::Step(const AActor* Owner, UAbilitySystemComponent
 	for (int32 Index = 0; Index < Entry->World.Num(); ++Index)
 	{
 		Project(Entry->World[Index], IsOn(Out, false, static_cast<uint16>(Index + 1)));
+	}
+	for (const FGSTN_ResolvedGrant& Grant : Entry->Loadout)
+	{
+		Project(Grant, true);
 	}
 	for (const TPair<FGameplayTag, int32>& Count : Counts)
 	{

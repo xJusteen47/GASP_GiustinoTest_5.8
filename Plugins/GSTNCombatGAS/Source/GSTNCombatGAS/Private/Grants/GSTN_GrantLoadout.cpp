@@ -117,6 +117,29 @@ void FGSTN_GrantAttach::Apply(const AActor* Owner, FEntry&& Entry)
 		return;
 	}
 	PruneGrants();
+	// G3: the effects of always-on grants the new loadout drops (a backpack taken off) must leave; one still pending from a quicker swap stays
+	if (const FEntry* Previous = GrantAttached().Find(FObjectKey(Owner)))
+	{
+		TArray<TSubclassOf<UGameplayEffect>> Old = Previous->Retired;
+		for (const FGSTN_ResolvedGrant& Grant : Previous->Loadout)
+		{
+			for (const FGSTN_ResolvedGrant::FEffect& Effect : Grant.Effects)
+			{
+				Old.AddUnique(Effect.Class);
+			}
+		}
+		for (const TSubclassOf<UGameplayEffect>& Class : Old)
+		{
+			const bool bKept = Entry.Loadout.ContainsByPredicate([&Class](const FGSTN_ResolvedGrant& Grant)
+			{
+				return Grant.Effects.ContainsByPredicate([&Class](const FGSTN_ResolvedGrant::FEffect& Effect) { return Effect.Class == Class; });
+			});
+			if (Class && !bKept)
+			{
+				Entry.Retired.AddUnique(Class);
+			}
+		}
+	}
 	GrantAttached().Add(FObjectKey(Owner), MoveTemp(Entry));
 }
 
@@ -253,6 +276,9 @@ void FGSTN_GrantLoadout::ContributeCompileInput(const FGSTN_LoadoutExtensionCont
 			Entry.Weapons.Add(MoveTemp(Resolved));
 		}
 	}
+
+	// G3: what the loadout's own pieces give while it is in place (a backpack, a mod), kept applied by the grant tick extension
+	FGSTN_LoadoutExtensionRegistry::RunContributeLoadoutGrants(Context, Entry.Loadout);
 
 	const UActorComponent* Component = Cast<UActorComponent>(Context.WorldContext);
 	const AActor* Owner = Component ? Component->GetOwner() : nullptr;

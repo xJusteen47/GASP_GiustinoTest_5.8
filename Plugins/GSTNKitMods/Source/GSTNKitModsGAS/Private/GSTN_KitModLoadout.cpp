@@ -10,6 +10,7 @@
 #include "Kits/GSTN_WeaponDefinition.h"
 #include "Loadout/GSTN_CompiledBindingTable.h"
 #include "Loadout/GSTN_LoadoutAssembly.h"
+#include "Grants/GSTN_GrantLoadout.h"
 #include "Loadout/GSTN_LoadoutExtensions.h"
 #include "Loadout/GSTN_LoadoutRules.h"
 #include "Timeline/GSTN_CombatTimeline.h"
@@ -37,12 +38,6 @@ namespace
 	{
 		static FDerivedTimelineKeeper Keeper;
 		return Keeper;
-	}
-
-	TMap<TWeakObjectPtr<UAbilitySystemComponent>, TArray<FActiveGameplayEffectHandle>>& GetAppliedEffects()
-	{
-		static TMap<TWeakObjectPtr<UAbilitySystemComponent>, TArray<FActiveGameplayEffectHandle>> Applied;
-		return Applied;
 	}
 
 	/** The kit's tags plus its primary weapon's: what CompatibleKits is matched against */
@@ -441,7 +436,7 @@ void FGSTN_KitModLoadout::ContributeRulesView(const FGSTN_LoadoutExtensionContex
 	}
 }
 
-void FGSTN_KitModLoadout::OnGranted(const FGSTN_LoadoutExtensionContext& Context, UAbilitySystemComponent& AbilitySystem)
+void FGSTN_KitModLoadout::ContributeLoadoutGrants(const FGSTN_LoadoutExtensionContext& Context, TArray<FGSTN_ResolvedGrant>& OutGrants)
 {
 	if (!Context.Resolved)
 	{
@@ -449,38 +444,16 @@ void FGSTN_KitModLoadout::OnGranted(const FGSTN_LoadoutExtensionContext& Context
 	}
 	FGSTN_ResolvedMods Resolved;
 	ResolveMods(*Context.Resolved, Resolved);
-	TArray<FActiveGameplayEffectHandle>& Handles = GetAppliedEffects().FindOrAdd(TWeakObjectPtr<UAbilitySystemComponent>(&AbilitySystem));
 	for (const UGSTN_KitModDefinition* Mod : Resolved.Mods)
 	{
 		if (!Mod->StatsEffect)
 		{
 			continue;
 		}
-		FGameplayEffectSpecHandle Spec = AbilitySystem.MakeOutgoingSpec(Mod->StatsEffect, 1.f, AbilitySystem.MakeEffectContext());
-		if (!Spec.IsValid())
-		{
-			continue;
-		}
-		for (const TPair<FGameplayTag, float>& Magnitude : Mod->StatsMagnitudes)
-		{
-			Spec.Data->SetSetByCallerMagnitude(Magnitude.Key, Magnitude.Value);
-		}
-		const FActiveGameplayEffectHandle Handle = AbilitySystem.ApplyGameplayEffectSpecToSelf(*Spec.Data);
-		if (Handle.IsValid())
-		{
-			Handles.Add(Handle);
-		}
-	}
-}
-
-void FGSTN_KitModLoadout::OnCleared(UAbilitySystemComponent& AbilitySystem)
-{
-	TArray<FActiveGameplayEffectHandle> Handles;
-	if (GetAppliedEffects().RemoveAndCopyValue(TWeakObjectPtr<UAbilitySystemComponent>(&AbilitySystem), Handles))
-	{
-		for (const FActiveGameplayEffectHandle& Handle : Handles)
-		{
-			AbilitySystem.RemoveActiveGameplayEffect(Handle);
-		}
+		FGSTN_ResolvedGrant Grant;
+		FGSTN_ResolvedGrant::FEffect& Effect = Grant.Effects.AddDefaulted_GetRef();
+		Effect.Class = Mod->StatsEffect;
+		Effect.SetByCaller = Mod->StatsMagnitudes;
+		OutGrants.Add(MoveTemp(Grant));
 	}
 }

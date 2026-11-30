@@ -89,6 +89,18 @@ The move, the effects and the jump are rollback from G1/G2.
   `Command.Special.Neutral` -> `UGSTN_GA_AimedHitscanShot`); listed in `DefaultGame.ini`; `gstn.Held.Spawn 0 120 Grant=Grant.Test.JetBox`.
   Special, not strong: the throw has its own command and input slot, and special neutral is free while holding on the test kits.
 
+## G3 as built (2026-11-30, cloud, not compiled yet)
+
+- New loadout extension callback `ContributeLoadoutGrants` (`GSTN_LoadoutExtensions.h`): always-on grants of the loadout's own pieces,
+  collected by the grant extension into `FGSTN_GrantAttach::FEntry::Loadout`. `FGSTN_ResolvedGrant::FEffect` also takes set-by-caller by name.
+- Grant tick extension: every frame, each class of the loadout grants must have exactly as many active instances as the loadout wants, else
+  they are applied again (state, not events: safe across a resimulated frame and the first frame after a compile); `Retired` classes (the
+  previous loadout had them, this one has not) are removed unless an active set uses them. Loadout grants project their tags.
+- Backpack `Movement` + `Effects` and kit mod `StatsEffect` moved there from `OnGranted` (authority only, outside the tick: a client
+  predicted its jumps without the backpack's air jump). Their `OnGranted`/`OnCleared` are gone. Test `GSTNCombat.GAS.Grant.LoadoutGrants`.
+- Not in G3 yet: power-ups (a timed `Pickup` slot needs an end frame in the slot and a pickup payload; a new feature, asked to the owner
+  first), kit `InitStatsEffect` and weapon `StatsEffect` (still the loadout component's).
+
 ## Open points (decided by the thread, reversible)
 
 - Slot count 4: one per source kind in use. Grows by a constant if a fifth source appears.

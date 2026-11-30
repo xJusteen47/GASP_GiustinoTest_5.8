@@ -24,6 +24,8 @@ struct GSTNCOMBATGAS_API FGSTN_ResolvedGrant
 	{
 		TSubclassOf<UGameplayEffect> Class;
 		TMap<FGameplayTag, float> SetByCaller;
+		/** Set-by-caller magnitudes by name, for an effect that reads names (UGSTN_GE_BackpackMovement) */
+		TMap<FName, float> SetByCallerNames;
 	};
 	TArray<FEffect> Effects;
 
@@ -44,6 +46,13 @@ public:
 	{
 		TArray<FGSTN_ResolvedGrant> World;
 		TArray<FGSTN_ResolvedGrant> Weapons;
+		/**
+		 * Grant sets G3: always on while this loadout is in place (FGSTN_LoadoutExtension::ContributeLoadoutGrants: a backpack, a mod). Their
+		 * abilities are the loadout's own (never gated); their effects are kept applied by the grant tick extension
+		 */
+		TArray<FGSTN_ResolvedGrant> Loadout;
+		/** Effect classes the previous loadout's always-on grants had and this one has not: the grant tick extension removes them */
+		TArray<TSubclassOf<UGameplayEffect>> Retired;
 		/** Ability classes the loadout grants for good (the kit's, a backpack's, a weapon's binding): never gated, whatever a set also lists */
 		TSet<FSoftObjectPath> Ungated;
 	};

@@ -43,7 +43,8 @@ slot; the test hub lays the kit with the mod on a pad (`build_test_hub_map.MOD_P
   integer thousandths (windows keep >= 1 frame, keys stay ordered, baked sockets resampled, montage rate / scale), a Tags track
   for `AddedTags`. Not scaled: recoil frames, landing lag, movement curves.
 - Rules view: the mods' warnings, `UnlockedAlternatives` added to the primary weapon's allowed list.
-- On grant (authority): each mod's `StatsEffect`, removed on clear.
+- Each mod's `StatsEffect` (with `StatsMagnitudes`) is an always-on loadout grant (grant sets G3, `ContributeLoadoutGrants`): the grant tick
+  extension keeps it applied in the rollback tick on every machine and removes it when a loadout without the mod is compiled.
 
 ## Known gaps
 
