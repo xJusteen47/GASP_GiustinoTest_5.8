@@ -448,3 +448,20 @@ COSTO: ~6 $ | 0 min desktop, ~45 min laptop | 0
 ESITO: OK spin jump e anello verificati in gioco sul fisso, manca il parere dell'owner sul feel
 SUBAGENTI: 0
 COSTO: ~6 $ | ~45 min desktop, ~45 min laptop | 0
+
+## SD-19 (cloud, 2026-11-30, IN PAUSA per limite di utilizzo): spin jump che non parte + spin aereo fino a terra
+
+- Owner playtest 11-30: lo spin a terra + salto non dà lo spin jump (eppure SD-18 l'aveva verificato il 28/11); lo spin in aria deve
+  durare fino all'atterraggio, opzione attiva di default.
+- Fatto (branch claude/project-thread-thpxuq, commit ff10feab, NON compilato): `FGSTN_AirSpinTuning::bAirSpinLastsUntilLanding` (true,
+  Blueprint, asset tuning per kit). Air spin e spin jump restano Spinning con la gravità bassa fino all'atterraggio o alla mossa successiva
+  (`IsAirHeldSpin`, `HasAirHeldSpinEnded`, finestra `FGSTN_DrillFragment::LowGravityUntilSpinEnds`, chiusa da EndLowGravity). Off = vecchie
+  durate. Test esistenti fissati su `TimedAirSpin()`, nuovo test `GSTNSpinDrill.NP.Spin.AirSpinUntilLanding`.
+- Da fare alla ripresa (sul PORTATILE, owner 11-30): 1) diagnosi spin jump: riprodurre spin a terra + salto sul kit dell'owner (Overlord) e
+  Playtest, loggare per frame fase/flag del fragment drill, Core.Jump (Phase, SquatFramesLeft, StartFrame, bTakeoffWasAir, bKnocked),
+  ActionState, TimelineStartFrame; sospetti: cambi dopo il 28/11 (apex hang 7ebd0330, JumpSquatHeldCommands PR #84, kit Overlord senza
+  finestra di jump cancel sullo spin a terra) che rompono `ReadGroundJumpStart` o la cancel. 2) correggere. 3) build + RunTests
+  GSTNSpinDrill + prova in gioco con video. 4) PR.
+ESITO: IN PAUSA, opzione scritta non compilata, diagnosi spin jump non iniziata
+SUBAGENTI: 0
+COSTO: ~2 $ | 0 | 0
