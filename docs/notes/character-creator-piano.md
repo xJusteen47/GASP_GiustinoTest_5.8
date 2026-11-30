@@ -125,3 +125,18 @@ F5 resta ferma fino alla fase estetica (regola 6).
    F2-F4); B Mutable subito; C assemblatore nostro in GSTNCosmetics subito.
 3. **Rig della faccia**: A testa separata con il suo scheletro facciale, attaccata all'osso `head` (corpo e clip
    approvate intatti); B ossa facciali aggiunte allo scheletro di gioco condiviso.
+
+## 7. Esito della prova F1 (2026-11-30, fisso, progetto separato CharacterCreatorSpike59)
+Report completo e catture sul fisso in `GASP_Giustino2\Saved\CharacterCreator\F1\report-f1.md`. Testa greybox CC0 in 3 zone
+(Calotta, Naso A/B, Mandibola A/B), anelli saldati, 2 morph locali + 1 globale.
+| Metodo | Cuciture | Morph dopo l'assemblaggio | Tempi |
+|---|---|---|---|
+| Mutable, morph real-time | chiuse, luce continua | conservati (3/3), si animano | compilazione 16 ms (58 a freddo), cambio parte ~21 ms |
+| Mutable, morph come parametri | chiuse | sì, ma ogni valore ricostruisce la mesh (~19 ms) | solo per l'editor, non per animare |
+| Skeletal Merging (merge nostro con la libreria UE) | chiuse | **persi (0/3)** | 2-4 ms |
+| Leader Pose (un componente per pezzo) | chiuse | sì, ma il morph globale va messo su ogni componente | cambio parte < 0,5 ms, 3 draw call per testa |
+Consiglio della prova: **Mutable con morph real-time** come strada principale, Leader Pose come ripiego per prototipi.
+Il problema vero non è la saldatura ma la forma vicino all'anello: aggiunta al contratto F0 la fascia di raccordo (regola 6)
+e le UV dell'anello (regola 7). Aperti: sfaccettature sulla guancia con morph a 1; vertici di rendering in UE ~3,8× quelli di
+Blender (da capire prima del budget); in produzione il Customizable Object si costruisce nell'editor Mutable (la prova lo
+ha fatto in C++ per riflessione).

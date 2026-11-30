@@ -48,6 +48,10 @@ Capelli e frangia **non** sono zone saldate: sono cosmetici a parte (slot capell
 4. **Un solo materiale pelle** per tutta la testa (PBR, non cel shaded): niente salti di luce al bordo. Ogni zona ha
    un'**isola UV a rettangolo fisso** nell'atlante della testa, così cambiare variante non sposta la texture.
 5. Dopo la saldatura si ricalcolano le normali solo sull'anello; vietato avere pieghe dure sul bordo.
+6. **Fascia di raccordo** (da F1, 2026-11-30): oltre all'anello, i primi **1-2 edge loop** di ogni variante restano uguali
+   alla testa base (posizione e pendenza), e la deformazione della variante parte da lì. Senza, l'anello combacia ma la
+   pendenza no e si vede uno scalino (Naso_B della prova). Anche i morph locali vanno a zero sulla fascia.
+7. UV dell'anello identiche su tutto il giro: nessuna cucitura UV che attraversa un anello (in F1 la testa sorgente ne aveva una su Mandibola-Calotta).
 
 ## 4. Rig della faccia (3A)
 Testa separata con 10-20 ossa (mascella, palpebre ×4, sopracciglia ×2-4, angoli bocca ×2, labbro sup/inf, occhi ×2 per
