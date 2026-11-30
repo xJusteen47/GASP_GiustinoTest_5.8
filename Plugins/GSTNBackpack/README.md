@@ -22,7 +22,8 @@ never names `GSTNPickups` and the reverse.
 1. Make a `GSTN_BackpackDefinition` data asset: one identity tag under `Backpack` (ini leaf, e.g. `Backpack.JetPack`).
 2. `Abilities`: the verbs as bindings, usually one on `Command.Backpack.Use` to a `UGSTN_GameplayAbility` child (a jet-pack burst moves
    the character through a Mover queued move, like any ability). The button is data: the binding's `SlotOverride` (a logical button of the
-   GameRules layout) or the kit's command set. `Passives` and `Effects` while carried.
+   GameRules layout) or the kit's command set. `Passives` and `Effects` while carried (`Effects` and `Movement` are an always-on loadout grant, kept
+   applied in the rollback tick on every machine: grant sets G3).
 3. `Visual.Parts`: a part with neither `Socket` nor `ParentSlot` goes on the kit implant's `Connector_Backpack`, so any backpack fits any kit.
 4. Give it to a player: the loadout's extension `Backpack` entry, or a pickup with a `Backpack` payload (bridge plugin enabled).
 

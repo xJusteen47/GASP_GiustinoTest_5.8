@@ -13,6 +13,7 @@ struct FGSTN_CompileInput;
 struct FGSTN_LoadoutData;
 struct FGSTN_LoadoutExtensionContext;
 struct FGSTN_LoadoutRulesView;
+struct FGSTN_ResolvedGrant;
 
 /**
  * The loadout extension of the backpack plugin (registered as "GSTN.Backpack", priority 200: after the mods at 100, so a mod never
@@ -42,11 +43,12 @@ struct GSTNBACKPACKGAS_API FGSTN_BackpackLoadout
 	/** Warnings only: a path that is not a backpack, a feeding backpack with no carried support weapon it feeds */
 	static void ContributeRulesView(const FGSTN_LoadoutExtensionContext& Context, FGSTN_LoadoutRulesView& View);
 
-	/** Applies the backpack's Effects, and its Movement through UGSTN_GE_BackpackMovement, on the authority */
-	static void OnGranted(const FGSTN_LoadoutExtensionContext& Context, UAbilitySystemComponent& AbilitySystem);
-
-	/** Removes what OnGranted applied */
-	static void OnCleared(UAbilitySystemComponent& AbilitySystem);
+	/**
+	 * Grant sets G3: the backpack's Movement (through UGSTN_GE_BackpackMovement) and Effects as one always-on loadout grant. The grant tick
+	 * extension keeps them applied in the rollback tick on every machine while the backpack is carried and removes them when a loadout
+	 * without it is compiled. They used to be applied on the authority only, outside the tick, so a client predicted its jumps without them
+	 */
+	static void ContributeLoadoutGrants(const FGSTN_LoadoutExtensionContext& Context, TArray<FGSTN_ResolvedGrant>& OutGrants);
 
 	/**
 	 * The backpack's look as attachment requests. A part with neither Socket nor ParentSlot goes on the kit implant's connector
@@ -65,7 +67,7 @@ public:
 /**
  * Infinite: adds a backpack's FGSTN_BackpackMovement to the carrier's combat stats (M11 L7b): AirJumpCount, GlideGravityScale and
  * GlideMaxFallSpeed, each Add (Base) by a set-by-caller value (FGSTN_BackpackLoadout::*Name), so a kit's own values stay and only the
- * backpack's part comes and goes with it. Applied and removed by the backpack loadout extension
+ * backpack's part comes and goes with it. Applied and removed by the grant tick extension (FGSTN_BackpackLoadout::ContributeLoadoutGrants)
  */
 UCLASS()
 class GSTNBACKPACKGAS_API UGSTN_GE_BackpackMovement : public UGameplayEffect

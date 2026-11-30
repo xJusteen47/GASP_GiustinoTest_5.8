@@ -40,6 +40,9 @@ namespace GSTNFeatureIds
 	/** FGSTN_HitBounceFragment (GSTNCombatNP, owner 2026-11-23): the bounce off a target of a move with a Hit Bounce track, and its count */
 	constexpr uint8 HitBounce = 22;
 
+	/** FGSTN_GrantFragment (GSTNCombatCore, run by GSTNCombatNP, 2026-11-29): which grant sets a held object, a pickup or a zone turns on */
+	constexpr uint8 Grant = 23;
+
 	constexpr uint8 FirstGame = 128;
 	constexpr uint8 FirstTest = 240;
 	constexpr uint8 TestA = 240;

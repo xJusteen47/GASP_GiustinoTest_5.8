@@ -10,6 +10,7 @@
 #include "Cosmetics/GSTN_EquipmentVisual.h"
 #include "Loadout/GSTN_CompiledBindingTable.h"
 #include "Loadout/GSTN_LoadoutAssembly.h"
+#include "Grants/GSTN_GrantLoadout.h"
 #include "Loadout/GSTN_LoadoutExtensions.h"
 #include "Loadout/GSTN_LoadoutRules.h"
 
@@ -35,15 +36,6 @@ UGSTN_GE_BackpackMovement::UGSTN_GE_BackpackMovement()
 	AddByCaller(UGSTN_CombatAttributeSet::GetAirJumpCountAttribute(), FGSTN_BackpackLoadout::ExtraAirJumpsName);
 	AddByCaller(UGSTN_CombatAttributeSet::GetGlideGravityScaleAttribute(), FGSTN_BackpackLoadout::GlideGravityScaleName);
 	AddByCaller(UGSTN_CombatAttributeSet::GetGlideMaxFallSpeedAttribute(), FGSTN_BackpackLoadout::GlideMaxFallSpeedName);
-}
-
-namespace
-{
-	TMap<TWeakObjectPtr<UAbilitySystemComponent>, TArray<FActiveGameplayEffectHandle>>& GetAppliedEffects()
-	{
-		static TMap<TWeakObjectPtr<UAbilitySystemComponent>, TArray<FActiveGameplayEffectHandle>> Applied;
-		return Applied;
-	}
 }
 
 const UGSTN_BackpackDefinition* FGSTN_BackpackLoadout::ResolveBackpack(const FGSTN_LoadoutData& Loadout, TArray<FString>* OutWarnings)
@@ -100,57 +92,32 @@ void FGSTN_BackpackLoadout::ContributeRulesView(const FGSTN_LoadoutExtensionCont
 	}
 }
 
-void FGSTN_BackpackLoadout::OnGranted(const FGSTN_LoadoutExtensionContext& Context, UAbilitySystemComponent& AbilitySystem)
+void FGSTN_BackpackLoadout::ContributeLoadoutGrants(const FGSTN_LoadoutExtensionContext& Context, TArray<FGSTN_ResolvedGrant>& OutGrants)
 {
 	const UGSTN_BackpackDefinition* Backpack = Context.Resolved ? ResolveBackpack(Context.Resolved->Loadout) : nullptr;
 	if (!Backpack)
 	{
 		return;
 	}
-	TArray<FActiveGameplayEffectHandle>& Handles = GetAppliedEffects().FindOrAdd(TWeakObjectPtr<UAbilitySystemComponent>(&AbilitySystem));
+	FGSTN_ResolvedGrant Grant;
 	if (!Backpack->Movement.IsNone())
 	{
-		const FGameplayEffectSpecHandle Spec = AbilitySystem.MakeOutgoingSpec(UGSTN_GE_BackpackMovement::StaticClass(), 1.f, AbilitySystem.MakeEffectContext());
-		if (Spec.IsValid())
-		{
-			Spec.Data->SetSetByCallerMagnitude(ExtraAirJumpsName, static_cast<float>(Backpack->Movement.ExtraAirJumps));
-			Spec.Data->SetSetByCallerMagnitude(GlideGravityScaleName, Backpack->Movement.GlideGravityScale);
-			Spec.Data->SetSetByCallerMagnitude(GlideMaxFallSpeedName, Backpack->Movement.GlideMaxFallSpeed);
-			const FActiveGameplayEffectHandle Handle = AbilitySystem.ApplyGameplayEffectSpecToSelf(*Spec.Data);
-			if (Handle.IsValid())
-			{
-				Handles.Add(Handle);
-			}
-		}
+		FGSTN_ResolvedGrant::FEffect& Movement = Grant.Effects.AddDefaulted_GetRef();
+		Movement.Class = UGSTN_GE_BackpackMovement::StaticClass();
+		Movement.SetByCallerNames.Add(ExtraAirJumpsName, static_cast<float>(Backpack->Movement.ExtraAirJumps));
+		Movement.SetByCallerNames.Add(GlideGravityScaleName, Backpack->Movement.GlideGravityScale);
+		Movement.SetByCallerNames.Add(GlideMaxFallSpeedName, Backpack->Movement.GlideMaxFallSpeed);
 	}
 	for (const TSubclassOf<UGameplayEffect>& Effect : Backpack->Effects)
 	{
-		if (!Effect)
+		if (Effect && !Grant.Effects.ContainsByPredicate([&Effect](const FGSTN_ResolvedGrant::FEffect& Each) { return Each.Class == Effect; }))
 		{
-			continue;
-		}
-		const FGameplayEffectSpecHandle Spec = AbilitySystem.MakeOutgoingSpec(Effect, 1.f, AbilitySystem.MakeEffectContext());
-		if (!Spec.IsValid())
-		{
-			continue;
-		}
-		const FActiveGameplayEffectHandle Handle = AbilitySystem.ApplyGameplayEffectSpecToSelf(*Spec.Data);
-		if (Handle.IsValid())
-		{
-			Handles.Add(Handle);
+			Grant.Effects.AddDefaulted_GetRef().Class = Effect;
 		}
 	}
-}
-
-void FGSTN_BackpackLoadout::OnCleared(UAbilitySystemComponent& AbilitySystem)
-{
-	TArray<FActiveGameplayEffectHandle> Handles;
-	if (GetAppliedEffects().RemoveAndCopyValue(TWeakObjectPtr<UAbilitySystemComponent>(&AbilitySystem), Handles))
+	if (Grant.Effects.Num() > 0)
 	{
-		for (const FActiveGameplayEffectHandle& Handle : Handles)
-		{
-			AbilitySystem.RemoveActiveGameplayEffect(Handle);
-		}
+		OutGrants.Add(MoveTemp(Grant));
 	}
 }
 

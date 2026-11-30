@@ -57,6 +57,8 @@ namespace GSTNCombatTags
 
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(SetByCaller_Damage, "Combat.SetByCaller.Damage", "Set-by-caller key: the damage of a hit, in the unit of the damage mode. Read by the damage execution");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(SetByCaller_Meter, "Combat.SetByCaller.Meter", "Set-by-caller key: the meter a gain effect adds. Set by whoever applies the effect");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(SetByCaller_Grant_AirJumps, "Combat.SetByCaller.Grant.AirJumps", "Set-by-caller key of the grant movement effect: air jumps added while a grant set is on");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(SetByCaller_Grant_GravityScale, "Combat.SetByCaller.Grant.GravityScale", "Set-by-caller key of the grant movement effect: multiplier of the jump gravity scales while a grant set is on");
 
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Root_Stat, "Combat.Stat", "Root of stat names. Leaves are designer content in a tag ini, code never names one");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Root_Meter, "Combat.Meter", "Root of meter names. Leaves are designer content in a tag ini, code never names one");
@@ -76,7 +78,7 @@ namespace GSTNCombatTags
 			Cue_Hit,
 			Source_Command, Source_Forced, Source_Adopted,
 			Hurtbox_Head, Hurtbox_Torso, Hurtbox_Arm, Hurtbox_Leg, Hurtbox_Hand, Hurtbox_Foot,
-			SetByCaller_MeterCost, SetByCaller_Damage, SetByCaller_Meter,
+			SetByCaller_MeterCost, SetByCaller_Damage, SetByCaller_Meter, SetByCaller_Grant_AirJumps, SetByCaller_Grant_GravityScale,
 			Root_Stat, Root_Meter, Root_SetByCallerStat });
 	}
 }

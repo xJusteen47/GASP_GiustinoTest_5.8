@@ -15,8 +15,7 @@ public:
 		Extension.Priority = FGSTN_KitModLoadout::ExtensionPriority;
 		Extension.ContributeCompileInput = &FGSTN_KitModLoadout::ContributeCompileInput;
 		Extension.ContributeRulesView = &FGSTN_KitModLoadout::ContributeRulesView;
-		Extension.OnGranted = &FGSTN_KitModLoadout::OnGranted;
-		Extension.OnCleared = &FGSTN_KitModLoadout::OnCleared;
+		Extension.ContributeLoadoutGrants = &FGSTN_KitModLoadout::ContributeLoadoutGrants;
 		FGSTN_LoadoutExtensionRegistry::Register(FGSTN_KitModLoadout::ExtensionId, MoveTemp(Extension));
 		// The loadout screen's mod rows (M11): mods are chosen before the match, per kit
 		FGSTN_LoadoutChoiceRegistry::Register(FGSTN_KitModChoices::ProviderId, FGSTN_KitModChoices::ProviderPriority, &FGSTN_KitModChoices::Gather);

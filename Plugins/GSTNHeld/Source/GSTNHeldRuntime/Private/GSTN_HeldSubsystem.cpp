@@ -12,6 +12,10 @@
 #include "GameFramework/PlayerState.h"
 #include "GSTN_HeldAbilities.h"
 #include "GSTN_HeldObjectActor.h"
+#include "GSTN_HeldGrant.h"
+#include "Grants/GSTN_GrantSet.h"
+#include "Grants/GSTN_GrantSlots.h"
+#include "GSTN_CombatCoreTags.h"
 #include "GSTN_HeldObjectComponent.h"
 #include "GSTN_HeldSim.h"
 #include "Attributes/GSTN_CombatAttributeSet.h"
@@ -322,6 +326,23 @@ void UGSTN_HeldSubsystem::PostHoldCommand(AActor* Holder, UGSTN_HeldObjectCompon
 	Entry.Frame = Sync ? Sync->Core.Input.History.GetLatestFrame() : LastFrame;
 	Entry.SenderId = EntityId;
 	const bool bPosted = Combat->PostToInbox(EntityId, Entry);
+	// Grant sets G2: what the object gives rides with the hold, same stamp and sender, so the holder drains both in one frame
+	if (bHold && bPosted)
+	{
+		const UGSTN_HeldObjectDefinition* Definition = Object.Definition;
+		const uint16 SetIndex = Definition ? FGSTN_GrantRegistry::IndexOf(Definition->GrantSet) : 0;
+		if (SetIndex != 0)
+		{
+			FGSTN_InboxEntry Grant = FGSTN_HeldGrant::MakeEntry(SetIndex, Object.GetHandLinkSerial());
+			Grant.Frame = Entry.Frame;
+			Grant.SenderId = EntityId;
+			Combat->PostToInbox(EntityId, Grant);
+		}
+		else if (Definition && Definition->GrantSet)
+		{
+			UE_LOG(LogGSTNHeld, Warning, TEXT("%s: grant set %s is not listed in the GSTN Grant Sets settings, it gives nothing"), *GetNameSafe(Object.GetOwner()), *Definition->GrantSet->GetName());
+		}
+	}
 	UE_LOG(LogGSTNHeld, Log, TEXT("HeldLink %s entity=%d object=%d serial=%d stamp=%d posted=%d load=%d"), bHold ? TEXT("hold") : TEXT("release"), EntityId,
 		Object.GetObjectId(), static_cast<int32>(Object.GetHandLinkSerial()), Entry.Frame, bPosted ? 1 : 0, bHold ? static_cast<int32>(Object.HoldLoadPayload) : -1);
 }
@@ -801,6 +822,19 @@ void UGSTN_HeldSubsystem::LogReport() const
 				AbilitySystem && AbilitySystem->HasMatchingGameplayTag(GSTNHeldTags::Held_Carrying) ? 1 : 0,
 				AbilitySystem && AbilitySystem->HasMatchingGameplayTag(GSTNHeldTags::Interact_Target_Pickup) ? 1 : 0, SizeIndex, bFound ? Walk : -1.f,
 				WalkBase, Loads, LoadMagnitude);
+			// Grant sets G2: the holder's Held grant slot (from its predicted or corrected fragment), any Grant.* tag projected, and the two
+			// movement attributes the starter grant effect changes
+			const AActor* Owner = Combat->FindOwnerActor(Id);
+			const UGSTN_CombatSimComponent* Sim = Owner ? Owner->FindComponentByClass<UGSTN_CombatSimComponent>() : nullptr;
+			const FGSTN_CombatSyncState* Sync = Sim ? Sim->GetSyncState() : nullptr;
+			const FGSTN_GrantSlot* Slot = Sync ? FGSTN_GrantSlots::Find(Sync->Fragments, GSTNGrantSources::Held) : nullptr;
+			bool bJumps = false;
+			bool bFall = false;
+			const float AirJumps = AbilitySystem ? AbilitySystem->GetGameplayAttributeValue(UGSTN_CombatAttributeSet::GetAirJumpCountAttribute(), bJumps) : -1.f;
+			const float Fall = AbilitySystem ? AbilitySystem->GetGameplayAttributeValue(UGSTN_CombatAttributeSet::GetFallGravityScaleAttribute(), bFall) : -1.f;
+			UE_LOG(LogGSTNHeld, Log, TEXT("HeldGrantReport world=%s entity=%d set=%d serial=%d granted=%d airJumps=%.2f fall=%.3f"), *GetNameSafe(GetWorld()), Id,
+				Slot ? static_cast<int32>(Slot->SetIndex) : 0, Slot ? static_cast<int32>(Slot->Serial) : 0,
+				AbilitySystem && AbilitySystem->HasMatchingGameplayTag(GSTNCombatTags::Root_Grant) ? 1 : 0, bJumps ? AirJumps : -1.f, bFall ? Fall : -1.f);
 		}
 	}
 }
@@ -872,11 +906,27 @@ namespace GSTNHeldConsole
 		// Slice 10: a "Windup=N" anywhere gives the object its own wind-up of N frames (host-only definition, as the size)
 		TArray<FString> Args;
 		int32 WindupFrames = INDEX_NONE;
+		// Grant sets G2: a "Grant=Grant.Test.JetBox" gives the object the registered world set with that tag (host-only definition, read by
+		// the host alone when the hold forms)
+		const UGSTN_GrantSet* GrantSet = nullptr;
 		for (const FString& Arg : InArgs)
 		{
 			if (Arg.StartsWith(TEXT("Windup="), ESearchCase::IgnoreCase))
 			{
 				WindupFrames = FMath::Max(FCString::Atoi(*Arg.Mid(7)), 0);
+				continue;
+			}
+			if (Arg.StartsWith(TEXT("Grant="), ESearchCase::IgnoreCase))
+			{
+				const FGameplayTag Tag = FGameplayTag::RequestGameplayTag(FName(*Arg.Mid(6)), false);
+				for (const UGSTN_GrantSet* Set : FGSTN_GrantRegistry::GetSets())
+				{
+					GrantSet = Set && Set->GrantTag == Tag ? Set : GrantSet;
+				}
+				if (!GrantSet)
+				{
+					UE_LOG(LogGSTNHeld, Warning, TEXT("gstn.Held.Spawn: no registered grant set has the tag %s (Project Settings > GSTN Grant Sets)"), *Arg.Mid(6));
+				}
 				continue;
 			}
 			Args.Add(Arg);
@@ -923,6 +973,17 @@ namespace GSTNHeldConsole
 			Definition->Tuning.bOverrideWindup = true;
 			Definition->Tuning.Windup = UGSTN_HeldRules::Get().DefaultThrowWindup;
 			Definition->Tuning.Windup.ReleaseFrames = WindupFrames;
+		}
+		if (Actor && Actor->GetHeldObject() && GrantSet)
+		{
+			// Never written into a shared definition asset: the actor gets its own copy
+			UGSTN_HeldObjectDefinition* Definition = Actor->GetHeldObject()->Definition;
+			if (!Definition || Definition->GetOuter() != Actor)
+			{
+				Definition = Definition ? DuplicateObject(Definition, Actor) : NewObject<UGSTN_HeldObjectDefinition>(Actor);
+				Actor->GetHeldObject()->Definition = Definition;
+			}
+			Definition->GrantSet = const_cast<UGSTN_GrantSet*>(GrantSet);
 		}
 		if (Actor && Actor->GetHeldObject())
 		{
@@ -1122,7 +1183,7 @@ namespace GSTNHeldConsole
 
 	FAutoConsoleCommandWithWorldAndArgs GHeldSpawnCommand(
 		TEXT("gstn.Held.Spawn"),
-		TEXT("Host: spawns a test held object in front of a combat pawn (pawns by ascending entity id), on the floor. Args: [Pawn=0] [ForwardCm=120] [Size=Light|Medium|Heavy|Huge] [WeightKg] [Impact=Land|Break|Bounce|Stick|Explode]"),
+		TEXT("Host: spawns a test held object in front of a combat pawn (pawns by ascending entity id), on the floor. Args: [Pawn=0] [ForwardCm=120] [Size=Light|Medium|Heavy|Huge] [WeightKg] [Impact=Land|Break|Bounce|Stick|Explode] [Windup=N] [Grant=<grant set tag>]"),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Spawn));
 	FAutoConsoleCommandWithWorldAndArgs GHeldPickupCommand(
 		TEXT("gstn.Held.Pickup"),

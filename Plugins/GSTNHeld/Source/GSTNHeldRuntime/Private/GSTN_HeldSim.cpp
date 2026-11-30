@@ -3,6 +3,7 @@
 #include "GSTN_HeldSim.h"
 
 #include "AbilitySystemComponent.h"
+#include "GSTN_HeldGrant.h"
 #include "Data/GSTN_LinkTypeDefinition.h"
 #include "GSTN_HeldLoadEffect.h"
 #include "GSTN_HeldSettings.h"
@@ -144,6 +145,8 @@ void FGSTN_HeldTickExtension::OnCombatHook(EGSTN_CombatHookPoint Point, FGSTN_Co
 	const FGSTN_LinkFragment* Links = FGSTN_SyncFragmentList::Find<FGSTN_LinkFragment>(Context.Out.Fragments);
 	const bool bHolding = Links && FGSTN_HeldLinkType::IsHolding(Links->Links.Hand, FGSTN_HeldLinkType::GetTypeIndex());
 	Context.AbilitySystem->SetLooseGameplayTagCount(GSTNHeldTags::Held_Carrying, bHolding ? 1 : 0);
+	// Grant sets G2: the object's set lives exactly as long as its hold; the grant tick extension (later in the order) removes what it gave
+	FGSTN_HeldGrant::Maintain(Context.Out, Links ? Links->Links.Hand : FGSTN_LinkState(), FGSTN_HeldLinkType::GetTypeIndex());
 	// M10 G9: a grabbed enemy the holder can lift (static data of the two fighters, the frame's own Body link): the enemy throw binding requires it
 	const bool bLifting = !bHolding && Links && UGSTN_HeldSubsystem::FindLiftedEnemy(Context.Owner, Links->Links.Body) != nullptr;
 	Context.AbilitySystem->SetLooseGameplayTagCount(GSTNHeldTags::Held_CarryingEnemy, bLifting ? 1 : 0);

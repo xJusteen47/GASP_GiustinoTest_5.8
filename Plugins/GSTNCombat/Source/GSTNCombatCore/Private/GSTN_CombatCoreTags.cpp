@@ -18,11 +18,12 @@ namespace GSTNCombatTags
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Root_Super, "Super", "Root of super identity tags. Leaves are designer content in a tag ini, code never names one");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Root_Loadout, "Loadout", "Root of loadout tags. Leaves are designer content in a tag ini, code never names one");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Root_Skin, "Skin", "Root of skin tags. Leaves are designer content in a tag ini, code never names one");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Root_Grant, "Grant", "Root of grant set identity tags. Leaves are designer content in a tag ini; a leaf is projected while its set is on");
 
 	void GetDeclaredCoreTags(TArray<FGameplayTag>& OutTags)
 	{
 		OutTags.Append({
 			State_Busy, State_InTimeline, State_SuperInput, State_CancelWindow, State_OverrideWindow, State_Falling, State_Hitstun, State_Hitstop,
-			Root_Weapon, Root_Kit, Root_Super, Root_Loadout, Root_Skin });
+			Root_Weapon, Root_Kit, Root_Super, Root_Loadout, Root_Skin, Root_Grant });
 	}
 }

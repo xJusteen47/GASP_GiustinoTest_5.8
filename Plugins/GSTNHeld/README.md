@@ -141,8 +141,12 @@ Slice 2 adds to the core: `FGSTN_HeldBreakRules`, `FGSTN_HeldThrowInput`, `EGSTN
    fixed frame (state colour and id, a line to the holder, the flight 10 frames back and ahead, a blue line to the authority shot = the ghost's
    error on the thrower's client); `UGSTN_HeldObjectDefinition::IsDataValid` (errors: no pickup radius, throw speed 0; warnings: size tag without
    a size class, a wind-up without montage or releasing after its montage ends).
-16. **Hooks, no content**: `UGSTN_HeldObjectDefinition::CommandActions` (what the other attack buttons do with this object) and `RangedAction`
-   (its own ranged action) are data only; a later slice routes commands to them.
+16. **What the object gives (grant sets G2, `GSTN_HeldGrant.h`, docs/notes/plans/grant-set.md)**: `UGSTN_HeldObjectDefinition::GrantSet` (moves on
+   commands, abilities, effects, tags; listed in Project Settings > GSTN Grant Sets). The host posts inbox kind `Held.Grant` (48: set index +
+   Hand serial) with the hold's link command, same stamp; the holder writes its grant slot `Held` and the held tick extension empties it the
+   frame the Hand link stops holding that serial, so every rule that ends a hold ends what the object gave, in rollback. Test object:
+   `gstn.Held.Spawn 0 120 Grant=Grant.Test.JetBox` (set made by `Tools/GAS/setup_grant_test_content.py`). `CommandActions` and `RangedAction`
+   are superseded hooks, never read: put the move in the set.
 17. **Kit swap on the grab button (M11 K1, owner decisions 2026-11-11, TEST VALUES in `KitSwap`)**: `GSTN_KitInteract.h`. Every
    equipment pickup of GSTNPickups (M11 L2: kits and support weapons, `AGSTN_EquipmentPickup`) gets a `UGSTN_KitInteractableComponent` (server adds it replicated to a spawned kit, every machine to a level-placed one): one
    GSTNInteract record with the meaning `Interact.Target.Kit` (added to the interact settings at startup, priority 90 as the pickup), stamped in

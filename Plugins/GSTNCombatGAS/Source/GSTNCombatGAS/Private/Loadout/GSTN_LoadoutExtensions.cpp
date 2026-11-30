@@ -1,6 +1,7 @@
 // Combat vocabulary that needs the ability system (no Network Prediction, no Mover).
 
 #include "Loadout/GSTN_LoadoutExtensions.h"
+#include "Grants/GSTN_GrantLoadout.h"
 
 namespace
 {
@@ -68,6 +69,20 @@ void FGSTN_LoadoutExtensionRegistry::RunContributeRulesView(const FGSTN_LoadoutE
 		if (Extension.ContributeRulesView)
 		{
 			Extension.ContributeRulesView(Context, View);
+		}
+	}
+}
+
+void FGSTN_LoadoutExtensionRegistry::RunContributeLoadoutGrants(const FGSTN_LoadoutExtensionContext& Context, TArray<FGSTN_ResolvedGrant>& OutGrants)
+{
+	TArray<FName> Ids;
+	GetOrderedIds(Ids);
+	for (const FName& Id : Ids)
+	{
+		const FGSTN_LoadoutExtension& Extension = GetExtensions()[Id];
+		if (Extension.ContributeLoadoutGrants)
+		{
+			Extension.ContributeLoadoutGrants(Context, OutGrants);
 		}
 	}
 }

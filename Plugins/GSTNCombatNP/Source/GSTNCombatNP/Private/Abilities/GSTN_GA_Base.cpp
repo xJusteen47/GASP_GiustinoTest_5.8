@@ -6,6 +6,7 @@
 #include "AbilitySystemComponent.h"
 #include "Bindings/GSTN_CommandBindingSet.h"
 #include "GameFramework/Actor.h"
+#include "Grants/GSTN_GrantLoadout.h"
 #include "Simulation/GSTN_CombatActionTypes.h"
 #include "Simulation/GSTN_CombatSimComponent.h"
 #include "Simulation/GSTN_CombatTableSet.h"
@@ -146,6 +147,14 @@ bool UGSTN_GA_Base::CanActivateAbility(const FGameplayAbilitySpecHandle Handle, 
 	const FGameplayTagContainer* SourceTags, const FGameplayTagContainer* TargetTags, FGameplayTagContainer* OptionalRelevantTags) const
 {
 	if (!Super::CanActivateAbility(Handle, ActorInfo, SourceTags, TargetTags, OptionalRelevantTags))
+	{
+		return false;
+	}
+
+	// A grant set's ability (or a weapon's passive) starts only while its set is on: the set's tag, projected from the sync state by the grant
+	// tick extension, is on the ability system (docs/notes/plans/grant-set.md)
+	const UAbilitySystemComponent* GrantSystem = ActorInfo ? ActorInfo->AbilitySystemComponent.Get() : nullptr;
+	if (GrantSystem && !FGSTN_GrantAttach::IsAbilityAllowed(ActorInfo->AvatarActor.Get(), GetClass(), *GrantSystem))
 	{
 		return false;
 	}

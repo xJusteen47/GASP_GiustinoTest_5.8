@@ -53,14 +53,23 @@ public:
 	FGSTN_HeldObjectTuning Tuning;
 
 	/**
-	 * HOOK, not read yet (owner's design 2026-11-10: "the other attack buttons do something depending on the object"): the ability a command
+	 * What the object gives its holder while held (grant sets, docs/notes/plans/grant-set.md): moves on commands (a shot on the strong button),
+	 * abilities, effects (a quadruple jump, a lower gravity) and tags. Must be listed in Project Settings > Plugins > GSTN Grant Sets; the host
+	 * writes its index with the hold and every rule that ends the hold ends what it gave. Null = the object gives nothing but its carry load
+	 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Held|Actions")
+	TObjectPtr<class UGSTN_GrantSet> GrantSet;
+
+	/**
+	 * HOOK, not read (superseded by GrantSet: put the move in the set's bindings). Owner's design 2026-11-10: "the other attack buttons do
+	 * something depending on the object": the ability a command
 	 * starts while this object is in hand, by command tag (Command.Attack.*, Command.Special.*). Empty = the kit's own move. A later slice gives
 	 * the holder these abilities for the hold and routes the commands to them (the plan's held-weapon overlay, section 6)
 	 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Held|Actions", meta = (Categories = "Command"))
 	TMap<FGameplayTag, TSubclassOf<class UGameplayAbility>> CommandActions;
 
-	/** HOOK, not read yet: the object's own ranged action (a gun's shot, a wand's bolt), bound by a later slice. Null = none */
+	/** HOOK, not read (superseded by GrantSet: a shot is a binding of the set). The object's own ranged action (a gun's shot, a wand's bolt) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Held|Actions")
 	TSubclassOf<class UGameplayAbility> RangedAction;
 
