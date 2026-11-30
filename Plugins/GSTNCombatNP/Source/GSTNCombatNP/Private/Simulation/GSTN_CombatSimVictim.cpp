@@ -549,9 +549,12 @@ void UGSTN_CombatSimComponent::ProjectGroundCrouch(const FGSTN_CombatSyncCore& C
 				AbilitySystem->GetOwnedGameplayTags(OwnerTags);
 			}
 			const bool bInMove = Core.ActionState == EGSTN_ActionState::InTimeline;
+			// The running move's data (the registry of the frame's table revision, like every timeline read): only a crouch move keeps the stance
+			const FGSTN_CombatTimelineData* Running = bInMove ? GetRegistryTimeline(Tables(), Core.ActiveTimeline) : nullptr;
+			const bool bMoveKeepsCrouch = Running && Running->bKeepsCrouch;
 			const bool bLocked = FGSTN_CombatVictim::IsActionLocked(Core);
-			bStance = Crouch.HoldsStance(true, true, bInMove, bLocked, bWasCrouched, OwnerTags);
-			bTag = Crouch.HoldsTag(true, true, bInMove, bLocked, bWasCrouched, OwnerTags);
+			bStance = Crouch.HoldsStance(true, true, bInMove, bLocked, bWasCrouched, OwnerTags, bMoveKeepsCrouch);
+			bTag = Crouch.HoldsTag(true, true, bInMove, bLocked, bWasCrouched, OwnerTags, bMoveKeepsCrouch);
 		}
 		HalfHeight = Crouch.CapsuleHalfHeight;
 		Radius = Crouch.CapsuleRadius;

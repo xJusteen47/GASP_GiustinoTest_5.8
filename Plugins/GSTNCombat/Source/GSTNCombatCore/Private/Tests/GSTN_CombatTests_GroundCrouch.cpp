@@ -25,6 +25,11 @@ bool FGSTN_GroundCrouchHoldsTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("crouch attack keeps the crouch capsule"), Crouch.HoldsStance(true, true, true, false, true, NoTags));
 	TestFalse(TEXT("the move's clip owns the pose: no tag"), Crouch.HoldsTag(true, true, true, false, true, NoTags));
 	TestFalse(TEXT("crouch pressed during a jab waits for its end"), Crouch.HoldsStance(true, true, true, false, false, NoTags));
+	// Owner playtest 2026-11-30: a move that is not a crouch move (the jab the crouch attack falls back to) stands up, so its hitboxes stay on the body
+	TestFalse(TEXT("a standing move started crouched stands up"), Crouch.HoldsStance(true, true, true, false, true, NoTags, false));
+	TestFalse(TEXT("no tag either"), Crouch.HoldsTag(true, true, true, false, true, NoTags, false));
+	TestTrue(TEXT("out of a move the flag is not read"), Crouch.HoldsStance(true, true, false, false, true, NoTags, false));
+	TestFalse(TEXT("timelines are standing moves by default"), FGSTN_CombatTimelineData().bKeepsCrouch);
 	Crouch.bKeepTagDuringMoves = true;
 	TestTrue(TEXT("tag kept through moves when asked"), Crouch.HoldsTag(true, true, true, false, true, NoTags));
 	Crouch.bKeepStanceDuringMoves = false;
