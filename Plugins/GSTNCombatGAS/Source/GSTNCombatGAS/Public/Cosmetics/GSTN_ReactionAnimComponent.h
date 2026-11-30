@@ -169,6 +169,10 @@ private:
 	/** Hold in place (owner 2026-11-30): takes the pelvis's place when the victim's hitstop begins, fades the correction after it */
 	void UpdatePoseAnchor(float DeltaTime);
 
+	/** The mesh whose pelvis the hold keeps in place: the reaction mesh, or, when that one is hidden, the visible skeletal mesh attached under
+	 *  it that has PelvisBone (the greybox capsule) */
+	USkeletalMeshComponent* ResolveHoldMesh(FName PelvisBone) const;
+
 	/** The mesh's bones of this frame are final: the hold-in-place correction is measured on them, so it lands on the same frame */
 	UFUNCTION()
 	void HandleBoneTransformsFinalized();

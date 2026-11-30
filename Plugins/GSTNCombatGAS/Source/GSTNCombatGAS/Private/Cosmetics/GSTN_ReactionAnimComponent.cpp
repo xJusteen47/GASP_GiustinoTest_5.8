@@ -34,6 +34,9 @@ namespace GSTNReactionAnim
 	 * starts again from full. Covers drawing between ticks (a frame can show one more tick left than the clock expects)
 	 */
 	constexpr float HitstopRestartSlackSeconds = 0.035f;
+
+	/** The play rate of a reaction held on its hit pose during the hitstop (see UpdateHitstopPoseHold) */
+	constexpr float HoldPlayRate = 1.e-3f;
 }
 
 UGSTN_ReactionAnimComponent::UGSTN_ReactionAnimComponent(const FObjectInitializer& ObjectInitializer)
@@ -739,9 +742,38 @@ FVector UGSTN_ReactionAnimComponent::ComputeHitstopShake(const FGameplayTagConta
 	return Parent ? Parent->GetComponentTransform().InverseTransformVectorNoScale(World) : World;
 }
 
-void UGSTN_ReactionAnimComponent::UpdatePoseAnchor(float DeltaTime)
+USkeletalMeshComponent* UGSTN_ReactionAnimComponent::ResolveHoldMesh(FName PelvisBone) const
 {
 	USkeletalMeshComponent* MeshComponent = Mesh.Get();
+	if (!MeshComponent || !MeshComponent->bHiddenInGame)
+	{
+		return MeshComponent;
+	}
+	// A hidden mesh only drives another one drawn on it (the greybox capsule copies the hidden driver's pose and hangs from its own pelvis,
+	// ~6 cm off the driver's in the jab's hit pose, owner capture r2 2026-11-30): the place kept is the one drawn
+	TArray<USceneComponent*> Children;
+	MeshComponent->GetChildrenComponents(true, Children);
+	for (USceneComponent* Child : Children)
+	{
+		USkeletalMeshComponent* Drawn = Cast<USkeletalMeshComponent>(Child);
+		if (Drawn && !Drawn->bHiddenInGame && Drawn->IsVisible() && Drawn->GetBoneIndex(PelvisBone) != INDEX_NONE)
+		{
+			return Drawn;
+		}
+	}
+	return MeshComponent;
+}
+
+void UGSTN_ReactionAnimComponent::UpdatePoseAnchor(float DeltaTime)
+{
+	const FGSTN_HitstopPoseBlend* Settings = LoadedSet ? &LoadedSet->HitstopPoseBlend : nullptr;
+	// Measured on the mesh drawn, after its bones are final: the greybox capsule ticks after its driver, so the driver's own event came a
+	// mesh too early for it
+	USkeletalMeshComponent* MeshComponent = Settings && !bHasPelvisAnchor ? ResolveHoldMesh(Settings->PelvisBone) : FinalizeBoundMesh.Get();
+	if (!MeshComponent)
+	{
+		MeshComponent = Mesh.Get();
+	}
 	if (MeshComponent && FinalizeBoundMesh.Get() != MeshComponent)
 	{
 		if (USkeletalMeshComponent* Old = FinalizeBoundMesh.Get())
@@ -752,7 +784,6 @@ void UGSTN_ReactionAnimComponent::UpdatePoseAnchor(float DeltaTime)
 			FOnBoneTransformsFinalizedMultiCast::FDelegate::CreateUObject(this, &UGSTN_ReactionAnimComponent::HandleBoneTransformsFinalized));
 		FinalizeBoundMesh = MeshComponent;
 	}
-	const FGSTN_HitstopPoseBlend* Settings = LoadedSet ? &LoadedSet->HitstopPoseBlend : nullptr;
 	const bool bOn = Settings && Settings->bEnabled && Settings->bHoldInPlace && MeshComponent && MeshComponent->GetBoneIndex(Settings->PelvisBone) != INDEX_NONE;
 	if (!bOn)
 	{
@@ -797,14 +828,19 @@ void UGSTN_ReactionAnimComponent::UpdatePoseAnchor(float DeltaTime)
 void UGSTN_ReactionAnimComponent::HandleBoneTransformsFinalized()
 {
 	USkeletalMeshComponent* MeshComponent = Mesh.Get();
-	if (!bHasPelvisAnchor || !MeshComponent || !LoadedSet)
+	const USkeletalMeshComponent* Measured = FinalizeBoundMesh.Get();
+	if (!bHasPelvisAnchor || !MeshComponent || !Measured || !LoadedSet)
 	{
 		return;
 	}
 	const FGSTN_HitstopPoseBlend& Settings = LoadedSet->HitstopPoseBlend;
-	const FVector Pelvis = MeshComponent->GetBoneLocation(Settings.PelvisBone, EBoneSpaces::ComponentSpace);
-	// The pelvis's move in the mesh's parent space (the actor's frame: Z is its up); only the horizontal part is taken back, a drop or a lean stays
-	FVector Move = MeshComponent->GetRelativeTransform().TransformVector(Pelvis - PelvisAnchor);
+	const FVector Pelvis = Measured->GetBoneLocation(Settings.PelvisBone, EBoneSpaces::ComponentSpace);
+	// The pelvis's move as a direction only (component space, so no offset written on the mesh feeds back), turned into the space of the
+	// reaction mesh's parent where the offset is written (the actor's frame: Z is its up); only the horizontal part is taken back, a drop or
+	// a lean stays
+	const FVector MoveWorld = Measured->GetComponentTransform().TransformVector(Pelvis - PelvisAnchor);
+	const USceneComponent* Parent = MeshComponent->GetAttachParent();
+	FVector Move = Parent ? Parent->GetComponentTransform().InverseTransformVectorNoScale(MoveWorld) : MoveWorld;
 	Move.Z = 0.f;
 	HoldOffset = -Move.GetClampedToMaxSize(Settings.MaxHoldCm);
 	ApplyMeshOffset();
@@ -841,7 +877,10 @@ void UGSTN_ReactionAnimComponent::UpdateHitstopPoseHold(UAnimInstance& Anim)
 		// it holds where it is, a pose never jumps backwards
 		if (!bHitstopPoseHeld && Instance->GetPosition() >= GSTNReactionAnim::Seconds(PoseBlend.HoldAtFrame))
 		{
-			Instance->SetPlayRate(0.f);
+			// Not 0: the engine's montage sub-stepper keeps every update's delta while the rate is 0 and spends it all on the first update after
+			// the rate comes back (owner capture r2 2026-11-30: a 7-frame jump of the tumble at the end of the hitstop). A rate this small moves
+			// the clip well under a millisecond over any hitstop
+			Instance->SetPlayRate(GSTNReactionAnim::HoldPlayRate);
 			bHitstopPoseHeld = true;
 		}
 		return;
