@@ -70,8 +70,9 @@ void UGSTN_ReactionAnimComponent::EndPlay(const EEndPlayReason::Type EndPlayReas
 	UpdateEntryDrop(0.f);
 	if (USkeletalMeshComponent* Bound = FinalizeBoundMesh.Get())
 	{
-		Bound->OnBoneTransformsFinalized.RemoveDynamic(this, &UGSTN_ReactionAnimComponent::HandleBoneTransformsFinalized);
+		Bound->UnregisterOnBoneTransformsFinalizedDelegate(FinalizeHandle);
 	}
+	FinalizeHandle.Reset();
 	FinalizeBoundMesh.Reset();
 	if (USkeletalMeshComponent* MeshComponent = Mesh.Get())
 	{
@@ -745,9 +746,10 @@ void UGSTN_ReactionAnimComponent::UpdatePoseAnchor(float DeltaTime)
 	{
 		if (USkeletalMeshComponent* Old = FinalizeBoundMesh.Get())
 		{
-			Old->OnBoneTransformsFinalized.RemoveDynamic(this, &UGSTN_ReactionAnimComponent::HandleBoneTransformsFinalized);
+			Old->UnregisterOnBoneTransformsFinalizedDelegate(FinalizeHandle);
 		}
-		MeshComponent->OnBoneTransformsFinalized.AddUniqueDynamic(this, &UGSTN_ReactionAnimComponent::HandleBoneTransformsFinalized);
+		FinalizeHandle = MeshComponent->RegisterOnBoneTransformsFinalizedDelegate(
+			FOnBoneTransformsFinalizedMultiCast::FDelegate::CreateUObject(this, &UGSTN_ReactionAnimComponent::HandleBoneTransformsFinalized));
 		FinalizeBoundMesh = MeshComponent;
 	}
 	const FGSTN_HitstopPoseBlend* Settings = LoadedSet ? &LoadedSet->HitstopPoseBlend : nullptr;

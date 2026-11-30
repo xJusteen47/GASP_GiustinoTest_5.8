@@ -231,6 +231,8 @@ private:
 	/** Hold in place: the mesh the finalize event is bound to, the pelvis's component-space place at the hitstop's start (while bHasPelvisAnchor),
 	 *  the correction (mesh parent space) and, after the hitstop, its fade (elapsed seconds, -1 none) from ReleaseFrom */
 	TWeakObjectPtr<USkeletalMeshComponent> FinalizeBoundMesh;
+	/** UE 5.5+: the dynamic OnBoneTransformsFinalized is gone, the native multicast is reached through Register/Unregister */
+	FDelegateHandle FinalizeHandle;
 	FVector PelvisAnchor = FVector::ZeroVector;
 	bool bHasPelvisAnchor = false;
 	FVector HoldOffset = FVector::ZeroVector;
