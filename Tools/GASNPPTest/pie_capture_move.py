@@ -441,6 +441,9 @@ FS_SEQUENCES = [
      'sticks': [(0, _FWD), (60, (0.342, 0.940, 0)), (75, None)]},
     {'name': 'fs_turn_charge', 'taps': [], 'frames': 180, 'dummy': None, 'shoot': True, 'holds': [(0, 'Strong', None, 60)],
      'sticks': [(0, _FWD), (30, (1, 0, 0)), (75, None)]},
+    # slow charge turn (owner 2026-11-30): the stick goes to the side 3 frames after the press and stays there through the whole charge
+    {'name': 'fs_turn_charge_full', 'taps': [], 'frames': 180, 'dummy': None, 'shoot': True, 'holds': [(0, 'Strong', None, 60)],
+     'sticks': [(0, _FWD), (3, (1, 0, 0)), (75, None)]},
 ]
 BUG_SEQUENCES = BUG_SEQUENCES + FS_SEQUENCES
 if os.environ.get('PIE_CAPTURE_SEQUENCES'):
