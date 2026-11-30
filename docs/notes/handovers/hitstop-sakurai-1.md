@@ -62,3 +62,13 @@ with a stored handle (4c79fbf9). Tests: 265/265 PASS. Capture Saved/Captures/hit
 - Montage jump 0.050 -> 0.167 s at the strong's release: the reaction component's dynamic montage (CreateSlotAnimationAsDynamicMontage), held by
   SetPlayRate(0); the engine's montage sub-stepper keeps adding each update's delta at rate 0 and spends it all on the first update after
   SetPlayRate(rate) (same carry as NetMontageSimulator.h FGSTN step CarriedSecondsAfter): 6-7 held frames = +0.117 s. Not fixed.
+
+## 2026-11-30 round 3 on the laptop (5f372b2a)
+Build OK with no change, tests 265/265 PASS. Capture Saved/Captures/hitstop-after-r3, table hitstop-frames-r3.txt (pelvis vs Mover's presented
+transform and vs the actor). During the hitstop the capsule pelvis stays put: jab 0 % +1.4 cm, jab 40 % 0.0, strong 0.0, shake side only and
+centred (the pose's side offset is cancelled too). Strong tilt 63/80 deg on frames 2/3. Strong montage 0.050 -> 0.067 -> 0.083 at the release (no jump).
+Release: pelvis minus presented root goes back to the pose's own offset over 5-6 frames with no pop (jab 2.3/4.9/8.3/11.8/14.3/15.2; jab 40 %
+0.9/3.5/6.9/10.4/12.9/13.8; strong stays -0.2). The 11-18 cm 'lag' vs the actor after the release is the presentation interpolation
+(actor minus presented = 18.4 -> 11 cm in the tumble, equal to the driver mesh's relative X): no offset is left by the hold.
+Left, not from the hitstop: at the hitstun end the next reaction starts with a pop (strong +9.5 cm and 80 -> 89 deg in 1 frame; jab: the 15 cm pose
+offset comes 22 cm forward in 4 frames as the reaction blends out).
