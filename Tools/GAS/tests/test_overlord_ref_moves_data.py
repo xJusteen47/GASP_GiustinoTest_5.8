@@ -45,14 +45,14 @@ class RefMoves(unittest.TestCase):
         hold, max_hold, scale, degrees, start, end = D.charge('FS')
         self.assertEqual(hold, D.tl(14))
         self.assertEqual((max_hold, scale, degrees), (60, 1.4, 30.0))
-        self.assertEqual((start, end), (hold + 1, hold + 2))      # one frame: the release
+        self.assertEqual((start, end), (hold + 2, hold + 3))      # one frame: right after the release
         self.assertLess(end, D.tl(D.MOVES['FS']['windows'][0][0]))
         self.assertIsNone(D.charge('NS'))
         for key, m in D.MOVES.items():
             if m['air']:
                 h, _mx, s, deg, st, en = D.charge(key)
                 self.assertLess(h, D.tl(m['windows'][0][0]) - 2, key)
-                self.assertEqual((s, deg, st, en), (1.0, 15.0, h + 1, -1), key)
+                self.assertEqual((s, deg, st, en), (1.0, 15.0, h + 2, -1), key)
 
     def test_fsair_is_ike_fair(self):
         m = D.MOVES['FSAir']

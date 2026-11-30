@@ -71,11 +71,13 @@ def charge(key):
         if key != 'FS':
             return None
         h = FS_CHARGE['hold_frame']
-        # Steering only on the frame after the hold: the turn happens at once on the release (or on the tap's way through), never later
-        return h, FS_CHARGE['max_hold_frames'], FS_CHARGE['full_charge_damage_scale'], CHARGE_STEER, h + 1, h + 2
+        # Steering on ONE frame, the first after the release: the turn happens at once, never later. Not hold + 1: during the hold the combat
+        # tick resolves the steer for the next frame, which it counts as hold + 1 (the stall is not known yet), so a window opening there turned
+        # the character while it charged (desktop run 2026-11-30: up to ~30 deg during the hold)
+        return h, FS_CHARGE['max_hold_frames'], FS_CHARGE['full_charge_damage_scale'], CHARGE_STEER, h + 2, h + 3
     first_active = tl(m['windows'][0][0])
     h = aerial_hold_frame(first_active)
-    return h, AERIAL_MAX_HOLD, 1.0, AERIAL_STEER, h + 1, -1
+    return h, AERIAL_MAX_HOLD, 1.0, AERIAL_STEER, h + 2, -1   # h + 2: see the grounded F.S above
 
 
 def hitlag(damage, mult=1.0):
