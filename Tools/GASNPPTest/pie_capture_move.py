@@ -433,6 +433,14 @@ FS_SEQUENCES = [
     {'name': 'fs_hold', 'taps': [], 'frames': 180, 'dummy': None, 'shoot': True, 'holds': [(0, 'Strong', _FWD, 60)]},
     {'name': 'fs_air', 'taps': [], 'frames': 120, 'dummy': None, 'shoot': True, 'follow': True, 'jump': (0, 0),
      'holds': [(12, 'Strong', _FWD, 3)]},
+    # release turn: stick forward while charging, pushed to the side (90 / 20 degrees right of forward) on the release frame; fs_turn_charge
+    # pushes it to the side 30 frames into the charge (the facing must not move until the release)
+    {'name': 'fs_turn90', 'taps': [], 'frames': 180, 'dummy': None, 'shoot': True, 'holds': [(0, 'Strong', None, 60)],
+     'sticks': [(0, _FWD), (60, (1, 0, 0)), (75, None)]},
+    {'name': 'fs_turn20', 'taps': [], 'frames': 180, 'dummy': None, 'shoot': True, 'holds': [(0, 'Strong', None, 60)],
+     'sticks': [(0, _FWD), (60, (0.342, 0.940, 0)), (75, None)]},
+    {'name': 'fs_turn_charge', 'taps': [], 'frames': 180, 'dummy': None, 'shoot': True, 'holds': [(0, 'Strong', None, 60)],
+     'sticks': [(0, _FWD), (30, (1, 0, 0)), (75, None)]},
 ]
 BUG_SEQUENCES = BUG_SEQUENCES + FS_SEQUENCES
 if os.environ.get('PIE_CAPTURE_SEQUENCES'):
@@ -762,6 +770,15 @@ def _row(frame, tapped, extra=None):
         row['vel'] = [round(_vel.x, 1), round(_vel.y, 1), round(_vel.z, 1)]
     except Exception as e:  # noqa: BLE001
         row['yaw_err'] = repr(e)[:80]
+    try:   # k7xp3p: the greybox hand sword (pommel world point, blade axis = the component's +Z, mesh length), to compare with 'hb'
+        for _c in _pawn().get_components_by_class(unreal.StaticMeshComponent):
+            _sm = _c.get_editor_property('static_mesh')
+            if _sm and 'GreatswordHand' in _sm.get_name() and _c.is_visible():
+                _l, _u = _c.get_world_location(), _c.get_up_vector()
+                row['sword'] = [[round(_l.x, 1), round(_l.y, 1), round(_l.z, 1)], [round(_u.x, 3), round(_u.y, 3), round(_u.z, 3)],
+                                round(_sm.get_bounding_box().max.z * _c.get_world_scale().z, 1)]
+    except Exception as e:  # noqa: BLE001
+        row['sword_err'] = repr(e)[:80]
     row.update(extra or {})
     if st.get('dummy_key') is not None:   # PUSHBOX-P2: the dummy's state and place (knockdown tag, the push between the two)
         try:

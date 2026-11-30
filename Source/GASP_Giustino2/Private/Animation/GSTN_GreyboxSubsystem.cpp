@@ -39,6 +39,12 @@ namespace GSTNGreybox
 		TEXT("greatsword in its right hand (any kit) instead of on its back. Empty = never. Default: the Overlord's sword strikes (F.S, F.S Aerial, N.S, N.S Aerial)."),
 		ECVF_Default);
 
+	static TAutoConsoleVariable<FString> CVarSwordCentredMoves(
+		TEXT("gstn.Greybox.SwordCentredMoves"), TEXT("OverlordRef_FS"),
+		TEXT("Sword moves whose cut is a vertical arc on the body's axis (their hitboxes are centred on the facing, owner 2026-11-25): the hand ")
+		TEXT("sword is drawn in that plane, so it passes through the hitboxes instead of a shoulder's width to the side. Default: F.S and F.S Aerial."),
+		ECVF_Default);
+
 	static const FName CapsuleComponentName(TEXT("GSTN_GreyboxCapsule"));
 	static const FName HandBone(TEXT("hand_r"));
 	static const FName ForearmBone(TEXT("lowerarm_r"));
@@ -412,6 +418,15 @@ void UGSTN_GreyboxSubsystem::UpdateHandSword(USkeletalMeshComponent& Driver, FDr
 			Forearm = (Forearm + Capsule->GetBoneLocation(GSTNGreybox::OffForearmBone)) * 0.5;
 		}
 	}
+	// Desktop run 2 (2026-11-30): the capsule's hands stay a shoulder apart, so in F.S and F.S Aerial the blade ran 25-90 cm right of their
+	// centred hitboxes. A centred move draws the sword in the plane of the facing through the body: the grip and the blade lose their sideways part
+	const AActor* Owner = Driver.GetOwner();
+	if (Owner && NameHasPart(Montage->GetName(), GSTNGreybox::CVarSwordCentredMoves.GetValueOnGameThread()))
+	{
+		const FVector Side = Owner->GetActorRightVector();
+		Hand -= Side * FVector::DotProduct(Hand - Owner->GetActorLocation(), Side);
+		Forearm -= Side * FVector::DotProduct(Forearm - Owner->GetActorLocation(), Side);
+	}
 	const FVector Blade = (Hand - Forearm).GetSafeNormal(UE_SMALL_NUMBER, Capsule->GetUpVector());
 	if (!State.LastBladeDir.IsZero())
 	{
@@ -423,7 +438,7 @@ void UGSTN_GreyboxSubsystem::UpdateHandSword(USkeletalMeshComponent& Driver, FDr
 	}
 	State.LastBladeDir = Blade;
 	// Before the swing has moved: the plane of the body's facing (a vertical cut), its normal the character's right
-	const FVector Right = Driver.GetOwner() ? Driver.GetOwner()->GetActorRightVector() : FVector::RightVector;
+	const FVector Right = Owner ? Owner->GetActorRightVector() : FVector::RightVector;
 	const FQuat Rotation = HandSwordRotation(Blade, State.SwingNormal.IsZero() ? Right : State.SwingNormal, Right);
 	HandSword->SetWorldLocationAndRotation(Hand - Blade * HandSwordGripCm, Rotation);
 }
