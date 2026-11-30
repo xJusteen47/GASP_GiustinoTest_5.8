@@ -44,8 +44,17 @@ class RefMoves(unittest.TestCase):
         """Owner 2026-11-30: F.S charges on Smash frame 14, turns at once on the release, at most 30 deg; aerials carry the shared charge"""
         hold, max_hold, scale, degrees, start, end = D.charge('FS')
         self.assertEqual(hold, D.tl(14))
-        self.assertEqual((max_hold, scale, degrees), (60, 1.4, 30.0))
-        self.assertEqual((start, end), (hold + 2, hold + 3))      # one frame: right after the release
+        self.assertEqual((max_hold, scale, degrees), (60, 1.4, D.CHARGE_CONE))
+        self.assertEqual((start, end), (0, hold + 3))             # from the press to the frame after the release
+        rate, keys = D.release_turn_curve('FS')
+
+        def at(frame):
+            t = (frame - start) / float(end - start)
+            for (t0, v0), (t1, v1) in zip(keys, keys[1:]):
+                if t0 <= t <= t1:
+                    return v0 + (v1 - v0) * (t - t0) / (t1 - t0)
+        self.assertEqual(at(hold + 1), 1.0)                       # still the slow charge rate on the frame the stall resolves
+        self.assertAlmostEqual(rate * at(hold + 2) / 60.0, 30.0)   # one 30 deg step on the release frame
         self.assertLess(end, D.tl(D.MOVES['FS']['windows'][0][0]))
         self.assertIsNone(D.charge('NS'))
         for key, m in D.MOVES.items():

@@ -55,6 +55,12 @@ PLAYTEST_MOVES = ('FS', 'FSAir')
 # Charge Hold of the grounded F.S (see CHARGE above). Timeline frames.
 FS_CHARGE = {'hold_frame': 13, 'max_hold_frames': 60, 'full_charge_damage_scale': 1.4}
 CHARGE_STEER = 30.0          # owner 2026-11-30: "turn al release istantaneo non oltre credo 30 gradi"
+# Owner 2026-11-30 17:33: "la rotazione la voglio ma con ergonomia" (while it charges, slowly), reusing the heavy weapon ergonomics of M11 L9:
+# SteerRateDegPerSecond (how fast the facing follows the move stick) with its RateScale curve over the steer window. The charge no longer locks
+# the direction (bLockDirection off); the window runs from the press to the frame after the release, at CHARGE_TURN_RATE, and on that last frame
+# the curve lets one step of CHARGE_STEER degrees through (the instant turn at the release, at most 30 deg from where the charge left it).
+CHARGE_TURN_RATE = 60.0      # deg/s while it charges (and in the startup before): low ergonomics, a starting value for the owner to tune
+CHARGE_CONE = 180.0          # the slow turn is not capped by a cone around the start; the rate and the charge length cap it
 # Aerials: the shared aerial charge of setup_aerial_charge_hold.py (owner 2026-11-25, 3A: every test-kit aerial)
 AERIAL_HOLD_FRACTION, AERIAL_MIN_AFTER_RELEASE, AERIAL_MAX_HOLD, AERIAL_STEER = 0.33, 3, 60, 15.0
 
@@ -64,6 +70,22 @@ def aerial_hold_frame(first_active):
     return max(1, min(int(round(first_active * AERIAL_HOLD_FRACTION)), first_active - AERIAL_MIN_AFTER_RELEASE))
 
 
+def release_turn_curve(key):
+    """F.S: (rate deg/s, [(time 0..1 of the steer window, rate multiplier)]): the charge rate up to hold + 1, then on the release frame
+    (hold + 2) a multiplier that makes one 60 Hz step exactly CHARGE_STEER degrees. None for the other moves"""
+    c = charge(key)
+    if key != 'FS' or not c:
+        return None
+    h, _mx, _sc, _deg, start, end = c
+    span = float(end - start)
+    slow_until, release = (h + 1 - start) / span, (h + 2 - start) / span
+    burst = CHARGE_STEER * SIM_HZ_EXACT / CHARGE_TURN_RATE
+    return CHARGE_TURN_RATE, [(0.0, 1.0), (slow_until, 1.0), ((slow_until + release) / 2.0, burst), (1.0, burst)]
+
+
+SIM_HZ_EXACT = 60.0          # the fixed simulation tick (owner 2026-11-28: exact 60 Hz)
+
+
 def charge(key):
     """(hold frame, max hold, damage scale at full, steer degrees, steer start frame, steer end frame or -1) in timeline frames"""
     m = MOVES[key]
@@ -71,10 +93,9 @@ def charge(key):
         if key != 'FS':
             return None
         h = FS_CHARGE['hold_frame']
-        # Steering on ONE frame, the first after the release: the turn happens at once, never later. Not hold + 1: during the hold the combat
-        # tick resolves the steer for the next frame, which it counts as hold + 1 (the stall is not known yet), so a window opening there turned
-        # the character while it charged (desktop run 2026-11-30: up to ~30 deg during the hold)
-        return h, FS_CHARGE['max_hold_frames'], FS_CHARGE['full_charge_damage_scale'], CHARGE_STEER, h + 2, h + 3
+        # The release frame is hold + 2: during the hold the combat tick resolves the steer for the next frame and counts it as hold + 1 (the
+        # stall is not known yet), so hold + 1 must stay slow; the first frame after the release resolves as hold + 2 (desktop run 2026-11-30)
+        return h, FS_CHARGE['max_hold_frames'], FS_CHARGE['full_charge_damage_scale'], CHARGE_CONE, 0, h + 3
     first_active = tl(m['windows'][0][0])
     h = aerial_hold_frame(first_active)
     return h, AERIAL_MAX_HOLD, 1.0, AERIAL_STEER, h + 2, -1   # h + 2: see the grounded F.S above

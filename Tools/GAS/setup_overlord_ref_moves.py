@@ -262,14 +262,28 @@ def _charge(key, data):
     first = unreal.GSTN_TimelineUtils.get_first_active_frame(data)
     if not (0 < hold < first):
         raise RuntimeError(f'{key}: hold frame {hold} not inside the startup (first active {first})')
-    data = unreal.GSTN_TimelineUtils.set_charge_hold_track(data, hold, _tag(STRONG_BUTTON), STRONG_LAYOUT, max_hold, scale, True, 'None')
+    turn = D.release_turn_curve(key)
+    # F.S turns slowly while it charges (owner 17:33): the direction is not locked; the aerials keep the shared locked charge (owner 2A)
+    data = unreal.GSTN_TimelineUtils.set_charge_hold_track(data, hold, _tag(STRONG_BUTTON), STRONG_LAYOUT, max_hold, scale, turn is None, 'None')
     steer = data.get_editor_property('steer')
     steer.set_editor_property('source', unreal.GSTN_SteerSource.MOVE_STICK)
     steer.set_editor_property('start_frame', steer_start)
     steer.set_editor_property('end_frame', steer_end)
+    rate = 0.0   # 0 = the turn is immediate
+    if turn:
+        rate, keys = turn
+        # RateScale is a runtime curve, which Python only reaches through the struct's text form (keys are linear by default)
+        text = ','.join(f'(Time={t:.4f},Value={v:.4f})' for t, v in keys)
+        steer.import_text(f'(RateScale=(EditorCurveData=(Keys=({text}))))')
+        steer.set_editor_property('source', unreal.GSTN_SteerSource.MOVE_STICK)
+        steer.set_editor_property('start_frame', steer_start)
+        steer.set_editor_property('end_frame', steer_end)
     data.set_editor_property('steer', steer)
     data.set_editor_property('max_steer_degrees', degrees)
-    data.set_editor_property('steer_rate_deg_per_second', 0.0)   # 0 = the turn is immediate
+    data.set_editor_property('steer_rate_deg_per_second', rate)
+    if turn:
+        log(f"{D.MOVES[key]['name']}: turns at {rate:g} deg/s while it charges, then {D.CHARGE_STEER:g} deg at once on the release; RateScale "
+            f"{steer.export_text()[:400]}")
     log(f"{D.MOVES[key]['name']}: charge hold frame {hold}, max {max_hold}, damage x{scale:g} at full, turn {degrees:g} deg on frames "
         f"{steer_start}..{steer_end if steer_end >= 0 else 'first active'} (first active {first})")
     return data
