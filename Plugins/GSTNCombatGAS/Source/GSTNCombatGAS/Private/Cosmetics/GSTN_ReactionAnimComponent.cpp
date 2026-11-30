@@ -63,7 +63,16 @@ void UGSTN_ReactionAnimComponent::EndPlay(const EEndPlayReason::Type EndPlayReas
 	UnbindEvents();
 	ApplyAdvanceLead(0.f);
 	DropCm = 0.f;
+	ShakeOffset = FVector::ZeroVector;
+	HoldOffset = FVector::ZeroVector;
+	bHasPelvisAnchor = false;
+	HoldReleaseElapsed = -1.f;
 	UpdateEntryDrop(0.f);
+	if (USkeletalMeshComponent* Bound = FinalizeBoundMesh.Get())
+	{
+		Bound->OnBoneTransformsFinalized.RemoveDynamic(this, &UGSTN_ReactionAnimComponent::HandleBoneTransformsFinalized);
+	}
+	FinalizeBoundMesh.Reset();
 	if (USkeletalMeshComponent* MeshComponent = Mesh.Get())
 	{
 		MeshComponent->RemoveTickPrerequisiteComponent(this);
@@ -480,6 +489,7 @@ void UGSTN_ReactionAnimComponent::TickComponent(float DeltaTime, ELevelTick Tick
 	FGameplayTagContainer Tags;
 	ASC->GetOwnedGameplayTags(Tags);
 	UpdateHitstopTimer(DeltaTime, Tags);
+	UpdatePoseAnchor(DeltaTime);
 	ShakeOffset = ComputeHitstopShake(Tags);
 	UpdateEntryDrop(DeltaTime);
 	UpdateDirectionalHits(DeltaTime, Tags);
@@ -605,11 +615,6 @@ void UGSTN_ReactionAnimComponent::BeginEntryDrop(const FGSTN_ReactionAnimRule& R
 
 void UGSTN_ReactionAnimComponent::UpdateEntryDrop(float DeltaTime)
 {
-	USkeletalMeshComponent* MeshComponent = Mesh.Get();
-	if (!MeshComponent || (DropCm <= 0.f && AppliedOffset.IsZero() && ShakeOffset.IsZero()))
-	{
-		return;
-	}
 	float Height = 0.f;
 	if (DropCm > 0.f)
 	{
@@ -623,6 +628,17 @@ void UGSTN_ReactionAnimComponent::UpdateEntryDrop(float DeltaTime)
 			Height = 0.f;
 		}
 	}
+	DropHeight = Height;
+	ApplyMeshOffset();
+}
+
+void UGSTN_ReactionAnimComponent::ApplyMeshOffset()
+{
+	USkeletalMeshComponent* MeshComponent = Mesh.Get();
+	if (!MeshComponent || (DropHeight == 0.f && AppliedOffset.IsZero() && ShakeOffset.IsZero() && HoldOffset.IsZero()))
+	{
+		return;
+	}
 	// Mover writes the mesh's relative transform back to its base on its frames (FinalizeFrame) and its smoothing may move it too: the offset
 	// is added on top of what is there now, and taken off first only when nobody wrote the location since this component did
 	FVector Location = MeshComponent->GetRelativeLocation();
@@ -630,7 +646,7 @@ void UGSTN_ReactionAnimComponent::UpdateEntryDrop(float DeltaTime)
 	{
 		Location -= AppliedOffset;
 	}
-	const FVector Offset = ShakeOffset + FVector(0.f, 0.f, Height);
+	const FVector Offset = ShakeOffset + FVector(0.f, 0.f, DropHeight) + HoldOffset;
 	Location += Offset;
 	if (!Location.Equals(MeshComponent->GetRelativeLocation(), 0.01))
 	{
@@ -702,7 +718,11 @@ FVector UGSTN_ReactionAnimComponent::ComputeHitstopShake(const FGameplayTagConta
 	const FRotationMatrix CameraAxes(Camera->GetCameraRotation());
 	const FVector ScreenRight = CameraAxes.GetScaledAxis(EAxis::Y).GetSafeNormal();
 	FVector Direction;
-	if (Shake->bAllAxesInAir && Tags.HasAny(Shake->AirTags))
+	// In the air by where the body is (the movement's ground flag) when known: a tumble is tagged on the hit frame, on the ground (owner capture
+	// 2026-11-30: a grounded tumble shook up and down); the tags only when the movement cannot tell
+	const int32 OnGround = FGSTN_HitstopPresentationHooks::GetOnGround ? FGSTN_HitstopPresentationHooks::GetOnGround(GetOwner()) : -1;
+	const bool bInAir = OnGround >= 0 ? OnGround == 0 : Tags.HasAny(Shake->AirTags);
+	if (Shake->bAllAxesInAir && bInAir)
 	{
 		const FVector2D Axis = FGSTN_HitstopFeelMath::AirShakeAxis(Shake->FrequencyHz, HitstopElapsed);
 		Direction = ScreenRight * Axis.X + CameraAxes.GetScaledAxis(EAxis::Z).GetSafeNormal() * Axis.Y;
@@ -716,6 +736,76 @@ FVector UGSTN_ReactionAnimComponent::ComputeHitstopShake(const FGameplayTagConta
 	const FVector World = Direction * Value;
 	const USceneComponent* Parent = MeshComponent->GetAttachParent();
 	return Parent ? Parent->GetComponentTransform().InverseTransformVectorNoScale(World) : World;
+}
+
+void UGSTN_ReactionAnimComponent::UpdatePoseAnchor(float DeltaTime)
+{
+	USkeletalMeshComponent* MeshComponent = Mesh.Get();
+	if (MeshComponent && FinalizeBoundMesh.Get() != MeshComponent)
+	{
+		if (USkeletalMeshComponent* Old = FinalizeBoundMesh.Get())
+		{
+			Old->OnBoneTransformsFinalized.RemoveDynamic(this, &UGSTN_ReactionAnimComponent::HandleBoneTransformsFinalized);
+		}
+		MeshComponent->OnBoneTransformsFinalized.AddUniqueDynamic(this, &UGSTN_ReactionAnimComponent::HandleBoneTransformsFinalized);
+		FinalizeBoundMesh = MeshComponent;
+	}
+	const FGSTN_HitstopPoseBlend* Settings = LoadedSet ? &LoadedSet->HitstopPoseBlend : nullptr;
+	const bool bOn = Settings && Settings->bEnabled && Settings->bHoldInPlace && MeshComponent && MeshComponent->GetBoneIndex(Settings->PelvisBone) != INDEX_NONE;
+	if (!bOn)
+	{
+		bHasPelvisAnchor = false;
+		HoldReleaseElapsed = -1.f;
+		HoldOffset = FVector::ZeroVector;
+		return;
+	}
+	if (bVictimInHitstop)
+	{
+		if (!bHasPelvisAnchor)
+		{
+			// This tick runs before the mesh's: its bones are still last frame's, the body as it stood when it was hit (or, for a hit landing
+			// during a hitstun, the hit pose it holds: it trembles where it is)
+			PelvisAnchor = MeshComponent->GetBoneLocation(Settings->PelvisBone, EBoneSpaces::ComponentSpace);
+			bHasPelvisAnchor = true;
+			HoldReleaseElapsed = -1.f;
+		}
+		return;
+	}
+	if (bHasPelvisAnchor)
+	{
+		// The hitstop is over: the correction fades while the knockback moves the body, so the pose's own offset arrives inside that motion
+		bHasPelvisAnchor = false;
+		HoldReleaseFrom = HoldOffset;
+		HoldReleaseElapsed = 0.f;
+	}
+	if (HoldReleaseElapsed >= 0.f)
+	{
+		HoldReleaseElapsed += DeltaTime;
+		const float Seconds = GSTNReactionAnim::Seconds(Settings->ReleaseFrames);
+		const float Alpha = Seconds > 0.f ? FMath::Clamp(HoldReleaseElapsed / Seconds, 0.f, 1.f) : 1.f;
+		HoldOffset = HoldReleaseFrom * (1.f - FAlphaBlend::AlphaToBlendOption(Alpha, EAlphaBlendOption::Sinusoidal));
+		if (Alpha >= 1.f)
+		{
+			HoldReleaseElapsed = -1.f;
+			HoldOffset = FVector::ZeroVector;
+		}
+	}
+}
+
+void UGSTN_ReactionAnimComponent::HandleBoneTransformsFinalized()
+{
+	USkeletalMeshComponent* MeshComponent = Mesh.Get();
+	if (!bHasPelvisAnchor || !MeshComponent || !LoadedSet)
+	{
+		return;
+	}
+	const FGSTN_HitstopPoseBlend& Settings = LoadedSet->HitstopPoseBlend;
+	const FVector Pelvis = MeshComponent->GetBoneLocation(Settings.PelvisBone, EBoneSpaces::ComponentSpace);
+	// The pelvis's move in the mesh's parent space (the actor's frame: Z is its up); only the horizontal part is taken back, a drop or a lean stays
+	FVector Move = MeshComponent->GetRelativeTransform().TransformVector(Pelvis - PelvisAnchor);
+	Move.Z = 0.f;
+	HoldOffset = -Move.GetClampedToMaxSize(Settings.MaxHoldCm);
+	ApplyMeshOffset();
 }
 
 bool UGSTN_ReactionAnimComponent::HandlesVictimHitstopPose() const

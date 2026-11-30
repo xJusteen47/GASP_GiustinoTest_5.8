@@ -60,6 +60,27 @@ struct GSTNCOMBATGAS_API FGSTN_HitstopPoseBlend
 	/** The reaction clip plays up to this frame (60 fps, from its start) and holds there while the hitstop lasts: the extreme hit pose */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hitstop Pose Blend", meta = (ClampMin = "0", ForceUnits = "Frames"))
 	int32 HoldAtFrame = 3;
+
+	/**
+	 * The victim trembles IN PLACE during the hitstop (owner 2026-11-30): the hit pose may move the pelvis (the jab's HitStand puts it 15 cm
+	 * back, a tumble far more), which drew the body, and the greybox capsule hanging from the pelvis, shaking around a spot behind where it
+	 * was hit. On: the mesh is moved back by the pelvis's horizontal move away from where it stood when the hitstop began, so the body keeps
+	 * its spot and only leans; after the hitstop that correction fades out over ReleaseFrames, under the knockback. Presentation only
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hitstop Pose Blend")
+	bool bHoldInPlace = true;
+
+	/** The bone whose horizontal place is kept (the greybox capsule hangs from it) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hitstop Pose Blend", meta = (EditCondition = "bHoldInPlace"))
+	FName PelvisBone = TEXT("pelvis");
+
+	/** Frames (60 fps) the correction takes to fade once the hitstop is over: the pose's own offset joins the knockback */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hitstop Pose Blend", meta = (EditCondition = "bHoldInPlace", ClampMin = "0", ForceUnits = "Frames"))
+	int32 ReleaseFrames = 6;
+
+	/** The most the correction moves the mesh (cm): a guard against a pose that throws the pelvis far */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hitstop Pose Blend", meta = (EditCondition = "bHoldInPlace", ClampMin = "0.0", ForceUnits = "cm"))
+	float MaxHoldCm = 60.f;
 };
 
 /**
@@ -128,4 +149,10 @@ struct GSTNCOMBATGAS_API FGSTN_HitstopPresentationHooks
 
 	/** Sets the presentation lead (montage seconds) of the actor's synced montage */
 	static TFunction<void(const AActor*, float)> SetMontagePresentationLead;
+
+	/**
+	 * 1 when Actor stands on the ground, 0 in the air, -1 unknown (then the shake's AirTags decide). The shake goes on every axis only in the
+	 * air: a tumble that starts on the ground (Combat.State.Tumble on the hit frame) still shakes side to side until it leaves the floor
+	 */
+	static TFunction<int32(const AActor*)> GetOnGround;
 };

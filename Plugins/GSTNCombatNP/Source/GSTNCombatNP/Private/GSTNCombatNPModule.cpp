@@ -4,6 +4,8 @@
 #include "Bindings/GSTN_CommandBindingSet.h"
 #include "Cosmetics/GSTN_HitstopFeel.h"
 #include "MontageSimulator/NetMontageSimulator.h"
+#include "MoverComponent.h"
+#include "MoverTypes.h"
 #include "Presentation/GSTN_CombatStateLibrary.h"
 #include "Simulation/GSTN_CombatSimComponent.h"
 #include "Loadout/GSTN_CompiledBindingTable.h"
@@ -63,6 +65,11 @@ namespace
 				Player->SetPresentationLead(LeadSeconds);
 			}
 		};
+		FGSTN_HitstopPresentationHooks::GetOnGround = [](const AActor* Actor) -> int32
+		{
+			const UMoverComponent* Mover = Actor ? Actor->FindComponentByClass<UMoverComponent>() : nullptr;
+			return Mover ? (Mover->HasGameplayTag(Mover_IsOnGround, true) ? 1 : 0) : -1;
+		};
 	}
 
 	void UninstallHitstopPresentationHooks()
@@ -70,6 +77,7 @@ namespace
 		FGSTN_HitstopPresentationHooks::GetHitstopSecondsLeft = nullptr;
 		FGSTN_HitstopPresentationHooks::GetPresentedMontageTime = nullptr;
 		FGSTN_HitstopPresentationHooks::SetMontagePresentationLead = nullptr;
+		FGSTN_HitstopPresentationHooks::GetOnGround = nullptr;
 	}
 }
 

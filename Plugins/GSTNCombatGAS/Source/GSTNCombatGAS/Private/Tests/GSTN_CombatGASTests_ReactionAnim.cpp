@@ -129,6 +129,9 @@ bool FGSTN_HitstopPoseAndAdvanceTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("#6: on by default"), PoseBlend.bEnabled);
 	TestEqual(TEXT("#6: 3 frames of blend (owner 2026-11-30)"), PoseBlend.BlendFrames, 3);
 	TestEqual(TEXT("#6: holds on the 3rd frame of the clip"), PoseBlend.HoldAtFrame, 3);
+	TestTrue(TEXT("#6: the victim trembles in place by default (owner 2026-11-30)"), PoseBlend.bHoldInPlace);
+	TestEqual(TEXT("#6: the hold follows the pelvis"), PoseBlend.PelvisBone, FName(TEXT("pelvis")));
+	TestTrue(TEXT("#6: the hold fades after the hitstop, not at once"), PoseBlend.ReleaseFrames > 0);
 	TestTrue(TEXT("#6: the curve puts most of the pose on frame 1 (owner rule: the change reads at once)"),
 		FAlphaBlend::AlphaToBlendOption(0.25f, PoseBlend.BlendOption) > 0.5f);
 

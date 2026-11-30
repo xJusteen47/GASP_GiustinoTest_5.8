@@ -6,6 +6,7 @@
 TFunction<float(const AActor*)> FGSTN_HitstopPresentationHooks::GetHitstopSecondsLeft;
 TFunction<bool(const AActor*, const UObject*&, float&)> FGSTN_HitstopPresentationHooks::GetPresentedMontageTime;
 TFunction<void(const AActor*, float)> FGSTN_HitstopPresentationHooks::SetMontagePresentationLead;
+TFunction<int32(const AActor*)> FGSTN_HitstopPresentationHooks::GetOnGround;
 
 FGSTN_HitstopAdvance::FGSTN_HitstopAdvance()
 	: MoveTag(GSTNCombatTags::Feel_HitstopAdvance)

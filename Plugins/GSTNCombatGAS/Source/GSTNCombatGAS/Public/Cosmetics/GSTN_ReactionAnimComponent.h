@@ -160,8 +160,18 @@ private:
 	/** Starts the rule's entry drop when it applies (the rule shown before is in EntryDropAfterRules) */
 	void BeginEntryDrop(const FGSTN_ReactionAnimRule& Rule, FName PreviousRule);
 
-	/** Writes this frame's height of the entry drop and the hitstop shake on the mesh (0 at their end), as a difference over whatever Mover put there */
+	/** Advances the entry drop and writes the mesh offset (ApplyMeshOffset) */
 	void UpdateEntryDrop(float DeltaTime);
+
+	/** Writes drop + shake + hold-in-place on the mesh (0 at their end), as a difference over whatever Mover put there */
+	void ApplyMeshOffset();
+
+	/** Hold in place (owner 2026-11-30): takes the pelvis's place when the victim's hitstop begins, fades the correction after it */
+	void UpdatePoseAnchor(float DeltaTime);
+
+	/** The mesh's bones of this frame are final: the hold-in-place correction is measured on them, so it lands on the same frame */
+	UFUNCTION()
+	void HandleBoneTransformsFinalized();
 
 	/** Advances the hitstop clock: seconds into the hitstop and its length (from the simulation through the hooks, 0 when unknown) */
 	void UpdateHitstopTimer(float DeltaTime, const FGameplayTagContainer& Tags);
@@ -217,6 +227,18 @@ private:
 
 	/** The rule whose animation was shown last (kept after it stops, for the next rule's entry drop) */
 	FName LastShownRule;
+
+	/** Hold in place: the mesh the finalize event is bound to, the pelvis's component-space place at the hitstop's start (while bHasPelvisAnchor),
+	 *  the correction (mesh parent space) and, after the hitstop, its fade (elapsed seconds, -1 none) from ReleaseFrom */
+	TWeakObjectPtr<USkeletalMeshComponent> FinalizeBoundMesh;
+	FVector PelvisAnchor = FVector::ZeroVector;
+	bool bHasPelvisAnchor = false;
+	FVector HoldOffset = FVector::ZeroVector;
+	FVector HoldReleaseFrom = FVector::ZeroVector;
+	float HoldReleaseElapsed = -1.f;
+
+	/** The entry drop's height this frame (cm) */
+	float DropHeight = 0.f;
 
 	/** The entry drop running: its height, its length and the time spent (seconds) */
 	float DropCm = 0.f;
