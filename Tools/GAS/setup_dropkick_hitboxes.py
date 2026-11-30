@@ -15,6 +15,9 @@
 # no socket bake to go stale. Rerun this script after any clip of the montage changes; it writes Saved/AnimR2/setup_dropkick_hitboxes.json
 # with the sha256 of every clip it sampled, and the anim MCP refuses a capture when a clip no longer matches (pre-capture gate).
 #
+# hitbox-tune 2026-11-30: the hit numbers are copied from the timeline's current hitbox (DROPKICK_HITS_TABLE=1 = the old HITS table), and the
+# keys are measured from where the actor really is on each frame (a Body-anchored Body Capsule track moves it onto the body, see _body_bases).
+# The playtest kits' dropkick: DROPKICK_TL=TL_Overlord_Dropkick SETUP_FORCE=TL_Overlord_Dropkick.
 # Run in the editor (bridge or -ExecCmds), after setup_dropkick_kick_variant.py built the round's TL/montage. The timeline was made by
 # duplicate_asset, so setup_guard calls it "unknown" and KEEPS it: run with SETUP_FORCE=TL_Overlord_DropkickTB<round> (old file backed up
 # to Saved/Backups/SetupGuard/). DROPKICK_HITBOX_DRY=1 = sample and log only. Prints at most 5 lines, details in Saved/AnimR2/.
@@ -30,6 +33,7 @@ import unreal
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import setup_guard  # noqa: E402
+import timeline_text as tt  # noqa: E402
 
 DIR = '/Game/GSTN/Characters/Overlord/Moves/Dropkick'
 TL_NAME = os.environ.get('DROPKICK_TL', 'TL_Overlord_DropkickTBK6')
@@ -46,6 +50,11 @@ SWEET_TOWARD_BALL = 0.6             # 0 = ankle midpoint, 1 = ball midpoint
 SOUR_RADIUS = 17.0                  # both legs together are ~30 cm wide
 LATE_RADIUS = 13.0
 
+# Hit numbers (hitbox-tune 2026-11-30, coordinator: "only size, position and active timing change"): by default every box gets a copy of the
+# hit data of the timeline's CURRENT first attack hitbox (damage, knockback, growth, angle, hitstop...), only the priority differs
+# (PRIORITY). The table below (Ganon dair numbers) is used only with DROPKICK_HITS_TABLE=1.
+USE_HITS_TABLE = os.environ.get('DROPKICK_HITS_TABLE') == '1'
+PRIORITY = {'Sweet': 2, 'Sour': 1, 'Late': 0}
 # (damage, base knockback, angle, victim hitstop, attacker hitstop, priority). Angle 40 = the kit's. Hitstop in simulation frames
 HITS = {
     'Sweet': (14.0, 450.0, 40.0, 13, 13, 2),
@@ -99,24 +108,86 @@ def _sample(segs, t):
     return anim, a1
 
 
-def _root(pose, bone):
-    """Root-space position of a bone (component space looks along +Y, the root along +X: (x, y) -> (y, -x)), as the kit script"""
+def _root(pose, bone, base=(0.0, 0.0, CAPSULE_HALF_HEIGHT)):
+    """Root-space position of a bone (component space looks along +Y, the root along +X: (x, y) -> (y, -x)), as the kit script. base = where
+    the actor (the hitbox Root origin) sits over the mesh root on that frame, in the actor's frame"""
     p = unreal.AnimPoseExtensions.get_bone_pose(pose, bone, unreal.AnimPoseSpaces.WORLD).translation
-    return (p.y, -p.x, p.z - CAPSULE_HALF_HEIGHT)
+    return (p.y - base[0], -p.x - base[1], p.z - base[2])
+
+
+# hitbox-tune 2026-11-30: a Body Capsule track with the Body anchor moves the ACTOR (the Root origin of the hitboxes) onto the body and offsets
+# the mesh back by the same amount: on those frames the actor sits at the track's Offset over the mesh root, not at the standing half height.
+# Measured before the fix on TL_Overlord_Dropkick (Offset (51.5, -10.5, 82.4), f9-59): every Root key was ~51 cm too far forward and ~8 cm low.
+# DROPKICK_BODY_OFFSET=0 restores the old standing-capsule reference.
+USE_BODY_OFFSET = os.environ.get('DROPKICK_BODY_OFFSET', '1') != '0'
+
+
+def _body_bases(data_text):
+    """[(start, end, anchor, offset)] of the timeline's Body Capsule tracks, in timeline order (the first track holding a frame wins)"""
+    out = []
+    for t in tt.tracks(data_text, 'BodyCapsule'):
+        s, e = tt.frames(t)
+        out.append((s, e, (tt.field(t, 'Anchor') or 'Body'), tt.vector(tt.field(t, 'Offset'), (0.0, 0.0, 40.0))))
+    return out
+
+
+def _base_at(bases, frame):
+    if USE_BODY_OFFSET:
+        for s, e, anchor, offset in bases:
+            if s <= frame < e:
+                if anchor == 'Body':
+                    return offset
+                log(f'WARNING: f{frame} is under a {anchor}-anchored body capsule: standing reference used')
+                break
+    return (0.0, 0.0, CAPSULE_HALF_HEIGHT)
 
 
 def _mid(a, b, t=0.5):
     return tuple(a[i] + (b[i] - a[i]) * t for i in range(3))
 
 
-def _pose_points(segs, frame, opts):
+def _pose_points(segs, frame, opts, base=(0.0, 0.0, CAPSULE_HALF_HEIGHT)):
     anim, local = _sample(segs, frame / ANIM_FPS)
     pose = unreal.AnimPoseExtensions.get_anim_pose_at_time(anim, local, opts)
-    j = {b: _root(pose, b) for b in ('thigh_l', 'thigh_r', 'calf_l', 'calf_r', 'foot_l', 'foot_r', 'ball_l', 'ball_r')}
+    j = {b: _root(pose, b, base) for b in ('thigh_l', 'thigh_r', 'calf_l', 'calf_r', 'foot_l', 'foot_r', 'ball_l', 'ball_r')}
     ankle = _mid(j['foot_l'], j['foot_r'])
     ball = _mid(j['ball_l'], j['ball_r'])
-    return {'hip': _mid(j['thigh_l'], j['thigh_r']), 'knee': _mid(j['calf_l'], j['calf_r']), 'ankle': ankle,
-            'sole': _mid(ankle, ball, SWEET_TOWARD_BALL)}, anim
+    out = {'hip': _mid(j['thigh_l'], j['thigh_r']), 'knee': _mid(j['calf_l'], j['calf_r']), 'ankle': ankle,
+           'sole': _mid(ankle, ball, SWEET_TOWARD_BALL)}
+    clip = _greybox_clip(anim) if SWEET_ON == 'greybox' else None
+    if clip:
+        # The greybox capsule draws the capsule clip with its pelvis moved onto the driver's (GSTN_AnimNode_GreyboxShape, pelvis follow):
+        # its foot markers = the clip's feet shifted by (driver pelvis - clip pelvis)
+        cpose = unreal.AnimPoseExtensions.get_anim_pose_at_time(clip, local / max(anim.get_play_length(), 1e-4) * clip.get_play_length(), opts)
+        shift = tuple(_root(pose, 'pelvis', base)[i] - _root(cpose, 'pelvis', base)[i] for i in range(3))
+        c = {b: tuple(_root(cpose, b, base)[i] + shift[i] for i in range(3)) for b in ('foot_l', 'foot_r', 'ball_l', 'ball_r')}
+        out['sole_mannequin'] = out['sole']
+        out['sole'] = _mid(_mid(c['foot_l'], c['foot_r']), _mid(c['ball_l'], c['ball_r']), SWEET_TOWARD_BALL)
+    return out, anim
+
+
+# hitbox-tune 2026-11-30 (coordinator, greybox phase): the Sweet sits on the feet the GREYBOX capsule draws, which during the dropkick loop are
+# 35-50 cm above the mannequin's (the capsule clips are key poses, AS_GSTN_Greybox_Seq_*). Sour and Late stay on the mannequin legs.
+# DROPKICK_SWEET_ON=mannequin puts the Sweet back on the mannequin soles (for the final animations).
+SWEET_ON = os.environ.get('DROPKICK_SWEET_ON', 'greybox')
+GREYBOX_ABP = '/Game/GSTN/Greybox/ABP_GSTN_GreyboxCapsule'
+_greybox_clips = {}
+
+
+def _greybox_clip(anim):
+    """The capsule clip the greybox shows for a driver sequence (ABP_GSTN_GreyboxCapsule SequenceMoveOverrides), or None"""
+    if not _greybox_clips:
+        cdo = unreal.get_default_object(unreal.BlueprintEditorLibrary.generated_class(unreal.load_asset(GREYBOX_ABP)))
+        for k, v in cdo.get_editor_property('sequence_move_overrides').items():
+            key = k if isinstance(k, unreal.Object) else unreal.load_asset(str(k).split('.')[0])
+            val = v if isinstance(v, unreal.Object) else unreal.load_asset(str(v).split('.')[0])
+            if key and val:
+                _greybox_clips[key.get_path_name()] = val
+        _greybox_clips['_loaded'] = None
+    clip = _greybox_clips.get(anim.get_path_name())
+    if clip is None:
+        log(f'WARNING: no greybox capsule clip for {anim.get_name()}: Sweet on the mannequin soles')
+    return clip
 
 
 def _key(frame, centre, rot=None, scale=1.0):
@@ -140,7 +211,12 @@ def _capsule_key(frame, a, b, radius, ref_half):
     return key
 
 
-def _hit(kind):
+def _hit(kind, current_text=None):
+    if not USE_HITS_TABLE:
+        hit = unreal.GSTN_HitData()
+        hit.import_text(current_text)
+        hit.set_editor_property('priority', PRIORITY[kind])
+        return hit
     dmg, bkb, angle, victim, attacker, prio = HITS[kind]
     hit = unreal.GSTN_HitData()
     for prop, value in (('damage', dmg), ('base_knockback', bkb), ('angle_deg', angle),
@@ -150,12 +226,12 @@ def _hit(kind):
     return hit
 
 
-def _box(name, kind, zone, shape_type, extent, keys):
+def _box(name, kind, zone, shape_type, extent, keys, current_text=None):
     shape = unreal.GSTN_HitShape()
     shape.set_editor_property('type', shape_type)
     shape.set_editor_property('extent', extent)
     box = unreal.GSTN_HitboxSpec()
-    for prop, value in (('name', name), ('shape', shape), ('space', unreal.GSTN_HitboxSpace.ROOT), ('hit_group', 0), ('data', _hit(kind)),
+    for prop, value in (('name', name), ('shape', shape), ('space', unreal.GSTN_HitboxSpace.ROOT), ('hit_group', 0), ('data', _hit(kind, current_text)),
                         ('keys', keys), ('sweep_between_frames', True), ('zone', zone)):
         box.set_editor_property(prop, value)
     return box
@@ -186,11 +262,18 @@ def run(force=False):
         strong_end = min(start + STRONG_FRAMES, land)
         if land <= start + 1:
             raise RuntimeError(f'land frame {land} not after active start {start}')
+        current_hit, current_text = tt.hit_data_of_first_attack(data)
+        if not USE_HITS_TABLE:
+            if current_hit is None:
+                raise RuntimeError(f'{TL_NAME} has no attack hitbox to copy the hit data from (DROPKICK_HITS_TABLE=1 uses the table)')
+            log(f'hit data copied from the current first hitbox: {current_text}; priority {PRIORITY}')
+        bases = _body_bases(data.export_text())
+        log(f'body capsule tracks {bases}; Body-anchor offset used: {USE_BODY_OFFSET}')
         opts = unreal.AnimPoseEvaluationOptions()
         sweet, sour, late, used = [], [], [], {}
         ref_half = 50.0   # capsule half height in the shape; keys scale Z to the real span
         for f in range(start, land):
-            pts, anim = _pose_points(segs, f, opts)
+            pts, anim = _pose_points(segs, f, opts, _base_at(bases, f))
             used[anim.get_path_name().split('.', 1)[0]] = 1
             if f < strong_end:
                 k = f - start
@@ -199,16 +282,19 @@ def run(force=False):
             else:
                 late.append(_capsule_key(f - strong_end, pts['knee'], pts['ankle'], LATE_RADIUS, ref_half))
             if f in (start, strong_end - 1, strong_end, land - 1):
-                log(f'f{f}: sole {tuple(round(v, 1) for v in pts["sole"])} hip {tuple(round(v, 1) for v in pts["hip"])} '
+                log(f'f{f}: sole ({SWEET_ON}) {tuple(round(v, 1) for v in pts["sole"])} mannequin sole '
+                    f'{tuple(round(v, 1) for v in pts.get("sole_mannequin", pts["sole"]))} hip {tuple(round(v, 1) for v in pts["hip"])} '
                     f'knee {tuple(round(v, 1) for v in pts["knee"])} ankle {tuple(round(v, 1) for v in pts["ankle"])}')
         cap = unreal.GSTN_ShapeType.CAPSULE
         strong_boxes = [
             _box('Sweet piedi', 'Sweet', unreal.GSTN_HitboxZone.SWEET, unreal.GSTN_ShapeType.SPHERE,
-                 unreal.Vector(SWEET_RADIUS, SWEET_RADIUS, SWEET_RADIUS), sweet),
-            _box('Sour gambe', 'Sour', unreal.GSTN_HitboxZone.SOUR, cap, unreal.Vector(SOUR_RADIUS, SOUR_RADIUS, ref_half), sour)]
-        late_boxes = [_box('Late gambe (caduta)', 'Late', unreal.GSTN_HitboxZone.SOUR, cap, unreal.Vector(LATE_RADIUS, LATE_RADIUS, ref_half), late)]
+                 unreal.Vector(SWEET_RADIUS, SWEET_RADIUS, SWEET_RADIUS), sweet, current_text),
+            _box('Sour gambe', 'Sour', unreal.GSTN_HitboxZone.SOUR, cap, unreal.Vector(SOUR_RADIUS, SOUR_RADIUS, ref_half), sour, current_text)]
+        late_boxes = [_box('Late gambe (caduta)', 'Late', unreal.GSTN_HitboxZone.SOUR, cap, unreal.Vector(LATE_RADIUS, LATE_RADIUS, ref_half), late,
+                           current_text)]
         log(f'{TL_NAME}: strong [{start}, {strong_end}) sweet r{SWEET_RADIUS} + sour capsule r{SOUR_RADIUS}; late [{strong_end}, {land}) '
-            f'capsule r{LATE_RADIUS}; hitstop {HITS["Sweet"][3]}/{HITS["Sour"][3]}/{HITS["Late"][3]}; clips {", ".join(n.rsplit("/", 1)[-1] for n in used)}')
+            f'capsule r{LATE_RADIUS}; hit data {"table " + str(HITS) if USE_HITS_TABLE else "copied, priorities " + str(PRIORITY)}; '
+            f'clips {", ".join(n.rsplit("/", 1)[-1] for n in used)}')
         if DRY:
             log('DRY: nothing written')
             ok = True
