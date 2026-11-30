@@ -35,3 +35,17 @@ SimQuery hook and added the hitstop hooks). Owner 2026-11-30: blend into the hit
 Fix found while porting: UGSTN_HitPresentationComponent paused the victim's mesh for the whole hitstop on the attacker's machine (host
 included), so the pose blend could never advance there. It now skips that pause when the victim's reaction component
 HandlesVictimHitstopPose(). PR #71 (render interpolation) is not involved: the drawn position is one tick behind and still during the freeze.
+
+## 2026-11-30 laptop verification (worktree GASP_Giustino2_n7diie)
+Build d4c1eb27 OK with no changes (321 s). Tests GSTNCombat.GAS.ReactionAnim + GSTNCombat.NP + GSTNMinion.Runtime.Hits: 265/265 PASS.
+Capture: pie_capture_vfx.py through a boot wrapper (host = attacker, dummy, gstn.Greybox 1, t.OverrideFPS 60), jab KIT_Test_Playtest at 0 % and 40 %,
+strong = GA_Playtest_Strong of KIT_Test_Medium (KIT_Test_Playtest has no Strong binding; Attack + stick forward is the same jab). BEFORE = main 1d91c4d4.
+Videos, per-frame tables (hitstop-frames.txt) and scripts: laptop Saved/Captures/hitstop-*. Findings:
+- Actor never moves during the hitstop; knockback starts 1-2 frames after it ends (jab 0 %: 145 cm slide over 29 frames, 9.7 -> 0.3 cm/frame).
+- Jab: hit pose = pelvis 15.2 cm behind the root (driver montage held at 0.033 s for the whole hitstun). BEFORE 1 frame, AFTER 11.7/14.4/15.2 (weight
+  0.75/0.94/1.00), then held. Capsule pelvis sinks 6 cm over ~8 frames (greybox pelvis squash easing). Shake Y only, decaying 5.8 -> 0.8, mean -0.5.
+- Strong (Medium, tumble pose): BEFORE no pose during the freeze, pop at release. AFTER the driver is at 98 deg back by frame 2 but the capsule tilt
+  eases 18/38/51/60/67/71/74/76/77 deg over the 9 frames (greybox lying/lean blend): a slow backward tip DURING the hitstop. Montage jumps
+  0.050 -> 0.167 s at the release (7-frame catch-up). The shake gets Z +-3 cm / X +-1 cm from frame 3 (Tumble counts as air) although on the ground.
+- After the hitstop the drawn capsule trails the actor by one frame of speed (9 cm -> 0), not a pose drift; at hitstun end the pelvis comes 22 cm forward in 4 frames.
+ESITO: build+test OK, capture done, no code change. SUBAGENTI: none. COSTO: n/a (laptop thread).
