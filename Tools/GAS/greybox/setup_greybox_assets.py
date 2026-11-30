@@ -362,7 +362,9 @@ SWORD = {'pommel_r': 3.0, 'grip': 22.0, 'guard': (26.0, 6.0, 5.0), 'blade': 88.0
 # On the back: pommel over one shoulder, blade diagonal across the back (owner 14:45: on the back by default)
 SWORD_POMMEL = (14.0, -(CAPSULE_RADIUS + 9.0), CAPSULE_BOTTOM + CAPSULE_HEIGHT + 6.0)
 SWORD_DIRECTION = (-0.45, 0.0, -0.89)
-ACCESSORIES = {'SM_GSTN_Greybox_Collar': 'collar', 'SM_GSTN_Greybox_Greatsword': 'sword'}
+# SM_GSTN_Greybox_GreatswordHand (owner 2026-11-30, Overlord sword strikes): the same sword left in its own space, pommel at the origin, blade
+# along +Z, width along X; UGSTN_GreyboxSubsystem holds it in the capsule's right hand during gstn.Greybox.SwordMoves (grip at 12 cm)
+ACCESSORIES = {'SM_GSTN_Greybox_Collar': 'collar', 'SM_GSTN_Greybox_Greatsword': 'sword', 'SM_GSTN_Greybox_GreatswordHand': 'hand_sword'}
 
 
 def build_collar(mesh, opts):
@@ -376,7 +378,7 @@ def build_collar(mesh, opts):
                          COLLAR_RADIUS * arc * 1.15, COLLAR_SIZE[0], COLLAR_SIZE[1], 0, 0, 0, unreal.GeometryScriptPrimitiveOriginMode.CENTER)
 
 
-def build_sword(mesh, opts):
+def build_sword(mesh, opts, on_back=True):
     prims = unreal.GeometryScript_Primitives
     s = SWORD
     flat = unreal.Vector(1.0, s['flat'], 1.0)
@@ -392,6 +394,8 @@ def build_sword(mesh, opts):
                       s['blade'], 4, 1, True, unreal.GeometryScriptPrimitiveOriginMode.BASE)
     prims.append_cone(mesh, opts, unreal.Transform(location=unreal.Vector(0, 0, blade_z + s['blade']), scale=flat), s['blade_r'][1], 0.5,
                       s['tip'], 4, 1, True, unreal.GeometryScriptPrimitiveOriginMode.BASE)
+    if not on_back:
+        return
     direction = unreal.Vector(*SWORD_DIRECTION).normal()
     # Owner 15:26: flat of the blade against the back. make_rot_from_z left the width axis free (the blade showed its edge to the back):
     # keep the blade's width (local X) in the back's plane (X, Z), so its thin axis (local Y) is the back's normal
@@ -417,8 +421,12 @@ def step_accessories():
         path = '%s/%s' % (DIR, name)
         mesh = unreal.DynamicMesh()
         opts = unreal.GeometryScriptPrimitiveOptions()
-        (build_collar if kind == 'collar' else build_sword)(mesh, opts)
-        unreal.GeometryScript_MeshTransforms.transform_mesh(mesh, to_pelvis)
+        if kind == 'collar':
+            build_collar(mesh, opts)
+        else:
+            build_sword(mesh, opts, on_back=(kind == 'sword'))
+        if kind != 'hand_sword':   # the hand sword is placed in world space every frame, never on the pelvis
+            unreal.GeometryScript_MeshTransforms.transform_mesh(mesh, to_pelvis)
         verts = unreal.GeometryScript_MeshQueries.get_vertex_count(mesh)
         if eal.does_asset_exist(path):
             asset = eal.load_asset(path)

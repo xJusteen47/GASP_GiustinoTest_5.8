@@ -14,6 +14,12 @@
 // kit); a kit whose asset name contains one of gstn.Greybox.SwordKits (default "Overlord": owner 14:45, the Overlord kit only) also carries the greatsword on the
 // back. Both are static meshes made by setup_greybox_assets.py (step accessories), modelled in the capsule's component space and riding
 // its pelvis, so they tilt and squash with the rigid body.
+//
+// Sword in hand (owner 2026-11-30, Overlord F.S / F.S Aerial "animazioni per la capsula e lo spadone"): while the driver plays a montage whose
+// name contains one of gstn.Greybox.SwordMoves (the Overlord's sword strikes), a second greatsword (SM_GSTN_Greybox_GreatswordHand, the same
+// sword built along +Z around its grip) is held in the capsule's right hand, whatever the kit, and the one on the back hides. The blade goes
+// along the forearm (lowerarm_r -> hand_r, as the move's hitbox paths assume the sword continues the arm) and its edge leads the swing (the
+// plane the forearm turns in). Presentation only: it reads the drawn pose, the simulation never reads it.
 
 #pragma once
 
@@ -34,9 +40,21 @@ public:
 	static constexpr const TCHAR* CapsuleAnimClassPath = TEXT("/Game/GSTN/Greybox/ABP_GSTN_GreyboxCapsule.ABP_GSTN_GreyboxCapsule_C");
 	static constexpr const TCHAR* CollarMeshPath = TEXT("/Game/GSTN/Greybox/SM_GSTN_Greybox_Collar.SM_GSTN_Greybox_Collar");
 	static constexpr const TCHAR* SwordMeshPath = TEXT("/Game/GSTN/Greybox/SM_GSTN_Greybox_Greatsword.SM_GSTN_Greybox_Greatsword");
+	static constexpr const TCHAR* HandSwordMeshPath = TEXT("/Game/GSTN/Greybox/SM_GSTN_Greybox_GreatswordHand.SM_GSTN_Greybox_GreatswordHand");
+	/** Where the hand closes on the hand sword, cm along its blade axis from the pommel (setup_greybox_assets.py: grip from 1 to 23) */
+	static constexpr float HandSwordGripCm = 12.f;
 
 	/** Pure: does a kit whose asset name is KitName carry the greatsword, for a comma-separated list of name parts (case-insensitive) */
 	static bool KitCarriesSword(const FString& KitName, const FString& SwordKits);
+
+	/** Pure: does Name contain one of the comma-separated Parts (case-insensitive, blanks ignored). KitCarriesSword and the sword moves use it */
+	static bool NameHasPart(const FString& Name, const FString& Parts);
+
+	/**
+	 * Pure: the hand sword's rotation (local +Z = blade, local X = the blade's width, so the edge) for a blade along BladeDir that turns about
+	 * SwingNormal. The width lies in the swing plane, so the edge leads the cut; a normal along the blade falls back to FallbackNormal
+	 */
+	static FQuat HandSwordRotation(const FVector& BladeDir, const FVector& SwingNormal, const FVector& FallbackNormal);
 
 	static bool IsEnabled();
 
@@ -58,12 +76,19 @@ private:
 		/** Kit look on the capsule (null when the mesh assets are missing) and the kit it shows */
 		TWeakObjectPtr<class UStaticMeshComponent> Collar;
 		TWeakObjectPtr<class UStaticMeshComponent> Sword;
+		/** The greatsword held during a sword move, its blade direction last frame and the plane it last turned in (presentation state) */
+		TWeakObjectPtr<class UStaticMeshComponent> HandSword;
+		FVector LastBladeDir = FVector::ZeroVector;
+		FVector SwingNormal = FVector::ZeroVector;
+		bool bWielding = false;
 		FPrimaryAssetId ShownKit;
 		bool bKitShown = false;
 	};
 
 	/** Collar colour and sword visibility for the owner's applied kit (cheap: only acts when the kit changes) */
 	void UpdateKitLook(USkeletalMeshComponent& Driver, FDriverState& State);
+	/** Shows the hand sword during a sword move (gstn.Greybox.SwordMoves) and places it on the capsule's forearm; hides it after */
+	void UpdateHandSword(USkeletalMeshComponent& Driver, FDriverState& State);
 	class UStaticMeshComponent* AddAccessory(USkeletalMeshComponent& Capsule, class UStaticMesh* Mesh, FName Name);
 
 	void HandleActorSpawned(AActor* Actor);
@@ -80,5 +105,6 @@ private:
 	TWeakObjectPtr<UClass> CapsuleAnimClass;
 	TWeakObjectPtr<class UStaticMesh> CollarMesh;
 	TWeakObjectPtr<class UStaticMesh> SwordMesh;
+	TWeakObjectPtr<class UStaticMesh> HandSwordMesh;
 	bool bLoadFailed = false;
 };

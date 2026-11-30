@@ -1,6 +1,7 @@
 #include "Animation/GSTN_GreyboxSubsystem.h"
 
 #include "Animation/AnimInstance.h"
+#include "Animation/AnimMontage.h"
 #include "Animation/GSTN_LocoBaseSubsystem.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -32,7 +33,17 @@ namespace GSTNGreybox
 		TEXT("Kits whose asset name contains one of these comma-separated parts carry the greatsword on the greybox capsule's back."),
 		ECVF_Default);
 
+	static TAutoConsoleVariable<FString> CVarSwordMoves(
+		TEXT("gstn.Greybox.SwordMoves"), TEXT("OverlordRef_FS,OverlordRef_NS"),
+		TEXT("While the character plays a montage whose name contains one of these comma-separated parts, the greybox capsule holds the ")
+		TEXT("greatsword in its right hand (any kit) instead of on its back. Empty = never. Default: the Overlord's sword strikes (F.S, F.S Aerial, N.S, N.S Aerial)."),
+		ECVF_Default);
+
 	static const FName CapsuleComponentName(TEXT("GSTN_GreyboxCapsule"));
+	static const FName HandBone(TEXT("hand_r"));
+	static const FName ForearmBone(TEXT("lowerarm_r"));
+	/** Below this turn of the blade per frame (radians) the swing plane is not measured again: a held pose keeps the last plane */
+	static constexpr double MinSwingRadians = 0.01;
 	static const FName PelvisBone(TEXT("pelvis"));
 }
 
@@ -41,19 +52,40 @@ bool UGSTN_GreyboxSubsystem::IsEnabled()
 	return GSTNGreybox::CVarGreybox.GetValueOnGameThread() != 0;
 }
 
-bool UGSTN_GreyboxSubsystem::KitCarriesSword(const FString& KitName, const FString& SwordKits)
+bool UGSTN_GreyboxSubsystem::NameHasPart(const FString& Name, const FString& Parts)
 {
-	TArray<FString> Parts;
-	SwordKits.ParseIntoArray(Parts, TEXT(","), true);
-	for (FString& Part : Parts)
+	TArray<FString> Split;
+	Parts.ParseIntoArray(Split, TEXT(","), true);
+	for (FString& Part : Split)
 	{
 		Part.TrimStartAndEndInline();
-		if (!Part.IsEmpty() && KitName.Contains(Part, ESearchCase::IgnoreCase))
+		if (!Part.IsEmpty() && Name.Contains(Part, ESearchCase::IgnoreCase))
 		{
 			return true;
 		}
 	}
 	return false;
+}
+
+bool UGSTN_GreyboxSubsystem::KitCarriesSword(const FString& KitName, const FString& SwordKits)
+{
+	return NameHasPart(KitName, SwordKits);
+}
+
+FQuat UGSTN_GreyboxSubsystem::HandSwordRotation(const FVector& BladeDir, const FVector& SwingNormal, const FVector& FallbackNormal)
+{
+	const FVector Z = BladeDir.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
+	// The cut moves along Normal x Blade: the blade's width (local X) goes there, so its edge leads
+	FVector X = FVector::CrossProduct(SwingNormal, Z);
+	if (X.SizeSquared() < UE_KINDA_SMALL_NUMBER)
+	{
+		X = FVector::CrossProduct(FallbackNormal, Z);
+	}
+	if (X.SizeSquared() < UE_KINDA_SMALL_NUMBER)
+	{
+		X = FVector::CrossProduct(FVector::UpVector, Z);
+	}
+	return FRotationMatrix::MakeFromZX(Z, X).ToQuat();
 }
 
 bool UGSTN_GreyboxSubsystem::ShouldCreateSubsystem(UObject* Outer) const
@@ -123,6 +155,7 @@ bool UGSTN_GreyboxSubsystem::LoadAssets()
 		// Optional: without them the capsule simply shows no kit look (older asset sets)
 		CollarMesh = LoadObject<UStaticMesh>(nullptr, CollarMeshPath, nullptr, LOAD_Quiet | LOAD_NoWarn);
 		SwordMesh = LoadObject<UStaticMesh>(nullptr, SwordMeshPath, nullptr, LOAD_Quiet | LOAD_NoWarn);
+		HandSwordMesh = LoadObject<UStaticMesh>(nullptr, HandSwordMeshPath, nullptr, LOAD_Quiet | LOAD_NoWarn);
 		if (bLoadFailed)
 		{
 			UE_LOG(LogGSTNGreybox, Warning, TEXT("gstn.Greybox: cannot load %s or %s (run Tools/GAS/greybox/setup_greybox_assets.py)"),
@@ -162,6 +195,7 @@ void UGSTN_GreyboxSubsystem::Tick(float DeltaTime)
 		else if (bEnabled && State)
 		{
 			UpdateKitLook(*Mesh, *State);
+			UpdateHandSword(*Mesh, *State);
 			// Something else (a skin swap, a loadout) may show the driver or attach new visuals again: keep them hidden
 			if (Mesh->bHiddenInGame == false)
 			{
@@ -230,7 +264,7 @@ void UGSTN_GreyboxSubsystem::Enable(USkeletalMeshComponent* Driver)
 
 void UGSTN_GreyboxSubsystem::Disable(USkeletalMeshComponent* Driver, FDriverState& State)
 {
-	for (UStaticMeshComponent* Accessory : {State.Collar.Get(), State.Sword.Get()})
+	for (UStaticMeshComponent* Accessory : {State.Collar.Get(), State.Sword.Get(), State.HandSword.Get()})
 	{
 		if (Accessory)
 		{
@@ -307,6 +341,75 @@ void UGSTN_GreyboxSubsystem::UpdateKitLook(USkeletalMeshComponent& Driver, FDriv
 		Sword->SetHiddenInGame(!bHasKit || !KitCarriesSword(Kit.PrimaryAssetName.ToString(), GSTNGreybox::CVarSwordKits.GetValueOnGameThread()));
 	}
 	UE_LOG(LogGSTNGreybox, Log, TEXT("gstn.Greybox: %s kit look %s"), *GetNameSafe(Pawn), *Kit.ToString());
+}
+
+void UGSTN_GreyboxSubsystem::UpdateHandSword(USkeletalMeshComponent& Driver, FDriverState& State)
+{
+	USkeletalMeshComponent* Capsule = State.Capsule.Get();
+	if (!Capsule || !HandSwordMesh.IsValid())
+	{
+		return;
+	}
+	const UAnimInstance* Anim = Driver.GetAnimInstance();
+	const UAnimMontage* Montage = Anim ? Anim->GetCurrentActiveMontage() : nullptr;
+	const bool bWield = Montage && NameHasPart(Montage->GetName(), GSTNGreybox::CVarSwordMoves.GetValueOnGameThread());
+	UStaticMeshComponent* HandSword = State.HandSword.Get();
+	if (bWield && !HandSword)
+	{
+		HandSword = NewObject<UStaticMeshComponent>(Driver.GetOwner(), TEXT("GSTN_GreyboxHandSword"), RF_Transient);
+		HandSword->SetStaticMesh(HandSwordMesh.Get());
+		HandSword->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		HandSword->SetGenerateOverlapEvents(false);
+		// Placed in world space every frame from the capsule's drawn forearm, after the capsule's pose is final
+		HandSword->SetupAttachment(Capsule);
+		HandSword->SetUsingAbsoluteLocation(true);
+		HandSword->SetUsingAbsoluteRotation(true);
+		HandSword->SetUsingAbsoluteScale(true);
+		HandSword->AddTickPrerequisiteComponent(Capsule);
+		HandSword->RegisterComponent();
+		State.HandSword = HandSword;
+	}
+	if (bWield != State.bWielding)
+	{
+		State.bWielding = bWield;
+		State.LastBladeDir = FVector::ZeroVector;
+		State.SwingNormal = FVector::ZeroVector;
+		if (HandSword)
+		{
+			HandSword->SetHiddenInGame(!bWield);
+		}
+		// The sword cannot be on the back and in the hand: the back one comes back with the kit look when the move ends
+		if (UStaticMeshComponent* Back = State.Sword.Get())
+		{
+			const bool bKitSword = State.bKitShown
+				&& KitCarriesSword(State.ShownKit.PrimaryAssetName.ToString(), GSTNGreybox::CVarSwordKits.GetValueOnGameThread());
+			Back->SetHiddenInGame(bWield || !bKitSword);
+		}
+	}
+	if (!bWield || !HandSword)
+	{
+		return;
+	}
+	if (Capsule->GetBoneIndex(GSTNGreybox::HandBone) == INDEX_NONE || Capsule->GetBoneIndex(GSTNGreybox::ForearmBone) == INDEX_NONE)
+	{
+		HandSword->SetHiddenInGame(true);   // an older capsule mesh without the arm bones: no sword rather than one floating
+		return;
+	}
+	const FVector Hand = Capsule->GetBoneLocation(GSTNGreybox::HandBone);
+	const FVector Blade = (Hand - Capsule->GetBoneLocation(GSTNGreybox::ForearmBone)).GetSafeNormal(UE_SMALL_NUMBER, Capsule->GetUpVector());
+	if (!State.LastBladeDir.IsZero())
+	{
+		const FVector Turn = FVector::CrossProduct(State.LastBladeDir, Blade);
+		if (Turn.Size() > GSTNGreybox::MinSwingRadians)
+		{
+			State.SwingNormal = Turn.GetSafeNormal();
+		}
+	}
+	State.LastBladeDir = Blade;
+	// Before the swing has moved: the plane of the body's facing (a vertical cut), its normal the character's right
+	const FVector Right = Driver.GetOwner() ? Driver.GetOwner()->GetActorRightVector() : FVector::RightVector;
+	const FQuat Rotation = HandSwordRotation(Blade, State.SwingNormal.IsZero() ? Right : State.SwingNormal, Right);
+	HandSword->SetWorldLocationAndRotation(Hand - Blade * HandSwordGripCm, Rotation);
 }
 
 TStatId UGSTN_GreyboxSubsystem::GetStatId() const
