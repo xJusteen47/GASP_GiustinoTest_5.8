@@ -103,6 +103,26 @@
   "/Game/GSTN/Characters/Overlord/Moves/Jab/TL_Overlord_Jab2": {
    "script": "hitbox_tune_jab",
    "sha256": "de5d9eef657f7b8c23d520aa478b7bad9641e6f0463210242017f332083b24ac"
+  },
+  "/Game/GSTN/Characters/Overlord/Moves/Ref/TL_Overlord_RefFSAirIke": {
+   "script": "setup_overlord_ref_moves",
+   "sha256": "a530490bb4b8b20902c2a457c9bdd4c462a63873b98d7bdf8f879642357c58f6"
+  },
+  "/Game/GSTN/Characters/Overlord/Moves/Ref/TL_Overlord_RefFSGanon": {
+   "script": "setup_overlord_ref_moves",
+   "sha256": "d05455c9f58ab2c7f7cfc0c67e64d1cd1129afd85952de62da2d6a8c13adc004"
+  },
+  "/Game/GSTN/Characters/Overlord/Moves/Ref/TL_Overlord_RefNLAirGanon": {
+   "script": "setup_overlord_ref_moves",
+   "sha256": "2d4a0c223f35b7f1550951989a31076882f63a4059fffd4c3b604a56efe35d26"
+  },
+  "/Game/GSTN/Characters/Overlord/Moves/Ref/TL_Overlord_RefNSAirIke": {
+   "script": "setup_overlord_ref_moves",
+   "sha256": "905f5194b7831a533d6cf2607dccac36b56ed6734bac058c68ccaf84b4b473a0"
+  },
+  "/Game/GSTN/Characters/Overlord/Moves/Ref/TL_Overlord_RefNSIke": {
+   "script": "setup_overlord_ref_moves",
+   "sha256": "51f2d71c9816469a67b750520f97754906a604d7792b7addc784c50d4c25567f"
   }
  },
  "version": 1
