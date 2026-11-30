@@ -171,6 +171,7 @@ In gioco: afferrare un nemico, colpirlo (pummel), lanciarlo; caricare un alleato
 
 ### 5.8 Nemici, minion, piattaforme, superfici · OK
 - GSTNMinion: 40+ nemici simulati come dati (103 test, molte cvar `gstn.Minion.Bench.*`). `combat-m8-minions.md`.
+- GSTNEnemy (30-11, prototipo): nemici medi e boss come fighter veri guidati da un cervello che scrive il comando di input (`UGSTN_FighterBrainSource`), controller con kit e team, `gstn.Enemy.Spawn`. Primo nemico: gorilla, `docs/notes/nemico-medio-gorilla.md`.
 - GSTNSurface: cosa offre una superficie (scivolo, scalata, lancio). GSTNPlatform: nemici come piattaforme. GSTNLevelObjects: trampolino. Doc `traversal-surfaces.md`.
 
 ### 5.9 Camera · OK (tre strati)

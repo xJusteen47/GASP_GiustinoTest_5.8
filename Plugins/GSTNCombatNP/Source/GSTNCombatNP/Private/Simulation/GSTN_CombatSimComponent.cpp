@@ -984,6 +984,21 @@ void UGSTN_CombatSimComponent::ProduceInput_Implementation(int32 SimTimeMs, FMov
 	}
 	// Written every frame (also zero): an entry left from an earlier frame must never repeat a press
 	InputCmdResult.InputCollection.FindOrAddMutableDataByType<FGSTN_MoverButtonInputs>().Flags = LastMoverButtonFlags;
+	// A pawn no player controls (an AI input source on the authority: enemy fighters, bots) walks by its command's stick when the pawn's own
+	// producer gave no move intent: the GASP Blueprint builds the intent from the player's mapping context only, so an AI fighter stood still
+	// (M8 spike 1, "bots did not chase"). Input only, before the rules below, so a rooted or crouched AI is held like a player
+	if (const APawn* OwnerPawn = Cast<APawn>(GetOwner()); OwnerPawn && !OwnerPawn->IsPlayerControlled())
+	{
+		const FVector2D AIStick(FGSTN_DirectionClassifier::DequantizeStickAxis(LastMoveStickX), FGSTN_DirectionClassifier::DequantizeStickAxis(LastMoveStickY));
+		FCharacterDefaultInputs& AIInputs = InputCmdResult.InputCollection.FindOrAddMutableDataByType<FCharacterDefaultInputs>();
+		if (AIInputs.GetMoveInput().IsNearlyZero() && AIStick.SizeSquared() > FMath::Square(0.05))
+		{
+			const FVector AIUp = GetOwner()->GetActorUpVector();
+			const FVector AIDirection = FGSTN_CombatVictim::StickToPlane(AIStick, FGSTN_DirectionClassifier::DequantizeYaw(LastCameraYaw), AIUp);
+			AIInputs.SetMoveInput(EMoveInputType::DirectionalIntent, AIDirection.GetClampedToMaxSize(1.0));
+			AIInputs.OrientationIntent = AIDirection.GetSafeNormal();
+		}
+	}
 	// The frame this input is for is the one after the latest simulated frame. Per-move steering (owner 2026-11-14): the reticle source holds
 	// only with the reticle on (slice 3b, unchanged); the move stick sources hold from the first frame to the end of the last active one, so
 	// the movement mode never turns the move further than its cap, nor after the lock. The rate (M11 L9) is the sim's, so they agree
