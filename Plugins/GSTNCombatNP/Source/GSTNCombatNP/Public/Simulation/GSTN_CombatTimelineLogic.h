@@ -12,6 +12,17 @@ struct FGSTN_TrackHookEnvironment;
 struct FGSTN_SimEventOutbox;
 class AActor;
 
+/** What a move started through a cancel window with progress carry (FGSTN_TimelineTrack_CancelWindow::bCarryProgress) takes from the move it cancels */
+struct FGSTN_TimelineCarry
+{
+	/** False = the new move starts from its frame 0 with no charge, as usual */
+	bool bCarry = false;
+	/** The new move's timeline frame on its start tick */
+	int32 TimelineFrame = 0;
+	/** The charge it keeps (FGSTN_CombatSyncCore::ChargeFrames) */
+	int32 ChargeFrames = 0;
+};
+
 /**
  * The timeline part of the combat tick (combat-m3 7.2 steps 2, 6, 8 and 9), as functions of the sync state and the timeline
  * data so it is tested without a world: the component gathers the data, the settings and the ability system facts, calls
@@ -72,6 +83,29 @@ struct GSTNCOMBATNP_API FGSTN_CombatTimelineLogic
 	 * timeline state of the new one and returns. The ability itself is started by the input request of the same frame.
 	 */
 	static void Start(FGSTN_CombatSyncCore& Core, int32 Frame, int32 TimelineIndex, EGSTN_ActivationSource Source);
+
+	/**
+	 * The open cancel window of the running timeline that lets Command through (same matching as IsCommandAllowed: query and condition), null when
+	 * none does (idle, a tail, the override window). Asked before Start overwrites the state, for the progress carry
+	 */
+	static const FGSTN_TimelineTrack_CancelWindow* FindCancelWindow(const FGSTN_CombatSyncCore& Core, const FGSTN_TimelineOutput& Output, const FGameplayTag& Command,
+		uint32 ExtensionConditions = 0);
+
+	/**
+	 * Progress carry (owner 2026-11-30): what the move cancelled into through Window takes from the running one. Carried when Window has
+	 * bCarryProgress, or anyway while OldElapsedFrames (simulation frames since the old move started) <= Window.CarryGraceFrames. The new frame is
+	 * the old one (OldTimelineFrame), moved by the difference of the Charge Hold frames when both moves have one (so a hold stays a hold), clamped
+	 * to [0, min(old frame, the new move's first active frame - 1)]: a carry never skips the new move's startup past its hitbox, nor moves it on
+	 * further than the old move went. The charge carried is OldChargeFrames, capped at the new move's MaxHoldFrames (0 without a Charge Hold)
+	 */
+	static FGSTN_TimelineCarry ComputeCarry(const FGSTN_TimelineTrack_CancelWindow& Window, int32 OldTimelineFrame, int32 OldElapsedFrames, int32 OldChargeFrames,
+		const FGSTN_CombatTimelineData* OldData, const FGSTN_CombatTimelineData& NewData);
+
+	/**
+	 * Writes Carry on the state Start just began: the start frame stays this frame (the ability starts on it, an adoption would wipe the carry),
+	 * the timeline begins on Carry.TimelineFrame through a negative paused count (as Hold Until Landed's jump) and keeps the charge
+	 */
+	static void ApplyCarry(FGSTN_CombatSyncCore& Core, const FGSTN_TimelineCarry& Carry);
 
 	/**
 	 * Step 8, the other case: a command that is not a timeline ability won while a timeline runs (the stance that replaced an attack

@@ -94,7 +94,13 @@ Come funziona (solo dati sopra il C++ generico):
   solo con quel tag. Accovacciati tenuto PRIMA dello special resta il crouched neutral special.
 - **V** (`GA_Overlord_RefNSpWaveV`): posa di carica accovacciata con la spada bassa, swing dal basso verso l'alto, onda alta e stretta che lancia in alto (80°).
 - **Carica e direzione** come il F.S: Charge Hold sul tasto special (frame 6 in H, 4 in V; max 60, x1.4), direzione bloccata mentre carica, turn
-  immediato ≤30° al rilascio. Passare a V durante la carica riparte da zero nella posa accovacciata (il tempo già caricato non passa: detto, non nascosto).
+  immediato ≤30° al rilascio (sul frame hold+2: con hold+1 il personaggio girava DURANTE la carica, fix del thread F.Strong).
+- **Passaggio H -> V e carica** (owner 2026-11-30: "la carica valga per entrambi come opzione... e un periodo iniziale dove vale a prescindere"):
+  la cancel window di H verso V ha `bCarryProgress` (opzione, `CARRY_PROGRESS` nel file dati, ora **False**: bilanciamento da decidere in gioco) e
+  `CarryGraceFrames` (`CARRY_GRACE_FRAMES` = 12, 0,2 s). Con il carry V parte dal frame corrispondente di H (frame di carica su frame di carica,
+  mai oltre il suo startup) con la carica già fatta, e tiene solo il resto fino a 60. Senza opzione V riparte da zero, tranne se accovacciati
+  arriva entro 12 frame dall'inizio di H: allora la carica passa comunque, così non serve un input frame perfect. C++ generico:
+  `FGSTN_CombatTimelineLogic::ComputeCarry/ApplyCarry`, test `GSTNCombat.NP.ChargeHold.CarryRule/CarryClock`.
 - **Onda**: proiettile GSTNProjectile (sparo solo dell'host, ghost sul client che lo predice), dritta, 1400 cm/s per 24 frame (~5,6 m), attraversa
   (un colpo per vittima, fino a 4), cresce linearmente fino a x1.5 a fine vita; con la carica parte fino a x1.5 più grande e fa fino a x1.4 di danno.
   Disegnata come box grigio (fase greybox). Una hitbox vuota al frame dello sparo segna il frame attivo (start aim, reverse e controllo della carica).

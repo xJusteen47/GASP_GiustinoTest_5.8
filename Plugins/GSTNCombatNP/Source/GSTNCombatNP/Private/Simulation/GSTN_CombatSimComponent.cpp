@@ -1855,10 +1855,27 @@ void UGSTN_CombatSimComponent::SimulationTick(const FNetSimTimeStep& TimeStep, c
 	else if (Result.HasRequest() && FrameSet.BindingTimeline.IsValidIndex(Result.BindingIndex) && FrameSet.BindingTimeline[Result.BindingIndex] != INDEX_NONE)
 	{
 		const int32 Entry = FrameSet.BindingTimeline[Result.BindingIndex];
+		// Progress carry (owner 2026-11-30, FGSTN_TimelineTrack_CancelWindow::bCarryProgress / CarryGraceFrames): the cancel window of the running move
+		// that let this command through, and that move's progress, read before Start overwrites the state
+		const FGSTN_TimelineTrack_CancelWindow* CarryWindow = nullptr;
+		const FGSTN_CombatTimelineData* OldData = nullptr;
+		const int32 OldTimelineFrame = TimelineOutput.Frame;
+		const int32 OldElapsed = OutSync.Core.TimelineStartFrame != INDEX_NONE ? Frame - OutSync.Core.TimelineStartFrame : INDEX_NONE;
+		const int32 OldCharge = OutSync.Core.ChargeFrames;
+		if (OutSync.Core.ActionState == EGSTN_ActionState::InTimeline && OutSync.Core.RecoilStartFrame == INDEX_NONE && FrameSet.Table.Commands.IsValidIndex(Result.CommandIndex))
+		{
+			OldData = GetRegistryTimeline(FrameSet, OutSync.Core.ActiveTimeline);
+			CarryWindow = FGSTN_CombatTimelineLogic::FindCancelWindow(OutSync.Core, TimelineOutput, FrameSet.Table.Commands[Result.CommandIndex].Tag, FrameCancelConditions);
+		}
 		FGSTN_CombatTimelineLogic::Start(OutSync.Core, Frame, Entry, FrameCmd.ForcedCommand != 0 ? EGSTN_ActivationSource::Forced : EGSTN_ActivationSource::Command);
 		StampMoveOrigin(OutSync.Core, Frame);
 		if (const FGSTN_CombatTimelineData* Data = GetRegistryTimeline(FrameSet, Entry))
 		{
+			if (CarryWindow)
+			{
+				FGSTN_CombatTimelineLogic::ApplyCarry(OutSync.Core,
+					FGSTN_CombatTimelineLogic::ComputeCarry(*CarryWindow, OldTimelineFrame, OldElapsed, OldCharge, OldData, *Data));
+			}
 			FGSTN_CombatTimelineLogic::EvaluateStart(OutSync.Core, Frame, *Data, FrameSet.TimelineDefaultOverride[Entry], TimelineOutput, &HookEnvironment);
 		}
 	}

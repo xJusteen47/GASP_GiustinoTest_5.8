@@ -27,6 +27,13 @@ class WaveSpecial(unittest.TestCase):
         self.assertLessEqual(first, W.MOVES['H']['hold'])
         self.assertGreater(end, W.MOVES['H']['hold'], 'the switch works during the charge too')
 
+    def test_carry_grace_covers_the_first_charge_frames(self):
+        self.assertGreater(W.CARRY_GRACE_FRAMES, W.MOVES['H']['hold'], 'the grace reaches into the charge, not only the startup')
+
+    def test_turn_after_the_hold(self):
+        for key, m in W.MOVES.items():
+            self.assertGreaterEqual(W.steer(key)[0], m['hold'] + 2, f'{key}: no turn while the charge stands')
+
 
 if __name__ == '__main__':
     unittest.main()

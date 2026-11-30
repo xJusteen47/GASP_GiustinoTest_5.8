@@ -187,7 +187,9 @@ def _timeline(key, montage, wave, guard):
         tracks.append(f'/Script/GSTNCombatCore.GSTN_TimelineTrack_Tags(StartFrame={c0},EndFrame={c1},'
                       f'Tags=(GameplayTags=((TagName="{W.WAVE_STARTUP_TAG}"))))')
         query = unreal.GameplayTagLibrary.make_gameplay_tag_query_match_any_tags(R._container([W.COMMAND_V])).export_text()
-        tracks.append(f'/Script/GSTNCombatCore.GSTN_TimelineTrack_CancelWindow(StartFrame={c0},EndFrame={c1},IntoCommands={query},Condition=Always)')
+        # Progress carry into V (owner 2026-11-30): the option (bCarryProgress) and the grace that carries anyway early in H
+        tracks.append(f'/Script/GSTNCombatCore.GSTN_TimelineTrack_CancelWindow(StartFrame={c0},EndFrame={c1},IntoCommands={query},Condition=Always,'
+                      f'bCarryProgress={"True" if W.CARRY_PROGRESS else "False"},CarryGraceFrames={W.CARRY_GRACE_FRAMES})')
     # The active frame is the fire frame: an EMPTY hitbox track there (it counts as active and hits no one: the wave is the only hit), so the
     # start aim, the reverse window, the steering and the Charge Hold check all end at the swing like on a melee move
     data = unreal.GSTN_TimelineUtils.add_hitbox_track(data, m['fire'], m['fire'] + 1, unreal.GSTN_PartSelector(), [])
@@ -209,6 +211,8 @@ def _timeline(key, montage, wave, guard):
     text = data.export_text()
     want = ['GSTN_TimelineTrack_Event(', 'GSTN_MoveAction_FireProjectile', 'GSTN_TimelineTrack_ChargeHold('] + \
            (['GSTN_TimelineTrack_Tags(', 'GSTN_TimelineTrack_CancelWindow('] if window else [])
+    if window:
+        want.append(f'CarryGraceFrames={W.CARRY_GRACE_FRAMES}' if W.CARRY_GRACE_FRAMES else 'GSTN_TimelineTrack_CancelWindow(')
     missing = [w for w in want if w not in text]
     if missing:
         raise RuntimeError(f'{key}: {missing} missing after the text import: {text[:400]}')

@@ -286,6 +286,22 @@ struct GSTNCOMBATCORE_API FGSTN_TimelineTrack_CancelWindow : public FGSTN_Timeli
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cancel")
 	EGSTN_CancelCondition Condition = EGSTN_CancelCondition::Always;
 
+	/**
+	 * The move cancelled into goes on from this move's progress instead of from its frame 0 (owner 2026-11-30, the Overlord's wave H -> V: "la carica
+	 * vale per entrambi"): it starts on the same startup frame (counted from the Charge Hold frames when both moves have one) and keeps the charge
+	 * already built, so switching does not cost the time spent. An option per window because its balance is unknown
+	 * (FGSTN_CombatTimelineLogic::ComputeCarry)
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cancel|Carry")
+	bool bCarryProgress = false;
+
+	/**
+	 * Grace: a cancel through this window within this many simulation frames since this move started carries its progress even with bCarryProgress
+	 * off, so the press that switches moves (the wave's crouch) does not have to be frame perfect to lose nothing. 0 = no grace
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cancel|Carry", meta = (ClampMin = "0", ForceUnits = "Frames"))
+	int32 CarryGraceFrames = 0;
+
 	virtual EGSTN_TimelineTrackKind GetKind() const override { return EGSTN_TimelineTrackKind::CancelWindow; }
 };
 

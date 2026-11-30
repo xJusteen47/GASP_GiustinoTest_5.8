@@ -13,8 +13,12 @@
 #   a cancel window into it and a Tags window with WAVE_STARTUP_TAG over the same frames, and the kit binds the command to V only while that tag is
 #   up, so the crouch press does nothing anywhere else. Crouch HELD before the special press stays the crouched neutral special (another command).
 #   Charge and aim: the F.S's (Tools/GAS/overlord_ref_moves_data.py CHARGE): Charge Hold on the special button, direction locked while it charges,
-#   turned at once on the release by at most CHARGE_STEER degrees. Switching to V during the hold restarts the charge in V's crouched pose (the
-#   special is still held, so V holds again): the time already held is not carried over (said, not hidden).
+#   turned at once on the release by at most CHARGE_STEER degrees.
+#   Switching to V (owner 2026-11-30: "fai si che la carica valga per entrambi allo stesso tempo come opzione, che a livello di bilanciamento non so.
+#   Dai inoltre un periodo iniziale dove la carica vale per entrambi a prescindere, in modo che non siano richiesti input di crouch frame perfect"):
+#   H's cancel window into V carries H's progress (FGSTN_TimelineTrack_CancelWindow::bCarryProgress = CARRY_PROGRESS): V begins on the frame that
+#   matches H's (hold frame onto hold frame) with the charge already built, and holds only the rest. Off, V restarts from zero, except inside the
+#   grace: a crouch within CARRY_GRACE_FRAMES of H's start carries anyway.
 #   The wave: a GSTNProjectile shot (UGSTN_ProjectileDefinition) fired by a Fire Projectile action on the swing's Event key; it flies straight,
 #   pierces (one hit per victim), grows linearly to GROWTH over its life (FGSTN_ProjectileParams::ShapeEndScale) and takes the charge
 #   (FGSTN_ProjectileShotSpec::bApplyMoveCharge, FullChargeSizeScale). Its box is drawn as a box (AGSTN_Projectile::InitVisualShape).
@@ -38,7 +42,9 @@ CHARGE_MAX_HOLD = 60
 CHARGE_DAMAGE_SCALE = 1.4    # owner choice B, as the F.S
 CHARGE_SIZE_SCALE = 1.5      # owner choice B
 CHARGE_STEER = 30.0          # the F.S's turn on the release
-GROWTH = 1.5                 # "cresce leggermente nel tempo": half again as big at the end of its life
+CARRY_PROGRESS = False       # owner 2026-11-30: an option, balance unknown (True = V always keeps H's charge and startup progress)
+CARRY_GRACE_FRAMES = 12      # 0.2 s from H's start: the crouch carries anyway, no frame-perfect press needed
+GROWTH = 1.5                # "cresce leggermente nel tempo": half again as big at the end of its life
 PENETRATION = 4
 
 # (total, FAF, charge hold frame, fire frame = the swing crosses the facing, the wave leaves)
@@ -77,9 +83,10 @@ def switch_window(key):
 
 
 def steer(key):
-    """(start, end) of the release turn: the one frame after the hold"""
+    """(start, end) of the release turn: one frame, two after the hold. On hold + 1 the character turned DURING the charge, because the tick
+    resolves the steering of the next frame (hold + 1) while the timeline stands on the hold frame (F.Strong thread k7xp3p, 2026-11-30)"""
     h = MOVES[key]['hold']
-    return h + 1, h + 2
+    return h + 2, h + 3
 
 
 def size_at(key, frames_since_spawn, charge_fraction=0.0):
@@ -96,6 +103,8 @@ def check():
         assert 0 < m['hold'] < m['fire'] < m['faf'] <= m['total'], key
         assert steer(key)[1] <= m['fire'], key
     assert switch_window('H')[1] == MOVES['H']['fire']
+    assert CARRY_GRACE_FRAMES >= 0
+    assert MOVES['H']['hold'] - MOVES['V']['hold'] >= 0, 'the carry maps H onto V through the hold frames: V must not hold later than H'
     assert size_at('H', 0) == MOVES['H']['extent']
     assert size_at('H', LIFETIME) == tuple(round(e * GROWTH, 2) for e in MOVES['H']['extent'])
     assert size_at('H', LIFETIME, 1.0) == tuple(round(e * GROWTH * CHARGE_SIZE_SCALE, 2) for e in MOVES['H']['extent'])
