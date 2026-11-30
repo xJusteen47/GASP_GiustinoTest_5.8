@@ -20,12 +20,21 @@ squadrata**; adulto **naso tondo a patata**; adulto **viso affilato**; registro 
 | Zona | Contiene | Anelli | Note di stile |
 |---|---|---|---|
 | Calotta | cranio, fronte, nuca, sede orecchie | fascia occhi, orecchie, collo | Fronte quasi sempre coperta dalla frangia: l'anello alto della fascia occhi può stare sotto la frangia |
-| Fascia occhi | orbite di entrambi gli occhi, palpebre, ponte del naso | calotta, naso, mandibola | Un pezzo simmetrico. Occhio **incassato e piatto**: iride, palpebra nera piena, riflessi e trattino inferiore sono **texture** sul pezzo (artifact: un occhio sferico di quella misura sporge dal profilo) |
+| Fascia occhi | orbite di entrambi gli occhi, palpebre, ponte del naso | calotta, naso, mandibola | Un pezzo simmetrico. Owner 11-30: niente bulbi veri. L'occhio è una **superficie curva scolpita** nel pezzo (incassata, non sferica) con un **materiale** sopra: iride, pupilla, riflessi e palpebra nera piena sono parametri del materiale; lo sguardo si muove spostando l'iride nel materiale (UV/parallax), non ruotando un bulbo |
 | Naso | dalla punta fino al labbro superiore (la "lunga diagonale" del profilo) | fascia occhi, bocca, mandibola | Punta alta, mezzo occhio sotto la palpebra; con ponte (owner 11-28: misto occidentale/anime). La correzione in base alla camera (Guilty Gear Xrd) è F5 |
-| Bocca | labbra, angoli | naso, mandibola | Piccola, larga quanto lo spazio tra gli occhi o meno |
+| Bocca | labbra, angoli, **interno 3D visibile** | naso, mandibola, anello interno delle labbra | Piccola, larga quanto lo spazio tra gli occhi o meno. Owner 11-30: l'interno è geometria vera, non un decal (vedi 2b) |
 | Mandibola | guance, mento, linea orecchio-mento | fascia occhi, naso, bocca, collo | La leva più forte per gli adulti (squadrata, lunga, affilata) |
 | Orecchie (×2, specchiate) | orecchio | calotta | Piccole, tra occhio e naso, spesso sotto i capelli |
 | Collo | anello fisso verso il corpo | calotta, mandibola | Mai variabile: si aggancia alla skin |
+
+### 2b. Interno della bocca (owner 11-30)
+- Un **sacco bocca** 3D unico (cavità, denti superiori e inferiori, lingua) condiviso da tutte le varianti, skinnato a
+  mascella, lingua e labbra. Si aggancia alla zona Bocca con un **anello interno delle labbra** a numero fisso di vertici
+  e pesi identici, come gli anelli esterni.
+- Le varianti di Bocca cambiano labbra e forma esterna, non l'anello interno; denti e lingua possono avere varianti di
+  scala/forma (morph) ma non di attacco. Materiale interno scuro a parte, che non deve toccare la luce della pelle.
+- Rischio: con bocca aperta e testa grande la cavità si vede da vicino; serve verificarla nelle viste fronte e ¾ e nelle
+  espressioni gag (bocca a goccia spalancata).
 
 Capelli e frangia **non** sono zone saldate: sono cosmetici a parte (slot capelli), coprono la fronte in ogni vista.
 
@@ -42,7 +51,7 @@ Capelli e frangia **non** sono zone saldate: sono cosmetici a parte (slot capell
 
 ## 4. Rig della faccia (3A)
 Testa separata con 10-20 ossa (mascella, palpebre ×4, sopracciglia ×2-4, angoli bocca ×2, labbro sup/inf, occhi ×2 per
-posizione/scala, naso), attaccata all'osso `head` dello scheletro di gioco. Espressioni degli occhi = texture/UV + palpebre
+posizione/scala, naso), attaccata all'osso `head` dello scheletro di gioco. Espressioni degli occhi = materiale della superficie curva (iride/pupilla/forma) + palpebre; bocca = ossa su labbra, mascella e lingua
 (registro gag: occhi a puntino o bianchi = texture). Nomi delle ossa e dei morph: `Zona_Cosa` (es. `Naso_Lunghezza`).
 
 ## 5. Budget (da confermare in F1)
