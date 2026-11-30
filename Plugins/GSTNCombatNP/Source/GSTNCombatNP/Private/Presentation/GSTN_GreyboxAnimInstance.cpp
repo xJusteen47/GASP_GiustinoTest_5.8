@@ -357,7 +357,10 @@ void UGSTN_GreyboxAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	float PelvisReference = 0.f;
 	float PelvisUpZ = 1.f;
 	const bool bHasPelvis = GetDriverPelvisHeight(PelvisHeight, PelvisReference, PelvisUpZ);
-	LyingAlpha = FMath::FInterpTo(LyingAlpha, bHasPelvis ? LyingTarget(ShapeSettings, PelvisUpZ) : 0.f, DeltaSeconds, ShapeSettings.LyingBlendSpeed);
+	const float LyingGoal = bHasPelvis ? LyingTarget(ShapeSettings, PelvisUpZ) : 0.f;
+	const bool bVictimFrozen = Combat.HitstopFramesLeft > 0 && (Combat.bInHitstun || Combat.bInTumble);
+	LyingAlpha = ShapeSettings.bLyingFollowsDriverInHitstop && bVictimFrozen ? LyingGoal
+		: FMath::FInterpTo(LyingAlpha, LyingGoal, DeltaSeconds, ShapeSettings.LyingBlendSpeed);
 	// A lying body neither leans around its feet nor sways like a runner: a roll moves on the ground but is not a run
 	// A roll drives the whole capsule (UpdateRoll): no lying, no lean or sway under it
 	bool bRolling = UpdateRoll(Velocity);

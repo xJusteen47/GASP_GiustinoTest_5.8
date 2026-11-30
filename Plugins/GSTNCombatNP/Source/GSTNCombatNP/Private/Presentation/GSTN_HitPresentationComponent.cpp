@@ -3,6 +3,7 @@
 #include "Presentation/GSTN_HitPresentationComponent.h"
 
 #include "AbilitySystemGlobals.h"
+#include "Cosmetics/GSTN_ReactionAnimComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/Pawn.h"
@@ -245,7 +246,11 @@ void UGSTN_HitPresentationComponent::StartEffect(const FGSTN_HitPresentationKey&
 				LastHitstopMs = View.AttackerHitstopFrames * StepMs;
 			}
 		}
-		if (View.bHasKnockback && View.Knockback.HitstopFrames > 0 && Effect.VictimMesh.IsValid())
+		// A victim whose reaction component blends into its hit pose during the freeze (Sakurai #6) animates its own hitstop: pausing its
+		// mesh would stop that blend, and the hit pose would only show once the hitstop is over
+		const UGSTN_ReactionAnimComponent* VictimReaction = Victim ? Victim->FindComponentByClass<UGSTN_ReactionAnimComponent>() : nullptr;
+		const bool bVictimAnimatesHitstop = VictimReaction && VictimReaction->HandlesVictimHitstopPose();
+		if (View.bHasKnockback && View.Knockback.HitstopFrames > 0 && Effect.VictimMesh.IsValid() && !bVictimAnimatesHitstop)
 		{
 			PauseMesh(Effect.VictimMesh.Get());
 			Effect.bVictimPaused = true;

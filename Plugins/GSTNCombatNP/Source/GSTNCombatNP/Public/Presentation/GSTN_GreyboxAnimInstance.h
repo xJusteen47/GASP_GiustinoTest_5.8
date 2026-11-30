@@ -204,6 +204,15 @@ struct GSTNCOMBATNP_API FGSTN_GreyboxShapeSettings
 	float LyingBlendSpeed = 18.f;
 
 	/**
+	 * While the owner is the victim of a hitstop (hitstop with hitstun or tumble) the lying weight follows the driver's pelvis at once instead
+	 * of easing at LyingBlendSpeed: the hit pose already blends in over a few frames (Sakurai #6, the reaction set's HitstopPoseBlend), and
+	 * the ease on top laid a tumbled capsule back slowly through the whole freeze (owner capture 2026-11-30: 18, 38 ... 77 deg over 9 frames
+	 * while the driver was there on frame 2)
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Lying")
+	bool bLyingFollowsDriverInHitstop = true;
+
+	/**
 	 * Keep the posed capsule out of the floor on the ground (a lying capsule is as thick as its radius, a lying mannequin's pelvis is lower).
 	 * The capsule's reference geometry, cm above the feet: the setup script's GREYBOX_SHAPE (radius, bottom, top)
 	 */
