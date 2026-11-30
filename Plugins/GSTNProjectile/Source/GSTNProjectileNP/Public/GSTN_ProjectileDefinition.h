@@ -97,6 +97,18 @@ struct GSTNPROJECTILENP_API FGSTN_ProjectileShotSpec
 	/** Reticle with the reticle on: the highest the shot may point */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aim", meta = (ClampMin = "-89.0", ClampMax = "89.0", ForceUnits = "deg"))
 	float MaxReticlePitchDeg = 60.f;
+
+	/**
+	 * A shot fired from a move that stood on a Charge Hold carries the charge (owner 2026-11-30, the Overlord's shockwave, choice B): its damage
+	 * scales as the move's own hits do (the track's FullChargeDamageScale, FGSTN_ChargeHold::GetDamageScale) and its size grows linearly to
+	 * FullChargeSizeScale at a full hold. Off: the shot ignores the charge. Read from the predicted combat state, so the host's shot and the ghost agree
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Charge")
+	bool bApplyMoveCharge = false;
+
+	/** Size multiplier of a full hold (1 = the charge changes only the damage) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Charge", meta = (EditCondition = "bApplyMoveCharge", ClampMin = "1.0", ClampMax = "4.0"))
+	float FullChargeSizeScale = 1.f;
 };
 
 /** What a move changes on a shot when it fires it: the second shot of a double press at another angle, faster or slower */
@@ -189,4 +201,10 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Combat|Move Actions", meta = (DefaultToSelf = "Move", HidePin = "Move", DisplayName = "Fire Move Projectile"))
 	static bool FireMoveProjectile(UGSTN_GA_BaseCombat* Move, UGSTN_ProjectileDefinition* Definition, FGSTN_ProjectileShotAdjust Adjust);
+
+	/**
+	 * What the charge of the move does to Params (FGSTN_ProjectileShotSpec::bApplyMoveCharge): damage times DamageScale, size times
+	 * 1 + (FullChargeSizeScale - 1) * ChargeFraction. Pure, for the fire path and the tests
+	 */
+	static void ApplyCharge(FGSTN_ProjectileParams& InOutParams, float DamageScale, float ChargeFraction, float FullChargeSizeScale);
 };

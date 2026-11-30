@@ -65,6 +65,15 @@ shooter's up, pitch, speed scale: `FGSTN_ShotAim::ApplyAngleOffset`, test `GSTNP
 `FGSTN_ProjectileShot::Fire`, the builder the fire ability now uses too: host spawn once, ghost on the predicting client. Limits: a move has no
 event target (an EventTarget shot goes along the facing); two shots of one owner in the same frame draw one ghost (the host spawns both).
 
+## Growing shots, drawn shapes, charged shots (owner 2026-11-30, the Overlord's shockwave)
+
+`FGSTN_ProjectileParams::ShapeScale` (size at the spawn) and `ShapeEndScale` (size at the end of `LifetimeFrames` relative to the spawn's, reached
+linearly): the host sweeps the shape at its size of that frame (`FGSTN_BallisticMode::ShapeScaleAt`, `ScaleShape`; both 1 = the old bits). The actor
+draws a box as a box (engine cube) and grows it the same way (`AGSTN_Projectile::InitVisualShape`, sent with the spawn). A move's shot with
+`FGSTN_ProjectileShotSpec::bApplyMoveCharge` carries the move's Charge Hold: damage x `FGSTN_ChargeHold::GetDamageScale`, size up to
+`FullChargeSizeScale` at a full hold (`UGSTN_ProjectileMoveLibrary::ApplyCharge`). Test `GSTNProjectile.Core.ShapeGrowth`. Content:
+`Tools/GAS/setup_overlord_wave_special.py`.
+
 ## Not yet (after slice 3)
 
 World collision and bounces, projectile vs projectile and deflect, lag compensation (`PositionAt` of the

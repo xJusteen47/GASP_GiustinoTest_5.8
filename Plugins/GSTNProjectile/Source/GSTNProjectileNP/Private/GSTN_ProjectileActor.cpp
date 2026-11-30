@@ -31,6 +31,36 @@ AGSTN_Projectile::AGSTN_Projectile()
 	{
 		Visual->SetStaticMesh(Sphere.Object);
 	}
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
+	if (Cube.Succeeded())
+	{
+		BoxMesh = Cube.Object;
+	}
+}
+
+void AGSTN_Projectile::InitVisualShape(const FGSTN_HitShape& Shape, float StartScale, float EndScale)
+{
+	VisualShapeType = static_cast<uint8>(Shape.Type);
+	VisualExtent = Shape.Extent;
+	VisualOffset = Shape.Local.GetTranslation();
+	VisualRotation = Shape.Local.Rotator();
+	VisualStartScale = FMath::Max(StartScale, 0.01f);
+	VisualEndScale = FMath::Max(EndScale, 0.01f);
+}
+
+void AGSTN_Projectile::UpdateVisualSize(double FramesSinceStart)
+{
+	const double T = LifetimeFrames > 0 ? FMath::Clamp(FramesSinceStart / static_cast<double>(LifetimeFrames), 0.0, 1.0) : 0.0;
+	const double Scale = static_cast<double>(VisualStartScale) * (1.0 + (static_cast<double>(VisualEndScale) - 1.0) * T);
+	if (VisualShapeType == static_cast<uint8>(EGSTN_ShapeType::Box) && BoxMesh)
+	{
+		// The engine cube is 100 cm a side: half extents / 50
+		Visual->SetRelativeLocationAndRotation(FVector(VisualOffset) * Scale, VisualRotation);
+		Visual->SetRelativeScale3D(FVector(VisualExtent) * (Scale / 50.0));
+		return;
+	}
+	// The engine sphere is 100 cm across
+	Visual->SetRelativeScale3D(FVector(FMath::Max<double>(VisualRadius, 1.0) / 50.0 * Scale));
 }
 
 void AGSTN_Projectile::InitProjectile(const FGSTN_BallisticSegment& InSegment, int32 InLifetimeFrames, float InVisualRadius)
@@ -68,13 +98,22 @@ void AGSTN_Projectile::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 	DOREPLIFETIME_CONDITION(AGSTN_Projectile, Segment, COND_InitialOnly);
 	DOREPLIFETIME_CONDITION(AGSTN_Projectile, LifetimeFrames, COND_InitialOnly);
 	DOREPLIFETIME_CONDITION(AGSTN_Projectile, VisualRadius, COND_InitialOnly);
+	DOREPLIFETIME_CONDITION(AGSTN_Projectile, VisualShapeType, COND_InitialOnly);
+	DOREPLIFETIME_CONDITION(AGSTN_Projectile, VisualExtent, COND_InitialOnly);
+	DOREPLIFETIME_CONDITION(AGSTN_Projectile, VisualOffset, COND_InitialOnly);
+	DOREPLIFETIME_CONDITION(AGSTN_Projectile, VisualRotation, COND_InitialOnly);
+	DOREPLIFETIME_CONDITION(AGSTN_Projectile, VisualStartScale, COND_InitialOnly);
+	DOREPLIFETIME_CONDITION(AGSTN_Projectile, VisualEndScale, COND_InitialOnly);
 }
 
 void AGSTN_Projectile::BeginPlay()
 {
 	Super::BeginPlay();
-	// The engine sphere is 100 cm across
-	Visual->SetRelativeScale3D(FVector(FMath::Max<double>(VisualRadius, 1.0) / 50.0));
+	if (VisualShapeType == static_cast<uint8>(EGSTN_ShapeType::Box) && BoxMesh)
+	{
+		Visual->SetStaticMesh(BoxMesh);
+	}
+	UpdateVisualSize(0.0);
 	// The host's projectile reaching a client (counted), and the client that fired it: adopt or drop its ghost before the first draw
 	if (!bGhost && GetLocalRole() != ROLE_Authority)
 	{
@@ -111,4 +150,8 @@ void AGSTN_Projectile::UpdateFromFrame()
 	const FQuat ToRotation = FGSTN_BallisticMode::CarrierAt(Segment, Frame).GetRotation();
 	SetActorLocationAndRotation(FMath::Lerp(GetDrawnPositionAt(FromFrame), GetDrawnPositionAt(Frame), static_cast<double>(Alpha)),
 		FQuat::Slerp(FromRotation, ToRotation, Alpha));
+	if (VisualStartScale != 1.f || VisualEndScale != 1.f)
+	{
+		UpdateVisualSize(static_cast<double>(FromFrame - Segment.StartFrame) + static_cast<double>(FromFrame < Frame ? Alpha : 0.f));
+	}
 }

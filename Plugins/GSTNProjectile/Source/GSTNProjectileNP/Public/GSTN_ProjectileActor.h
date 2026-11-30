@@ -4,10 +4,12 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Hits/GSTN_HitShape.h"
 #include "Movement/GSTN_BallisticMode.h"
 
 #include "GSTN_ProjectileActor.generated.h"
 
+class UStaticMesh;
 class UStaticMeshComponent;
 
 /**
@@ -38,6 +40,13 @@ public:
 	/** Firing client only, before FinishSpawning: the same, as a local ghost that never replicates */
 	void InitGhost(const FGSTN_BallisticSegment& InSegment, int32 InLifetimeFrames, float InVisualRadius);
 
+	/**
+	 * Before FinishSpawning, after InitProjectile / InitGhost: draw the hit shape itself instead of the default ball (a box as a box: the Overlord's
+	 * shockwave is a flat wall), at Shape's size times StartScale, growing to times StartScale * EndScale at the end of the lifetime as the hit
+	 * shape does (FGSTN_BallisticMode::ShapeScaleAt). A sphere with both scales at 1 looks as before. Presentation only
+	 */
+	void InitVisualShape(const FGSTN_HitShape& Shape, float StartScale, float EndScale);
+
 	/** Client: the host's projectile took over a ghost; drawn offset by Offset at Frame, fading to zero over BlendFrames */
 	void StartBlend(const FVector& Offset, int32 Frame, int32 BlendFrames);
 
@@ -67,6 +76,31 @@ protected:
 	UPROPERTY(Replicated)
 	uint8 VisualRadius = 10;
 
+	/** EGSTN_ShapeType of the drawn shape (InitVisualShape); Sphere draws the ball of VisualRadius */
+	UPROPERTY(Replicated)
+	uint8 VisualShapeType = 0;
+
+	/** The hit shape's extent and local offset in whole cm, its local rotation; used when VisualShapeType is not Sphere */
+	UPROPERTY(Replicated)
+	FVector_NetQuantize VisualExtent = FVector::ZeroVector;
+
+	UPROPERTY(Replicated)
+	FVector_NetQuantize VisualOffset = FVector::ZeroVector;
+
+	UPROPERTY(Replicated)
+	FRotator VisualRotation = FRotator::ZeroRotator;
+
+	/** Size at the spawn and at the end of the lifetime relative to the spawn's (FGSTN_ProjectileParams::ShapeScale / ShapeEndScale) */
+	UPROPERTY(Replicated)
+	float VisualStartScale = 1.f;
+
+	UPROPERTY(Replicated)
+	float VisualEndScale = 1.f;
+
+	/** The engine cube, for box shapes */
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> BoxMesh;
+
 	/** A local prediction on the firing client, never replicated */
 	bool bGhost = false;
 
@@ -77,4 +111,7 @@ protected:
 private:
 	/** Places the actor at the subsystem's last fixed frame; hides it past its lifetime (a client waiting for the host's destroy) */
 	void UpdateFromFrame();
+
+	/** The visual's scale and placement at the (fractional) frame Frame since the spawn: the hit shape's size there */
+	void UpdateVisualSize(double FramesSinceStart);
 };

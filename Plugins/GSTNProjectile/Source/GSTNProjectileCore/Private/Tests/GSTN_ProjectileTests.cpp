@@ -275,4 +275,47 @@ bool FGSTNProjectileAngleOffsetTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTNProjectileShapeGrowthTest, "GSTNProjectile.Core.ShapeGrowth",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FGSTNProjectileShapeGrowthTest::RunTest(const FString& Parameters)
+{
+	// Owner 2026-11-30, the Overlord's shockwave: a shot that grows over its flight, and a charged shot that starts bigger
+	FGSTN_ProjectileParams Params;
+	Params.LifetimeFrames = 40;
+	TestEqual(TEXT("both scales at 1: exactly 1 at any frame"), FGSTN_BallisticMode::ShapeScaleAt(Params, 17), 1.0);
+	Params.ShapeScale = 1.2f;
+	Params.ShapeEndScale = 1.5f;
+	// 1.2 x (1 + 0.5 t): t = 0 -> 1.2, t = 0.5 -> 1.5, t = 1 -> 1.8, clamped after the lifetime and before the spawn
+	TestTrue(TEXT("spawn size"), FMath::IsNearlyEqual(FGSTN_BallisticMode::ShapeScaleAt(Params, 0), 1.2, 1e-6));
+	TestTrue(TEXT("half way"), FMath::IsNearlyEqual(FGSTN_BallisticMode::ShapeScaleAt(Params, 20), 1.5, 1e-6));
+	TestTrue(TEXT("end of life"), FMath::IsNearlyEqual(FGSTN_BallisticMode::ShapeScaleAt(Params, 40), 1.8, 1e-6));
+	TestTrue(TEXT("clamped after"), FMath::IsNearlyEqual(FGSTN_BallisticMode::ShapeScaleAt(Params, 80), 1.8, 1e-6));
+	TestTrue(TEXT("clamped before"), FMath::IsNearlyEqual(FGSTN_BallisticMode::ShapeScaleAt(Params, -5), 1.2, 1e-6));
+
+	FGSTN_HitShape Wall;
+	Wall.Type = EGSTN_ShapeType::Box;
+	Wall.Extent = FVector(10.0, 50.0, 30.0);
+	Wall.Local.SetTranslation(FVector(0.0, 0.0, 10.0));
+	const FGSTN_HitShape Same = FGSTN_BallisticMode::ScaleShape(Wall, 1.0);
+	TestTrue(TEXT("scale 1 keeps the shape"), Same.Extent == Wall.Extent && Same.Local.Equals(Wall.Local, 0.0));
+	const FGSTN_HitShape Double = FGSTN_BallisticMode::ScaleShape(Wall, 2.0);
+	TestEqual(TEXT("extent doubled"), Double.Extent, FVector(20.0, 100.0, 60.0));
+	TestEqual(TEXT("offset doubled"), Double.Local.GetTranslation(), FVector(0.0, 0.0, 20.0));
+
+	// A wall 50 cm half wide growing to twice its size over 40 frames, 16 cm per frame along +X. A hurtbox of radius 20 at (400, 100) is reached in
+	// X at frame 25 (x = 400). Constant, the wall's edge stays 50 cm from it (gap 50 - 20 = 30): no hit. Grown, at frame 25 the scale is
+	// 1 + 25 / 40 = 1.625, the half width 81.25, the gap 18.75 < 20: hit
+	FGSTN_ProjectileParams Grow;
+	Grow.LifetimeFrames = 40;
+	Grow.ShapeEndScale = 2.f;
+	Wall.Local = FTransform::Identity;
+	const FGSTN_BallisticSegment Segment = ProjectileTestStraightSegment(0);
+	const FTransform Target(FVector(400.0, 100.0, 0.0));
+	TestFalse(TEXT("constant wall misses"), FGSTN_BallisticMode::SweepStep(Segment, Wall, 25, ProjectileTestSphere(20.0), Target));
+	TestTrue(TEXT("grown wall hits"), FGSTN_BallisticMode::SweepStep(Segment, FGSTN_BallisticMode::ScaleShape(Wall, FGSTN_BallisticMode::ShapeScaleAt(Grow, 25)), 25,
+		ProjectileTestSphere(20.0), Target));
+	return true;
+}
+
 #endif

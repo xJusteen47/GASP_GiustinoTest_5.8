@@ -213,6 +213,7 @@ AGSTN_Projectile* UGSTN_ProjectileSubsystem::FireProjectileAtFrame(const FGSTN_P
 		return nullptr;
 	}
 	Actor->InitProjectile(Segment, Params.LifetimeFrames, static_cast<float>(Params.Shape.Extent.X));
+	Actor->InitVisualShape(Params.Shape, Params.ShapeScale, Params.ShapeEndScale);
 	Actor->FinishSpawning(SpawnTransform);
 	// Sent in this frame's net tick, not at the actor's next scheduled update
 	Actor->ForceNetUpdate();
@@ -260,6 +261,7 @@ AGSTN_Projectile* UGSTN_ProjectileSubsystem::SpawnGhost(const FGSTN_ProjectilePa
 		return nullptr;
 	}
 	Actor->InitGhost(Segment, Params.LifetimeFrames, static_cast<float>(Params.Shape.Extent.X));
+	Actor->InitVisualShape(Params.Shape, Params.ShapeScale, Params.ShapeEndScale);
 	Actor->FinishSpawning(SpawnTransform);
 
 	FGSTN_PendingGhost& Ghost = Ghosts.AddDefaulted_GetRef();
@@ -435,7 +437,8 @@ void UGSTN_ProjectileSubsystem::StepFrame(int32 Frame)
 bool UGSTN_ProjectileSubsystem::StepProjectile(FGSTN_ActiveProjectile& Projectile, int32 Frame, const FGSTN_StepSnapshot& Snapshot, UGSTN_CombatWorldSubsystem& Combat)
 {
 	const FGSTN_ProjectileParams& Params = Projectile.Params;
-	const FGSTN_HitShape& Shape = Params.Shape;
+	// A growing shot (ShapeEndScale) is tested with its size at this frame; a constant one keeps Params.Shape bit for bit
+	const FGSTN_HitShape Shape = FGSTN_BallisticMode::ScaleShape(Params.Shape, FGSTN_BallisticMode::ShapeScaleAt(Params, Frame - Projectile.Segment.StartFrame));
 	const FTransform Previous = FGSTN_BallisticMode::CarrierAt(Projectile.Segment, Frame - 1);
 	const FTransform Current = FGSTN_BallisticMode::CarrierAt(Projectile.Segment, Frame);
 	const FVector Center = ShapeCenterOf(Shape, Current);

@@ -53,6 +53,21 @@ struct GSTNPROJECTILECORE_API FGSTN_ProjectileParams
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Projectile|Hit")
 	FGSTN_HitShape Shape;
 
+	/**
+	 * Size of Shape at the spawn (owner 2026-11-30, the Overlord's shockwave: a charged shot is bigger). Multiplies the extent and the local offset;
+	 * 1 = Shape as authored. A move's shot sets it from its charge (FGSTN_ProjectileChargeScaling)
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Projectile|Hit", meta = (ClampMin = "0.01"))
+	float ShapeScale = 1.f;
+
+	/**
+	 * Growth over the flight (owner 2026-11-30: "un'onda d'urto che cresce leggermente nel tempo"): the size at the end of LifetimeFrames relative to
+	 * the spawn's, reached linearly frame by frame (1.5 = half again as big at the end). 1 = constant. A pure function of the frame, so every
+	 * machine and a rewind see the same shape (FGSTN_BallisticMode::ShapeScaleAt)
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Projectile|Hit", meta = (ClampMin = "0.01"))
+	float ShapeEndScale = 1.f;
+
 	/** The source tag of its hits' events (M10 G3): Combat.Source.Thrown for a thrown object; none = Combat.Source.Projectile */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Projectile|Hit", meta = (Categories = "Combat.Source"))
 	FGameplayTag SourceTag;
@@ -159,6 +174,15 @@ struct GSTNPROJECTILECORE_API FGSTN_BallisticMode
 	 * Idempotent. The host spawns with the quantized segment, so host and clients compute the same positions bit for bit
 	 */
 	static FGSTN_BallisticSegment Quantize(const FGSTN_BallisticSegment& Segment);
+
+	/**
+	 * The shape's size FramesSinceStart frames after the spawn: ShapeScale, times 1 at the spawn growing linearly to ShapeEndScale at LifetimeFrames
+	 * (clamped there). Exactly 1 for a shot with both scales at 1, so a constant shot keeps its bits
+	 */
+	static double ShapeScaleAt(const FGSTN_ProjectileParams& Params, int32 FramesSinceStart);
+
+	/** Shape with its extent and local offset multiplied by Scale (the rotation is kept); Shape itself for a Scale of exactly 1 */
+	static FGSTN_HitShape ScaleShape(const FGSTN_HitShape& Shape, double Scale);
 
 	/** The first frame in (StartFrame, LastFrame] whose SweepStep touches Target, INDEX_NONE when none does. For tests and tools */
 	static int32 FindFirstContactFrame(const FGSTN_BallisticSegment& Segment, const FGSTN_HitShape& Shape, const FGSTN_HitShape& Target, const FTransform& TargetWorld, int32 LastFrame);

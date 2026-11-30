@@ -123,6 +123,30 @@ FTransform FGSTN_BallisticMode::CarrierAt(const FGSTN_BallisticSegment& Segment,
 	return FTransform(FRotationMatrix::MakeFromX(Forward).ToQuat(), PositionAt(Segment, Frame));
 }
 
+double FGSTN_BallisticMode::ShapeScaleAt(const FGSTN_ProjectileParams& Params, int32 FramesSinceStart)
+{
+	const double Start = FMath::Max(static_cast<double>(Params.ShapeScale), 0.01);
+	const double End = FMath::Max(static_cast<double>(Params.ShapeEndScale), 0.01);
+	if (End == 1.0 || Params.LifetimeFrames <= 0)
+	{
+		return Start;
+	}
+	const double T = FMath::Clamp(static_cast<double>(FramesSinceStart) / static_cast<double>(Params.LifetimeFrames), 0.0, 1.0);
+	return Start * (1.0 + (End - 1.0) * T);
+}
+
+FGSTN_HitShape FGSTN_BallisticMode::ScaleShape(const FGSTN_HitShape& Shape, double Scale)
+{
+	if (Scale == 1.0)
+	{
+		return Shape;
+	}
+	FGSTN_HitShape Scaled = Shape;
+	Scaled.Extent = Shape.Extent * Scale;
+	Scaled.Local.SetTranslation(Shape.Local.GetTranslation() * Scale);
+	return Scaled;
+}
+
 bool FGSTN_BallisticMode::SweepStep(const FGSTN_BallisticSegment& Segment, const FGSTN_HitShape& Shape, int32 Frame, const FGSTN_HitShape& Target, const FTransform& TargetWorld)
 {
 	return UGSTN_HitShapeUtils::SweptOverlap(Shape, CarrierAt(Segment, Frame - 1), CarrierAt(Segment, Frame), Target, TargetWorld);
