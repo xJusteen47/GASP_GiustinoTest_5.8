@@ -17,7 +17,7 @@
 //
 // Sword in hand (owner 2026-11-30, Overlord F.S / F.S Aerial "animazioni per la capsula e lo spadone"): while the driver plays a montage whose
 // name contains one of gstn.Greybox.SwordMoves (the Overlord's sword strikes), a second greatsword (SM_GSTN_Greybox_GreatswordHand, the same
-// sword built along +Z around its grip) is held in the capsule's right hand, whatever the kit, and the one on the back hides. The blade goes
+// sword built along +Z around its grip) is held in the capsule's right hand (between both hands when they are together), whatever the kit, and the one on the back hides. The blade goes
 // along the forearm (lowerarm_r -> hand_r, as the move's hitbox paths assume the sword continues the arm) and its edge leads the swing (the
 // plane the forearm turns in). Presentation only: it reads the drawn pose, the simulation never reads it.
 

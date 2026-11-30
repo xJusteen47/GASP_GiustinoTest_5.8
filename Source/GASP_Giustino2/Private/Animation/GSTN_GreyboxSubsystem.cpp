@@ -42,6 +42,10 @@ namespace GSTNGreybox
 	static const FName CapsuleComponentName(TEXT("GSTN_GreyboxCapsule"));
 	static const FName HandBone(TEXT("hand_r"));
 	static const FName ForearmBone(TEXT("lowerarm_r"));
+	static const FName OffHandBone(TEXT("hand_l"));
+	static const FName OffForearmBone(TEXT("lowerarm_l"));
+	/** Hands closer than this hold the sword together: the grip goes between them (a two-handed overhead cut stays on the body's axis) */
+	static constexpr double TwoHandGripCm = 30.0;
 	/** Below this turn of the blade per frame (radians) the swing plane is not measured again: a held pose keeps the last plane */
 	static constexpr double MinSwingRadians = 0.01;
 	static const FName PelvisBone(TEXT("pelvis"));
@@ -395,8 +399,20 @@ void UGSTN_GreyboxSubsystem::UpdateHandSword(USkeletalMeshComponent& Driver, FDr
 		HandSword->SetHiddenInGame(true);   // an older capsule mesh without the arm bones: no sword rather than one floating
 		return;
 	}
-	const FVector Hand = Capsule->GetBoneLocation(GSTNGreybox::HandBone);
-	const FVector Blade = (Hand - Capsule->GetBoneLocation(GSTNGreybox::ForearmBone)).GetSafeNormal(UE_SMALL_NUMBER, Capsule->GetUpVector());
+	FVector Hand = Capsule->GetBoneLocation(GSTNGreybox::HandBone);
+	FVector Forearm = Capsule->GetBoneLocation(GSTNGreybox::ForearmBone);
+	// Desktop run 2026-11-30: the F.S chop is two-handed and its hitboxes are on the body's axis, a sword in the right hand alone passed
+	// beside them. Both hands together = the grip between them, the blade along the mean forearm
+	if (Capsule->GetBoneIndex(GSTNGreybox::OffHandBone) != INDEX_NONE && Capsule->GetBoneIndex(GSTNGreybox::OffForearmBone) != INDEX_NONE)
+	{
+		const FVector OffHand = Capsule->GetBoneLocation(GSTNGreybox::OffHandBone);
+		if (FVector::Dist(Hand, OffHand) < GSTNGreybox::TwoHandGripCm)
+		{
+			Hand = (Hand + OffHand) * 0.5;
+			Forearm = (Forearm + Capsule->GetBoneLocation(GSTNGreybox::OffForearmBone)) * 0.5;
+		}
+	}
+	const FVector Blade = (Hand - Forearm).GetSafeNormal(UE_SMALL_NUMBER, Capsule->GetUpVector());
 	if (!State.LastBladeDir.IsZero())
 	{
 		const FVector Turn = FVector::CrossProduct(State.LastBladeDir, Blade);
