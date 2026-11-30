@@ -49,3 +49,16 @@ Videos, per-frame tables (hitstop-frames.txt) and scripts: laptop Saved/Captures
   0.050 -> 0.167 s at the release (7-frame catch-up). The shake gets Z +-3 cm / X +-1 cm from frame 3 (Tumble counts as air) although on the ground.
 - After the hitstop the drawn capsule trails the actor by one frame of speed (9 cm -> 0), not a pose drift; at hitstun end the pelvis comes 22 cm forward in 4 frames.
 ESITO: build+test OK, capture done, no code change. SUBAGENTI: none. COSTO: n/a (laptop thread).
+
+## 2026-11-30 round 2 on the laptop (78a22176 + compile fix 4c79fbf9)
+Build: USkeletalMeshComponent has no dynamic OnBoneTransformsFinalized in 5.9 (deprecated 5.5): bound through RegisterOnBoneTransformsFinalizedDelegate
+with a stored handle (4c79fbf9). Tests: 265/265 PASS. Capture Saved/Captures/hitstop-after-r2 (tables hitstop-frames-r2.txt). Findings:
+- Strong (tumble): capsule tilt 63 deg on frame 2, 80 on frame 3, then held; pelvis 10.4/2.4/0 cm then 0; shake Y only (X, Z = 0). OK.
+- Jab: the DRIVER pelvis is held (driver pelvis - actor 0.7 cm, correction 8.8 cm on the mesh), but the visible capsule pelvis stays 6.4 cm back
+  (5.0 at 40 %): the capsule layer puts its pelvis ~6 cm further back than the driver's and the correction is measured on the driver only.
+- Release: on the first knockback frame the correction jumps by about one frame of travel (jab 8.2 -> 16.1, jab 40 % 8.2 -> 19.2, strong -0.2 -> 29.6)
+  and fades only part of it: jab back to ~8 in 4 frames then slow; jab 40 % sticks at ~12 and strong at ~18 cm for the whole hitstun (capsule
+  trails the actor by 18-25 cm in the tumble) and snaps at the hitstun end (strong: 20 cm pop in 1 frame, r1 11.5).
+- Montage jump 0.050 -> 0.167 s at the strong's release: the reaction component's dynamic montage (CreateSlotAnimationAsDynamicMontage), held by
+  SetPlayRate(0); the engine's montage sub-stepper keeps adding each update's delta at rate 0 and spends it all on the first update after
+  SetPlayRate(rate) (same carry as NetMontageSimulator.h FGSTN step CarriedSecondsAfter): 6-7 held frames = +0.117 s. Not fixed.
