@@ -980,6 +980,9 @@ def defence_batch(names=None, lag=60, jitter=15, loss=0, settle=3.0, ready_timeo
             c = g.comps(w)
             if len(c) < (2 if dedicated else 3) or not all(k.startswith('P') and k[1:].isdigit() for k in c):
                 return False
+            # A pawn can exist a frame before its test component (just after a client joins): not ready yet, not an error
+            if any(x is None for x in c.values()):
+                return False
             if keys is not None and set(c) != keys:
                 return False
             keys = set(c)

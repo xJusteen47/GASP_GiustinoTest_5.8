@@ -647,17 +647,23 @@ def scenario_held_grant_jetbox(client=1):
                 for entity, row in w.items()) for b, w in zip(base, after))
         return ok, f'base {base} after {after}'
 
+    def kit():
+        # The grant entry (FGSTN_GrantAttach) is made when a loadout compiles; the pawns' default loadout did not attach one in PIE (wr3uau
+        # diagnosis 2026-11-30: slot written, entry missing, nothing applied), so compile the test kit on every pawn first, as the kit suites do
+        return 'kit', [g._apply_loadout(g.key_of_player(i), g.HIT_KIT) for i in g.all_players()]
+
     steps = [
         (0.0, lambda: ('setup', _setup())),
-        (0.5, lambda: ('base', capture('base'))),
-        (0.6, lambda: ('spawn', _cmd('gstn.Held.Spawn 0 120 Grant=Grant.Test.JetBox'))),
-        (1.0, lambda: ('pickup', _cmd('gstn.Held.Pickup 0'))),
-        (2.0, lambda: ('held', capture('held'))),
-        (2.1, run.at('the set is registered and pawn 0 holds the object', registered)),
-        (2.1, run.at('every world: the holder has the set (slot, Grant tag, air jumps +3, fall gravity x0.5), the others nothing', granted)),
-        (2.5, lambda: ('throw', _cmd('gstn.Held.Throw 0 1'))),
-        (5.0, lambda: ('after', capture('after'))),
-        (5.1, run.at('every world: the throw ended what the object gave (no slot, no tag, attributes at base)', ended)),
-        (5.2, run.finish()),
+        (0.1, kit),
+        (1.5, lambda: ('base', capture('base'))),
+        (1.6, lambda: ('spawn', _cmd('gstn.Held.Spawn 0 120 Grant=Grant.Test.JetBox'))),
+        (2.0, lambda: ('pickup', _cmd('gstn.Held.Pickup 0'))),
+        (3.0, lambda: ('held', capture('held'))),
+        (3.1, run.at('the set is registered and pawn 0 holds the object', registered)),
+        (3.1, run.at('every world: the holder has the set (slot, Grant tag, air jumps +3, fall gravity x0.5), the others nothing', granted)),
+        (3.5, lambda: ('throw', _cmd('gstn.Held.Throw 0 1'))),
+        (6.0, lambda: ('after', capture('after'))),
+        (6.1, run.at('every world: the throw ended what the object gave (no slot, no tag, attributes at base)', ended)),
+        (6.2, run.finish()),
     ]
     run.run(steps)
