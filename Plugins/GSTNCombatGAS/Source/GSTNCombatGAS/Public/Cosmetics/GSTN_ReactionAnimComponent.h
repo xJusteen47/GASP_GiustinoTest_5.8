@@ -90,6 +90,13 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Combat|Debug")
 	bool IsHitstopPoseHeld() const { return bHitstopPoseHeld; }
 
+	/**
+	 * True when this component animates the victim's hitstop itself (Sakurai #6 on: the reaction blends into its hit pose and holds there),
+	 * so the attacker's hit presentation must NOT pause this mesh's animation for the victim's hitstop: a paused mesh never advances the
+	 * blend, and the hit pose only appeared after the freeze (owner playtest 2026-11-30: "the capsule drifted back during the hitstop")
+	 */
+	bool HandlesVictimHitstopPose() const;
+
 	/** Adds the component to Actor (or returns the one it has) with Set; for scripts and tests */
 	UFUNCTION(BlueprintCallable, Category = "Combat|Reaction")
 	static UGSTN_ReactionAnimComponent* AddReactionComponent(AActor* Actor, UGSTN_ReactionAnimSet* Set);

@@ -49,9 +49,9 @@ struct GSTNCOMBATGAS_API FGSTN_HitstopPoseBlend
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hitstop Pose Blend")
 	bool bEnabled = true;
 
-	/** The blend from the pose at the hit into the reaction (60 fps frames). Sakurai: about 4 */
+	/** The blend from the pose at the hit into the reaction (60 fps frames). Owner 2026-11-30: 3, "almost imperceptible" (Sakurai: a few) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hitstop Pose Blend", meta = (ClampMin = "0", ForceUnits = "Frames"))
-	int32 BlendFrames = 4;
+	int32 BlendFrames = 3;
 
 	/** The blend's curve. CircularOut: fast at first (the hit reads on frame 1), soft into the pose */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hitstop Pose Blend")
@@ -59,7 +59,7 @@ struct GSTNCOMBATGAS_API FGSTN_HitstopPoseBlend
 
 	/** The reaction clip plays up to this frame (60 fps, from its start) and holds there while the hitstop lasts: the extreme hit pose */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hitstop Pose Blend", meta = (ClampMin = "0", ForceUnits = "Frames"))
-	int32 HoldAtFrame = 4;
+	int32 HoldAtFrame = 3;
 };
 
 /**

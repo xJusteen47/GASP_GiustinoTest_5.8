@@ -31,7 +31,7 @@ namespace GSTNReactionAnim
 
 	/**
 	 * A hitstop left that is this much longer than the one being counted down is a new hit during the freeze (a multi-hit, a trade): the shake
-	 * starts again from full. Covers the 60 Hz drawing of a 62.5 Hz simulation (a frame can show one more tick left than the clock expects)
+	 * starts again from full. Covers drawing between ticks (a frame can show one more tick left than the clock expects)
 	 */
 	constexpr float HitstopRestartSlackSeconds = 0.035f;
 }
@@ -716,6 +716,11 @@ FVector UGSTN_ReactionAnimComponent::ComputeHitstopShake(const FGameplayTagConta
 	const FVector World = Direction * Value;
 	const USceneComponent* Parent = MeshComponent->GetAttachParent();
 	return Parent ? Parent->GetComponentTransform().InverseTransformVectorNoScale(World) : World;
+}
+
+bool UGSTN_ReactionAnimComponent::HandlesVictimHitstopPose() const
+{
+	return LoadedSet && LoadedSet->HitstopPoseBlend.bEnabled && IsComponentTickEnabled();
 }
 
 bool UGSTN_ReactionAnimComponent::StartsInHitstopPoseBlend() const

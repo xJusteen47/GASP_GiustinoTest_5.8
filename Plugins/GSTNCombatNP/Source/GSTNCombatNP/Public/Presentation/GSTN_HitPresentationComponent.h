@@ -57,7 +57,8 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FGSTN_OnPredictedHit, const FGSTN_Pr
  *  - runs the hit's gameplay cue on the victim locally (no replication) and remembers the hit id, so the real cue of the same hit is
  *    played once: a cue handler on this machine asks ShouldPlayAuthoritativeCue before it plays;
  *  - flashes the victim's meshes through a scalar material parameter;
- *  - pauses the attacker's mesh for its hitstop and the victim's for the victim's hitstop (the animation rate, never the simulation);
+ *  - pauses the attacker's mesh for its hitstop and the victim's for the victim's hitstop (the animation rate, never the simulation), except a
+ *    victim whose UGSTN_ReactionAnimComponent animates its own hitstop pose (HandlesVictimHitstopPose: Sakurai #6 blend and hold);
  *  - for a victim that is an interpolated proxy here, extrapolates its reaction (the launch or push back direction, without the victim's
  *    DI) as a short offset of its mesh, fading out as the authoritative motion arrives.
  * When the entry disappears while the same move still runs (the authority did not confirm the hit and the state was corrected) and stays away

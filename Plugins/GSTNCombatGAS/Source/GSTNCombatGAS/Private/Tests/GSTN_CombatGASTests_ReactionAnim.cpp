@@ -127,8 +127,8 @@ bool FGSTN_HitstopPoseAndAdvanceTest::RunTest(const FString& Parameters)
 {
 	const FGSTN_HitstopPoseBlend PoseBlend;
 	TestTrue(TEXT("#6: on by default"), PoseBlend.bEnabled);
-	TestEqual(TEXT("#6: about 4 frames of blend"), PoseBlend.BlendFrames, 4);
-	TestEqual(TEXT("#6: holds on the 4th frame of the clip"), PoseBlend.HoldAtFrame, 4);
+	TestEqual(TEXT("#6: 3 frames of blend (owner 2026-11-30)"), PoseBlend.BlendFrames, 3);
+	TestEqual(TEXT("#6: holds on the 3rd frame of the clip"), PoseBlend.HoldAtFrame, 3);
 	TestTrue(TEXT("#6: the curve puts most of the pose on frame 1 (owner rule: the change reads at once)"),
 		FAlphaBlend::AlphaToBlendOption(0.25f, PoseBlend.BlendOption) > 0.5f);
 

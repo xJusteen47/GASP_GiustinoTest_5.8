@@ -26,3 +26,12 @@ Tests (new): GSTNCombat.GAS.ReactionAnim.HitstopShakeSakurai, .HitstopPoseAndAdv
 5. Known limit: on the attacker's own screen a REMOTE victim is still frozen by HitPresentationComponent's predicted pause (bPauseMeshes),
    so #6 shows on the victim's screen and the host; decide later whether to delay that pause by the blend.
 6. Each of 1/3/4/6/7 has an off switch for A/B. Fable review of the capture before it reaches the owner.
+
+## 2026-11-30 port to main (branch claude/project-thread-sowzmh)
+Owner playtest: the hit capsule seemed to drift back during the hitstop. Code reading on main: the branch above was never merged; on main the
+reaction snapped in 0 frames, the placeholder spine bend (25 deg, peak 0.07 s) leaned back during the freeze, and the shake ran along screen
+right (the fight axis with a side camera) at a fixed 0.2 s decay. Ported 029fce74 onto main (one conflict in GSTNCombatNPModule: kept the
+SimQuery hook and added the hitstop hooks). Owner 2026-11-30: blend into the hit pose over 3 frames (BlendFrames 3, HoldAtFrame 3).
+Fix found while porting: UGSTN_HitPresentationComponent paused the victim's mesh for the whole hitstop on the attacker's machine (host
+included), so the pose blend could never advance there. It now skips that pause when the victim's reaction component
+HandlesVictimHitstopPose(). PR #71 (render interpolation) is not involved: the drawn position is one tick behind and still during the freeze.
