@@ -13,6 +13,9 @@ correggono sulla prima testa base fatta a mano.
 3. **Morph della zona** (continui, dentro il pezzo, senza toccare il proprio anello).
 4. **Posizione e scala da ossa facciali** (stile Mii: occhi più alti, naso più grande), limitate.
 
+Testa base (owner 11-30, scelta B): **neutra, a metà tra ragazzi e adulti**, di nessun personaggio; tutti, compresi gli
+adulti modificabili dal giocatore in futuro, si spostano dal centro.
+
 Bersagli per misurare l'ampiezza (tipi, non copie): adolescente standard femmina e maschio; adulto **mascella lunga e
 squadrata**; adulto **naso tondo a patata**; adulto **viso affilato**; registro gag escluso (è un'espressione, non una faccia).
 
@@ -47,6 +50,10 @@ Capelli e frangia **non** sono zone saldate: sono cosmetici a parte (slot capell
    occhi) sono **morph globali**, scolpiti sulla testa modello e trasferiti identici a tutte le varianti.
 4. **Un solo materiale pelle** per tutta la testa (PBR, non cel shaded): niente salti di luce al bordo. Ogni zona ha
    un'**isola UV a rettangolo fisso** nell'atlante della testa, così cambiare variante non sposta la texture.
+   Dentro il suo rettangolo **ogni variante ha le sue UV** (owner 11-30): un pezzo adulto molto diverso si scuce di nuovo
+   e non eredita lo stiramento; devono coincidere solo le UV dell'anello e della fascia di raccordo. I morph invece non
+   cambiano le UV: per morph molto forti il dettaglio fine della pelle (pori, rughe leggere) va in un livello del
+   materiale in spazio oggetto/triplanare, che non si stira.
 5. Dopo la saldatura si ricalcolano le normali solo sull'anello; vietato avere pieghe dure sul bordo.
 6. **Fascia di raccordo** (da F1, 2026-11-30): oltre all'anello, i primi **1-2 edge loop** di ogni variante restano uguali
    alla testa base (posizione e pendenza), e la deformazione della variante parte da lì. Senza, l'anello combacia ma la
