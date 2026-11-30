@@ -17,7 +17,15 @@ prototype ([docs/notes/nemico-medio-gorilla.md](../../docs/notes/nemico-medio-go
 | `gstn.Enemy.Spawn [Gorilla\|ClassPath] [Distance=700]`, `gstn.Enemy.Clear` | Dev commands on the authority. |
 | `gstn.Enemy.Debug.Brain`, `.Passive`, `.NoWalk` | Log decisions; brains only turn (practise on the guard and parts); brains attack but never walk. |
 
-Tags (designer vocabulary, `Config/Tags/GSTNEnemy.ini`): `Enemy.State.GuardOpen`, `Combat.Part.Effect.ArmLost.Left/Right`.
+Tags (designer vocabulary, declared natively in `GSTNEnemyModule.cpp`; `Config/Tags/GSTNEnemy.ini` repeats them but the engine does not read
+a plugin's Config/Tags, and registering it with `AddTagIniSearchPath` did not pick it up on the desktop build, 2026-11-30): `Enemy.State.GuardOpen` (`.Left`, `.Right`), `Combat.Part.Effect.ArmLost.Left/Right`.
+
+Loadout: `AGSTN_EnemyAIController` looks for the `UGSTN_LoadoutComponent` on the pawn first (the test character has one; the hub's PlayerState
+is the engine's plain class), then on the PlayerState, and applies it on the first tick after the pawn began play.
+
+Content of the first enemy: `Tools/GAS/setup_enemy_gorilla.py` (rerun-safe) writes the gorilla under `/Game/GSTN/Characters/Enemies/Gorilla`;
+`Tools/GASNPPTest/gorilla_pie.py` plays the checks of the design doc in PIE (listen host + 1 client) and films them,
+`Tools/GASNPPTest/gorilla_clips.ps1` makes the mp4s.
 
 ## Seam it needs in GSTNCombatNP
 

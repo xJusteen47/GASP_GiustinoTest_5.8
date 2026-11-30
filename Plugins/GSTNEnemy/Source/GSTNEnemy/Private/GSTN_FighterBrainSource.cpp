@@ -20,6 +20,10 @@ namespace GSTNEnemyBrain
 	static FAutoConsoleVariableRef CVarDebugPassive(TEXT("gstn.Enemy.Debug.Passive"), DebugPassive,
 		TEXT("1 = enemy brains only turn to face their target: no walking, no attacks (to practise on the guard and the parts)"));
 
+	static int32 DebugFreeze = 0;
+	static FAutoConsoleVariableRef CVarDebugFreeze(TEXT("gstn.Enemy.Debug.Freeze"), DebugFreeze,
+		TEXT("1 = enemy brains do nothing at all: no turning, no walking, no attacks (a statue to hit from any side)"));
+
 	static int32 DebugNoWalk = 0;
 	static FAutoConsoleVariableRef CVarDebugNoWalk(TEXT("gstn.Enemy.Debug.NoWalk"), DebugNoWalk,
 		TEXT("1 = enemy brains attack when in range but never walk toward the target"));
@@ -45,33 +49,33 @@ namespace GSTNEnemyBrain
 
 void UGSTN_FighterBrainSource::ProduceInput(const FGSTN_InputSourceContext& Context, int32 DeltaTimeMS, FGSTN_InputCmd& Out)
 {
-	if (APawn* Self = Cast<APawn>(Context.Owner))
+	if (APawn* Me = Cast<APawn>(Context.Owner))
 	{
 		if (BrainFrame % FMath::Max(1, Tuning.DecisionIntervalFrames) == 0)
 		{
-			Think(*Self);
+			Think(*Me);
 		}
 	}
 	++BrainFrame;
 	Super::ProduceInput(Context, DeltaTimeMS, Out);
 }
 
-APawn* UGSTN_FighterBrainSource::ChooseTarget_Implementation(APawn* Self) const
+APawn* UGSTN_FighterBrainSource::ChooseTarget_Implementation(APawn* Me) const
 {
-	if (!Self || !Self->GetWorld())
+	if (!Me || !Me->GetWorld())
 	{
 		return nullptr;
 	}
 	APawn* Best = nullptr;
 	double BestDistSq = FMath::Square(static_cast<double>(Tuning.SightRangeCm));
-	for (TActorIterator<APawn> It(Self->GetWorld()); It; ++It)
+	for (TActorIterator<APawn> It(Me->GetWorld()); It; ++It)
 	{
 		APawn* Candidate = *It;
-		if (Candidate == Self || !Candidate->IsPlayerControlled())
+		if (Candidate == Me || !Candidate->IsPlayerControlled())
 		{
 			continue;
 		}
-		const double DistSq = FVector::DistSquared(Candidate->GetActorLocation(), Self->GetActorLocation());
+		const double DistSq = FVector::DistSquared(Candidate->GetActorLocation(), Me->GetActorLocation());
 		if (DistSq < BestDistSq)
 		{
 			BestDistSq = DistSq;
@@ -81,7 +85,7 @@ APawn* UGSTN_FighterBrainSource::ChooseTarget_Implementation(APawn* Self) const
 	return Best;
 }
 
-int32 UGSTN_FighterBrainSource::ChooseAction_Implementation(APawn* Self, APawn* Target, float DistanceCm, const TArray<int32>& Candidates)
+int32 UGSTN_FighterBrainSource::ChooseAction_Implementation(APawn* Me, APawn* Target, float DistanceCm, const TArray<int32>& Candidates)
 {
 	if (!bRandomSeeded)
 	{
@@ -120,7 +124,7 @@ bool UGSTN_FighterBrainSource::Passes(const FGSTN_FighterBrainAction& Action, in
 		&& !TargetTags.HasAny(Action.TargetBlockedTags);
 }
 
-void UGSTN_FighterBrainSource::Think(APawn& Self)
+void UGSTN_FighterBrainSource::Think(APawn& Me)
 {
 	if (ReadyFrame.Num() != Actions.Num())
 	{
@@ -128,39 +132,60 @@ void UGSTN_FighterBrainSource::Think(APawn& Self)
 		PassingSince.Init(INDEX_NONE, Actions.Num());
 	}
 
-	const FGameplayTagContainer OwnTags = GSTNEnemyBrain::OwnedTags(&Self);
+	const FGameplayTagContainer OwnTags = GSTNEnemyBrain::OwnedTags(&Me);
+	if (GSTNEnemyBrain::DebugFreeze != 0)
+	{
+		SetStick(FVector2D::ZeroVector);
+		return;
+	}
 	if (OwnTags.HasAny(Tuning.BusyTags))
 	{
+		if (GSTNEnemyBrain::DebugBrain != 0 && BrainFrame % 60 == 0)
+		{
+			UE_LOG(LogGSTNEnemyBrain, Log, TEXT("%s frame %d: busy [%s]"), *Me.GetName(), BrainFrame, *OwnTags.Filter(Tuning.BusyTags).ToStringSimple());
+		}
 		// Hit, held or in a move: the stick would only queue a turn for the end of it
 		SetStick(FVector2D::ZeroVector);
 		PassingSince.Init(INDEX_NONE, Actions.Num());
 		return;
 	}
 
-	APawn* Target = ChooseTarget(&Self);
+	APawn* Target = ChooseTarget(&Me);
 	if (!Target)
 	{
 		SetStick(FVector2D::ZeroVector);
 		return;
 	}
 
-	const FVector Up = Self.GetActorUpVector();
-	const FVector ToTarget = FVector::VectorPlaneProject(Target->GetActorLocation() - Self.GetActorLocation(), Up);
+	const FVector Up = Me.GetActorUpVector();
+	const FVector ToTarget = FVector::VectorPlaneProject(Target->GetActorLocation() - Me.GetActorLocation(), Up);
 	const float Distance = static_cast<float>(ToTarget.Size());
-	const FVector Forward = FVector::VectorPlaneProject(Self.GetActorForwardVector(), Up).GetSafeNormal();
+	const FVector Forward = FVector::VectorPlaneProject(Me.GetActorForwardVector(), Up).GetSafeNormal();
 	const FVector Direction = ToTarget.GetSafeNormal();
 	const float FacingError = Direction.IsNearlyZero() ? 0.f
 		: FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(static_cast<float>(FVector::DotProduct(Forward, Direction)), -1.f, 1.f)));
 
 	// Movement: walk in until StopDistance, then only turn (a slow turner is outflanked: that is the design)
 	const bool bPassive = GSTNEnemyBrain::DebugPassive != 0;
+	// A slow turner: the stick points at most MaxTurnRateDegPerSec x the time of one decision away from the facing, so the movement's
+	// facing (which follows the stick) turns no faster than that and a walk toward a target behind bends into an arc
+	FVector StickDirection = Direction;
+	if (Tuning.MaxTurnRateDegPerSec > 0.f && !Forward.IsNearlyZero() && !Direction.IsNearlyZero())
+	{
+		const float MaxStepDeg = Tuning.MaxTurnRateDegPerSec * FMath::Max(1, Tuning.DecisionIntervalFrames) / 60.f;
+		if (FacingError > MaxStepDeg)
+		{
+			const float Sign = FVector::DotProduct(FVector::CrossProduct(Forward, Direction), Up) >= 0.0 ? 1.f : -1.f;
+			StickDirection = Forward.RotateAngleAxis(Sign * MaxStepDeg, Up);
+		}
+	}
 	if (!bPassive && GSTNEnemyBrain::DebugNoWalk == 0 && Distance > Tuning.StopDistanceCm)
 	{
-		SetStick(GSTNEnemyBrain::DirectionToStick(Direction, Tuning.ApproachStick));
+		SetStick(GSTNEnemyBrain::DirectionToStick(StickDirection, Tuning.ApproachStick));
 	}
 	else if (FacingError > 10.f)
 	{
-		SetStick(GSTNEnemyBrain::DirectionToStick(Direction, Tuning.TurnStick));
+		SetStick(GSTNEnemyBrain::DirectionToStick(StickDirection, Tuning.TurnStick));
 	}
 	else
 	{
@@ -192,10 +217,15 @@ void UGSTN_FighterBrainSource::Think(APawn& Self)
 	}
 	if (Candidates.IsEmpty() || BrainFrame - LastActionFrame < Tuning.MinFramesBetweenActions)
 	{
+		if (GSTNEnemyBrain::DebugBrain != 0 && BrainFrame % 60 == 0)
+		{
+			UE_LOG(LogGSTNEnemyBrain, Log, TEXT("%s frame %d: waits (%d ready, %d frames since the last action) at %.0f cm, facing error %.0f deg, tags [%s]"),
+				*Me.GetName(), BrainFrame, Candidates.Num(), BrainFrame - LastActionFrame, Distance, FacingError, *OwnTags.ToStringSimple());
+		}
 		return;
 	}
 
-	const int32 Chosen = ChooseAction(&Self, Target, Distance, Candidates);
+	const int32 Chosen = ChooseAction(&Me, Target, Distance, Candidates);
 	if (!Actions.IsValidIndex(Chosen))
 	{
 		return;
@@ -209,7 +239,7 @@ void UGSTN_FighterBrainSource::Think(APawn& Self)
 	PassingSince.Init(INDEX_NONE, Actions.Num());
 	if (GSTNEnemyBrain::DebugBrain != 0)
 	{
-		UE_LOG(LogGSTNEnemyBrain, Log, TEXT("%s frame %d: %s (%s) at %.0f cm, facing error %.0f deg, target %s"), *Self.GetName(), BrainFrame,
+		UE_LOG(LogGSTNEnemyBrain, Log, TEXT("%s frame %d: %s (%s) at %.0f cm, facing error %.0f deg, target %s"), *Me.GetName(), BrainFrame,
 			*Action.Name.ToString(), *Action.Command.ToString(), Distance, FacingError, *Target->GetName());
 	}
 }

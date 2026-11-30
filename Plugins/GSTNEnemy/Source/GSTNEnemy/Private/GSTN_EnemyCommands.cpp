@@ -2,6 +2,7 @@
 
 #include "AIController.h"
 #include "CollisionQueryParams.h"
+#include "Components/CapsuleComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/Pawn.h"
@@ -55,10 +56,10 @@ namespace GSTNEnemyCommands
 			const FVector Above = PlayerPawn->GetActorLocation() + Forward * Distance + Up * 200.f;
 			FHitResult Floor;
 			FCollisionQueryParams Params(SCENE_QUERY_STAT(GSTN_EnemySpawn), false, PlayerPawn);
-			const APawn* Default = Class->GetDefaultObject<APawn>();
-			const float HalfHeight = Default ? Default->GetDefaultHalfHeight() : 90.f;
-			const FVector At = World->LineTraceSingleByChannel(Floor, Above, Above - Up * 2000.f, ECC_WorldStatic, Params)
-				? Floor.ImpactPoint + Up * (HalfHeight + 2.f) : Above;
+			// The capsule of a Blueprint pawn is a Blueprint component, so the class default knows no half height: spawn well above the floor,
+			// then stand the pawn on it with its real capsule (a 1.7x enemy spawned at a player's height sank into the ground)
+			const bool bFloor = World->LineTraceSingleByChannel(Floor, Above, Above - Up * 2000.f, ECC_WorldStatic, Params);
+			const FVector At = bFloor ? Floor.ImpactPoint + Up * 400.f : Above;
 			FActorSpawnParameters SpawnParams;
 			SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
 			APawn* Enemy = World->SpawnActor<APawn>(Class, At, FRotationMatrix::MakeFromZX(Up, -Forward).Rotator(), SpawnParams);
@@ -67,11 +68,15 @@ namespace GSTNEnemyCommands
 				UE_LOG(LogTemp, Warning, TEXT("gstn.Enemy.Spawn: spawn of %s failed"), *Path);
 				return;
 			}
+			if (const UCapsuleComponent* Capsule = Enemy->FindComponentByClass<UCapsuleComponent>(); Capsule && bFloor)
+			{
+				Enemy->SetActorLocation(Floor.ImpactPoint + Up * (Capsule->GetScaledCapsuleHalfHeight() + 2.f), false, nullptr, ETeleportType::TeleportPhysics);
+			}
 			if (!Enemy->GetController())
 			{
 				Enemy->SpawnDefaultController();
 			}
-			UE_LOG(LogTemp, Log, TEXT("gstn.Enemy.Spawn: %s at %s, controller %s"), *Enemy->GetName(), *At.ToCompactString(),
+			UE_LOG(LogTemp, Log, TEXT("gstn.Enemy.Spawn: %s at %s, controller %s"), *Enemy->GetName(), *Enemy->GetActorLocation().ToCompactString(),
 				Enemy->GetController() ? *Enemy->GetController()->GetName() : TEXT("none"));
 		}));
 

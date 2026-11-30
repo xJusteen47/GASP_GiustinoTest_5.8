@@ -22,9 +22,11 @@ void AGSTN_EnemyAIController::OnPossess(APawn* InPawn)
 	{
 		return;
 	}
+	// First attempt on the next tick: a spawned pawn is possessed from PostInitializeComponents, before its components (the loadout one
+	// and the combat component that binds to it) have begun play
 	LoadoutAttempts = 0;
-	bLoadoutPending = !TryApplyLoadout();
-	SetActorTickEnabled(bLoadoutPending);
+	bLoadoutPending = true;
+	SetActorTickEnabled(true);
 }
 
 void AGSTN_EnemyAIController::Tick(float DeltaSeconds)
@@ -35,7 +37,7 @@ void AGSTN_EnemyAIController::Tick(float DeltaSeconds)
 		bLoadoutPending = !TryApplyLoadout() && ++LoadoutAttempts < 300;
 		if (!bLoadoutPending && LoadoutAttempts >= 300)
 		{
-			UE_LOG(LogGSTNEnemy, Error, TEXT("%s: gave up applying the loadout after 300 ticks (no PlayerState with a GSTN loadout component?)"), *GetName());
+			UE_LOG(LogGSTNEnemy, Error, TEXT("%s: gave up applying the loadout after 300 ticks (pawn never began play?)"), *GetName());
 		}
 		SetActorTickEnabled(bLoadoutPending);
 	}
@@ -43,22 +45,37 @@ void AGSTN_EnemyAIController::Tick(float DeltaSeconds)
 
 bool AGSTN_EnemyAIController::TryApplyLoadout()
 {
-	APlayerState* State = GetPlayerState<APlayerState>();
-	if (!State || !GetPawn())
+	APawn* MyPawn = GetPawn();
+	if (!MyPawn || !MyPawn->HasActorBegunPlay())
 	{
 		return false;
 	}
-	UGSTN_LoadoutComponent* LoadoutComponent = State->FindComponentByClass<UGSTN_LoadoutComponent>();
+	// Same order as the combat component's own lookup (UGSTN_CombatSimComponent::PollLoadoutComponent): a loadout component on the pawn
+	// (the test character has one; the hub's PlayerState is the engine's plain class) wins over one on the PlayerState
+	UGSTN_LoadoutComponent* LoadoutComponent = MyPawn->FindComponentByClass<UGSTN_LoadoutComponent>();
 	if (!LoadoutComponent)
 	{
-		// The game mode's PlayerState class decides; without the component an AI fighter has no kit at all
-		UE_LOG(LogGSTNEnemy, Error, TEXT("%s: the PlayerState %s has no UGSTN_LoadoutComponent, the enemy gets no kit"), *GetName(), *State->GetClass()->GetName());
-		return true;
+		APlayerState* State = GetPlayerState<APlayerState>();
+		if (!State)
+		{
+			return false;
+		}
+		LoadoutComponent = State->FindComponentByClass<UGSTN_LoadoutComponent>();
+		if (!LoadoutComponent)
+		{
+			UE_LOG(LogGSTNEnemy, Error, TEXT("%s: no UGSTN_LoadoutComponent on the pawn %s nor on its PlayerState %s, the enemy gets no kit"), *GetName(),
+				*MyPawn->GetName(), *State->GetClass()->GetName());
+			return true;
+		}
 	}
 	TArray<FString> Errors;
 	if (!LoadoutComponent->AcceptLoadout(Loadout, Errors))
 	{
 		UE_LOG(LogGSTNEnemy, Error, TEXT("%s: loadout %s refused: %s"), *GetName(), *Loadout.PrimaryKit.ToString(), *FString::Join(Errors, TEXT("; ")));
+	}
+	else
+	{
+		UE_LOG(LogGSTNEnemy, Log, TEXT("%s: loadout %s accepted for %s (team %d)"), *GetName(), *Loadout.PrimaryKit.ToString(), *MyPawn->GetName(), Team);
 	}
 	return true;
 }

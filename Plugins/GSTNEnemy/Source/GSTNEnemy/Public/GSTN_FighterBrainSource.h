@@ -83,6 +83,13 @@ struct GSTNENEMY_API FGSTN_FighterBrainTuning
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Brain", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float TurnStick = 0.25f;
 
+	/**
+	 * The fastest the brain turns the body, degrees per second (0 = no limit): the stick never points further than this from the facing,
+	 * so the movement's facing follows no faster. A slow turner (the gorilla) is outflanked by a player who runs around it
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Brain", meta = (ClampMin = "0.0", ForceUnits = "deg/s"))
+	float MaxTurnRateDegPerSec = 0.f;
+
 	/** Frames between two decisions (30 Hz decisions at a 60 Hz tick with 2) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Brain", meta = (ClampMin = "1"))
 	int32 DecisionIntervalFrames = 2;
@@ -130,11 +137,11 @@ public:
 
 	/** The pawn to fight. Default: the nearest pawn within SightRangeCm that a player controls */
 	UFUNCTION(BlueprintNativeEvent, Category = "Brain")
-	APawn* ChooseTarget(APawn* Self) const;
+	APawn* ChooseTarget(APawn* Me) const;
 
 	/** Which of Candidates (indices into Actions, all passing) to use; INDEX_NONE uses none. Default: weighted random */
 	UFUNCTION(BlueprintNativeEvent, Category = "Brain")
-	int32 ChooseAction(APawn* Self, APawn* Target, float DistanceCm, const TArray<int32>& Candidates);
+	int32 ChooseAction(APawn* Me, APawn* Target, float DistanceCm, const TArray<int32>& Candidates);
 
 	/** Fixed frames this brain has produced (its own clock; resets never) */
 	UFUNCTION(BlueprintPure, Category = "Brain")
@@ -142,7 +149,7 @@ public:
 
 private:
 	/** One decision: target, stick, maybe a command */
-	void Think(APawn& Self);
+	void Think(APawn& Me);
 
 	/** Does Action pass its range, facing and tag checks now? */
 	bool Passes(const FGSTN_FighterBrainAction& Action, int32 Index, const FGameplayTagContainer& OwnTags, const FGameplayTagContainer& TargetTags,
