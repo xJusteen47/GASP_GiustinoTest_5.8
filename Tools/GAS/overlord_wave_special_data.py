@@ -12,8 +12,8 @@
 #   PRESS during H's startup (the charge too) is the kit command Command.Special.WaveVertical (a slot the kit adds: a plain crouch press); H opens
 #   a cancel window into it and a Tags window with WAVE_STARTUP_TAG over the same frames, and the kit binds the command to V only while that tag is
 #   up, so the crouch press does nothing anywhere else. Crouch HELD before the special press stays the crouched neutral special (another command).
-#   Charge and aim: the F.S's (Tools/GAS/overlord_ref_moves_data.py CHARGE): Charge Hold on the special button, direction locked while it charges,
-#   turned at once on the release by at most CHARGE_STEER degrees.
+#   Charge and aim: the F.S's (Tools/GAS/overlord_ref_moves_data.py CHARGE): Charge Hold on the special button; while it charges the move stick
+#   turns it slowly (CHARGE_TURN_RATE, owner 17:33), and on the release it turns at once by at most CHARGE_STEER degrees.
 #   Switching to V (owner 2026-11-30: "fai si che la carica valga per entrambi allo stesso tempo come opzione, che a livello di bilanciamento non so.
 #   Dai inoltre un periodo iniziale dove la carica vale per entrambi a prescindere, in modo che non siano richiesti input di crouch frame perfect"):
 #   H's cancel window into V carries H's progress (FGSTN_TimelineTrack_CancelWindow::bCarryProgress = CARRY_PROGRESS): V begins on the frame that
@@ -42,6 +42,10 @@ CHARGE_MAX_HOLD = 60
 CHARGE_DAMAGE_SCALE = 1.4    # owner choice B, as the F.S
 CHARGE_SIZE_SCALE = 1.5      # owner choice B
 CHARGE_STEER = 30.0          # the F.S's turn on the release
+# Owner 2026-11-30 17:33: the charge turns too, slowly ("con ergonomia, stessa cosa per neutral special"): the F.S's values, not locked
+CHARGE_TURN_RATE = 60.0      # deg/s while it charges (overlord_ref_moves_data.CHARGE_TURN_RATE)
+CHARGE_CONE = 180.0          # the slow turn has no cone; the rate and the charge length cap it (overlord_ref_moves_data.CHARGE_CONE)
+SIM_HZ_EXACT = 60.0
 CARRY_PROGRESS = False       # owner 2026-11-30: an option, balance unknown (True = V always keeps H's charge and startup progress)
 CARRY_GRACE_FRAMES = 12      # 0.2 s from H's start: the crouch carries anyway, no frame-perfect press needed
 GROWTH = 1.5                # "cresce leggermente nel tempo": half again as big at the end of its life
@@ -83,10 +87,22 @@ def switch_window(key):
 
 
 def steer(key):
-    """(start, end) of the release turn: one frame, two after the hold. On hold + 1 the character turned DURING the charge, because the tick
-    resolves the steering of the next frame (hold + 1) while the timeline stands on the hold frame (F.Strong thread k7xp3p, 2026-11-30)"""
+    """(start, end) of the steer window: from the press to the frame after the release (owner 17:33, "la rotazione la voglio ma con ergonomia",
+    the same as the F.S: overlord_ref_moves_data.release_turn_curve). The release frame is hold + 2: during the hold the tick resolves the steer of
+    the next frame as hold + 1 (F.Strong thread k7xp3p, 2026-11-30), so hold + 1 must stay slow"""
     h = MOVES[key]['hold']
-    return h + 2, h + 3
+    return 0, h + 3
+
+
+def release_turn_curve(key):
+    """(rate deg/s, [(time 0..1 of the steer window, rate multiplier)]): CHARGE_TURN_RATE while it charges (and before), then on the release
+    frame a multiplier that makes one 60 Hz step exactly CHARGE_STEER degrees. The F.S's numbers (overlord_ref_moves_data)"""
+    h = MOVES[key]['hold']
+    start, end = steer(key)
+    span = float(end - start)
+    slow_until, release = (h + 1 - start) / span, (h + 2 - start) / span
+    burst = CHARGE_STEER * SIM_HZ_EXACT / CHARGE_TURN_RATE
+    return CHARGE_TURN_RATE, [(0.0, 1.0), (slow_until, 1.0), ((slow_until + release) / 2.0, burst), (1.0, burst)]
 
 
 def size_at(key, frames_since_spawn, charge_fraction=0.0):

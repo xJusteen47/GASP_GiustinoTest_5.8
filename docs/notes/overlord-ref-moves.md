@@ -111,8 +111,9 @@ Come funziona (solo dati sopra il C++ generico):
   H apre una cancel window verso quel comando e una Tags window `Overlord.State.WaveStartup` sugli stessi frame, e il kit lega il comando a **V**
   solo con quel tag. Accovacciati tenuto PRIMA dello special resta il crouched neutral special.
 - **V** (`GA_Overlord_RefNSpWaveV`): posa di carica accovacciata con la spada bassa, swing dal basso verso l'alto, onda alta e stretta che lancia in alto (80°).
-- **Carica e direzione** come il F.S: Charge Hold sul tasto special (frame 6 in H, 4 in V; max 60, x1.4), direzione bloccata mentre carica, turn
-  immediato ≤30° al rilascio (sul frame hold+2: con hold+1 il personaggio girava DURANTE la carica, fix del thread F.Strong).
+- **Carica e direzione** come il F.S: Charge Hold sul tasto special (frame 6 in H, 4 in V; max 60, x1.4). Durante la carica
+  lo stick gira il personaggio lentamente (owner 17:33 "con ergonomia": 60°/s, senza cono, gli stessi valori del F.S), poi turn immediato ≤30° al
+  rilascio (curva RateScale della finestra di steer, frame hold+2: con hold+1 il personaggio girava di colpo DURANTE la carica, fix del thread F.Strong).
 - **Passaggio H -> V e carica** (owner 2026-11-30: "la carica valga per entrambi come opzione... e un periodo iniziale dove vale a prescindere"):
   la cancel window di H verso V ha `bCarryProgress` (opzione, `CARRY_PROGRESS` nel file dati, ora **False**: bilanciamento da decidere in gioco) e
   `CarryGraceFrames` (`CARRY_GRACE_FRAMES` = 12, 0,2 s). Con il carry V parte dal frame corrispondente di H (frame di carica su frame di carica,

@@ -30,9 +30,15 @@ class WaveSpecial(unittest.TestCase):
     def test_carry_grace_covers_the_first_charge_frames(self):
         self.assertGreater(W.CARRY_GRACE_FRAMES, W.MOVES['H']['hold'], 'the grace reaches into the charge, not only the startup')
 
-    def test_turn_after_the_hold(self):
+    def test_slow_turn_while_charging_then_one_step_on_release(self):
         for key, m in W.MOVES.items():
-            self.assertGreaterEqual(W.steer(key)[0], m['hold'] + 2, f'{key}: no turn while the charge stands')
+            start, end = W.steer(key)
+            self.assertEqual(end, m['hold'] + 3, key)
+            rate, keys = W.release_turn_curve(key)
+            span = float(end - start)
+            at = lambda f: next(v for t, v in reversed(keys) if t <= (f - start) / span)  # noqa: E731 (step lookup is enough at the keys)
+            self.assertEqual(at(m['hold'] + 1), 1.0, f'{key}: hold + 1 (the frame the stalled tick resolves) stays slow')
+            self.assertAlmostEqual(at(m['hold'] + 2) * rate / W.SIM_HZ_EXACT, W.CHARGE_STEER, msg=f'{key}: one 30 deg step on the release')
 
 
 if __name__ == '__main__':

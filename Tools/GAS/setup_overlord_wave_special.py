@@ -194,17 +194,22 @@ def _timeline(key, montage, wave, guard):
     # start aim, the reverse window, the steering and the Charge Hold check all end at the swing like on a melee move
     data = unreal.GSTN_TimelineUtils.add_hitbox_track(data, m['fire'], m['fire'] + 1, unreal.GSTN_PartSelector(), [])
     R._append_tracks(data, tracks)
-    # The charge (special button, direction locked while it stands) and the turn on the release, as the F.S (setup_overlord_ref_moves._charge)
+    # The charge (special button) and its aim, as the F.S (setup_overlord_ref_moves._charge, owner 17:33): not locked, the move stick turns it at
+    # CHARGE_TURN_RATE while it charges, and the RateScale curve lets one CHARGE_STEER step through on the release frame
     data = unreal.GSTN_TimelineUtils.set_charge_hold_track(data, m['hold'], R._tag(W.SPECIAL_BUTTON), W.SPECIAL_LAYOUT, W.CHARGE_MAX_HOLD,
-                                                           W.CHARGE_DAMAGE_SCALE, True, 'None')
+                                                           W.CHARGE_DAMAGE_SCALE, False, 'None')
     s0, s1 = W.steer(key)
+    rate, keys = W.release_turn_curve(key)
     steer = data.get_editor_property('steer')
+    steer.import_text('(RateScale=(EditorCurveData=(Keys=(' + ','.join(f'(Time={t:.4f},Value={v:.4f})' for t, v in keys) + '))))')
     steer.set_editor_property('source', unreal.GSTN_SteerSource.MOVE_STICK)
     steer.set_editor_property('start_frame', s0)
     steer.set_editor_property('end_frame', s1)
     data.set_editor_property('steer', steer)
-    data.set_editor_property('max_steer_degrees', W.CHARGE_STEER)
-    data.set_editor_property('steer_rate_deg_per_second', 0.0)
+    data.set_editor_property('max_steer_degrees', W.CHARGE_CONE)
+    data.set_editor_property('steer_rate_deg_per_second', rate)
+    if 'RateScale' not in data.export_text():
+        raise RuntimeError(f'{key}: the steer RateScale curve did not import')
     first = unreal.GSTN_TimelineUtils.get_first_active_frame(data)
     if first != m['fire']:
         raise RuntimeError(f"{key}: first active frame {first}, expected the fire frame {m['fire']}")
@@ -227,7 +232,7 @@ def _timeline(key, montage, wave, guard):
         return asset
     asset.set_editor_property('data', data)
     log(f"{m['name']}: total {m['total']}, FAF {m['faf']}, hold {m['hold']} (max {W.CHARGE_MAX_HOLD}, x{W.CHARGE_DAMAGE_SCALE}), turn "
-        f"{W.CHARGE_STEER:g} deg on {s0}..{s1}, fire {m['fire']}, switch window {window}")
+        f"{rate:g} deg/s while charging then {W.CHARGE_STEER:g} deg on the release, window {s0}..{s1}, fire {m['fire']}, switch window {window}")
     return asset
 
 
