@@ -7,6 +7,6 @@ Thread "Pianificare il character creator modulare", branch `claude/project-threa
   per l'arte) si scrive con le loro specifiche quando sono pronte; non duplicarle.
 - Riusa: GSTNCosmetics (planning/cache), blocco estensioni del loadout, decisione 2A dei cosmetici, scheletro di gioco unico.
 
-ESITO: piano scritto, decisioni 1B 2A 3A prese, nessuna fase avviata
+ESITO: piano, contratto F0 e prova F1 fatti; owner sceglie Mutable real-time (A); F2 non avviata
 SUBAGENTI: 0
 COSTO: ~2 $ | 0 min desktop | 0 token review

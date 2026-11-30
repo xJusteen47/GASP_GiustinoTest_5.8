@@ -140,3 +140,9 @@ Il problema vero non è la saldatura ma la forma vicino all'anello: aggiunta al 
 e le UV dell'anello (regola 7). Aperti: sfaccettature sulla guancia con morph a 1; vertici di rendering in UE ~3,8× quelli di
 Blender (da capire prima del budget); in produzione il Customizable Object si costruisce nell'editor Mutable (la prova lo
 ha fatto in C++ per riflessione).
+
+**Owner 2026-11-30: scelta A, Mutable con morph real-time.** Personaggi base: composti nell'editor Mutable e cotti in
+skeletal mesh normali. Faccia del Voyager dei giocatori: generata da Mutable a runtime (armadietto e caricamento,
+asincrono, cache), in rete solo il descrittore. Nota verificata sui file F1: anche Mutable non fonde i vertici degli
+anelli (17 856 vertici = somma dei pezzi); le cuciture restano chiuse perché gli anelli coincidono: il contratto F0 resta
+obbligatorio. Prossima fase F2 (dati, preset, strumento editor) da avviare su richiesta dell'owner.
