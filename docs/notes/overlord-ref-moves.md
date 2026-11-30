@@ -89,3 +89,44 @@ I bersagli per provarle sono i cubi di `gstn.TestCubes.Spawn` (altro thread, ste
 2. Play in `L_Test_Hub`, prendi il kit dalla pedana OVERLORD JAB, `gstn.TestCubes.Spawn` per i cubi. Nessuna build C++: solo dati e Python.
 
 Non provato: niente di questo è stato eseguito nell'editor (macchine spente il 25-11).
+
+## N.Sp: onda d'urto (owner 2026-11-30)
+
+Richiesta: "Neutral special deve fare un'onda d'urto orizzontale che cresce leggermente nel tempo. Deve farla verticale se si preme giù durante lo
+startup (non è un crouched neutral special). Si può caricare e direzionare in modo simile al forward smash. L'animazione di carica da abbassato
+aiuta a distinguere quale si fa." L'onda parte da uno swing della spada; lo swing verticale parte dal basso. Card: la carica fa crescere danno
+(x1.4) e dimensione dell'onda (x1.5) (scelta B). Riferimento visivo: Pokkén (upload del thread).
+
+| Cosa | File |
+|---|---|
+| Numeri e regole (Python puro, `python3` stampa la tabella) | `Tools/GAS/overlord_wave_special_data.py`, test `Tools/GAS/tests/test_overlord_wave_special_data.py` |
+| Script editor (clip capsula, montage, onde, timeline, abilità, kit) | `Tools/GAS/setup_overlord_wave_special.py` |
+| Tag di design | `Config/Tags/GSTNOverlordMoves.ini` |
+| Onda che cresce, forma disegnata, carica sullo sparo (C++) | `GSTNProjectile`: `FGSTN_ProjectileParams::ShapeScale/ShapeEndScale`, `FGSTN_BallisticMode::ShapeScaleAt/ScaleShape`, `FGSTN_ProjectileShotSpec::bApplyMoveCharge/FullChargeSizeScale`, `AGSTN_Projectile::InitVisualShape`; test `GSTNProjectile.Core.ShapeGrowth` |
+
+Come funziona (solo dati sopra il C++ generico):
+- **H** (`GA_Overlord_RefNSpWaveH`, `Command.Special.Neutral` a terra): swing laterale, al frame 14 parte un'onda larga e bassa lungo il pavimento.
+- **"Giù" = tasto accovacciati** (pad L): in questo gioco 3D il giù dello stick è una direzione di camminata. La **pressione** di accovacciati durante lo
+  startup di H (anche durante la carica) è il comando del kit `Command.Special.WaveVertical` (slot del kit: una semplice pressione, fall-through);
+  H apre una cancel window verso quel comando e una Tags window `Overlord.State.WaveStartup` sugli stessi frame, e il kit lega il comando a **V**
+  solo con quel tag. Accovacciati tenuto PRIMA dello special resta il crouched neutral special.
+- **V** (`GA_Overlord_RefNSpWaveV`): posa di carica accovacciata con la spada bassa, swing dal basso verso l'alto, onda alta e stretta che lancia in alto (80°).
+- **Carica e direzione** come il F.S: Charge Hold sul tasto special (frame 6 in H, 4 in V; max 60, x1.4). Durante la carica
+  lo stick gira il personaggio lentamente (owner 17:33 "con ergonomia": 60°/s, senza cono, gli stessi valori del F.S), poi turn immediato ≤30° al
+  rilascio (curva RateScale della finestra di steer, frame hold+2: con hold+1 il personaggio girava di colpo DURANTE la carica, fix del thread F.Strong).
+- **Passaggio H -> V e carica** (owner 2026-11-30: "la carica valga per entrambi come opzione... e un periodo iniziale dove vale a prescindere"):
+  la cancel window di H verso V ha `bCarryProgress` (opzione, `CARRY_PROGRESS` nel file dati, ora **False**: bilanciamento da decidere in gioco) e
+  `CarryGraceFrames` (`CARRY_GRACE_FRAMES` = 12, 0,2 s). Con il carry V parte dal frame corrispondente di H (frame di carica su frame di carica,
+  mai oltre il suo startup) con la carica già fatta, e tiene solo il resto fino a 60. Senza opzione V riparte da zero, tranne se accovacciati
+  arriva entro 12 frame dall'inizio di H: allora la carica passa comunque, così non serve un input frame perfect. C++ generico:
+  `FGSTN_CombatTimelineLogic::ComputeCarry/ApplyCarry`, test `GSTNCombat.NP.ChargeHold.CarryRule/CarryClock`.
+- **Onda**: proiettile GSTNProjectile (sparo solo dell'host, ghost sul client che lo predice), dritta, 1400 cm/s per 24 frame (~5,6 m), attraversa
+  (un colpo per vittima, fino a 4), cresce linearmente fino a x1.5 a fine vita; con la carica parte fino a x1.5 più grande e fa fino a x1.4 di danno.
+  Disegnata come box grigio (fase greybox). Una hitbox vuota al frame dello sparo segna il frame attivo (start aim, reverse e controllo della carica).
+- Spadone in mano: i montage si chiamano `AM_OverlordRef_NSpWave*`, quindi rientrano in `gstn.Greybox.SwordMoves` (`OverlordRef_NS`).
+
+Numeri PROVVISORI (nessuna mossa Smash da copiare): danno 10, BKB 50 (1125 cm/s), KBG 60, angolo 40 (H) / 80 (V), hitstop 12, penetrazione 4,
+box H 12x70x25 cm (mezze misure), V 12x25x75. Totale 50, FAF 42. Kit: `KIT_Test_Overlord` e `KIT_Test_Playtest`.
+
+Sul fisso: build C++ (GSTNProjectile), poi editor chiuso `.\Tools\CI\Save-Assets.ps1 -Script Tools\GAS\setup_overlord_wave_special.py`
+(dopo `setup_overlord_ref_moves.py`). Report in `Saved/OverlordRefMoves/setup_overlord_wave_special.txt`.

@@ -312,7 +312,11 @@ bool FGSTN_CombatTimelineLogic::AdvanceClock(FGSTN_CombatSyncCore& Core, int32 F
 	{
 		const int32 Button = HookEnvironment && HookEnvironment->Buttons ? HookEnvironment->Buttons->GetIndex(ChargeTrack->ResolveHoldButton()) : INDEX_NONE;
 		const bool bHeld = FGSTN_ChargeHold::IsHeldSinceStart(Core.Input.History, Button, Core.TimelineStartFrame);
-		bChargeStall = FGSTN_ChargeHold::ShouldStall(*ChargeTrack, Previous, Frame - Core.TimelineStartFrame, bHeld);
+		// A move that began further on (ApplyCarry: a cancel that carried the progress) reaches its hold frame fewer ticks after its start, with the
+		// charge it carried: it stands as a move that held ChargeFrames ticks already (StartFrame + ChargeFrames + 1), so the cap is what is left.
+		// Without a carry the two counts are the same on the hold frame, and the real one is larger after any other pause
+		const int32 FramesSinceStart = FMath::Max(Frame - Core.TimelineStartFrame, ChargeTrack->StartFrame + static_cast<int32>(Core.ChargeFrames) + 1);
+		bChargeStall = FGSTN_ChargeHold::ShouldStall(*ChargeTrack, Previous, FramesSinceStart, bHeld);
 		// The tick after the hold frame: the montage the stall paused plays on (a tap passes here too: resuming a montage that is not paused is nothing)
 		bChargeRelease = !bChargeStall && Previous == ChargeTrack->StartFrame;
 		if (bChargeStall)
@@ -404,6 +408,60 @@ void FGSTN_CombatTimelineLogic::Start(FGSTN_CombatSyncCore& Core, int32 Frame, i
 		AddRequest(Core, EGSTN_RequestType::CancelTimeline, Frame, Core.ActiveTimeline);
 	}
 	BeginState(Core, Frame, TimelineIndex, Source);
+}
+
+const FGSTN_TimelineTrack_CancelWindow* FGSTN_CombatTimelineLogic::FindCancelWindow(const FGSTN_CombatSyncCore& Core, const FGSTN_TimelineOutput& Output,
+	const FGameplayTag& Command, uint32 ExtensionConditions)
+{
+	if (Core.ActionState != EGSTN_ActionState::InTimeline || !Command.IsValid())
+	{
+		return nullptr;
+	}
+	const FGameplayTagContainer CommandTags = Command.GetSingleTagContainer();
+	for (const FGSTN_TimelineTrack_CancelWindow* Window : Output.CancelWindows)
+	{
+		if (Window && ConditionHolds(Window->Condition, Core, ExtensionConditions) && Window->IntoCommands.Matches(CommandTags))
+		{
+			return Window;
+		}
+	}
+	return nullptr;
+}
+
+FGSTN_TimelineCarry FGSTN_CombatTimelineLogic::ComputeCarry(const FGSTN_TimelineTrack_CancelWindow& Window, int32 OldTimelineFrame, int32 OldElapsedFrames,
+	int32 OldChargeFrames, const FGSTN_CombatTimelineData* OldData, const FGSTN_CombatTimelineData& NewData)
+{
+	FGSTN_TimelineCarry Carry;
+	const bool bGrace = OldElapsedFrames >= 0 && OldElapsedFrames <= Window.CarryGraceFrames;
+	if ((!Window.bCarryProgress && !bGrace) || OldTimelineFrame <= 0)
+	{
+		return Carry;
+	}
+	const FGSTN_TimelineTrack_ChargeHold* OldHold = OldData ? FGSTN_ChargeHold::FindTrack(*OldData) : nullptr;
+	const FGSTN_TimelineTrack_ChargeHold* NewHold = FGSTN_ChargeHold::FindTrack(NewData);
+	int32 Target = OldTimelineFrame;
+	if (OldHold && NewHold)
+	{
+		Target = OldTimelineFrame - OldHold->StartFrame + NewHold->StartFrame;
+	}
+	// Never past the new move's startup (its first active frame) nor further on than the old move went; a move with no hitbox has no limit but the old frame
+	const int32 FirstActive = FGSTN_StartupSteer::GetSteerEndFrame(NewData);
+	const int32 Upper = FirstActive > 0 ? FMath::Min(OldTimelineFrame, FirstActive - 1) : OldTimelineFrame;
+	Carry.bCarry = true;
+	Carry.TimelineFrame = FMath::Clamp(Target, 0, FMath::Max(Upper, 0));
+	Carry.ChargeFrames = NewHold ? FMath::Clamp(OldChargeFrames, 0, NewHold->MaxHoldFrames) : 0;
+	return Carry;
+}
+
+void FGSTN_CombatTimelineLogic::ApplyCarry(FGSTN_CombatSyncCore& Core, const FGSTN_TimelineCarry& Carry)
+{
+	if (!Carry.bCarry || Core.ActionState != EGSTN_ActionState::InTimeline)
+	{
+		return;
+	}
+	// The evaluated frame is (Frame - TimelineStartFrame) - TimelinePausedFrames: a negative count starts the move further on
+	Core.TimelinePausedFrames = -Carry.TimelineFrame;
+	Core.ChargeFrames = static_cast<uint8>(FMath::Clamp(Carry.ChargeFrames, 0, static_cast<int32>(MAX_uint8)));
 }
 
 void FGSTN_CombatTimelineLogic::CancelForOtherCommand(FGSTN_CombatSyncCore& Core, int32 Frame)

@@ -301,6 +301,25 @@ void UGSTN_GA_BaseCombat::BeginTimeline(int32 StateStart)
 	if (Montage && AbilitySystem)
 	{
 		AbilitySystem->PlaySyncedMontage(Montage, 0.f, Data.MontagePlayRate, Data.MontageSection, 1.f);
+		// A move that began further on (progress carry through a cancel window, FGSTN_CombatTimelineLogic::ApplyCarry: the wave's H -> V) shows the
+		// pose of the frame it begins on at once, with the mapping of UpdateHoldUntilLandedMontage (timeline frame f = f steps into the montage)
+		const int32 CarriedFrame = Combat ? Combat->GetEvaluatedTimelineFrame() : INDEX_NONE;
+		if (CarriedFrame > 0)
+		{
+			const float StepSeconds = AbilitySystem->GetFixedStepMs() / 1000.f;
+			const float SecondsPerFrame = StepSeconds * Data.MontagePlayRate * AbilitySystem->GetMontagePlayRateMultiplier();
+			float BaseTime = 0.f;
+			if (!Data.MontageSection.IsNone())
+			{
+				const int32 Section = Montage->GetSectionIndex(Data.MontageSection);
+				float SectionEnd = 0.f;
+				if (Section != INDEX_NONE)
+				{
+					Montage->GetSectionStartAndEndTime(Section, BaseTime, SectionEnd);
+				}
+			}
+			AbilitySystem->SetSyncedMontageTime(Montage, BaseTime + static_cast<float>(CarriedFrame) * SecondsPerFrame, false);
+		}
 	}
 	OnTimelineBegan(StateStart);
 

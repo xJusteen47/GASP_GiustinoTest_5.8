@@ -9,6 +9,7 @@
 #include "GSTN_ProjectileSubsystem.h"
 #include "Simulation/GSTN_CombatSimComponent.h"
 #include "Simulation/GSTN_CombatVictim.h"
+#include "Timeline/GSTN_ChargeHold.h"
 #include "World/GSTN_CombatWorldSubsystem.h"
 #include "World/GSTN_StepSnapshot.h"
 
@@ -144,10 +145,42 @@ bool UGSTN_ProjectileMoveLibrary::FireMoveProjectile(UGSTN_GA_BaseCombat* Move, 
 			Definition ? *Definition->GetName() : TEXT("none"), Move ? Move->CanRunMoveActions() : 0);
 		return false;
 	}
+	// The charge of the move (bApplyMoveCharge): the ticks it stood on its Charge Hold frame, from the predicted combat state of this frame
+	float DamageScale = 1.f;
+	float ChargeFraction = 0.f;
+	const FGSTN_ProjectileShotSpec& Spec = Definition->Shot;
+	if (Spec.bApplyMoveCharge)
+	{
+		const AActor* Avatar = Move->GetAvatarActorFromActorInfo();
+		const UGSTN_CombatSimComponent* Combat = Avatar ? Avatar->FindComponentByClass<UGSTN_CombatSimComponent>() : nullptr;
+		int32 TimelineFrame = INDEX_NONE;
+		const FGSTN_CombatTimelineData* Data = Combat ? Combat->ReadEvaluatedTimeline(TimelineFrame) : nullptr;
+		const FGSTN_TimelineTrack_ChargeHold* Track = Data ? FGSTN_ChargeHold::FindTrack(*Data) : nullptr;
+		if (Track)
+		{
+			const int32 ChargeFrames = Combat->GetChargeFrames();
+			DamageScale = FGSTN_ChargeHold::GetDamageScale(*Data, ChargeFrames);
+			ChargeFraction = FMath::Clamp(static_cast<float>(ChargeFrames) / static_cast<float>(FMath::Max(Track->MaxHoldFrames, 1)), 0.f, 1.f);
+		}
+	}
 	// A move has no event target of its own: an EventTarget shot from a move goes along the facing (TargetEntityId INDEX_NONE)
-	const FGSTN_ProjectileShot::FResult Result = FGSTN_ProjectileShot::Fire(Definition->Shot, *Move, INDEX_NONE, Adjust,
-		[](FGSTN_ProjectileParams&, bool) { return true; });
+	const FGSTN_ProjectileShot::FResult Result = FGSTN_ProjectileShot::Fire(Spec, *Move, INDEX_NONE, Adjust,
+		[&Spec, DamageScale, ChargeFraction](FGSTN_ProjectileParams& Params, bool)
+		{
+			if (Spec.bApplyMoveCharge)
+			{
+				ApplyCharge(Params, DamageScale, ChargeFraction, Spec.FullChargeSizeScale);
+			}
+			return true;
+		});
 	return Result.Shot != nullptr || Result.Ghost != nullptr;
+}
+
+void UGSTN_ProjectileMoveLibrary::ApplyCharge(FGSTN_ProjectileParams& InOutParams, float DamageScale, float ChargeFraction, float FullChargeSizeScale)
+{
+	InOutParams.Hit.Damage *= FMath::Max(DamageScale, 0.f);
+	const float Fraction = FMath::Clamp(ChargeFraction, 0.f, 1.f);
+	InOutParams.ShapeScale *= 1.f + (FMath::Max(FullChargeSizeScale, 1.f) - 1.f) * Fraction;
 }
 
 #undef LOCTEXT_NAMESPACE
