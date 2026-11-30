@@ -75,3 +75,22 @@ all'inizio. Ogni variante si consegna con: mesh della zona, i suoi morph, pesi d
   Per la prova tecnica bastano pezzi greybox: si misura la saldatura, non la bellezza.
 - Claude fornisce controlli e sovrapposizioni (tagli disegnati sulla testa, viste orto fronte/¾/profilo, check degli
   anelli via Blender MCP), non scolpisce le forme.
+
+## 7. Mappa dei tagli (passo 2 del piano unico, 2026-11-30)
+Anteprima sulla testa MPFB2 (CC0): `mappa_tagli_mpfb_{fronte,tre_quarti,profilo}.png` nei project files
+`character-creator/`, script `mappa_tagli_mpfb_script.py` (bpy). I bordi dell'anteprima sono a scalini perché le facce
+sono assegnate per regione: **sul template i tagli vanno spostati sull'edge loop pulito più vicino**.
+
+Misure relative, valide su qualunque template. E = metà della distanza tra i centri degli occhi.
+| Zona | Alto | Basso | Larghezza | Note |
+|---|---|---|---|---|
+| Fascia occhi | linea delle sopracciglia (centro occhio + ~1,0 E) | ~0,9 E sotto il centro occhio | fino alle tempie, ±~1,9 E | comprende il ponte del naso; il bordo alto può stare sotto la frangia |
+| Naso | bordo basso della fascia occhi | subnasale | ~0,4 E in alto, ~0,7 E alle ali | include la "lunga diagonale" del profilo fino al labbro |
+| Bocca | subnasale | piega labio-mentoniera | ±~0,85 E (oltre gli angoli) | + anello interno delle labbra verso l'interno 3D |
+| Mandibola | bordo basso della fascia occhi | piega sotto il mento, verso il collo | dalla bocca/naso fino davanti all'orecchio | la leva più forte per gli adulti |
+| Orecchie (×2) | — | — | attaccatura dell'orecchio | anello alla base |
+| Collo | piega sotto la mandibola | base del collo | — | anello fisso verso il corpo |
+| Calotta | il resto | | | fronte, nuca, tempie |
+
+Numero di vertici degli anelli: lo fissa chi costruisce il template. Ordine di grandezza con la gabbia da 1,5-2k quad:
+naso 16-20, bocca esterno 20-24 + interno 16, fascia occhi 40-56, orecchie 12-16, collo 24-32.
