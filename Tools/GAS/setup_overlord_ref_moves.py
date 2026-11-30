@@ -88,7 +88,8 @@ POSES = {
     'NS': [(0, mcc.IDLE), (8, SWING_BACK), (12, SWING_MID), (15, SWING_OUT), (26, SWING_OUT), (42, mcc.IDLE), (60, mcc.IDLE)],
     'NLAir': [(0, AIR), (5, dict(AIR, leg_r=40, knee_r=110)), (8, KICK_1), (13, KICK_1), (15, dict(AIR, leg_l=40, knee_l=110)), (18, KICK_2),
               (27, KICK_2), (41, AIR), (55, AIR)],
-    'FSAir': [(0, AIR), (7, FAIR_COCK), (10, FAIR_TOP), (12, SWORD_FRONT), (14, FAIR_LOW), (28, FAIR_LOW), (48, AIR), (69, AIR)],
+    # one frame ahead of the hitbox window (tl 10-14): desktop run 3 measured the blade ~1 frame behind the spheres with the keys on 10/12/14
+    'FSAir': [(0, AIR), (6, FAIR_COCK), (9, FAIR_TOP), (11, SWORD_FRONT), (13, FAIR_LOW), (28, FAIR_LOW), (48, AIR), (69, AIR)],
     'NSAir': [(0, AIR), (8, SWORD_UP), (12, SWORD_FRONT), (15, SWORD_DOWN), (19, SWORD_BACK), (24, dict(SWORD_BACK, arm_r=-140)), (40, AIR),
               (68, AIR)],
 }

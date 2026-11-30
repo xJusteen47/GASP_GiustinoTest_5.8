@@ -6,6 +6,24 @@ penetrazione diverse. Fissi che posso attaccare." E: "centra le animazioni e gli
 
 Fase greybox: pose da capsula fatte con numeri, nessuna animazione definitiva toccata, nessuna clip approvata toccata.
 
+## Aggiornamento 2026-11-30: F.S caricabile e F.S Aerial (branch `claude/project-thread-k7xp3p`, PR #89)
+
+Owner: "F. Strong aerial uguale al F. Aerial di Ike, F. strong come il forward smash di Ganondorf ... caricabile, con ergonomia bassa e turn al
+release istantaneo non oltre credo 30 gradi. Come lo spadone di Monster Hunter". "Ergonomia bassa" letto come: nessun controllo mentre carica.
+
+- **F.S**: Charge Hold sul frame Smash 14 (timeline 13), max 60 frame, danno x1.4 a carica piena, direzione bloccata durante la carica. Turn:
+  stick di movimento, cono 30°, velocità 0 (istantaneo), finestra di UN frame 15..16 (hold + 2: con hold + 1 la simulazione, che risolve lo
+  steer del frame dopo, girava il personaggio durante la carica; provato sul fisso). Solo dati: `FGSTN_TimelineTrack_ChargeHold` + `FGSTN_SteerWindow`.
+- **F.S Aerial** (`Command.Strong.Directional` in aria) = F.Air di Ike: 13 %, 30°, BKB 55, KBG 60, f11-15, FAF 52, totale 69, landing lag 14,
+  autocancel 1 e 42+, 3 sfere r 5 sulla lama; carica aerial condivisa (regola 3A).
+- Kit: `KIT_Test_Playtest` (quello dell'hub) riceve F.S e F.S Aerial; `KIT_Test_Overlord` tutte e 5.
+- Spadone in mano sulla capsula: `UGSTN_GreyboxSubsystem` mostra `SM_GSTN_Greybox_GreatswordHand` nella mano destra (fra le mani se vicine) durante i
+  montage di `gstn.Greybox.SwordMoves`; per `gstn.Greybox.SwordCentredMoves` (F.S, F.S Aerial) la spada è disegnata sul piano di sguardo, dove
+  stanno le hitbox. Solo presentazione.
+- Prove sul fisso: `docs/notes/handovers/fs-overlord-k7xp3p-desktop.md`.
+- Nota per la carica degli aerial condivisa (`setup_aerial_charge_hold.py`): apre lo steer su hold + 1, quindi probabilmente gira durante la carica
+  come faceva F.S. Non corretto qui (fuori ambito).
+
 ## Dove
 
 | Cosa | File |
