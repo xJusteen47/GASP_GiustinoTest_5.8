@@ -123,6 +123,8 @@ struct GSTNSPINDRILLNP_API FGSTN_DrillSimTuning
 	int32 UsesPerAirtime = 1;
 	int32 RefreshOn = 0;
 	int32 LowGravityExtraFrames = 0;
+	// A spin in the air (air spin or spin jump) lasts until the landing (owner 2026-11-30)
+	bool bAirSpinLastsUntilLanding = true;
 	bool bContinueThroughDestroyed = false;
 	bool bRefreshAirSpinOnLaunch = true;
 
@@ -301,6 +303,18 @@ public:
 	 * counted once the jump stops rising: the window opens at the apex), or another timeline runs (the spin's own one was cancelled by the jump, so any running timeline is a new move). False for anything else
 	 */
 	static bool HasSpinJumpEnded(const FGSTN_DrillFragment& Fragment, int32 Frame, const FGSTN_CombatSyncCore& Core);
+
+	/**
+	 * The spin outlives its timeline in the air: a spin jump, or an air spin when the tuning keeps it until the landing (bAirSpinLastsUntilLanding).
+	 * Its end is then HasAirHeldSpinEnded, not the timeline's
+	 */
+	static bool IsAirHeldSpin(const FGSTN_DrillFragment& Fragment, const FGSTN_DrillSimTuning& Tuning);
+
+	/**
+	 * A spin held in the air is over at Frame. A spin jump: HasSpinJumpEnded. An air spin: while its own timeline runs, nothing ends it here (the
+	 * timeline's own end, a landing that cancels it, or a new move does, as for any spin); once the timeline is gone, the landing or another move
+	 */
+	static bool HasAirHeldSpinEnded(const FGSTN_DrillFragment& Fragment, int32 Frame, const FGSTN_CombatSyncCore& Core);
 
 protected:
 	/**

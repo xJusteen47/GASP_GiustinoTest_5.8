@@ -92,6 +92,14 @@ struct GSTNSPINDRILLCORE_API FGSTN_AirSpinTuning
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "SpinDrill|AirSpin", meta = (ClampMin = "0"))
 	int32 LowGravityExtraFrames = 0;
 
+	/**
+	 * Owner 2026-11-30: a spin in the air (the air spin, and the spin jump) keeps spinning, with its low gravity, until the character lands or
+	 * another move starts, instead of ending with its timeline (air spin) or its float window (spin jump, SpinJumpFrames). Off = the old
+	 * lengths. The spin's hitbox still belongs to its timeline only
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "SpinDrill|AirSpin")
+	bool bAirSpinLastsUntilLanding = true;
+
 	/** Air spins allowed per airtime */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "SpinDrill|AirSpin", meta = (ClampMin = "0", ClampMax = "3"))
 	int32 UsesPerAirtime = 1;
@@ -108,7 +116,7 @@ struct GSTNSPINDRILLCORE_API FGSTN_AirSpinTuning
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "SpinDrill|SpinJump")
 	bool bSpinJump = true;
 
-	/** Frames of float from the jump's apex (from the take-off when bSpinJumpFloatsWhileRising); the rise itself does not count */
+	/** Frames of float from the jump's apex (from the take-off when bSpinJumpFloatsWhileRising); the rise itself does not count. Unused while bAirSpinLastsUntilLanding is on */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "SpinDrill|SpinJump", meta = (EditCondition = "bSpinJump", ClampMin = "1", ClampMax = "600"))
 	int32 SpinJumpFrames = 75;
 

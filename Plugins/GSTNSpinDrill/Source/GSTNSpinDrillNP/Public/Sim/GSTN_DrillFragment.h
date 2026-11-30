@@ -103,8 +103,14 @@ struct GSTNSPINDRILLNP_API FGSTN_DrillFragment : public FGSTN_SyncFragment
 	/** Air spins used in the current airtime; cleared by the refresh events (EGSTN_AirSpinRefresh) */
 	uint8 AirSpinsUsed = 0;
 
-	/** Low gravity of the air spin holds before this frame (exclusive); INDEX_NONE = none. Read by the gravity contributor (seam S6, later) */
+	/**
+	 * Low gravity of the air spin holds before this frame (exclusive); INDEX_NONE = none, LowGravityUntilSpinEnds = for as long as the spin
+	 * lasts (the end of the spin clamps it to its extra frames). Read by the gravity contributor (seam S6, later)
+	 */
 	int32 LowGravityUntilFrame = INDEX_NONE;
+
+	/** A spin held in the air until the landing (bAirSpinLastsUntilLanding) has no window length: its end closes the window */
+	static constexpr int32 LowGravityUntilSpinEnds = MAX_int32;
 
 	// ---- Latch
 

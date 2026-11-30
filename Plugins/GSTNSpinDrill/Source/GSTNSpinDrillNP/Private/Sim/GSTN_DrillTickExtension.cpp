@@ -104,6 +104,7 @@ FGSTN_DrillSimTuning FGSTN_DrillSimTuning::FromTuning(const FGSTN_AirSpinTuning&
 	Tuning.UsesPerAirtime = AirSpin.UsesPerAirtime;
 	Tuning.RefreshOn = AirSpin.RefreshOn;
 	Tuning.LowGravityExtraFrames = AirSpin.LowGravityExtraFrames;
+	Tuning.bAirSpinLastsUntilLanding = AirSpin.bAirSpinLastsUntilLanding;
 	Tuning.bContinueThroughDestroyed = Bore.bContinueThroughDestroyed;
 	Tuning.SeatFrames = Bore.SeatFrames;
 	Tuning.MaxBoreFrames = Bore.MaxBoreFrames;
@@ -228,6 +229,11 @@ void FGSTN_DrillTickExtension::StepAfterClocks(FGSTN_DrillFragment& Fragment, in
 	{
 		Fragment.LowGravityUntilFrame = INDEX_NONE;
 	}
+	// A window held for the spin's length never outlives the spin, whatever path left the phase (each one also clamps it to the extra frames)
+	if (Fragment.LowGravityUntilFrame == FGSTN_DrillFragment::LowGravityUntilSpinEnds && !Fragment.IsSpinning())
+	{
+		Fragment.LowGravityUntilFrame = INDEX_NONE;
+	}
 
 	switch (Fragment.Phase)
 	{
@@ -280,7 +286,9 @@ void FGSTN_DrillTickExtension::StepAfterExecute(FGSTN_DrillFragment& Fragment, i
 		if (bAir)
 		{
 			Fragment.AirSpinsUsed = static_cast<uint8>(FMath::Min(Fragment.AirSpinsUsed + 1, 255));
-			Fragment.LowGravityUntilFrame = Frame + FMath::Max(0, Inputs.SpinFrames) + FMath::Max(0, Tuning.LowGravityExtraFrames);
+			// Held until the landing: the window has no length of its own, the spin's end (EndLowGravity) closes it
+			Fragment.LowGravityUntilFrame = Tuning.bAirSpinLastsUntilLanding ? FGSTN_DrillFragment::LowGravityUntilSpinEnds
+				: Frame + FMath::Max(0, Inputs.SpinFrames) + FMath::Max(0, Tuning.LowGravityExtraFrames);
 		}
 		break;
 	}
@@ -347,7 +355,8 @@ void FGSTN_DrillTickExtension::StepAfterExecute(FGSTN_DrillFragment& Fragment, i
 		const bool bFirst = (Fragment.Flags & GSTNDrillFlags::SpinJump) == 0;
 		Fragment.Flags |= GSTNDrillFlags::SpinJump;
 		// Floating while rising: the window runs from the take-off. Otherwise it opens at the apex (below); until then the rise holds the spin
-		Fragment.LowGravityUntilFrame = Tuning.bSpinJumpFloatsWhileRising ? Frame + FMath::Max(1, Tuning.SpinJumpFrames) : INDEX_NONE;
+		Fragment.LowGravityUntilFrame = !Tuning.bSpinJumpFloatsWhileRising ? INDEX_NONE
+			: Tuning.bAirSpinLastsUntilLanding ? FGSTN_DrillFragment::LowGravityUntilSpinEnds : Frame + FMath::Max(1, Tuning.SpinJumpFrames);
 		if (bFirst && Tuning.bSpinJumpSpendsAirSpin)
 		{
 			Fragment.AirSpinsUsed = static_cast<uint8>(FMath::Min(Fragment.AirSpinsUsed + 1, 255));
@@ -357,7 +366,9 @@ void FGSTN_DrillTickExtension::StepAfterExecute(FGSTN_DrillFragment& Fragment, i
 	// longer than a window counted from the take-off)
 	else if (Inputs.bJumpApex && Fragment.IsSpinning() && (Fragment.Flags & GSTNDrillFlags::SpinJump) != 0 && !Tuning.bSpinJumpFloatsWhileRising)
 	{
-		Fragment.LowGravityUntilFrame = Frame + FMath::Max(1, Tuning.SpinJumpFrames);
+		// Held until the landing (owner 2026-11-30): the float has no window, the landing or the next move ends it
+		Fragment.LowGravityUntilFrame = Tuning.bAirSpinLastsUntilLanding ? FGSTN_DrillFragment::LowGravityUntilSpinEnds
+			: Frame + FMath::Max(1, Tuning.SpinJumpFrames);
 	}
 
 	if (!Fragment.IsLatched() || Frame < Fragment.LatchFrame)
@@ -718,6 +729,35 @@ bool FGSTN_DrillTickExtension::HasSpinJumpEnded(const FGSTN_DrillFragment& Fragm
 	return bLanded || bWindowOver || bOtherMove;
 }
 
+bool FGSTN_DrillTickExtension::IsAirHeldSpin(const FGSTN_DrillFragment& Fragment, const FGSTN_DrillSimTuning& Tuning)
+{
+	return Fragment.IsSpinning() && ((Fragment.Flags & GSTNDrillFlags::SpinJump) != 0
+		|| (Tuning.bAirSpinLastsUntilLanding && (Fragment.Flags & GSTNDrillFlags::AirSpin) != 0));
+}
+
+bool FGSTN_DrillTickExtension::HasAirHeldSpinEnded(const FGSTN_DrillFragment& Fragment, int32 Frame, const FGSTN_CombatSyncCore& Core)
+{
+	if ((Fragment.Flags & GSTNDrillFlags::SpinJump) != 0)
+	{
+		return HasSpinJumpEnded(Fragment, Frame, Core);
+	}
+	if (!Fragment.IsSpinning())
+	{
+		return false;
+	}
+	// While its own timeline runs the air spin ends as any spin does (the airborne first frame can still read Jump.Phase None, so the landing
+	// is not trusted before the timeline is gone)
+	const bool bOwnTimeline = Core.ActionState == EGSTN_ActionState::InTimeline && Core.TimelineStartFrame == Fragment.PhaseStartFrame;
+	if (bOwnTimeline)
+	{
+		return false;
+	}
+	const bool bLanded = Core.Jump.Phase == EGSTN_JumpPhase::None && Core.Jump.SquatFramesLeft == 0;
+	// Hit, tumble, KO or any other timeline
+	const bool bOtherMove = Core.ActionState != EGSTN_ActionState::Actionable;
+	return bLanded || bOtherMove;
+}
+
 FGSTN_DrillFrameInputs FGSTN_DrillTickExtension::GatherInputs(EGSTN_CombatHookPoint Point, const FGSTN_CombatTickContext& Context) const
 {
 	FGSTN_DrillFrameInputs Inputs;
@@ -729,10 +769,10 @@ FGSTN_DrillFrameInputs FGSTN_DrillTickExtension::GatherInputs(EGSTN_CombatHookPo
 			// A timeline that started on this very frame (an adoption, step 3) is left to AfterExecute, which reads what it is (a dive, a
 			// cancel...); a plain one ends the phase on the next frame
 			const bool bStartedNow = Context.Out.Core.ActionState == EGSTN_ActionState::InTimeline && Context.Out.Core.TimelineStartFrame == Context.Frame;
-			// A spin jump outlives the timeline the jump cancelled: the landing, its window and the next move end it instead
-			const bool bSpinJump = Fragment->IsSpinning() && (Fragment->Flags & GSTNDrillFlags::SpinJump) != 0;
-			Inputs.bPhaseTimelineEnded = !bStartedNow && (bSpinJump ? HasSpinJumpEnded(*Fragment, Context.Frame, Context.Out.Core)
-				: HasPhaseTimelineEnded(*Fragment, Context.Out.Core));
+			// A spin jump outlives the timeline the jump cancelled, and an air spin held until the landing its own: the landing, a window and
+			// the next move end them instead
+			Inputs.bPhaseTimelineEnded = !bStartedNow && (IsAirHeldSpin(*Fragment, GetTuning(Context))
+				? HasAirHeldSpinEnded(*Fragment, Context.Frame, Context.Out.Core) : HasPhaseTimelineEnded(*Fragment, Context.Out.Core));
 		}
 		break;
 	case EGSTN_CombatHookPoint::AfterExecute:

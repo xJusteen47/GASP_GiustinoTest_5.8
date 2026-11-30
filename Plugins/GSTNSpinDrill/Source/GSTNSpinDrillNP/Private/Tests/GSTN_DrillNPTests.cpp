@@ -108,6 +108,14 @@ namespace GSTNDrillNPTest
 		return Inputs;
 	}
 
+	/** The default tuning with the spin in the air ending with its timeline or window (bAirSpinLastsUntilLanding off): the lengths before 2026-11-30 */
+	FGSTN_DrillSimTuning TimedAirSpin()
+	{
+		FGSTN_DrillSimTuning Tuning = FGSTN_DrillSimTuning::MakeDefault();
+		Tuning.bAirSpinLastsUntilLanding = false;
+		return Tuning;
+	}
+
 	/** Both stepping hooks of one frame on a fragment, as the extension runs them */
 	void StepFrame(FGSTN_DrillFragment& Fragment, int32 Frame, const FGSTN_DrillFrameInputs& Inputs, const FGSTN_DrillSimTuning& Tuning)
 	{
@@ -278,7 +286,7 @@ bool FGSTN_DrillNPWireTest::RunTest(const FString& Parameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_DrillNPPhasesTest, "GSTNSpinDrill.NP.Tick.PhaseTransitions", GSTNDrillNPTest::Flags)
 bool FGSTN_DrillNPPhasesTest::RunTest(const FString& Parameters)
 {
-	const FGSTN_DrillSimTuning Tuning = FGSTN_DrillSimTuning::MakeDefault();
+	const FGSTN_DrillSimTuning Tuning = TimedAirSpin();
 	const auto PhaseIs = [this](const TCHAR* What, const FGSTN_DrillFragment& Fragment, EGSTN_DrillPhase Expected)
 	{
 		TestEqual(What, static_cast<int32>(Fragment.Phase), static_cast<int32>(Expected));
@@ -529,8 +537,14 @@ namespace GSTNDrillNPTest
 	{
 	public:
 		FGSTN_CombatTimelineData Started;
+		FGSTN_DrillSimTuning Tuning = FGSTN_DrillSimTuning::MakeDefault();
 
 	protected:
+		virtual FGSTN_DrillSimTuning GetTuning(const FGSTN_CombatTickContext& Context) const override
+		{
+			return Tuning;
+		}
+
 		virtual const FGSTN_CombatTimelineData* ResolveStartedTimeline(const FGSTN_CombatTickContext& Context) const override
 		{
 			const FGSTN_CombatSyncCore& Core = Context.Out.Core;
@@ -592,6 +606,7 @@ bool FGSTN_DrillNPSpinFlowTest::RunTest(const FString& Parameters)
 {
 	FScopedFragment Registered;
 	FTimelineDrillExtension Extension;
+	Extension.Tuning = TimedAirSpin();
 	Extension.Started = FGSTN_SpinTimelines::Make(FGSTN_SpinTimelines::AirParams(), EGSTN_SpinSense::Clockwise, true);
 	const int32 SpinFrames = Extension.Started.TotalFrames;
 
@@ -924,7 +939,7 @@ bool FGSTN_DrillNPLatchEndTest::RunTest(const FString& Parameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_DrillNPSpinJumpTest, "GSTNSpinDrill.NP.Spin.SpinJump", GSTNDrillNPTest::Flags)
 bool FGSTN_DrillNPSpinJumpTest::RunTest(const FString& Parameters)
 {
-	const FGSTN_DrillSimTuning Tuning = FGSTN_DrillSimTuning::MakeDefault();
+	const FGSTN_DrillSimTuning Tuning = TimedAirSpin();
 
 	// The jump state's edges: a squat start and a take-off are a ground jump, an air jump is not
 	FGSTN_JumpState Grounded;
@@ -1016,6 +1031,86 @@ bool FGSTN_DrillNPSpinJumpTest::RunTest(const FString& Parameters)
 	const FGSTN_SyncFragmentArray Loaded = ReadBack(List, bError);
 	const FGSTN_DrillFragment* Back = FGSTN_SyncFragmentList::Find<FGSTN_DrillFragment>(Loaded);
 	TestTrue(TEXT("a spin jump reads back"), !bError && Back && (Back->Flags & GSTNDrillFlags::SpinJump) != 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_DrillNPAirSpinUntilLandingTest, "GSTNSpinDrill.NP.Spin.AirSpinUntilLanding", GSTNDrillNPTest::Flags)
+bool FGSTN_DrillNPAirSpinUntilLandingTest::RunTest(const FString& Parameters)
+{
+	FScopedFragment Registered;
+	FTimelineDrillExtension Extension;
+	TestTrue(TEXT("on by default"), Extension.Tuning.bAirSpinLastsUntilLanding);
+	Extension.Started = FGSTN_SpinTimelines::Make(FGSTN_SpinTimelines::AirParams(), EGSTN_SpinSense::Clockwise, true);
+	const int32 SpinFrames = Extension.Started.TotalFrames;
+
+	// Frame 10, falling: the air spin starts; its low gravity has no window of its own
+	FGSTN_CombatSyncState State;
+	State.Core.Jump.Phase = EGSTN_JumpPhase::Falling;
+	RunTimeline(State, 10);
+	RunTick(Extension, State, 10);
+	FGSTN_DrillFragment F = ReadFragment(State);
+	TestTrue(TEXT("air spin from frame 10"), F.IsSpinning() && (F.Flags & GSTNDrillFlags::AirSpin) != 0);
+	TestEqual(TEXT("low gravity held for the spin"), F.LowGravityUntilFrame, FGSTN_DrillFragment::LowGravityUntilSpinEnds);
+
+	// The airborne first frames may still read no jump phase: the landing is not trusted while the spin's own timeline runs
+	State.Core.Jump.Phase = EGSTN_JumpPhase::None;
+	RunTick(Extension, State, 11);
+	TestTrue(TEXT("its own timeline holds it, whatever the jump phase says"), ReadFragment(State).IsSpinning());
+	State.Core.Jump.Phase = EGSTN_JumpPhase::Falling;
+
+	// The timeline ends in the air: the spin and its low gravity go on
+	StopTimeline(State);
+	const int32 AfterTimeline = 10 + SpinFrames + 5;
+	RunTick(Extension, State, AfterTimeline);
+	F = ReadFragment(State);
+	TestTrue(TEXT("still spinning after its timeline"), F.IsSpinning());
+	TestTrue(TEXT("still floating after its timeline"), FGSTN_DrillTickExtension::WantsLowGravity(&F, AfterTimeline + 200, false, &Extension.Tuning));
+	RunTick(Extension, State, AfterTimeline + 200);
+	TestTrue(TEXT("still spinning long after, in the air"), ReadFragment(State).IsSpinning());
+
+	// The landing ends it and its low gravity, the air spin comes back
+	State.Core.Jump.Phase = EGSTN_JumpPhase::None;
+	RunTick(Extension, State, AfterTimeline + 201);
+	F = ReadFragment(State);
+	TestEqual(TEXT("the landing ends it"), static_cast<int32>(F.Phase), static_cast<int32>(EGSTN_DrillPhase::None));
+	TestEqual(TEXT("and its low gravity"), F.LowGravityUntilFrame, static_cast<int32>(INDEX_NONE));
+	TestTrue(TEXT("the fragment is the default again"), F.IsDefault());
+
+	// Another move in the air ends it too (an aerial's timeline)
+	State.Core.Jump.Phase = EGSTN_JumpPhase::Falling;
+	RunTimeline(State, 400);
+	RunTick(Extension, State, 400);
+	StopTimeline(State);
+	RunTick(Extension, State, 450);
+	TestTrue(TEXT("held after its timeline"), ReadFragment(State).IsSpinning());
+	FTimelineDrillExtension Aerial;
+	Aerial.Started = FGSTN_CombatTimelineData();
+	RunTimeline(State, 460);
+	RunTick(Aerial, State, 460);
+	RunTick(Aerial, State, 461);
+	F = ReadFragment(State);
+	TestEqual(TEXT("an aerial ends it"), static_cast<int32>(F.Phase), static_cast<int32>(EGSTN_DrillPhase::None));
+	TestEqual(TEXT("and its low gravity"), F.LowGravityUntilFrame, static_cast<int32>(INDEX_NONE));
+
+	// The spin jump: no float window at the apex, the float lasts to the landing
+	const FGSTN_DrillSimTuning Tuning = FGSTN_DrillSimTuning::MakeDefault();
+	FGSTN_DrillFragment Jumped = GroundSpin();
+	FGSTN_DrillFrameInputs Jump;
+	Jump.bGroundJumpStarted = true;
+	StepFrame(Jumped, 105, Jump, Tuning);
+	FGSTN_DrillFrameInputs Apex;
+	Apex.bJumpApex = true;
+	StepFrame(Jumped, 160, Apex, Tuning);
+	TestEqual(TEXT("the apex holds the float to the landing"), Jumped.LowGravityUntilFrame, FGSTN_DrillFragment::LowGravityUntilSpinEnds);
+	FGSTN_CombatSyncCore Core;
+	Core.Jump.Phase = EGSTN_JumpPhase::Falling;
+	TestFalse(TEXT("falling long after the apex: still a spin jump"), FGSTN_DrillTickExtension::HasAirHeldSpinEnded(Jumped, 160 + 600, Core));
+	Core.Jump.Phase = EGSTN_JumpPhase::None;
+	TestTrue(TEXT("the landing ends it"), FGSTN_DrillTickExtension::HasAirHeldSpinEnded(Jumped, 800, Core));
+
+	// A ground spin is not held: its timeline still ends it
+	FGSTN_DrillFragment Ground = GroundSpin();
+	TestFalse(TEXT("a ground spin is not held in the air"), FGSTN_DrillTickExtension::IsAirHeldSpin(Ground, Tuning));
 	return true;
 }
 
