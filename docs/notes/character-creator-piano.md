@@ -146,3 +146,18 @@ skeletal mesh normali. Faccia del Voyager dei giocatori: generata da Mutable a r
 asincrono, cache), in rete solo il descrittore. Nota verificata sui file F1: anche Mutable non fonde i vertici degli
 anelli (17 856 vertici = somma dei pezzi); le cuciture restano chiuse perché gli anelli coincidono: il contratto F0 resta
 obbligatorio. Prossima fase F2 (dati, preset, strumento editor) da avviare su richiesta dell'owner.
+
+## 8. Vestiti, occhiali, elmi (domanda owner 2026-11-30, proposta)
+- **Vestiti del corpo**: restano il sistema skin/cosmetici già deciso (scheletro unico, proporzioni entro i limiti,
+  GSTNCosmetics, decisione 2A). Con Mutable si possono mettere nello stesso Customizable Object come strati, con
+  **rimozione della pelle coperta** (meno compenetrazioni e vertici) e adattamento alla corporatura (il sample 5.8 lo fa).
+- **Accessori della testa** devono adattarsi a facce molto diverse. Tre strumenti, dal più semplice:
+  1. **Attacchi sulle ossa facciali** (rig 3A): occhiali sull'osso del naso e delle orecchie, elmo sull'osso della testa;
+     ogni variante di zona sposta l'osso dove serve, quindi l'accessorio segue la forma.
+  2. **Stessi morph globali applicati all'accessorio** come funzione della posizione (lo stesso trucco degli anelli in F1):
+     se il viso si allarga, si allargano anche elmo e montatura.
+  3. **Taglie per famiglia di cranio** solo dove i primi due non bastano (elmi chiusi).
+- **Capelli sotto gli elmi**: regola di priorità per slot (l'elmo nasconde o sostituisce il ciuffo con una versione
+  "schiacciata"); in Mutable con rimozione/taglio della mesh coperta.
+- Rete: solo ID nel descrittore/loadout. Mai effetti su hitbox o hurtbox.
+- Da provare in una mini prova (F1b, ~3-5 $) quando c'è la testa base: un paio di occhiali e un elmo su 2 famiglie di cranio.
