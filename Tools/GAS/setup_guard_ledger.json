@@ -106,19 +106,19 @@
   },
   "/Game/GSTN/Characters/Overlord/Moves/Ref/TL_Overlord_RefFSAirIke": {
    "script": "setup_overlord_ref_moves",
-   "sha256": "10442f61a71a6aec1f85a2810cb98a60cba7f2213d41fe5d771ee805440c8c6b"
+   "sha256": "a530490bb4b8b20902c2a457c9bdd4c462a63873b98d7bdf8f879642357c58f6"
   },
   "/Game/GSTN/Characters/Overlord/Moves/Ref/TL_Overlord_RefFSGanon": {
    "script": "setup_overlord_ref_moves",
-   "sha256": "03ab821e9a9b55370788ab2b98437087124074b3526c6c2894eff10b83525a94"
+   "sha256": "b41ac2a79b92ba7414b1b345a574b2253bed858739880fd968de72a072e24af4"
   },
   "/Game/GSTN/Characters/Overlord/Moves/Ref/TL_Overlord_RefNLAirGanon": {
    "script": "setup_overlord_ref_moves",
-   "sha256": "88d3aadbdd8b58c008ac92d37554f84531204dd4c9a2f8fe23e8c75aaccc371d"
+   "sha256": "2d4a0c223f35b7f1550951989a31076882f63a4059fffd4c3b604a56efe35d26"
   },
   "/Game/GSTN/Characters/Overlord/Moves/Ref/TL_Overlord_RefNSAirIke": {
    "script": "setup_overlord_ref_moves",
-   "sha256": "e23b92302f6408e276d90b680180e48e664f30b28c4e1225af62f51056fcc34f"
+   "sha256": "905f5194b7831a533d6cf2607dccac36b56ed6734bac058c68ccaf84b4b473a0"
   },
   "/Game/GSTN/Characters/Overlord/Moves/Ref/TL_Overlord_RefNSIke": {
    "script": "setup_overlord_ref_moves",
