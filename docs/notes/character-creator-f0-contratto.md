@@ -1,0 +1,57 @@
+# Character creator, F0: contratto per l'arte (bozza 2026-11-30)
+
+Cosa deve rispettare chi modella le teste perché i pezzi si saldino e si combinino (decisioni owner 1B 2A 3A,
+`character-creator-piano.md`). Fonte dello stile: artifact "Ringo smontato" (owner + Antigravity, 2026-11-30).
+I personaggi del gioco sono **originali**: Date A Live è solo riferimento di stile. Le forme le giudica l'occhio
+dell'owner; questo documento fissa solo **dove** si taglia e **cosa** deve combaciare. È una bozza: zone e numeri si
+correggono sulla prima testa base fatta a mano.
+
+## 1. Quanto deve variare (richiesta owner 11-30)
+"Particolarmente variabile", fino a modelli molto diversi come gli adulti di Ringo. Quattro leve, dalla più grossa:
+1. **Famiglia di cranio** (2-4 calotte: tonda, lunga, squadrata): stessi anelli, volumi diversi.
+2. **Variante di zona** (pezzo 3D saldato): naso a punta / a patata, mascella a V / squadrata / affilata...
+3. **Morph della zona** (continui, dentro il pezzo, senza toccare il proprio anello).
+4. **Posizione e scala da ossa facciali** (stile Mii: occhi più alti, naso più grande), limitate.
+
+Bersagli per misurare l'ampiezza (tipi, non copie): adolescente standard femmina e maschio; adulto **mascella lunga e
+squadrata**; adulto **naso tondo a patata**; adulto **viso affilato**; registro gag escluso (è un'espressione, non una faccia).
+
+## 2. Zone (proposta)
+| Zona | Contiene | Anelli | Note di stile |
+|---|---|---|---|
+| Calotta | cranio, fronte, nuca, sede orecchie | fascia occhi, orecchie, collo | Fronte quasi sempre coperta dalla frangia: l'anello alto della fascia occhi può stare sotto la frangia |
+| Fascia occhi | orbite di entrambi gli occhi, palpebre, ponte del naso | calotta, naso, mandibola | Un pezzo simmetrico. Occhio **incassato e piatto**: iride, palpebra nera piena, riflessi e trattino inferiore sono **texture** sul pezzo (artifact: un occhio sferico di quella misura sporge dal profilo) |
+| Naso | dalla punta fino al labbro superiore (la "lunga diagonale" del profilo) | fascia occhi, bocca, mandibola | Punta alta, mezzo occhio sotto la palpebra; con ponte (owner 11-28: misto occidentale/anime). La correzione in base alla camera (Guilty Gear Xrd) è F5 |
+| Bocca | labbra, angoli | naso, mandibola | Piccola, larga quanto lo spazio tra gli occhi o meno |
+| Mandibola | guance, mento, linea orecchio-mento | fascia occhi, naso, bocca, collo | La leva più forte per gli adulti (squadrata, lunga, affilata) |
+| Orecchie (×2, specchiate) | orecchio | calotta | Piccole, tra occhio e naso, spesso sotto i capelli |
+| Collo | anello fisso verso il corpo | calotta, mandibola | Mai variabile: si aggancia alla skin |
+
+Capelli e frangia **non** sono zone saldate: sono cosmetici a parte (slot capelli), coprono la fronte in ogni vista.
+
+## 3. Regole degli anelli
+1. Ogni anello ha un **numero di vertici fisso** (proposta: 12-24 secondo la zona) con **posizioni, normali e UV
+   identiche** in tutte le varianti e in tutte le famiglie di cranio. Il bordo è un edge loop pulito.
+2. **Pesi di skinning dell'anello identici** su entrambi i lati e in tutte le varianti (copiati dalla testa modello):
+   così le ossa facciali muovono i due lati insieme e la cucitura non si apre (leva 4).
+3. I morph di una zona **non muovono il suo anello**. I morph che devono muovere un anello (larghezza viso, altezza
+   occhi) sono **morph globali**, scolpiti sulla testa modello e trasferiti identici a tutte le varianti.
+4. **Un solo materiale pelle** per tutta la testa (PBR, non cel shaded): niente salti di luce al bordo. Ogni zona ha
+   un'**isola UV a rettangolo fisso** nell'atlante della testa, così cambiare variante non sposta la texture.
+5. Dopo la saldatura si ricalcolano le normali solo sull'anello; vietato avere pieghe dure sul bordo.
+
+## 4. Rig della faccia (3A)
+Testa separata con 10-20 ossa (mascella, palpebre ×4, sopracciglia ×2-4, angoli bocca ×2, labbro sup/inf, occhi ×2 per
+posizione/scala, naso), attaccata all'osso `head` dello scheletro di gioco. Espressioni degli occhi = texture/UV + palpebre
+(registro gag: occhi a puntino o bianchi = texture). Nomi delle ossa e dei morph: `Zona_Cosa` (es. `Naso_Lunghezza`).
+
+## 5. Budget (da confermare in F1)
+Testa intera LOD0 ~8-15k triangoli, 3 LOD; atlante pelle 2k + texture occhi 1k; per zona e variante ≤ 3-5 morph locali
+all'inizio. Ogni variante si consegna con: mesh della zona, i suoi morph, pesi dell'anello copiati, render fronte e ¾.
+
+## 6. Cosa serve per partire con F1
+- La **testa base fatta a mano** dall'owner (in corso in Blender) con gli **edge loop già sui tagli** della sezione 2.
+- Da quella testa: **una variante estrema per 2-3 zone** (es. naso a patata, mascella squadrata) e una seconda calotta.
+  Per la prova tecnica bastano pezzi greybox: si misura la saldatura, non la bellezza.
+- Claude fornisce controlli e sovrapposizioni (tagli disegnati sulla testa, viste orto fronte/¾/profilo, check degli
+  anelli via Blender MCP), non scolpisce le forme.
