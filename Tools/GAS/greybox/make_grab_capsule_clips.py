@@ -1,4 +1,4 @@
-"""spin-presa-tarature (owner 2026-12-01): capsule clips and montages for the grab, the grab spin and the throws of the playtest kits.
+r"""spin-presa-tarature (owner 2026-12-01): capsule clips and montages for the grab, the grab spin and the throws of the playtest kits.
 
 Until now the grab (GA_Ganon_Playtest_Grab), the grab spin (native UGSTN_GA_LinkGrabSpinClockwise / CounterClockwise) and the throws
 (GA_Ganon_Playtest_Throw{Forward,Up,Down,Neutral,CrouchForward}, on KIT_Test_Playtest and KIT_Test_Overlord) had no montage: the greybox
@@ -134,25 +134,52 @@ def ability_cdo(ga_name):
     return unreal.get_default_object(unreal.EditorAssetLibrary.load_blueprint_class(path))
 
 
+def _track_body(text, start):
+    """The text of one track from its opening parenthesis to the matching one"""
+    i, depth, quoted = start, 1, False
+    while depth and i < len(text):
+        c = text[i]
+        if c == '"' and text[i - 1] != '\\':
+            quoted = not quoted
+        elif not quoted:
+            depth += (c == '(') - (c == ')')
+        i += 1
+    return text[start:i - 1]
+
+
+def _top_level(body, key):
+    """KEY=<int> at the track's own level (not inside its hitboxes or nested structs)"""
+    depth, quoted = 0, False
+    for i, c in enumerate(body):
+        if c == '"' and body[i - 1] != '\\':
+            quoted = not quoted
+        elif not quoted:
+            if c == '(':
+                depth += 1
+            elif c == ')':
+                depth -= 1
+            elif depth == 0 and body.startswith(key + '=', i) and (i == 0 or body[i - 1] == ','):
+                m = re.match(r'-?\d+', body[i + len(key) + 1:])
+                return int(m.group(0)) if m else None
+    return None
+
+
 def track_frames(text, kind):
-    """(StartFrame, EndFrame) of every '<kind>' track in the timeline's text form"""
+    """(track type, StartFrame, EndFrame, ThrowFrame/ReleaseFrame/Frame) of every '<kind>' track in the timeline's text form"""
     out = []
     for m in re.finditer(r'GSTN_TimelineTrack_(\w+)\(', text):
         if kind.lower() not in m.group(1).lower():
             continue
-        body = text[m.end():m.end() + 4000]
-        s = re.search(r'\bStartFrame=(-?\d+)', body)
-        e = re.search(r'\bEndFrame=(-?\d+)', body)
-        f = re.search(r'\b(?:ThrowFrame|ReleaseFrame|Frame)=(-?\d+)', body)
-        out.append((m.group(1), int(s.group(1)) if s else None, int(e.group(1)) if e else None, int(f.group(1)) if f else None))
+        body = _track_body(text, m.end())
+        frame = next((v for v in (_top_level(body, k) for k in ('ThrowFrame', 'ReleaseFrame', 'Frame')) if v is not None), None)
+        out.append((m.group(1), _top_level(body, 'StartFrame'), _top_level(body, 'EndFrame'), frame))
     return out
 
 
 def release_frame(data, text):
     """The throw's release: the start of its Throw / Outcome track, else its first active frame. Every candidate is logged"""
-    cands = []
-    for name, start, _end, frame in track_frames(text, 'Throw') + track_frames(text, 'Outcome') + track_frames(text, 'Release'):
-        cands.append((name, start if start is not None else frame))
+    # The link outcome track's Throw key (GSTN_LinkOutcomeTrack(Keys=((Frame=13,Outcome=Throw,...)))) is the release
+    cands = [('LinkOutcome Throw', int(m.group(1))) for m in re.finditer(r'\bFrame=(\d+),Outcome=Throw\b', text)]
     first = unreal.GSTN_TimelineUtils.get_first_active_frame(data)
     steer = data.get_editor_property('steer')
     steer_end = steer.get_editor_property('end_frame') if steer else None
@@ -249,6 +276,14 @@ def link_ability(ga_name, montage, ours):
     return bp
 
 
+def link_settings():
+    """The GSTN Link settings' default object (the class is not exposed to Python by name)"""
+    obj = unreal.find_object(None, '/Script/GSTNLinkCore.Default__GSTN_LinkSettings')
+    if not obj:
+        p('WARNING: GSTN_LinkSettings default object not found')
+    return obj
+
+
 def set_ini_montage(montage):
     """GrabSpinMontage in the project's Config/DefaultGSTNLink.ini (made if missing), every other key kept"""
     value = f'GrabSpinMontage={montage.get_path_name()}'
@@ -280,8 +315,12 @@ def set_ini_montage(montage):
             f.write('\n'.join(out).rstrip('\n') + '\n')
     p(f'DefaultGSTNLink.ini: {value}' + ('' if SAVE else ' (dry run, not written)'))
     # The running editor (and this commandlet) read it at the next start; the CDO is set too so a Play in this session sees it
-    settings = unreal.get_default_object(unreal.GSTN_LinkSettings)
-    settings.set_editor_property('grab_spin_montage', montage)
+    settings = link_settings()
+    try:
+        if settings:
+            settings.set_editor_property('grab_spin_montage', montage)
+    except Exception as exc:  # noqa: BLE001
+        p(f'   GrabSpinMontage not set in memory ({exc}): the ini is read at the next start')
     return True
 
 
@@ -329,13 +368,22 @@ def run():
             hit = [t for t in track_frames(text, 'Hitbox') + track_frames(text, 'Grab') if t[1] is not None]
             last = max((t[2] - 1 for t in hit if t[2] is not None), default=first + 3)
             p(f'   grab active {first}..{last} (tracks {hit})')
+            if os.environ.get('GRAB_CLIPS_DUMP') == '1':
+                p('   timeline text: ' + text[:3000])
             keys = grab_keys(total, first, last)
         elif kind == 'spin':
-            turn = unreal.get_default_object(unreal.GSTN_LinkSettings).get_editor_property('grab_spin_turn_frames')
+            settings = link_settings()
+            try:
+                turn = settings.get_editor_property('grab_spin_turn_frames') if settings else total - 12
+            except Exception as exc:  # noqa: BLE001  the settings' properties are not all reachable from Python
+                p(f'   GrabSpinTurnFrames unreadable ({exc}): {total - 12} (the timeline minus the 12 settle frames)')
+                turn = total - 12
             turn = max(8, min(turn, total - 4))
             p(f'   spin turn frames {turn} of {total} (settings)')
             keys = spin_keys(total, turn)
         else:
+            if os.environ.get('GRAB_CLIPS_DUMP') == '1':
+                p('   timeline text: ' + text[:3000])
             release = release_frame(data, text)
             if release is None or not (0 < release < total):
                 fail(f'{suffix}: no release frame in its timeline')
