@@ -195,6 +195,22 @@ def attack(times, gap=40):
     return hits
 
 
+def strong_forward(gap=100):
+    """F.S (Strong + stick forward): the sword. Owner 2026-12-01: for now the arms (hardness 2) are broken with the sword only (penetration 3);
+    the playtest ground hit is a jab (penetration 1) and ricochets off them"""
+    hits = []
+    gor = _gorilla(0)
+    v = g._steer_value(0, (gor.get_actor_location().x, gor.get_actor_location().y))   # the stick toward the gorilla = forward
+    g.hold(0, 'move', (v[0], v[1], 0))
+    yield from wait(2)
+    g.combat_tap(0, g.button_mask('Strong'))
+    yield from wait(4)
+    g.release(0, 'move')
+    yield from wait(gap)
+    hits += _hits(_host(), 'host')
+    return hits
+
+
 def scenario():
     srv_g = None
     for _ in range(240):
@@ -286,15 +302,16 @@ def scenario():
     _result('2c_during_attack', {'guard_open_frame': opened, 'host_hits': [HURTBOX.get(x['hurtbox'], x['hurtbox']) for x in during],
                                  'gorilla_hits_on_host': len(got), 'reconciles': rec})
 
-    # 3. Break the left arm, then the right arm (front jabs at the centre pick ArmL first: same priority, lower index)
+    # 3. Break the left arm, then the right arm with the sword (F.S; front hits at the centre pick ArmL first: same priority, lower index)
     yield from wait(60)
     yield from place_host(0.0, 135.0)
     yield from face_gorilla(10, 0.3)
     _clip('4_arm_break')
     broke, all_hits = {}, []
-    for i in range(40):
+    for i in range(12):
         yield from place_host(0.0, 135.0)
-        all_hits += (yield from attack(1, 34))
+        yield from face_gorilla(4, 0.3)
+        all_hits += (yield from strong_forward())
         gor, cg = _gorilla(0), _gorilla(1)
         for side in ('Left', 'Right'):
             if side not in broke and _has(gor, f'Combat.Part.Effect.ArmLost.{side}'):
