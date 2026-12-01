@@ -115,3 +115,8 @@ FVector FGSTN_BodyCapsule::SmoothingCorrection(const FVector& Presented, const F
 	const double Alpha = FMath::Clamp((Presented - FrameStart).Dot(Move) / MoveSq, 0.0, 1.0);
 	return Shift * (1.0 - Alpha);
 }
+
+FVector FGSTN_BodyCapsule::StandingRootDelta(const FGSTN_BodyCapsuleShape& Applied, const FGSTN_BodyCapsuleShape& Standing)
+{
+	return Applied.HalfHeight > 0.f ? Standing.Offset - Applied.Offset : FVector::ZeroVector;
+}

@@ -305,6 +305,8 @@ void FGSTN_CombatAttacker::Tick(const FGSTN_AttackerTickInput& In, FGSTN_CombatS
 		for (const int32 EntryIndex : EntryIndices)
 		{
 			const FGSTN_SnapshotEntry& Victim = Snapshot.Entries[EntryIndex];
+			// Hurtboxes sit on the victim's standing combat root (owner 2026-11-30), never on its capsule centre
+			const FTransform VictimRoot = Victim.GetCombatRoot();
 			if (!Victim.Hurtboxes || Victim.Hurtboxes->Hurtboxes.IsEmpty())
 			{
 				continue;
@@ -362,16 +364,16 @@ void FGSTN_CombatAttacker::Tick(const FGSTN_AttackerTickInput& In, FGSTN_CombatS
 					continue;
 				}
 				const FGSTN_HitShape& HurtShape = Victim.GetHurtShape(HurtIndex);
-				if (!PassesStabOnly(Hurtboxes[HurtIndex].bStabOnly, Hurtboxes[HurtIndex].StabMaxAngleDeg, ActiveStrike.Kind, HurtShape, Victim.Transform, PreviousCenter, HitboxCenter))
+				if (!PassesStabOnly(Hurtboxes[HurtIndex].bStabOnly, Hurtboxes[HurtIndex].StabMaxAngleDeg, ActiveStrike.Kind, HurtShape, VictimRoot, PreviousCenter, HitboxCenter))
 				{
 					continue;
 				}
 				const bool bTouches = Spec.bSweepBetweenFrames
-					? UGSTN_HitShapeUtils::SweptOverlap(HitShape, PreviousCarrier, Carrier, HurtShape, Victim.Transform)
-					: UGSTN_HitShapeUtils::Overlap(HitShape, Carrier, HurtShape, Victim.Transform);
+					? UGSTN_HitShapeUtils::SweptOverlap(HitShape, PreviousCarrier, Carrier, HurtShape, VictimRoot)
+					: UGSTN_HitShapeUtils::Overlap(HitShape, Carrier, HurtShape, VictimRoot);
 				// A hurtbox with an opening (a cavity behind armour, combat-m4-hits 9c B) counts only through its mouth and for a hitbox that
 				// fits; otherwise it stays out of the list and the pick below falls to the armour by Priority. No opening: one bool
-				if (bTouches && (!Hurtboxes[HurtIndex].Opening.bEnabled || UGSTN_HitShapeUtils::PassesOpening(Hurtboxes[HurtIndex].Opening, HitShape, PreviousCarrier, Carrier, Spec.bSweepBetweenFrames, Victim.Transform)))
+				if (bTouches && (!Hurtboxes[HurtIndex].Opening.bEnabled || UGSTN_HitShapeUtils::PassesOpening(Hurtboxes[HurtIndex].Opening, HitShape, PreviousCarrier, Carrier, Spec.bSweepBetweenFrames, VictimRoot)))
 				{
 					Overlapped.Add(HurtIndex);
 				}
@@ -382,8 +384,8 @@ void FGSTN_CombatAttacker::Tick(const FGSTN_AttackerTickInput& In, FGSTN_CombatS
 				[&](const FGSTN_HitShape& Shape)
 				{
 					return Spec.bSweepBetweenFrames
-						? UGSTN_HitShapeUtils::SweptOverlap(HitShape, PreviousCarrier, Carrier, Shape, Victim.Transform)
-						: UGSTN_HitShapeUtils::Overlap(HitShape, Carrier, Shape, Victim.Transform);
+						? UGSTN_HitShapeUtils::SweptOverlap(HitShape, PreviousCarrier, Carrier, Shape, VictimRoot)
+						: UGSTN_HitShapeUtils::Overlap(HitShape, Carrier, Shape, VictimRoot);
 				},
 				[&](int32 HurtIndex)
 				{
@@ -396,14 +398,14 @@ void FGSTN_CombatAttacker::Tick(const FGSTN_AttackerTickInput& In, FGSTN_CombatS
 			{
 				const FGSTN_ExtraHurtbox& Extra = Victim.ExtraHurtboxes[ExtraPosition];
 				const FGSTN_HitShape& ExtraShape = Extra.Shape;
-				if (GSTNHurtboxIndex::FromExtraPosition(ExtraPosition) == HardHurtbox || Extra.IsSkippedFrom(In.Root.GetLocation(), Victim.Transform)
-					|| !PassesStabOnly(Extra.bStabOnly, Extra.StabMaxAngleDeg, ActiveStrike.Kind, ExtraShape, Victim.Transform, PreviousCenter, HitboxCenter))
+				if (GSTNHurtboxIndex::FromExtraPosition(ExtraPosition) == HardHurtbox || Extra.IsSkippedFrom(In.Root.GetLocation(), VictimRoot)
+					|| !PassesStabOnly(Extra.bStabOnly, Extra.StabMaxAngleDeg, ActiveStrike.Kind, ExtraShape, VictimRoot, PreviousCenter, HitboxCenter))
 				{
 					continue;
 				}
 				const bool bTouches = Spec.bSweepBetweenFrames
-					? UGSTN_HitShapeUtils::SweptOverlap(HitShape, PreviousCarrier, Carrier, ExtraShape, Victim.Transform)
-					: UGSTN_HitShapeUtils::Overlap(HitShape, Carrier, ExtraShape, Victim.Transform);
+					? UGSTN_HitShapeUtils::SweptOverlap(HitShape, PreviousCarrier, Carrier, ExtraShape, VictimRoot)
+					: UGSTN_HitShapeUtils::Overlap(HitShape, Carrier, ExtraShape, VictimRoot);
 				if (bTouches)
 				{
 					Overlapped.Add(GSTNHurtboxIndex::FromExtraPosition(ExtraPosition));
@@ -434,7 +436,7 @@ void FGSTN_CombatAttacker::Tick(const FGSTN_AttackerTickInput& In, FGSTN_CombatS
 			Candidate.HurtboxIndex = Picked;
 			Candidate.HurtState = Victim.HurtStates.IsValidIndex(Picked) ? Victim.HurtStates[Picked].State : EGSTN_HurtState::Normal;
 			Candidate.HitboxCenter = HitboxCenter;
-			Candidate.HitLocation = (HitboxCenter + ShapeCenter(*PickedShape, Victim.Transform)) * 0.5;
+			Candidate.HitLocation = (HitboxCenter + ShapeCenter(*PickedShape, VictimRoot)) * 0.5;
 			Candidate.HitboxVelocity = HitboxVelocity;
 			Candidate.PreviousHitboxCenter = PreviousCenter;
 			Candidate.BladeAxis = (Spec.Shape.Local * Carrier).GetRotation().GetAxisZ();
@@ -478,6 +480,7 @@ void FGSTN_CombatAttacker::Tick(const FGSTN_AttackerTickInput& In, FGSTN_CombatS
 	for (const FAttackerCandidate& Candidate : Candidates)
 	{
 		const FGSTN_SnapshotEntry& Victim = Snapshot.Entries[Candidate.EntryIndex];
+		const FTransform VictimRoot = Victim.GetCombatRoot();
 		const uint8 Group = Candidate.Spec->HitGroup;
 		// MaxTargetsPerGroup counts per key: per interval for a re-hit hitbox, per attack otherwise
 		if (CountTargetsOfGroup(Core.Hit, StartFrame, Candidate.TargetKey) >=FMath::Clamp<int32>(Candidate.Spec->MaxTargetsPerGroup, 1, FGSTN_HitSyncState::MaxHitTargets))
@@ -499,7 +502,7 @@ void FGSTN_CombatAttacker::Tick(const FGSTN_AttackerTickInput& In, FGSTN_CombatS
 		Incoming.AttackerFacing = AttackerFacing;
 		Incoming.Frame = In.Frame;
 		const FGSTN_HitShape* VictimShape = Victim.FindHurtboxShape(Candidate.HurtboxIndex);
-		const FVector VictimCenter = VictimShape ? ShapeCenter(*VictimShape, Victim.Transform) : Victim.Transform.GetLocation();
+		const FVector VictimCenter = VictimShape ? ShapeCenter(*VictimShape, VictimRoot) : VictimRoot.GetLocation();
 		Incoming.HitboxToVictim = (VictimCenter - Candidate.HitboxCenter).GetSafeNormal(UE_SMALL_NUMBER, AttackerFacing);
 		Incoming.HitboxVelocity = Candidate.HitboxVelocity;
 		// The snapshot does not say whether the victim stands on something; only a Sakurai angle reads it, and the authority recomputes it
@@ -549,7 +552,7 @@ void FGSTN_CombatAttacker::Tick(const FGSTN_AttackerTickInput& In, FGSTN_CombatS
 			bStartsHardContact = true;
 			Core.StrikeTrack = static_cast<int16>(Candidate.TrackIndex);
 			const FVector Travel = Candidate.HitboxVelocity.GetSafeNormal(UE_SMALL_NUMBER, AttackerFacing);
-			const FVector WorldNormal = VictimShape ? UGSTN_HitShapeUtils::OutwardNormal(*VictimShape, Victim.Transform, Candidate.PreviousHitboxCenter, -Travel) : -Travel;
+			const FVector WorldNormal = VictimShape ? UGSTN_HitShapeUtils::OutwardNormal(*VictimShape, VictimRoot, Candidate.PreviousHitboxCenter, -Travel) : -Travel;
 			FGSTN_HardContactState& Contact = Core.HardContact;
 			Contact.VictimId = Victim.EntityId;
 			Contact.TimelineFrame = In.TimelineFrame;

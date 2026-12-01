@@ -65,6 +65,13 @@ struct GSTNCOMBATNP_API FGSTN_BodyCapsuleModifier : public FMovementModifierBase
 
 	/** The ground crouch stored in a Mover state (the body capsule modifier's bCrouched). False without the modifier */
 	static bool IsCrouchedIn(const FMoverSyncState& SyncState);
+	/** The capsule shape (Applied) stored in a Mover state. False without the modifier (OutApplied left as the pawn's own: HalfHeight 0) */
+	static bool FindAppliedIn(const FMoverSyncState& SyncState, FGSTN_BodyCapsuleShape& OutApplied);
+	/**
+	 * A capsule-frame vector (X forward, Z up: FGSTN_BodyCapsuleShape::Offset, FGSTN_BodyCapsuleShiftEffect) in world space for a capsule at
+	 * CapsuleTransform: yaw about Up (the old yaw-only frame exactly under world up), never the actor's pitch or roll
+	 */
+	static FVector CapsuleFrameToWorld(const FTransform& CapsuleTransform, const FVector& Up, const FVector& Local);
 	/**
 	 * Pushbox P4: after the movement mode moved the fighter, its own move is corrected against the other fighters' bodies at the start of the frame
 	 * (UGSTN_CombatSimComponent::ConstrainFrameMove: approach clamp + rigid core), as a horizontal swept move (the world wins) written into the

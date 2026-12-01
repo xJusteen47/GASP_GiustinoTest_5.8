@@ -27,7 +27,8 @@ enum class EGSTN_BodyCapsuleAnchor : uint8
  * pawn's own (its archetype). Per move data, the general per-move capsule mechanism (ECB-like shortening: a crouching attack, a lying knockdown, an
  * air move with the legs tucked): several tracks per timeline, the first track holding the frame wins.
  *
- * Hurtboxes and hitboxes do not use it (they follow the bones). Simulation: FGSTN_BodyCapsuleModifier (GSTNCombatNP) applies it from Mover's tick,
+ * Hurtboxes and hitboxes do not follow it: they sit on the standing combat root (FGSTN_BodyCapsule::StandingRootDelta), so a capsule change never
+ * moves them off the drawn body. Simulation: FGSTN_BodyCapsuleModifier (GSTNCombatNP) applies it from Mover's tick,
  * rollback-safe (the applied shape is Mover sync state). A held frame (Hold Until Landed, hitstop) keeps its track's shape.
  */
 USTRUCT(BlueprintType, meta = (DisplayName = "Body Capsule"))
@@ -149,6 +150,15 @@ struct GSTNCOMBATCORE_API FGSTN_BodyCapsule
 	 * shrink. The bottom change is taken out of the actor shift (both ways): the capsule stays on the floor, the mesh follows the actor. In the air nothing changes (Body anchor keeps the body still on screen). Pure
 	 */
 	static void KeepBottomOnFloor(FGSTN_BodyCapsuleStep& Step, const FGSTN_BodyCapsuleShape& From, bool bGrounded);
+
+	/**
+	 * Combat root (owner 2026-11-30): every hitbox and hurtbox is placed from the STANDING root, mesh root + the standing capsule offset, never from
+	 * the capsule centre. The movement capsule is collision only: crouch, a Body Capsule track (dropkick, dair tuck, knockdown) or the grounded
+	 * restore change it, the drawn body does not move, so the combat volumes must not either. Returns the capsule-frame vector from the capsule
+	 * centre (the actor) to that root: Standing.Offset - Applied.Offset, zero while the capsule is the pawn's own (Applied.HalfHeight 0), so
+	 * data authored before the combat root keeps its exact place whenever the capsule never changed. Pure
+	 */
+	static FVector StandingRootDelta(const FGSTN_BodyCapsuleShape& Applied, const FGSTN_BodyCapsuleShape& Standing);
 
 	/**
 	 * Presentation: what to add to the drawn mesh so that the capsule shift of the newest simulated frame is NOT interpolated (2026-11-17, dair

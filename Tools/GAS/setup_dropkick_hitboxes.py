@@ -118,8 +118,9 @@ def _root(pose, bone, base=(0.0, 0.0, CAPSULE_HALF_HEIGHT)):
 # hitbox-tune 2026-11-30: a Body Capsule track with the Body anchor moves the ACTOR (the Root origin of the hitboxes) onto the body and offsets
 # the mesh back by the same amount: on those frames the actor sits at the track's Offset over the mesh root, not at the standing half height.
 # Measured before the fix on TL_Overlord_Dropkick (Offset (51.5, -10.5, 82.4), f9-59): every Root key was ~51 cm too far forward and ~8 cm low.
-# DROPKICK_BODY_OFFSET=0 restores the old standing-capsule reference.
-USE_BODY_OFFSET = os.environ.get('DROPKICK_BODY_OFFSET', '1') != '0'
+# Combat root 2026-11-30 (owner): hitboxes now sit on the standing combat root whatever the capsule does, so the default is the standing
+# reference again and the compensation is off. DROPKICK_BODY_OFFSET=1 brings it back only for a build without the combat root.
+USE_BODY_OFFSET = os.environ.get('DROPKICK_BODY_OFFSET', '0') != '0'
 
 
 def _body_bases(data_text):

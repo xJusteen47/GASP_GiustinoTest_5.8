@@ -291,6 +291,29 @@ bool FGSTN_BodyCapsuleModifier::IsCrouchedIn(const FMoverSyncState& SyncState)
 	return false;
 }
 
+bool FGSTN_BodyCapsuleModifier::FindAppliedIn(const FMoverSyncState& SyncState, FGSTN_BodyCapsuleShape& OutApplied)
+{
+	for (auto It = SyncState.MovementModifiers.GetActiveModifiersIterator(); It; ++It)
+	{
+		const FMovementModifierBase* Modifier = It->Get();
+		if (Modifier && Modifier->GetScriptStruct() == FGSTN_BodyCapsuleModifier::StaticStruct())
+		{
+			OutApplied = static_cast<const FGSTN_BodyCapsuleModifier*>(Modifier)->Applied;
+			return true;
+		}
+	}
+	return false;
+}
+
+FVector FGSTN_BodyCapsuleModifier::CapsuleFrameToWorld(const FTransform& CapsuleTransform, const FVector& Up, const FVector& Local)
+{
+	if (FGSTN_GravityFrame::IsWorldUp(Up))
+	{
+		return FRotator(0.0, CapsuleTransform.Rotator().Yaw, 0.0).RotateVector(Local);
+	}
+	return FGSTN_GravityFrame::UprightRotation(CapsuleTransform.GetRotation(), Up).RotateVector(Local);
+}
+
 UScriptStruct* FGSTN_BodyCapsuleModifier::GetScriptStruct() const
 {
 	return FGSTN_BodyCapsuleModifier::StaticStruct();

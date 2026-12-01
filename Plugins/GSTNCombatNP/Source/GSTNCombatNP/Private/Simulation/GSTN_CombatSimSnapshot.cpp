@@ -109,6 +109,8 @@ bool UGSTN_CombatSimComponent::ReadSnapshotEntry(int32 Frame, FGSTN_SnapshotEntr
 		Out.Velocity = Owner->GetVelocity();
 		Out.Up = Out.Transform.GetUnitAxis(EAxis::Z);
 	}
+	// Hurtboxes sit on the standing combat root (owner 2026-11-30); Transform stays the actor for everything that moves actors from it
+	Out.CombatRootOffset = ReadCombatRootOffset(Out.Transform, Out.Up);
 	Out.Facing = Out.Transform.GetUnitAxis(EAxis::X);
 	Out.Team = ResolveTeam();
 	Out.bInHitstop = Core.IsInHitstop(Frame);
@@ -216,7 +218,7 @@ bool UGSTN_CombatSimComponent::ReadSnapshotEntry(int32 Frame, FGSTN_SnapshotEntr
 	Contribution.Owner = Owner;
 	Contribution.Fragments = &Sync->Fragments;
 	Contribution.ActionState = Core.ActionState;
-	Contribution.Transform = Out.Transform;
+	Contribution.Transform = Out.GetCombatRoot();
 	FGSTN_SnapshotContributorRegistry::Get().Fill(Contribution, Out);
 
 	// The pushbox, after the contributors: the states they report (knockdown) select its StateRules entry, with the core's own action state tag
@@ -234,6 +236,41 @@ bool UGSTN_CombatSimComponent::ReadSnapshotEntry(int32 Frame, FGSTN_SnapshotEntr
 	return true;
 }
 
+bool UGSTN_CombatSimComponent::ReadBodyCapsule(const UMoverComponent*& OutMover, FGSTN_BodyCapsuleShape& OutStanding, FGSTN_BodyCapsuleShape& OutApplied)
+{
+	const AActor* Owner = GetOwner();
+	OutMover = Owner ? Owner->FindComponentByClass<UMoverComponent>() : nullptr;
+	OutApplied = FGSTN_BodyCapsuleShape();
+	if (!OutMover || !FGSTN_BodyCapsuleModifier::GetStanding(*OutMover, OutStanding))
+	{
+		return false;
+	}
+	// The movement capsule at the end of the previous frame: the body capsule modifier of the tracked Mover state (the tracker holds the last
+	// simulated frame, as for the transform), or the presented one for a proxy, whose capsule ApplyPresentation keeps
+	if (const UGSTN_MoverSimStateTracker* Tracker = TicksOnThisMachine() ? GetJumpTracker() : nullptr)
+	{
+		FGSTN_BodyCapsuleModifier::FindAppliedIn(Tracker->GetSyncState(), OutApplied);
+	}
+	else if (const FGSTN_BodyCapsuleModifier* Presented = OutMover->FindMovementModifierByType<FGSTN_BodyCapsuleModifier>())
+	{
+		OutApplied = Presented->Applied;
+	}
+	return true;
+}
+
+FVector UGSTN_CombatSimComponent::ReadCombatRootOffset(const FTransform& CapsuleTransform, const FVector& Up)
+{
+	const UMoverComponent* Mover = nullptr;
+	FGSTN_BodyCapsuleShape Standing;
+	FGSTN_BodyCapsuleShape Applied;
+	if (!ReadBodyCapsule(Mover, Standing, Applied))
+	{
+		return FVector::ZeroVector;
+	}
+	const FVector Delta = FGSTN_BodyCapsule::StandingRootDelta(Applied, Standing);
+	return Delta.IsZero() ? FVector::ZeroVector : FGSTN_BodyCapsuleModifier::CapsuleFrameToWorld(CapsuleTransform, Up, Delta);
+}
+
 bool UGSTN_CombatSimComponent::ResolveSnapshotPushbox(int32 Frame, const FGSTN_CombatSyncCore& Core, const FTransform& CapsuleTransform, TConstArrayView<FName> StateTags, FGSTN_PushboxCylinder& Out)
 {
 	Out = FGSTN_PushboxCylinder();
@@ -242,33 +279,12 @@ bool UGSTN_CombatSimComponent::ResolveSnapshotPushbox(int32 Frame, const FGSTN_C
 	{
 		return false;
 	}
-	const AActor* Owner = GetOwner();
-	const UMoverComponent* Mover = Owner ? Owner->FindComponentByClass<UMoverComponent>() : nullptr;
+	const UMoverComponent* Mover = nullptr;
 	FGSTN_BodyCapsuleShape Standing;
-	if (!Mover || !FGSTN_BodyCapsuleModifier::GetStanding(*Mover, Standing))
+	FGSTN_BodyCapsuleShape Applied;
+	if (!ReadBodyCapsule(Mover, Standing, Applied))
 	{
 		return false;
-	}
-
-	// The movement capsule at the end of the previous frame: the body capsule modifier of the tracked Mover state (the tracker holds the last
-	// simulated frame, as for the transform), or the presented one for a proxy, whose capsule ApplyPresentation keeps
-	FGSTN_BodyCapsuleShape Applied;
-	const UGSTN_MoverSimStateTracker* Tracker = TicksOnThisMachine() ? GetJumpTracker() : nullptr;
-	if (Tracker)
-	{
-		for (auto It = Tracker->GetSyncState().MovementModifiers.GetActiveModifiersIterator(); It; ++It)
-		{
-			const FMovementModifierBase* Modifier = It->Get();
-			if (Modifier && Modifier->GetScriptStruct() == FGSTN_BodyCapsuleModifier::StaticStruct())
-			{
-				Applied = static_cast<const FGSTN_BodyCapsuleModifier*>(Modifier)->Applied;
-				break;
-			}
-		}
-	}
-	else if (const FGSTN_BodyCapsuleModifier* Presented = Mover->FindMovementModifierByType<FGSTN_BodyCapsuleModifier>())
-	{
-		Applied = Presented->Applied;
 	}
 	const FGSTN_BodyCapsuleShape Capsule = Applied.HalfHeight > 0.f ? Applied : Standing;
 
@@ -295,15 +311,10 @@ bool UGSTN_CombatSimComponent::ResolveSnapshotPushbox(int32 Frame, const FGSTN_C
 	{
 		Out.CoreRadius = BodyCollision.CoreRadius > 0.f ? BodyCollision.CoreRadius : Standing.Radius * Settings.CoreRadiusScale;
 	}
-	// The capsule centre is the actor; the mesh root sits at actor - Capsule.Offset in the yaw frame (FGSTN_BodyCapsuleShiftEffect's frame)
-	// Upright frame = yaw about the local up (gravity audit 2026-11-16; world up gives the old yaw-only frame exactly)
+	// The capsule centre is the actor; the mesh root sits at actor - Capsule.Offset in the capsule's upright frame (gravity audit 2026-11-16)
 	const FVector Up = Mover->GetUpDirection();
-	const bool bWorldUp = FGSTN_GravityFrame::IsWorldUp(Up);
-	const FRotator Yaw(0.0, CapsuleTransform.Rotator().Yaw, 0.0);
-	const FQuat Upright = bWorldUp ? FQuat::Identity : FGSTN_GravityFrame::UprightRotation(CapsuleTransform.GetRotation(), Up);
-	auto ToWorld = [&](const FVector& V) { return bWorldUp ? Yaw.RotateVector(V) : Upright.RotateVector(V); };
-	const FVector MeshRoot = CapsuleTransform.GetLocation() - ToWorld(Capsule.Offset);
-	Out.Center = MeshRoot + ToWorld(Local.Offset);
+	const FVector MeshRoot = CapsuleTransform.GetLocation() - FGSTN_BodyCapsuleModifier::CapsuleFrameToWorld(CapsuleTransform, Up, Capsule.Offset);
+	Out.Center = MeshRoot + FGSTN_BodyCapsuleModifier::CapsuleFrameToWorld(CapsuleTransform, Up, Local.Offset);
 	Out.Radius = Local.Radius;
 	Out.HalfHeight = Local.HalfHeight;
 	return true;

@@ -17,10 +17,11 @@ FGSTN_GroundCrouchKitExtension::FGSTN_GroundCrouchKitExtension()
 
 FGSTN_HitShape FGSTN_GroundCrouchKitExtension::MakeDefaultCrouchBody()
 {
-	// Root = the crouched capsule centre, 55 above the feet with the default capsule: -55 .. +45 is feet .. 100 cm
+	// Root = the standing combat root (owner 2026-11-30), 86 above the feet with the GASP standing capsule (half height 86): -86 .. +14 is
+	// feet .. 100 cm. Before the combat root it was authored on the crouched capsule centre (z -5 with half height 55): the same volume
 	FGSTN_HitShape Body = FGSTN_MovementHurtboxShape::MakeDefaultBody();
 	Body.Extent = FVector(38.0, 38.0, 50.0);
-	Body.Local = FTransform(FVector(0.0, 0.0, -5.0));
+	Body.Local = FTransform(FVector(0.0, 0.0, -36.0));
 	return Body;
 }
 

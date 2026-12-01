@@ -51,6 +51,7 @@ class UGSTN_InputContextProvider;
 class UGSTN_LoadoutComponent;
 class UGSTN_MoverSimStateTracker;
 struct FGSTN_AnalogWalkTuning;
+struct FGSTN_BodyCapsuleShape;
 class UAnimMontage;
 class UGameplayEffect;
 class UMoverComponent;
@@ -1427,6 +1428,17 @@ private:
 
 	/** The attacker's pose at the end of the previous frame from the Mover tracker (the actor's own without one). False without an owner */
 	bool ReadOwnPose(FTransform& OutTransform, FVector& OutUp);
+
+	/**
+	 * Combat root (owner 2026-11-30): the world vector from the capsule centre at CapsuleTransform (ReadOwnPose's pose) to the standing root,
+	 * where every hitbox and hurtbox is placed (FGSTN_BodyCapsule::StandingRootDelta). Zero while the capsule is the pawn's own, so the root is
+	 * then today's actor bit for bit. Same capsule source as the pushbox: the tracked Mover state's modifier, the presented one on a proxy.
+	 * Rollback-safe: Applied is Mover sync state
+	 */
+	FVector ReadCombatRootOffset(const FTransform& CapsuleTransform, const FVector& Up);
+
+	/** The Mover, the pawn's own capsule and the capsule now (HalfHeight 0 = the pawn's own) for the snapshot and the combat root. False without a capsule Mover */
+	bool ReadBodyCapsule(const UMoverComponent*& OutMover, FGSTN_BodyCapsuleShape& OutStanding, FGSTN_BodyCapsuleShape& OutApplied);
 
 	/**
 	 * The Ledge Check probe (FGSTN_LedgeRules, owner 2026-11-16): true when there is floor AheadCm in front of the pose of ReadOwnPose (along its

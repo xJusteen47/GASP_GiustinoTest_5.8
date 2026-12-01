@@ -53,6 +53,7 @@ void GSTNLagComp::BuildOverlay(const FGSTN_StepSnapshot& Source, int32 AttackerI
 		}
 		Rewound.SetScale3D(Entry.Transform.GetScale3D());
 		Entry.Transform = Rewound;
+		Entry.CombatRootOffset = Record.CombatRootOffset;
 		Entry.Facing = Rewound.GetUnitAxis(EAxis::X);
 		Entry.Velocity = Record.Velocity;
 		Entry.Reaction = Record.Reaction;
