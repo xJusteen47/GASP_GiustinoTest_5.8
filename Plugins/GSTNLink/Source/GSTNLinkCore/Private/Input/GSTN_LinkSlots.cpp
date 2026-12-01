@@ -302,9 +302,15 @@ FGSTN_InputSlotSpec UGSTN_LinkSlots::BuildSpecialCrouchGrabSlot()
 
 FGSTN_InputSlotSpec UGSTN_LinkSlots::BuildGrabSpinSlot(const FGameplayTag& SpinCommand)
 {
+	return BuildGrabSpinSlot(SpinCommand, 360.f, 30);
+}
+
+FGSTN_InputSlotSpec UGSTN_LinkSlots::BuildGrabSpinSlot(const FGameplayTag& SpinCommand, float StickDegrees, int32 StickMaxFrames)
+{
 	FGSTN_InputCondition_Spin Spin;
 	Spin.Space = EGSTN_DirectionSpace::Stick;
-	Spin.MinDegrees = 360.f;
+	Spin.MinDegrees = FMath::Clamp(StickDegrees, 45.f, 720.f);
+	Spin.MaxFrames = FMath::Max(1, StickMaxFrames);
 	Spin.Rotation = SpinCommand == GSTNLinkTags::Command_Link_Spin_CounterClockwise ? EGSTN_SpinRotation::CounterClockwise : EGSTN_SpinRotation::Clockwise;
 	return MakeSlot(SpinCommand, { FCondition::Make<FGSTN_InputCondition_Spin>(Spin) }, GrabSpinPriorityOffset);
 }
@@ -463,7 +469,7 @@ int32 UGSTN_LinkSlots::ApplyKitThrows(const FGSTN_KitThrowFill& Fill, TArray<FGS
 			Added.Requirements.IgnoreTags.AppendTags(Fill.BlockAll);
 			Added.Ability = *Entry;
 			Added.bHasSlotOverride = true;
-			Added.SlotOverride = SlotOrOverride(Fill.SlotOverrides, Spin, [&Spin]() { return BuildGrabSpinSlot(Spin); });
+			Added.SlotOverride = SlotOrOverride(Fill.SlotOverrides, Spin, [&Spin, &Fill]() { return BuildGrabSpinSlot(Spin, Fill.GrabSpinStickDegrees, Fill.GrabSpinStickMaxFrames); });
 		}
 	}
 

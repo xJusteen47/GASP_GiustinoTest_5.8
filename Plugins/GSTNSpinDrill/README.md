@@ -43,10 +43,12 @@ project and for Game Feature plugins, so the `GameplayCue.SpinDrill.*` leaves (i
 
 ## Data and math (D2)
 
-Tuning (`Data/GSTN_SpinDrillTypes.h`, Core), grouped by the `UGSTN_SpinDrillTuning` data asset (GAS module, one per kit, no logic):
+Tuning (`Data/GSTN_SpinDrillTypes.h`, Core), grouped by the `UGSTN_SpinDrillTuning` data asset (GAS module, one per kit, no logic). The project default is `/Game/GSTN/Data/SpinDrill/DA_SpinDrill_Default` (settings `DefaultTuning`, made by `Tools/GAS/setup_spin_drill_tuning.py`), used by every kit whose extension names no tuning:
 
 | Struct | Fields |
 |---|---|
+| `FGSTN_SpinInputTuning` | `StickDegrees` (360), `StickMaxFrames` (30): written over the Spin condition of the kit's `Command.Movement.Spin.*` rows when the loadout is compiled (owner 2026-12-01) |
+| `FGSTN_GroundSpinTuning` | `HoldFrames` (24): the ground spin stays a spin (Spinning phase, tags, procedural spin, drill and spin jump allowed) after its timeline runs out; the fragment's `HoldUntilFrame` (owner 2026-12-01) |
 | `FGSTN_AirSpinTuning` | `HopSpeed`, `SpinGravityScale`, `SpinMaxFallSpeedScale`, `LowGravityExtraFrames`, `UsesPerAirtime`, `RefreshOn` (`EGSTN_AirSpinRefresh` flags: Land, Wall, Trampoline, Launch, Hit; default all but Hit) |
 | `FGSTN_SpinCancelTuning` | `CancelFromFrame`, `CancelRecoveryFrames` |
 | `FGSTN_DiveTuning` | `DiveDirection` (Gravity; Facing and Stick later), `PlungeSpeed`, `SteerFraction` (lateral only, 15 %), `MinDiveFramesBeforeLatch`, `GroundLagFrames`, `BounceSpeed` |

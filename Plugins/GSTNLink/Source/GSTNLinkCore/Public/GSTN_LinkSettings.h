@@ -9,6 +9,8 @@
 #include "Input/GSTN_InputSlot.h"
 #include "GSTN_LinkSettings.generated.h"
 
+class UAnimMontage;
+
 /**
  * How a grabber picks one of its four throws (M11 K2, owner decision 2 of 2026-11-11). Every machine of a match must use the same mode: it
  * shapes the slots of the compiled binding table, which the prediction replays.
@@ -149,6 +151,36 @@ public:
 	 */
 	UPROPERTY(Config, EditAnywhere, Category = "Link|Throws")
 	bool bGrabSpin = true;
+
+	/**
+	 * Owner 2026-12-01 ("quanti giri o gradi di stick nell'editor"): degrees the stick must turn, while holding, to start a grab spin. 360 = one full
+	 * turn of the stick, 720 = two. Written into the Command.Link.Spin.* rows when a kit is compiled (next Play)
+	 */
+	UPROPERTY(Config, EditAnywhere, Category = "Link|Grab Spin", meta = (ClampMin = "45", ClampMax = "720", ForceUnits = "deg"))
+	float GrabSpinStickDegrees = 360.f;
+
+	/** Frames allowed for that stick rotation (60 per second): a slower turn does not count */
+	UPROPERTY(Config, EditAnywhere, Category = "Link|Grab Spin", meta = (ClampMin = "1", ClampMax = "240", ForceUnits = "Frames"))
+	int32 GrabSpinStickMaxFrames = 30;
+
+	/** Full turns the grabber makes per grab spin move, that is per stick rotation (owner 2026-11-25: two) */
+	UPROPERTY(Config, EditAnywhere, Category = "Link|Grab Spin", meta = (ClampMin = "0.25", ClampMax = "4.0"))
+	float GrabSpinTurns = 2.f;
+
+	/** Frames those turns take (the move's speed); the throw and chain windows and the hits keep their share of it */
+	UPROPERTY(Config, EditAnywhere, Category = "Link|Grab Spin", meta = (ClampMin = "8", ClampMax = "240", ForceUnits = "Frames"))
+	int32 GrabSpinTurnFrames = 48;
+
+	/** Frames of grab each grab spin move takes off the hold, so the held one frees itself sooner. 0 = spinning costs no grab time */
+	UPROPERTY(Config, EditAnywhere, Category = "Link|Grab Spin", meta = (ClampMin = "0", ClampMax = "300", ForceUnits = "Frames"))
+	int32 GrabSpinGrabTimeCostFrames = 20;
+
+	/**
+	 * The grab spin's animation (owner 2026-12-01: capsule phase, a greybox clip made by Tools/GAS/greybox): played by the two native grab spin
+	 * moves. Empty = no animation, the capsule only turns. Presentation only, the simulation never reads it
+	 */
+	UPROPERTY(Config, EditAnywhere, Category = "Link|Grab Spin")
+	TSoftObjectPtr<UAnimMontage> GrabSpinMontage;
 
 	/** grab-link: how every kit holds its grabbed partner (by the neck by default); a kit's link extension can replace it (bOverrideHoldPose) */
 	UPROPERTY(Config, EditAnywhere, Category = "Link|Hold")

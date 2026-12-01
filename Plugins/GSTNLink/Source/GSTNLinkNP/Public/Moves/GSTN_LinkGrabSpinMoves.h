@@ -142,6 +142,19 @@ public:
 	/** The commands it cancels into from ChainFromFrame: both spins */
 	static FGameplayTagContainer ChainCommands();
 
+	/**
+	 * The spec of the project settings (UGSTN_LinkSettings, Link|Grab Spin, owner 2026-12-01): the defaults above with the settings' turns, turn
+	 * frames and grab time cost; the windows and hits that hang on the turn length keep their share of it (at 48 frames: the defaults)
+	 */
+	static FGSTN_GrabSpinMoveSpec MakeSpecFromSettings();
+
+	/**
+	 * Rebuilds the timelines of the two native classes' defaults from MakeSpecFromSettings, so a settings edit plays at the next Play without a
+	 * Blueprint. Called at module startup and where a kit is compiled (before any simulation reads them); the same settings on every machine give
+	 * the same timeline. Blueprint children (WriteGrabSpinMove) keep their own
+	 */
+	static void ApplySettingsToNativeDefaults();
+
 	/** The sense of this class (the child decides) */
 	virtual EGSTN_GrabSpinSense GetSense() const { return EGSTN_GrabSpinSense::Clockwise; }
 };

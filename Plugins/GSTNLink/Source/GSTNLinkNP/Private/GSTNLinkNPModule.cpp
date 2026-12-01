@@ -22,6 +22,7 @@
 #include "Kits/GSTN_PrimaryKitDefinition.h"
 #include "Loadout/GSTN_CompiledBindingTable.h"
 #include "Loadout/GSTN_LoadoutAssembly.h"
+#include "Moves/GSTN_LinkGrabSpinMoves.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogGSTNLinkKitThrows, Log, All);
 
@@ -53,6 +54,8 @@ public:
 		FGSTN_OutcomeApplierRegistry::Get().Register(&ThrowApplier);
 		FGSTN_OutcomeApplierRegistry::Get().Register(&GrabTimeApplier);
 		FGSTN_LinkInboxHandlers::Register();
+		// The grab spin's frame data from the project settings (owner 2026-12-01), before any simulation reads the native timelines
+		UGSTN_GA_LinkGrabSpin::ApplySettingsToNativeDefaults();
 
 		FGSTN_LoadoutExtension Loadout;
 		Loadout.ContributeCompileInput = &FGSTN_LinkAttach::AttachFromLoadout;
@@ -77,6 +80,13 @@ public:
 			Fill.Ergonomics = Settings.GetEffectiveGrabTurn();
 			Fill.bPutDownWithDodge = Settings.bPutDownWithDodge;
 			Fill.bGrabSpin = Settings.GetEffectiveGrabSpin();
+			// Owner 2026-12-01: the grab spin's stick rotation and move from the project settings (Link|Grab Spin), edited in the editor
+			Fill.GrabSpinStickDegrees = Settings.GrabSpinStickDegrees;
+			Fill.GrabSpinStickMaxFrames = Settings.GrabSpinStickMaxFrames;
+			if (Fill.bGrabSpin)
+			{
+				UGSTN_GA_LinkGrabSpin::ApplySettingsToNativeDefaults();
+			}
 			Fill.KitThrows = KitExtension ? &KitExtension->Throws : nullptr;
 			Fill.Fallback = &Settings.FallbackThrows;
 			Fill.SlotOverrides = &Settings.ThrowSlotOverrides;

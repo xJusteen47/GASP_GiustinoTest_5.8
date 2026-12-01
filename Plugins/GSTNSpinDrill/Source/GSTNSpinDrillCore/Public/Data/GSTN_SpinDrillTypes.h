@@ -136,6 +136,41 @@ struct GSTNSPINDRILLCORE_API FGSTN_AirSpinTuning
 	bool bSpinJumpSpendsAirSpin = false;
 };
 
+/**
+ * Ground spin (owner 2026-12-01: "aumentare il tempo in cui a terra si è nello stato di spin dopo aver fatto un giro"). The ground spin's timeline
+ * keeps its frame data (ring, cancel windows); after it runs out on its own the spin state is held for HoldFrames more: Combat.State.Spinning stays
+ * on, the body keeps its procedural spin, and the drill, the spin jump and the opposite-spin cancel still come out of it. Another rotation in the
+ * same sense starts a new spin, so the spin lasts as long as the stick keeps turning
+ */
+USTRUCT(BlueprintType)
+struct GSTNSPINDRILLCORE_API FGSTN_GroundSpinTuning
+{
+	GENERATED_BODY()
+
+	/** Frames the spin state outlives the ground spin's timeline (30 frames). The hitbox does not: it belongs to the timeline. 0 = the old length */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "SpinDrill|GroundSpin", meta = (ClampMin = "0", ClampMax = "600", ForceUnits = "Frames"))
+	int32 HoldFrames = 24;
+};
+
+/**
+ * How the stick starts a spin (owner 2026-12-01: "quanti giri o gradi di stick nell'editor"). Written over the GSTNInput Spin condition of every
+ * Command.Movement.Spin.* binding of the kit when its loadout is compiled (the same table on every machine), so changing it needs no kit edit.
+ * The keyboard roll (A-S-D / D-S-A) is not a rotation and keeps its three keys. The grab spin has its own pair in the GSTN Link settings
+ */
+USTRUCT(BlueprintType)
+struct GSTNSPINDRILLCORE_API FGSTN_SpinInputTuning
+{
+	GENERATED_BODY()
+
+	/** Degrees the stick must turn to start a spin: 360 = one full turn, 720 = two, 270 = three quarters */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "SpinDrill|Input", meta = (ClampMin = "45", ClampMax = "720", ForceUnits = "deg"))
+	float StickDegrees = 360.f;
+
+	/** Frames allowed for the whole rotation (60 per second): a slower turn does not count */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "SpinDrill|Input", meta = (ClampMin = "1", ClampMax = "240", ForceUnits = "Frames"))
+	int32 StickMaxFrames = 30;
+};
+
 /** Opposite-spin cancel (spin-drill.md 7.3) */
 USTRUCT(BlueprintType)
 struct GSTNSPINDRILLCORE_API FGSTN_SpinCancelTuning

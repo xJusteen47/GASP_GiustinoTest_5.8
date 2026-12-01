@@ -9,7 +9,9 @@
 class UGSTN_PrimaryKitDefinition;
 class UGSTN_GA_DrillBore;
 class UGSTN_SpinDrillTuning;
+struct FGSTN_BindingInput;
 struct FGSTN_CompileInput;
+struct FGSTN_SpinInputTuning;
 struct FGSTN_LoadoutExtensionContext;
 
 /**
@@ -26,7 +28,7 @@ struct GSTNSPINDRILLGAS_API FGSTN_SpinDrillKitExtension : public FGSTN_KitExtens
 {
 	GENERATED_BODY()
 
-	/** The kit's tuning. Empty = the defaults of the tuning structs */
+	/** The kit's tuning. Empty = the project's default tuning (GSTN Spin and Drill settings, DefaultTuning), else the defaults of the structs */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "SpinDrill")
 	TSoftObjectPtr<UGSTN_SpinDrillTuning> Tuning;
 
@@ -54,4 +56,10 @@ struct GSTNSPINDRILLGAS_API FGSTN_SpinDrillLoadout
 	static void AttachFromLoadout(const FGSTN_LoadoutExtensionContext& Context, FGSTN_CompileInput& Input);
 
 	static FName GetLoadoutExtensionId();
+
+	/**
+	 * The stick's degrees and time (owner 2026-12-01) written over the Spin condition of every Command.Movement.Spin.* binding that carries its
+	 * slot inline (the default spin bindings do). Returns how many conditions changed
+	 */
+	static int32 ApplySpinInput(const FGSTN_SpinInputTuning& InputTuning, TArray<FGSTN_BindingInput>& Bindings);
 };

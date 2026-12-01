@@ -147,6 +147,9 @@ struct GSTNSPINDRILLNP_API FGSTN_DrillSimTuning
 	bool bSpinJumpSpendsAirSpin = false;
 	int32 SpinJumpGraceFrames = 12;
 
+	// The ground spin's state held after its timeline (owner 2026-12-01, FGSTN_GroundSpinTuning)
+	int32 GroundSpinHoldFrames = 24;
+
 	// The dive's movement (D8): read by the dive and bounce effects and the dive ability
 	float PlungeSpeed = 1800.f;
 	int32 GroundLagFrames = 18;
@@ -161,7 +164,7 @@ struct GSTNSPINDRILLNP_API FGSTN_DrillSimTuning
 	static FGSTN_DrillSimTuning MakeDefault();
 
 	static FGSTN_DrillSimTuning FromTuning(const FGSTN_AirSpinTuning& AirSpin, const FGSTN_SpinCancelTuning& Cancel, const FGSTN_DiveTuning& Dive,
-		const FGSTN_BoreTuning& Bore, const FGSTN_DrillLaunchTuning& Launch);
+		const FGSTN_BoreTuning& Bore, const FGSTN_DrillLaunchTuning& Launch, const FGSTN_GroundSpinTuning& GroundSpin = FGSTN_GroundSpinTuning());
 };
 
 /**
@@ -306,6 +309,12 @@ public:
 	 * counted once the jump stops rising: the window opens at the apex), or another timeline runs (the spin's own one was cancelled by the jump, so any running timeline is a new move). False for anything else
 	 */
 	static bool HasSpinJumpEnded(const FGSTN_DrillFragment& Fragment, int32 Frame, const FGSTN_CombatSyncCore& Core);
+
+	/**
+	 * The ground spin's hold (FGSTN_GroundSpinTuning::HoldFrames, owner 2026-12-01) is over: its end frame came, or the entity is no longer
+	 * actionable (a hit, an attack, any timeline). Only for a fragment that holds a ground spin; a new spin re-enters the phase instead
+	 */
+	static bool HasGroundSpinHoldEnded(const FGSTN_DrillFragment& Fragment, int32 Frame, const FGSTN_CombatSyncCore& Core);
 
 	/**
 	 * The spin jump grace (SpinJumpGraceFrames): a ground spin that ran out leaves no phase but keeps its sense and, as PhaseStartFrame, the
