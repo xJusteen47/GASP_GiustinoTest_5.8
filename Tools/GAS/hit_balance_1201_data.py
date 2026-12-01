@@ -34,7 +34,10 @@ GANON_JAB = (11.0, 41, 74)
 WIZARDS_FOOT = ((16.0, 14.0), 65, 65)
 GANON_DAIR = (19.0, 20, 100)
 
-PEN_JAB, PEN_TILT, PEN_HEAVY_KICK = 1, 2, 3
+# Owner 2026-12-01 17:37Z ("si abbassali"): for now only the sword breaks the gorilla's arms (hardness 2), so the player's kicks
+# (dropkick, dair, N.L Aerial) drop to the jab's 1 and ricochet off them like the jabs. The gorilla's own moves keep 2 / 3 (they never hit its arms)
+PEN_JAB, PEN_TILT, PEN_HEAVY_KICK = 1, 2, 1
+PEN_GORILLA_KICK = 3
 # Owner 2026-12-01 17:27Z: "per ora la durezza della spada mettila media, poi vediamo": one middle value for every sword move (it was 4-6),
 # the middle of the 1..6 scale the moves use. Against the gorilla arms (2) a sword still gets through; a part of hardness 3 takes 65 %.
 PEN_SWORD = 3
@@ -69,12 +72,12 @@ RULES = [
     ('GA_Overlord_RefNSIke', dict(hit=None, pen=PEN_SWORD, kind='SWING')),
     ('GA_Overlord_RefNSAirIke', dict(hit=None, pen=PEN_SWORD, kind='SWING')),
     ('GA_Overlord_RefFSAirIke', dict(hit=None, pen=PEN_SWORD, kind='SWING')),
-    ('GA_Overlord_RefNLAirGanon', dict(hit=None, pen=None, kind='STAB')),
+    ('GA_Overlord_RefNLAirGanon', dict(hit=None, pen=PEN_HEAVY_KICK, kind='STAB')),
     # Gorilla (enemy): knockback untouched (its own tuning thread), only the hardness rule and the recoil
     ('GA_Gorilla_ArmSwing', dict(hit=None, pen=PEN_TILT, kind='STAB')),
     ('GA_Gorilla_DoubleSmash', dict(hit=None, pen=PEN_TILT, kind='STAB')),
     ('GA_Gorilla_Headbutt', dict(hit=None, pen=PEN_TILT, kind='STAB')),
-    ('GA_Gorilla_Dropkick', dict(hit=None, pen=PEN_HEAVY_KICK, kind='STAB')),
+    ('GA_Gorilla_Dropkick', dict(hit=None, pen=PEN_GORILLA_KICK, kind='STAB')),
 ]
 
 
