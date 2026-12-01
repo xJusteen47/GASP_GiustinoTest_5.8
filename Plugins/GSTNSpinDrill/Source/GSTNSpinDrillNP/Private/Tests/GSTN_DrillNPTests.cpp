@@ -1114,4 +1114,63 @@ bool FGSTN_DrillNPAirSpinUntilLandingTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_DrillNPSpinJumpGraceTest, "GSTNSpinDrill.NP.Spin.SpinJumpGrace", GSTNDrillNPTest::Flags)
+bool FGSTN_DrillNPSpinJumpGraceTest::RunTest(const FString& Parameters)
+{
+	const FGSTN_DrillSimTuning Tuning = FGSTN_DrillSimTuning::MakeDefault();
+	TestEqual(TEXT("12 frames of grace by default"), Tuning.SpinJumpGraceFrames, 12);
+	FGSTN_DrillFrameInputs RanOut;
+	RanOut.bPhaseTimelineEnded = true;
+	RanOut.bPhaseTimelineRanOut = true;
+	FGSTN_DrillFrameInputs Jump;
+	Jump.bGroundJumpStarted = true;
+	FGSTN_DrillFrameInputs Idle;
+
+	// A counter-clockwise ground spin from 100 runs out at 131: no phase, but the grace keeps its sense and end frame
+	FGSTN_DrillFragment F = GroundSpin();
+	F.Flags = GSTNDrillFlags::CounterClockwise;
+	StepFrame(F, 131, RanOut, Tuning);
+	TestTrue(TEXT("no phase after the spin"), F.Phase == EGSTN_DrillPhase::None);
+	TestTrue(TEXT("in the grace"), FGSTN_DrillTickExtension::IsInSpinJumpGrace(F, 131, Tuning));
+
+	// A jump 6 frames later is a spin jump in the same sense, and it is not reported as a new spin
+	FGSTN_DrillFragment Late = F;
+	StepFrame(Late, 137, Jump, Tuning);
+	TestTrue(TEXT("a jump in the grace is a spin jump"), Late.IsSpinning() && (Late.Flags & GSTNDrillFlags::SpinJump) != 0);
+	TestFalse(TEXT("in the same sense"), Late.IsClockwise());
+	TestEqual(TEXT("its phase starts one frame back"), Late.PhaseStartFrame, 136);
+
+	// Past the grace: a plain jump, and the fragment is the default again
+	FGSTN_DrillFragment TooLate = F;
+	StepFrame(TooLate, 131 + 13, Idle, Tuning);
+	TestTrue(TEXT("the grace runs out to the default"), TooLate.IsDefault());
+	StepFrame(TooLate, 131 + 14, Jump, Tuning);
+	TestFalse(TEXT("a jump after the grace is plain"), TooLate.IsSpinning());
+
+	// No grace when the spin was replaced by another move, for an air spin, or when the tuning turns it off
+	FGSTN_DrillFragment Replaced = GroundSpin();
+	FGSTN_DrillFrameInputs Ended;
+	Ended.bPhaseTimelineEnded = true;
+	StepFrame(Replaced, 120, Ended, Tuning);
+	TestTrue(TEXT("replaced: no grace"), Replaced.IsDefault());
+	FGSTN_DrillSimTuning Off = Tuning;
+	Off.SpinJumpGraceFrames = 0;
+	FGSTN_DrillFragment NoGrace = GroundSpin();
+	StepFrame(NoGrace, 131, RanOut, Off);
+	TestTrue(TEXT("grace 0: nothing kept"), NoGrace.IsDefault());
+	FGSTN_DrillSimTuning Timed = Tuning;
+	Timed.bAirSpinLastsUntilLanding = false;
+	FGSTN_DrillFragment Air = AirSpinCcw();
+	StepFrame(Air, 131, RanOut, Timed);
+	TestFalse(TEXT("an air spin leaves no grace"), FGSTN_DrillTickExtension::IsInSpinJumpGrace(Air, 132, Timed));
+
+	// The grace survives the wire (no phase, a start frame and the sense)
+	FGSTN_SyncFragmentArray List = ListOf(F);
+	bool bError = false;
+	const FGSTN_SyncFragmentArray Loaded = ReadBack(List, bError);
+	const FGSTN_DrillFragment* Back = FGSTN_SyncFragmentList::Find<FGSTN_DrillFragment>(Loaded);
+	TestTrue(TEXT("the grace reads back"), !bError && Back && *Back == F);
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

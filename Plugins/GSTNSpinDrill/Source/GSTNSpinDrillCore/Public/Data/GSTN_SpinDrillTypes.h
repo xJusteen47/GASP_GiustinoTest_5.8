@@ -124,6 +124,13 @@ struct GSTNSPINDRILLCORE_API FGSTN_AirSpinTuning
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "SpinDrill|SpinJump", meta = (EditCondition = "bSpinJump"))
 	bool bSpinJumpFloatsWhileRising = false;
 
+	/**
+	 * Owner 2026-12-01 (playtest: the jump came just after the ground spin): a ground jump that starts within this many frames after a ground
+	 * spin ran to its end still becomes a spin jump, in the same sense. 0 = only a jump during the spin
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "SpinDrill|SpinJump", meta = (EditCondition = "bSpinJump", ClampMin = "0", ClampMax = "60"))
+	int32 SpinJumpGraceFrames = 12;
+
 	/** The spin jump counts as the air spin of the airtime (no air spin hop after it until the air spins come back) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "SpinDrill|SpinJump", meta = (EditCondition = "bSpinJump"))
 	bool bSpinJumpSpendsAirSpin = false;

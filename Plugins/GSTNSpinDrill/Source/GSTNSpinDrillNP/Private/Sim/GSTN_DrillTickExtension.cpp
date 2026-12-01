@@ -117,6 +117,7 @@ FGSTN_DrillSimTuning FGSTN_DrillSimTuning::FromTuning(const FGSTN_AirSpinTuning&
 	Tuning.SpinJumpFrames = AirSpin.SpinJumpFrames;
 	Tuning.bSpinJumpFloatsWhileRising = AirSpin.bSpinJumpFloatsWhileRising;
 	Tuning.bSpinJumpSpendsAirSpin = AirSpin.bSpinJumpSpendsAirSpin;
+	Tuning.SpinJumpGraceFrames = AirSpin.SpinJumpGraceFrames;
 	Tuning.PlungeSpeed = Dive.PlungeSpeed;
 	Tuning.GroundLagFrames = Dive.GroundLagFrames;
 	Tuning.BounceSpeed = Dive.BounceSpeed;
@@ -235,6 +236,13 @@ void FGSTN_DrillTickExtension::StepAfterClocks(FGSTN_DrillFragment& Fragment, in
 		Fragment.LowGravityUntilFrame = INDEX_NONE;
 	}
 
+	// The spin jump grace runs out: back to the default fragment's phase fields
+	if (Fragment.Phase == EGSTN_DrillPhase::None && Fragment.PhaseStartFrame != INDEX_NONE && !IsInSpinJumpGrace(Fragment, Frame, Tuning))
+	{
+		Fragment.PhaseStartFrame = INDEX_NONE;
+		Fragment.Flags &= ~GSTNDrillFlags::CounterClockwise;
+	}
+
 	switch (Fragment.Phase)
 	{
 	case EGSTN_DrillPhase::Seating:
@@ -246,8 +254,17 @@ void FGSTN_DrillTickExtension::StepAfterClocks(FGSTN_DrillFragment& Fragment, in
 	case EGSTN_DrillPhase::Spinning:
 		if (Inputs.bPhaseTimelineEnded)
 		{
+			// A ground spin that ran out on its own opens the spin jump grace (its sense and end frame); any other end leaves nothing
+			const bool bGrace = Inputs.bPhaseTimelineRanOut && Tuning.bSpinJump && Tuning.SpinJumpGraceFrames > 0
+				&& (Fragment.Flags & (GSTNDrillFlags::AirSpin | GSTNDrillFlags::SpinJump)) == 0;
+			const uint8 Sense = Fragment.Flags & GSTNDrillFlags::CounterClockwise;
 			GSTNDrillTick::EnterNone(Fragment);
 			GSTNDrillTick::EndLowGravity(Fragment, Frame, Tuning);
+			if (bGrace)
+			{
+				Fragment.PhaseStartFrame = Frame;
+				Fragment.Flags = Sense;
+			}
 		}
 		break;
 	case EGSTN_DrillPhase::Diving:
@@ -350,6 +367,13 @@ void FGSTN_DrillTickExtension::StepAfterExecute(FGSTN_DrillFragment& Fragment, i
 	// The spin jump: a ground jump out of a ground spin (its timeline has a jump cancel window over its whole length, so the jump just
 	// cancelled it) keeps the spin and opens the float window from this frame. A jump that squats first comes here twice, at the squat and at
 	// the take-off: the second stamp counts the window from the take-off. The phase start frame stays the ground spin's (its sense, its cancel)
+	// A jump just after the ground spin ran out (the grace) brings the spin back as a spin jump. Its phase starts one frame back so the outbox
+	// does not report it as a new spin (Event_Spin_Started: turnables would turn on a jump)
+	if (Inputs.bGroundJumpStarted && Tuning.bSpinJump && IsInSpinJumpGrace(Fragment, Frame, Tuning))
+	{
+		Fragment.Phase = EGSTN_DrillPhase::Spinning;
+		Fragment.PhaseStartFrame = Frame - 1;
+	}
 	if (Inputs.bGroundJumpStarted && Tuning.bSpinJump && Fragment.IsSpinning() && (Fragment.Flags & GSTNDrillFlags::AirSpin) == 0)
 	{
 		const bool bFirst = (Fragment.Flags & GSTNDrillFlags::SpinJump) == 0;
@@ -729,6 +753,12 @@ bool FGSTN_DrillTickExtension::HasSpinJumpEnded(const FGSTN_DrillFragment& Fragm
 	return bLanded || bWindowOver || bOtherMove;
 }
 
+bool FGSTN_DrillTickExtension::IsInSpinJumpGrace(const FGSTN_DrillFragment& Fragment, int32 Frame, const FGSTN_DrillSimTuning& Tuning)
+{
+	return Fragment.Phase == EGSTN_DrillPhase::None && Fragment.PhaseStartFrame != INDEX_NONE && Frame >= Fragment.PhaseStartFrame
+		&& Frame - Fragment.PhaseStartFrame <= Tuning.SpinJumpGraceFrames;
+}
+
 bool FGSTN_DrillTickExtension::IsAirHeldSpin(const FGSTN_DrillFragment& Fragment, const FGSTN_DrillSimTuning& Tuning)
 {
 	return Fragment.IsSpinning() && ((Fragment.Flags & GSTNDrillFlags::SpinJump) != 0
@@ -773,6 +803,7 @@ FGSTN_DrillFrameInputs FGSTN_DrillTickExtension::GatherInputs(EGSTN_CombatHookPo
 			// the next move end them instead
 			Inputs.bPhaseTimelineEnded = !bStartedNow && (IsAirHeldSpin(*Fragment, GetTuning(Context))
 				? HasAirHeldSpinEnded(*Fragment, Context.Frame, Context.Out.Core) : HasPhaseTimelineEnded(*Fragment, Context.Out.Core));
+			Inputs.bPhaseTimelineRanOut = Context.Out.Core.ActionState == EGSTN_ActionState::Actionable;
 		}
 		break;
 	case EGSTN_CombatHookPoint::AfterExecute:
