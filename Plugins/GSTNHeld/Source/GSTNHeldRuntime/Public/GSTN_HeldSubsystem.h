@@ -128,6 +128,14 @@ protected:
 private:
 	void HandlePostFixedTick(int32 ServerFrame, int32 EndTimeMS, bool bResimulating);
 
+	/**
+	 * Local presentation (owner 2026-12-01): while a local player aims a lifted enemy (Combat.Held.AimingEnemy), the enemy's drawn components
+	 * are hidden on this machine so they do not cover the crosshair; shown again when the aim ends. Never simulation
+	 */
+	void UpdateAimedBodyView();
+	TWeakObjectPtr<AActor> AimHiddenBody;
+	TArray<TWeakObjectPtr<UPrimitiveComponent>> AimHiddenComponents;
+
 	/** gstn.Held.Debug 1 (M10 G12, not in Shipping): draws this world's objects, holders and flights for one fixed frame */
 	void DrawDebugFrame(int32 Frame) const;
 	void ResolvePickups(int32 Frame);

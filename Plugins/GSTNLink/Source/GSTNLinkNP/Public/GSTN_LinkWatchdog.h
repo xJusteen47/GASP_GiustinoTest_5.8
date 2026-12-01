@@ -51,6 +51,12 @@ namespace GSTNLinkExitFlags
 	 * the exit's frame by itself; a watchdog command that copies it keeps the flag, so both paths leave the same record
 	 */
 	constexpr uint8 InitiatorPlaced = 1 << 2;
+
+	/**
+	 * A thrown body (owner 2026-12-01, option A "the body follows the throw"): besides the exit, the side flies under the registered thrown-flight
+	 * gravity (FGSTN_LinkThrownFlight) instead of its own until it lands, so it keeps the shot's arc
+	 */
+	constexpr uint8 ThrownFlight = 1 << 3;
 }
 
 /**

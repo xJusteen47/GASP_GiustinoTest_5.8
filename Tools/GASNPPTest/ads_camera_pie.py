@@ -205,6 +205,7 @@ def press_toggle():
 
 LOOK_DEG_PER_FRAME = 2.0
 AIM_PITCH = float(os.environ.get('ADS_AIM_PITCH', 6.0))   # control pitch set before an aimed throw
+TRACK_FRAMES = int(os.environ.get('ADS_TRACK_FRAMES', 100))   # frames a throw (body and shot) is followed after the release
 PICKUP_WAIT = int(os.environ.get('ADS_PICKUP_WAIT', 90))   # frames between an object's spawn and the pickup tap
 ENEMY_AIM_FRAMES = int(os.environ.get('ADS_ENEMY_AIM_FRAMES', 130))   # RT held on a lifted enemy (the escape timer stops meanwhile)
 
@@ -294,14 +295,41 @@ def aimed_throw(label, actor_fn, hold_frames, look_xy=None, look_frames=0):
     origin = _host().get_actor_location() + unreal.Vector(0, 0, 40.0)
     want = _dir(origin, cross)
     at_release = dict(st['last'])
+    shots_before = set(a.get_name() for a in unreal.GameplayStatics.get_all_actors_of_class(W(0), unreal.Actor) if 'Projectile' in a.get_class().get_name())
     g.combat_clear(0)
-    pts = yield from _track(actor_fn, 40)
+    st['shot_track'] = []
+
+    def shot_point():
+        found = [a for a in unreal.GameplayStatics.get_all_actors_of_class(W(0), unreal.Actor)
+                 if 'Projectile' in a.get_class().get_name() and a.get_name() not in shots_before]
+        if found:
+            st['shot_track'].append(found[0].get_actor_location())
+    pts = []
+    for i in range(TRACK_FRAMES):
+        yield
+        a = actor_fn()
+        if a:
+            pts.append(a.get_actor_location())
+            mover = a.get_component_by_class(unreal.MoverComponent) if i < 24 and i % 2 == 0 else None
+            if mover:
+                _log(f'TRACK {a.get_name()} i={i} mode={_safe(lambda: str(mover.get_movement_mode_name()))} '
+                     f'vel={_safe(lambda: _v(mover.get_velocity()))} loc={_v(a.get_actor_location())}')
+        shot_point()
     got = _flight(pts)
     from_hand = _dir(pts[0], cross) if pts else None
-    res = {'want_from_release_point': from_hand, 'release_point': _v(pts[0]) if pts else None,
+    shot = st['shot_track']
+    body_apex = max((p.z for p in pts), default=0.0)
+    landing = next((i for i in range(1, len(pts)) if abs(pts[i].z - pts[i - 1].z) < 0.05 and pts[i].z <= pts[0].z + 1.0 and i > 2), None)
+    res = {'body_apex_cm': round(body_apex - pts[0].z, 1) if pts else None,
+           'body_land_frame': landing, 'body_land_point': _v(pts[landing]) if landing is not None else (_v(pts[-1]) if pts else None),
+           'body_travel_cm': round(((pts[landing] if landing is not None else pts[-1]) - pts[0]).length()) if pts else None,
+           'shot_start': _v(shot[0]) if shot else None, 'shot_apex_cm': round(max(p.z for p in shot) - shot[0].z, 1) if shot else None,
+           'shot_last_point': _v(shot[-1]) if shot else None, 'shot_frames_seen': len(shot),
+           'shot_travel_cm': round((shot[-1] - shot[0]).length()) if shot else None,
+           'want_from_release_point': from_hand, 'release_point': _v(pts[0]) if pts else None,
            'yaw_error_from_release_point': round(_wrap(got[0] - from_hand[0]), 1) if got and from_hand else None,
            'pitch_error_from_release_point': round(got[1] - from_hand[1], 1) if got and from_hand else None,
-           'flight_points': [_v(p) for p in pts[:40:4]],'release_view': {k: at_release[k] for k in ('side', 'dist', 'yaw', 'pitch', 'toggled', 'shown')},
+           'flight_points': [_v(p) for p in pts[:TRACK_FRAMES:6]], 'shot_points': [_v(p) for p in shot[::6]], 'release_view': {k: at_release[k] for k in ('side', 'dist', 'yaw', 'pitch', 'toggled', 'shown')},
            'shown_frames': sum(1 for r in rows if r and r['shown']), 'held_frames': len(rows),
            'side_during_hold': _stats([r for r in rows if r], 'side'),
            'crosshair': _v(cross), 'crosshair_on_surface': blocked, 'want_yaw_pitch': want, 'flight_yaw_pitch': got,
@@ -354,6 +382,15 @@ def scenario():
     _console('Shot')
     _result('b1_toggle_on', {'toggled': idle[-1]['toggled'], 'shown': idle[-1]['shown'], 'side': _stats(idle, 'side'), 'dist': _stats(idle, 'dist'),
                              'fov': idle[-1]['fov'], 'blend_side': [r['side'] for r in blend[::6]], 'blend_dist': [r['dist'] for r in blend[::6]]})
+    # The shoulder is a player setting (owner 2026-12-01: right by default): the cvar sets it, the camera slides to the other shoulder
+    st['tag'] = 'ads_setting_left'
+    _console('gstn.Camera.ShoulderSide 1')
+    left = yield from watch(40)
+    _console('gstn.Camera.ShoulderSide 0')
+    st['tag'] = 'ads_setting_right'
+    right = yield from watch(40)
+    _result('b1b_shoulder_setting', {'default_side_cm': idle[-1]['side'], 'after_setting_left': _stats(left[-10:], 'side'),
+                                     'after_setting_right': _stats(right[-10:], 'side'), 'max_step_left': _stats(left, 'side')['max_step']})
     st['tag'] = 'ads_look'
     lr = yield from look(1.0, 0.0, 45)
     lu = yield from look(0.0, 1.0, 25)

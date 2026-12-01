@@ -23,6 +23,7 @@
 #include "GSTN_LinkTags.h"
 #include "Hits/GSTN_CombatHitTags.h"
 #include "Movement/GSTN_LinkExitRequest.h"
+#include "Movement/GSTN_LinkThrownFlight.h"
 #include "Movement/GSTN_LinkedModifier.h"
 #include "Sim/GSTN_LinkAttach.h"
 #include "Sim/GSTN_LinkEffects.h"
@@ -1162,6 +1163,11 @@ void FGSTN_LinkTickExtension::OnCombatHook(EGSTN_CombatHookPoint Point, FGSTN_Co
 			Fragment && FGSTN_LinkExitRequest::IsDue(Fragment->Actions.Exit, Context.Frame))
 		{
 			FGSTN_LinkExitRequest::Apply(Context.AbilitySystem, Fragment->Actions.Exit);
+			// A thrown body flies the shot's arc until it lands (owner 2026-12-01, option A): the registered flight gravity, in the same tick
+			if ((Fragment->Actions.Exit.Flags & GSTNLinkExitFlags::ThrownFlight) != 0)
+			{
+				FGSTN_LinkThrownFlight::Apply(Context.AbilitySystem, Fragment->Actions.Exit.Velocity, FGSTN_LinkThrownFlight::GetGravity());
+			}
 		}
 		// M7 G1: the link effects of roles that became Active or ended this frame, like the exit effect: from the fragment this frame wrote
 		FGSTN_LinkEffects::Step(Context.AbilitySystem, FGSTN_SyncFragmentList::Find<FGSTN_LinkFragment>(Context.In.Fragments),

@@ -5,6 +5,8 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "GSTN_LinkWatchdog.h"
+#include "Movement/GSTN_LinkThrownFlight.h"
 #include "Sim/GSTN_LinkMash.h"
 #include "Sim/GSTN_LinkSnapshotExt.h"
 #include "State/GSTN_LinkEscapeScale.h"
@@ -63,6 +65,51 @@ bool FGSTN_LinkNPEscapeScaleStopTest::RunTest(const FString& Parameters)
 	// The snapshot carries the scale in a byte of the blob, normal by default
 	FGSTN_LinkSnapshotExt Ext;
 	TestEqual(TEXT("the snapshot's default is the normal scale"), Ext.EscapeScaleQ, FGSTN_LinkEscapeScale::NormalQ);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_LinkNPThrownFlightTest, "GSTNLink.NP.ThrownFlight.FollowsTheShotArc", Flags)
+
+bool FGSTN_LinkNPThrownFlightTest::RunTest(const FString& Parameters)
+{
+	// Owner 2026-12-01, option A: a thrown body flies the shot's arc. The mode adds its own gravity (the fighters' ~3030 cm/s2); the flight
+	// adds the difference, so the body's net gravity is the shot's 980
+	const FVector Up = FVector::UpVector;
+	const FVector MoverGravity(0.0, 0.0, -3030.0);
+	const double Dt = 1.0 / 60.0;
+	const FVector Correction = FGSTN_LinkThrownFlight::GravityCorrection(Up, 980.f, MoverGravity, Dt);
+	TestTrue(TEXT("net gravity per frame is the shot's"), (MoverGravity * Dt + Correction).Equals(FVector(0.0, 0.0, -980.0 * Dt), 1.0e-6));
+
+	// Integrated as Mover's falling mode does (explicit, the frame's velocity then the move), against the shot's ballistic path at the same
+	// step: the same velocity, the same gravity, so the same apex and the same time to come back to the launch height
+	const FVector Launch(800.0, 0.0, 400.0);
+	FVector Body = FVector::ZeroVector;
+	FVector Velocity = Launch;
+	double Apex = 0.0;
+	int32 Frames = 0;
+	for (; Frames < 600; ++Frames)
+	{
+		Velocity += MoverGravity * Dt + Correction;
+		Body += Velocity * Dt;
+		Apex = FMath::Max(Apex, Body.Z);
+		if (Body.Z <= 0.0 && Velocity.Z < 0.0)
+		{
+			break;
+		}
+	}
+	const double ShotApex = Launch.Z * Launch.Z / (2.0 * 980.0);
+	TestTrue(FString::Printf(TEXT("apex of the shot's arc (%.1f vs %.1f cm)"), Apex, ShotApex), FMath::Abs(Apex - ShotApex) < 5.0);
+	const double ShotRange = Launch.X * 2.0 * Launch.Z / 980.0;
+	TestTrue(FString::Printf(TEXT("lands where the shot lands (%.0f vs %.0f cm)"), Body.X, ShotRange), FMath::Abs(Body.X - ShotRange) < 20.0);
+
+	// The gravity comes from the plugin that throws (registered by source), none = the flag does nothing
+	const FName Source(TEXT("GSTNLinkThrownFlightTest"));
+	const float Before = FGSTN_LinkThrownFlight::GetGravity();
+	FGSTN_LinkThrownFlight::SetGravity(Source, 12345.f);
+	TestEqual(TEXT("registered"), FGSTN_LinkThrownFlight::GetGravity(), 12345.f);
+	FGSTN_LinkThrownFlight::Clear(Source);
+	TestEqual(TEXT("cleared"), FGSTN_LinkThrownFlight::GetGravity(), Before);
+	TestTrue(TEXT("its own exit flag bit"), (GSTNLinkExitFlags::ThrownFlight & (GSTNLinkExitFlags::Teleport | GSTNLinkExitFlags::Fallback | GSTNLinkExitFlags::InitiatorPlaced)) == 0);
 	return true;
 }
 

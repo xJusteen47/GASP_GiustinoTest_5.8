@@ -595,6 +595,21 @@ struct GSTNHELDCORE_API FGSTN_EnemyThrowTuning
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Held|Enemies", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float EscapeTimeScaleWhileAiming = 0.f;
+
+	/**
+	 * Owner 2026-12-01, option A "the body follows the throw": the thrown enemy flies the shot's arc (the shot's velocity, BodyFlightGravity)
+	 * until it lands, so it goes where the reticle aims, up too. Off: it leaves with the shot's velocity and falls with its own gravity (lands
+	 * after a few frames). TEST VALUE: on. Read at startup (handed to GSTNLink, FGSTN_LinkThrownFlight)
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Held|Enemies")
+	bool bBodyFollowsShot = true;
+
+	/** The thrown body's gravity while it follows the shot, cm/s2; 0 = the shot's own (Throw.GravityAccel, 980) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Held|Enemies", meta = (ClampMin = "0.0", ForceUnits = "cm/s2", EditCondition = "bBodyFollowsShot"))
+	float BodyFlightGravity = 0.f;
+
+	/** The gravity the thrown body flies with when it follows the shot (BodyFlightGravity, else the shot's); 0 when it does not */
+	float GetBodyFlightGravity() const { return !bBodyFollowsShot ? 0.f : (BodyFlightGravity > 0.f ? BodyFlightGravity : static_cast<float>(Throw.GravityAccel.Size())); }
 };
 
 /** The pure rules of thrown enemies (M10 G9) */
