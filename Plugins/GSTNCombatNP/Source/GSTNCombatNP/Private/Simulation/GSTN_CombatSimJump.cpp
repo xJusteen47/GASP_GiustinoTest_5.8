@@ -163,8 +163,10 @@ bool UGSTN_CombatSimComponent::IsJumpBindingAllowed(int32 BindingIndex) const
 	{
 		return FGSTN_JumpLogic::CanFastFall(GateCore->Jump, FrameJumpSample.bGrounded);
 	}
-	const EGSTN_JumpKind Kind = FGSTN_JumpLogic::ClassifyJump(GateCore->Jump, FrameJumpSample.bGrounded, FrameJumpParams);
-	return Kind != EGSTN_JumpKind::None && !(Kind == EGSTN_JumpKind::Air && FrameJumpSample.bAirJumpBlocked);
+	// A press that a Mover tag of AirJumpBlockingMoverTags owns (the wall jump, its coyote window) is let through and used up: ApplyJumpRequest
+	// then takes no air jump and the ability ends at once. Refusing it kept it in the input buffer, and it became an air jump on the frame after
+	// the wall jump, once the tag was gone (wall_jump_coyote, desktop 2026-12-01)
+	return FGSTN_JumpLogic::ClassifyJump(GateCore->Jump, FrameJumpSample.bGrounded, FrameJumpParams) != EGSTN_JumpKind::None;
 }
 
 void UGSTN_CombatSimComponent::ApplyJumpRequest(int32 Frame, int32 BindingIndex, FGSTN_CombatSyncCore& Core)
