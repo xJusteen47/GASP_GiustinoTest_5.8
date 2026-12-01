@@ -626,6 +626,272 @@ def scenario_jump_wall(client=1, wall_x=1010.0, wall_y=-880.0, jump_distance=130
     _steer['handle'] = unreal.register_slate_post_tick_callback(tick)
 
 
+# ------------------------------------------------------------------------------------------------ wall jump coyote window (w09wh5)
+WALL_JUMP_KIT = 'KIT_Test_Playtest'
+
+
+def _wall_mode_obj(wi, key, wm):
+    """The `wm` movement mode instance on world wi's copy of pawn `key` (each copy has its own instanced modes)."""
+    c = comps(worlds()[wi]).get(key)
+    mover = c.get_owner().get_component_by_class(unreal.CharacterMoverComponent) if c else None
+    return mover.get_editor_property('movement_modes').get(wm) if mover else None
+
+
+def _set_detach_by_button(key, wm, on, saved=None):
+    """Sets Detach.bDetachByButton on every copy of the pawn's wall mode, in memory only (nothing is saved). The harness wall offers no predicted
+    way off it without a jump (no pull-away, detach by button off in the asset, the top and the side edges out of reach), so the coyote scenarios
+    arm the crouch detach for their own run and put the old value back at the end. Returns {world index: old value}."""
+    out = {}
+    for wi in range(len(worlds())):
+        m = _wall_mode_obj(wi, key, wm)
+        if m is None:
+            continue
+        d = m.get_editor_property('detach')
+        out[wi] = d.get_editor_property('detach_by_button')
+        d.set_editor_property('detach_by_button', on if saved is None else saved.get(wi, False))
+        m.set_editor_property('detach', d)
+    return out
+
+
+def _wall_jump_case(name, client, kind, frames, wall_x=1010.0, wall_y=-880.0, wall_hold=0.25):
+    """Shared driver of the wall jump coyote scenarios (wall-movement.md, wall jump window; FGSTN_LayeredMove_WallJumpWindow). The climber carries
+    WALL_JUMP_KIT (the profile has SquatFrames 3, CoyoteFrames 6), jumps at the harness wall and, `wall_hold` s after the grab:
+      kind 'coyote':  crouch (detach by button, armed in memory) takes it off the wall into the air without a jump; Jump is tapped so that it
+                      lands `frames` sim frames after the first air frame (counted on the owner's final timeline, +-1 frame of editor tick).
+      kind 'squat':   Jump is tapped on the wall, then crouch is held from the owner's next frame: the press must finish as a wall jump.
+    The frames are the authority's frame indices ('fr'), the same on both copies."""
+    run = _Run(name, client, judge_reconciles=False)
+    wm = wall_mode()
+    key = run.key
+    ia_move = unreal.load_asset(IA['move'])
+    jump, crouch = button_mask('Jump'), button_mask('Crouch')
+    st, h, marks = {'phase': 'idle', 'air': {0: 0, 1: 0}}, {'h': None}, {}
+
+    def setup():
+        st['kit'] = _apply_loadout(key, WALL_JUMP_KIT)
+        c = comps(worlds()[0])[key]
+        sp = c.get_spawn_location()
+        c.server_reset_to_spawn(unreal.Vector(680.0 - sp.x, wall_y - sp.y, 0.0))
+        return f'climber in front of the wall, kit {st["kit"]}'
+
+    def arm():
+        st['saved'] = _set_detach_by_button(key, wm, True)
+        return f'detach by button armed in memory (old values {st["saved"]})'
+
+    def owner_frames():
+        return run.final_by_frame('cli', st['t1'] - 1.0, run.now() + 1.0)
+
+    def drive(_dt):
+        try:
+            now = run.now()
+            _, pawn = _local_pawn(client)
+            comp = pawn.get_component_by_class(unreal.GSTN_GASNPPTestComponent)
+            mode = str(pawn.get_component_by_class(unreal.CharacterMoverComponent).get_movement_mode_name())
+            ph = st['phase']
+            for wi, side in ((0, 0), (client, 1)):
+                v = (_view(wi, key) or {}).get('combat') or {}
+                st['air'][side] = max(st['air'][side], int(((v.get('jump') or {}).get('airJumpsUsed')) or 0)) if st.get('t_jump') else st['air'][side]
+            if ph == 'walk':
+                comp.start_holding_input(ia_move, unreal.Vector(*_steer_value(client, (wall_x + 200.0, wall_y))))
+                if wall_x - pawn.get_actor_location().x < 130.0 and mode == 'Walking':
+                    press(client, 'jump')
+                    st.update(phase='air', t1=now)
+                elif now - st['t1'] > 6.0:
+                    st['phase'] = 'done'
+            elif ph == 'air':
+                comp.start_holding_input(ia_move, unreal.Vector(*_steer_value(client, (wall_x + 200.0, wall_y))))
+                if mode == wm:
+                    st.update(phase='wall', tw=now)
+                elif now - st['t1'] > 2.5:
+                    st['phase'] = 'done'
+            elif ph == 'wall':
+                comp.start_holding_input(ia_move, unreal.Vector(*_steer_value(client, (wall_x + 200.0, pawn.get_actor_location().y))))
+                if now - st['tw'] > wall_hold:
+                    comp.stop_holding_input(ia_move)
+                    if kind == 'coyote':
+                        combat_hold(client, crouch)
+                        st.update(phase='detaching', td=now)
+                    else:
+                        combat_tap(client, jump)
+                        fb = owner_frames()
+                        st.update(phase='squat_wait', t_jump=now, f_tap=max(fb) if fb else None)
+            elif ph == 'detaching':
+                fb = owner_frames()
+                air = [f for f in sorted(fb) if fb[f]['mode'] == 'Falling' and f > (st.get('f_grab') or 0)]
+                grab = [f for f in sorted(fb) if fb[f]['mode'] == wm]
+                st['f_grab'] = grab[0] if grab else st.get('f_grab')
+                if air and grab and air[0] > grab[0]:
+                    combat_clear(client)
+                    st.update(phase='counting', f_leave=air[0])
+                elif now - st['td'] > 1.0:
+                    combat_clear(client)
+                    st['phase'] = 'done'
+            elif ph == 'counting':
+                fb = owner_frames()
+                latest = max(fb) if fb else 0
+                # The owner's drained timeline runs behind its input: a tap made when the newest drained frame is N lands about 3 frames later
+                # (measured 2026-12-01: a tap at leave + 2 pressed on leave + 5). The delay actually reached is reported by the checks
+                if latest >= st['f_leave'] + frames - 3:
+                    combat_tap(client, jump)
+                    st.update(phase='after', t_jump=now, f_tap=latest)
+            elif ph == 'squat_wait':
+                fb = owner_frames()
+                if fb and st.get('f_tap') is not None and max(fb) > st['f_tap']:
+                    combat_hold(client, crouch)
+                    st.update(phase='squat_crouch', tc=now)
+            elif ph == 'squat_crouch':
+                if now - st['tc'] > 0.1:
+                    combat_clear(client)
+                    st.update(phase='after')
+            if ph == 'after' and now - st['t_jump'] > 1.0:
+                st['phase'] = 'done'
+            if st['phase'] == 'done':
+                comp.stop_holding_input(ia_move)
+                combat_clear(client)
+                if h['h'] is not None:
+                    unreal.unregister_slate_post_tick_callback(h['h'])
+                    h['h'] = None
+        except Exception as e:
+            unreal.log_error(f'GASNPP {name} driver: {e}')
+            st['phase'] = 'done'
+
+    def start_driver():
+        st.update(phase='walk', t1=run.now())
+        h['h'] = unreal.register_slate_post_tick_callback(drive)
+        return 'driving'
+
+    def timeline(side):
+        return run.final_by_frame(side, st['t1'] - 1.0, run.now())
+
+    def leave_and_jump(side):
+        """(first air frame after the wall, frame of the jump, the tick of the jump) on a copy's final timeline"""
+        fb = timeline(side)
+        frames_ = sorted(fb)
+        grab = next((f for f in frames_ if fb[f]['mode'] == wm), None)
+        leave = next((f for f in frames_ if grab is not None and f > grab and fb[f]['mode'] != wm), None)
+        if leave is None:
+            return None, None, None, fb
+        # the jump: the first frame (from the last wall frame on) pushed away from the wall (vx < -300: the wall normal is -X), or whose vertical
+        # speed rises by more than 150 cm/s over the frame before (an impulse: gravity only lowers it)
+        start = leave - 1 if kind == 'squat' else leave
+        for a, b in zip(frames_, frames_[1:]):
+            if b < start or b - a != 1:
+                continue
+            if fb[b]['vel'][0] < -300.0 or fb[b]['vel'][2] - fb[a]['vel'][2] > 150.0:
+                return leave, b, fb[b], fb
+        return leave, None, None, fb
+
+    def log_text():
+        try:
+            return _read_log_since(marks['start']) if marks.get('start') is not None else ''
+        except Exception:
+            return ''
+
+    def chk_leave(side):
+        def f():
+            leave, jf, tick, fb = leave_and_jump(side)
+            if leave is None:
+                return False, f'{side}: never left the wall (grab seen {any(fb[x]["mode"] == wm for x in fb)})'
+            mode = fb[leave]['mode']
+            want = 'Falling'
+            return mode == want, f'{side}: left the wall on frame {leave} into {mode} (want {want})'
+        return f
+
+    def chk_jump(side):
+        def f():
+            leave, jf, tick, fb = leave_and_jump(side)
+            if jf is None:
+                return False, f'{side}: no jump seen after leaving (leave frame {leave})'
+            vx, vy, vz = tick['vel']
+            if kind == 'squat':
+                ok = abs(vx + 400.0) < 40.0 and 200.0 < vz < 320.0
+                return ok, f'{side}: left the wall on frame {leave} with vel ({vx:.0f}, {vy:.0f}, {vz:.0f}) (want away ~-400 along X, up ~300: the wall jump)'
+            delay = jf - leave
+            if kind == 'coyote' and frames <= 6:
+                ok = abs(vx + 400.0) < 40.0 and 200.0 < vz < 320.0
+                return ok, (f'{side}: jump on frame {jf}, {delay} frames after the first air frame {leave} (aimed at {frames}); vel ({vx:.0f}, {vy:.0f}, {vz:.0f}) '
+                            f'(want the wall jump: away ~-400 along X, up ~300)')
+            ok = abs(vx) < 100.0 and vz > 100.0
+            return ok, (f'{side}: jump on frame {jf}, {delay} frames after the first air frame {leave} (aimed at {frames}); vel ({vx:.0f}, {vy:.0f}, {vz:.0f}) '
+                        f'(want a plain air jump: no push away from the wall, |vx| < 100, rising)')
+        return f
+
+    def chk_log():
+        text = log_text()
+        coyote = text.count('WALL JUMP (coyote')
+        detach = text.count('DETACH (button)')
+        squat = text.count('WALL JUMP squat')
+        walljump = text.count('WALL JUMP vel=')
+        window = text.count('WALL JUMP window')
+        info = f'log lines (both copies, re-simulations included): coyote {coyote}, window {window}, DETACH {detach}, squat {squat}, WALL JUMP vel {walljump}'
+        if kind == 'squat':
+            return detach == 0 and squat >= 1 and walljump >= 1, info + ' (want: squat and wall jump, no DETACH)'
+        if frames <= 6:
+            return coyote >= 1 and detach >= 1 and window >= 1, info + ' (want: DETACH, window, coyote)'
+        return coyote == 0 and detach >= 1 and window >= 1, info + ' (want: DETACH and window, no coyote jump: the window is over)'
+
+    def chk_air_jumps():
+        want = 1 if (kind == 'coyote' and frames > 6) else 0
+        got = (st['air'][0], st['air'][1])
+        return got == (want, want), f'most airJumpsUsed seen after the press (authority, owner) {got} (want {want} on both; AirJumpCount is 1)'
+
+    def chk_place():
+        s_leave, s_jf, _, s_fb = leave_and_jump('srv')
+        c_fb = timeline('cli')
+        if s_jf is None:
+            return False, 'no jump frame on the authority'
+        f30 = s_jf + 30
+        if f30 not in s_fb or f30 not in c_fb:
+            return False, f'frame {f30} (jump + 30, 0.5 s) missing: authority {f30 in s_fb}, owner {f30 in c_fb}'
+        d = math.dist(s_fb[f30]['loc'], c_fb[f30]['loc'])
+        return d < 2.0, f'frame {f30} (0.5 s after the jump on frame {s_jf}): authority {tuple(round(x, 1) for x in s_fb[f30]["loc"])}, owner {tuple(round(x, 1) for x in c_fb[f30]["loc"])}, {d:.2f} cm apart (want < 2)'
+
+    def end():
+        if h['h'] is not None:
+            unreal.unregister_slate_post_tick_callback(h['h'])
+            h['h'] = None
+        combat_clear(client)
+        if 'saved' in st:
+            _set_detach_by_button(key, wm, False, st['saved'])
+        return 'restored'
+
+    t_end = 3.0 + 6.0
+    steps = [
+        (0.2, _mark(run, marks, 'start')),
+        (0.3, lambda: ('clear', combat_clear(client))),
+        (0.5, setup),
+        (2.9, arm),
+        (3.0, start_driver),
+        (t_end, run.at(f'{WALL_JUMP_KIT} accepted', lambda: (st.get('kit') == 'OK', f'ServerApplyTestLoadout -> {st.get("kit")}'))),
+        (t_end, run.at('authority left the wall into the air' if kind == 'coyote' else 'authority left the wall', chk_leave('srv'))),
+        (t_end, run.at('owner left the wall into the air' if kind == 'coyote' else 'owner left the wall', chk_leave('cli'))),
+        (t_end, run.at('authority: the jump', chk_jump('srv'))),
+        (t_end, run.at('owner: the jump', chk_jump('cli'))),
+        (t_end, run.at('wall log lines', chk_log)),
+        (t_end, run.at('air jumps used', chk_air_jumps)),
+        (t_end, run.at('both copies at the same place 0.5 s after the jump', chk_place)),
+        (t_end + 0.2, end),
+        (t_end + 0.4, run.finish()),
+    ]
+    run.run(steps)
+
+
+def scenario_wall_jump_coyote(client=1, frames=3):
+    """Coyote wall jump: off the wall by crouch (no jump), Jump `frames` sim frames later (inside the 6-frame window): a wall jump off the last
+    wall (away ~400, up ~300), no air jump used, both copies in the same place 0.5 s later. See _wall_jump_case."""
+    _wall_jump_case('wall_jump_coyote', client, 'coyote', frames)
+
+
+def scenario_wall_jump_coyote_late(client=1, frames=10):
+    """The same with Jump 10 frames after leaving: the window is over, so it is a plain air jump (one air jump used, no coyote line)."""
+    _wall_jump_case('wall_jump_coyote_late', client, 'coyote', frames)
+
+
+def scenario_wall_jump_squat_crouch(client=1):
+    """Jump on the wall, crouch from the next frame (inside the 3-frame wall jump squat): the squat ends in a wall jump, not a detach."""
+    _wall_jump_case('wall_jump_squat_crouch', client, 'squat', 0)
+
+
 _force_on_mode = {'handle': None, 'log': []}
 
 
