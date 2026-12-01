@@ -58,10 +58,10 @@ bool FGSTN_GroundCrouchDataTest::RunTest(const FString& Parameters)
 
 	TestEqual(TEXT("the state tag keeps its name"), GSTNCombatTags::State_Crouch.GetTag().ToString(), FString(TEXT("Combat.State.Crouch")));
 
-	// Default crouched body: one capsule, feet (-55 from the crouched centre) to about one metre
+	// Default crouched body: one capsule, feet (-86 from the standing combat root) to about one metre
 	TestEqual(TEXT("one default crouch hurtbox"), Crouch.CrouchHurtboxShapes.Num(), 1);
 	const FGSTN_HitShape& Body = Crouch.CrouchHurtboxShapes[0].Shape;
-	TestTrue(TEXT("bottom on the feet"), FMath::IsNearlyEqual(Body.Local.GetLocation().Z - Body.Extent.Z, -55.0, 0.01));
+	TestTrue(TEXT("bottom on the feet"), FMath::IsNearlyEqual(Body.Local.GetLocation().Z - Body.Extent.Z, -86.0, 0.01));
 	FGSTN_MovementHurtboxExtension Kit;
 	Kit.bOverrideDetail = true;
 	const FGSTN_MovementHurtboxExtension Made = Crouch.MakeHurtbox(&Kit);
