@@ -491,26 +491,27 @@ GSTN_CAM_RT_TEST(ShoulderSideSwapSlides)
 	{
 		Shoulder->ComputeView(Context);
 	}
-	TestTrue(TEXT("the default side is right"), FMath::IsNearlyEqual(Shoulder->ComputeView(Context).SideOffsetCm, Shoulder->Tuning.ShoulderOffsetCm, 1.0e-3f));
+	// Left by default since 2026-12-01 (owner: in ADS the camera stays on the character's left): a negative side offset
+	TestTrue(TEXT("the default side is left"), FMath::IsNearlyEqual(Shoulder->ComputeView(Context).SideOffsetCm, -Shoulder->Tuning.ShoulderOffsetCm, 1.0e-3f));
 
 	// The override swaps the side: the offset slides across in the swap time, never jumping
 	Context.bHasShoulderSideOverride = true;
-	Context.ShoulderSideOverride = EGSTN_ShoulderSide::Left;
-	float Previous = Shoulder->Tuning.ShoulderOffsetCm;
+	Context.ShoulderSideOverride = EGSTN_ShoulderSide::Right;
+	float Previous = -Shoulder->Tuning.ShoulderOffsetCm;
 	float Largest = 0.f;
 	int32 Frames = 0;
 	for (; Frames < 60; ++Frames)
 	{
 		const float Offset = Shoulder->ComputeView(Context).SideOffsetCm;
-		Largest = FMath::Max(Largest, Previous - Offset);
-		TestTrue(TEXT("monotonic"), Offset <= Previous + 1.0e-4f);
+		Largest = FMath::Max(Largest, Offset - Previous);
+		TestTrue(TEXT("monotonic"), Offset >= Previous - 1.0e-4f);
 		Previous = Offset;
-		if (FMath::IsNearlyEqual(Offset, -Shoulder->Tuning.ShoulderOffsetCm, 1.0e-3f))
+		if (FMath::IsNearlyEqual(Offset, Shoulder->Tuning.ShoulderOffsetCm, 1.0e-3f))
 		{
 			break;
 		}
 	}
-	TestTrue(TEXT("it arrives on the left shoulder"), FMath::IsNearlyEqual(Previous, -Shoulder->Tuning.ShoulderOffsetCm, 1.0e-3f));
+	TestTrue(TEXT("it arrives on the right shoulder"), FMath::IsNearlyEqual(Previous, Shoulder->Tuning.ShoulderOffsetCm, 1.0e-3f));
 	TestTrue(TEXT("in about the swap time"), Frames >= 10 && Frames <= 14);
 	TestTrue(TEXT("never a snap"), Largest < Shoulder->Tuning.ShoulderOffsetCm * 0.5f);
 
