@@ -20,6 +20,12 @@ class GASP_GIUSTINO2_API UGSTN_ControlledWallMovementMode : public UGSTN_WallMov
 public:
 	UGSTN_ControlledWallMovementMode(const FObjectInitializer& ObjectInitializer);
 
+	/**
+	 * Also reports Mover.Wall.JumpWindow while the wall jump is on (GetWallJumpTuning): a jump press on the wall is the wall's, so the combat
+	 * jump gate does not start an air jump with it too (UGSTN_CombatSettings::AirJumpBlockingMoverTags; before 2026-12-01 one press did both)
+	 */
+	virtual bool HasGameplayTag(FGameplayTag TagToFind, bool bExactMatch) const override;
+
 	/** How the stick is turned into a direction on the wall. See EGSTN_WallInputMapping */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Wall|Movement")
 	EGSTN_WallInputMapping InputMapping = EGSTN_WallInputMapping::SurfaceRelative;

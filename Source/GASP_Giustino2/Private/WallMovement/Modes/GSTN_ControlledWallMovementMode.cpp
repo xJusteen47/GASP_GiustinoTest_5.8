@@ -20,6 +20,17 @@ UGSTN_ControlledWallMovementMode::UGSTN_ControlledWallMovementMode(const FObject
 	WallJump.JumpModeName = DefaultModeNames::Falling;
 }
 
+bool UGSTN_ControlledWallMovementMode::HasGameplayTag(FGameplayTag TagToFind, bool bExactMatch) const
+{
+	if (Super::HasGameplayTag(TagToFind, bExactMatch))
+	{
+		return true;
+	}
+	const FGameplayTag Window = GSTNWallTags::Mover_Wall_JumpWindow.GetTag();
+	const bool bMatches = bExactMatch ? TagToFind == Window : Window.MatchesTag(TagToFind);
+	return bMatches && !WallJump.JumpModeName.IsNone() && GetWallJumpTuning().bEnableWallJump;
+}
+
 // ------------------------------------------------------------------------------------------------
 // Input mapping
 // ------------------------------------------------------------------------------------------------

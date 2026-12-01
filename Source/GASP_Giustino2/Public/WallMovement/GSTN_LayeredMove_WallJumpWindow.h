@@ -10,8 +10,9 @@
 namespace GSTNWallTags
 {
 	/**
-	 * Reported by Mover while the wall jump's coyote window is open (FGSTN_LayeredMove_WallJumpWindow). The combat jump gate reads it from the
-	 * tracked Mover state (UGSTN_CombatSettings::AirJumpBlockingMoverTags), so a press in the window is the wall jump and not also an air jump
+	 * Reported by Mover while a jump press belongs to the wall: on a controlled wall mode with the wall jump on, and in the wall jump's coyote
+	 * window (FGSTN_LayeredMove_WallJumpWindow). The combat jump gate reads it from the tracked Mover state (UGSTN_CombatSettings::
+	 * AirJumpBlockingMoverTags), so the press is the wall jump and not also an air jump
 	 */
 	GASP_GIUSTINO2_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Mover_Wall_JumpWindow);
 }
