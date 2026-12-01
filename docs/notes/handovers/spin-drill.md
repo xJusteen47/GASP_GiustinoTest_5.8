@@ -485,3 +485,15 @@ COSTO: ~2 $ | 0 | 0
 ESITO: PARZIALE build e test OK, spin jump e air spin fino a terra verificati in gioco; bug dell'owner non riprodotto
 SUBAGENTI: 0
 COSTO: ~8 $ | ~45 min desktop | 0
+
+## SD-21 (cloud + desktop RC, 2026-12-01): spin jump grace
+
+- Opzione A consigliata (card aperta all'owner), fatta intanto: `FGSTN_AirSpinTuning::SpinJumpGraceFrames` = 12 (Blueprint, 0 = off).
+  Uno spin a terra finito da solo lascia fase None con il suo verso e il frame di fine in PhaseStartFrame; un salto da terra entro la
+  grace diventa spin jump (fase ripresa da Frame - 1, così l'outbox non lo segnala come spin nuovo). Nessun campo nuovo nello stato.
+- Desktop (_ue59 @ a92eed3d): build OK, GSTNSpinDrill + GSTNCombat 818/818, poi GSTNSpinDrill 37/37 dopo `ToString` con i flag.
+  PIE Overlord: salto 6 f dopo la fine = spin jump fino a terra; 20 f dopo = salto normale; durante = spin jump. Log e video in
+  `_catture/spin-jump-2026-12-01/frames_grace/` (fuori dal repo).
+ESITO: OK grace e spin fino a terra verificati in gioco sul fisso, manca il feel dell'owner
+SUBAGENTI: 0
+COSTO: ~6 $ totali thread | ~1 h desktop | 0
