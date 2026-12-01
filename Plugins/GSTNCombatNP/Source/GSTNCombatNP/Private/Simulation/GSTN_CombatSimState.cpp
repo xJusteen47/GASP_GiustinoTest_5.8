@@ -11,6 +11,7 @@
 #include "MoverComponent.h"
 #include "MoverTypes.h"
 #include "Simulation/GSTN_CombatTableSet.h"
+#include "Timeline/GSTN_ChargeHold.h"
 
 namespace GSTNCombatStateEvents
 {
@@ -40,6 +41,13 @@ FGSTN_CombatStateView UGSTN_CombatSimComponent::BuildStateView(const FGSTN_Comba
 		{
 			View.MoveTotalFrames = Data->TotalFrames;
 			View.MoveFirstActionableFrame = Data->FirstActionableFrame;
+			if (const FGSTN_TimelineTrack_ChargeHold* Charge = FGSTN_ChargeHold::FindTrack(*Data))
+			{
+				View.ChargeHoldFrame = Charge->StartFrame;
+				View.ChargeMaxFrames = Charge->MaxHoldFrames;
+				// The timeline stands on the hold frame while the stall lasts; any frame past it (the release, a landing's jump) ends the charge
+				View.bCharging = View.ChargeFrames > 0 && !View.bInRecoil && View.MoveFrame != INDEX_NONE && View.MoveFrame <= Charge->StartFrame;
+			}
 		}
 	}
 

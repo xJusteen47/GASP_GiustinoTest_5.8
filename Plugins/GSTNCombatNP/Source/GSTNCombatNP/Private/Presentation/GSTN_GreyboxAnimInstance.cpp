@@ -261,6 +261,29 @@ FRotator UGSTN_GreyboxAnimInstance::LeanTarget(const FGSTN_GreyboxShapeSettings&
 	return FRotator(-Lean.X, 0.f, Lean.Y);
 }
 
+float UGSTN_GreyboxAnimInstance::ChargeFraction(int32 ChargeFrames, int32 MaxFrames)
+{
+	return FMath::Clamp(static_cast<float>(ChargeFrames) / static_cast<float>(MaxFrames > 0 ? MaxFrames : 60), 0.f, 1.f);
+}
+
+float UGSTN_GreyboxAnimInstance::ChargeSquashTarget(const FGSTN_GreyboxShapeSettings& Settings, int32 ChargeFrames, int32 MaxFrames)
+{
+	if (ChargeFrames <= 0)
+	{
+		return 1.f;
+	}
+	const int32 InFrames = FMath::Max(Settings.ChargeSquashFrames, 1);
+	if (ChargeFrames <= InFrames)
+	{
+		// Ease out: most of the coil in the first frames, so even a short hold reads as a charge
+		const float Alpha = static_cast<float>(ChargeFrames) / static_cast<float>(InFrames);
+		return FMath::Lerp(1.f, Settings.ChargeSquash, 1.f - FMath::Square(1.f - Alpha));
+	}
+	const int32 Cap = MaxFrames > 0 ? MaxFrames : 60;
+	const float Rest = Cap > InFrames ? FMath::Clamp(static_cast<float>(ChargeFrames - InFrames) / static_cast<float>(Cap - InFrames), 0.f, 1.f) : 1.f;
+	return FMath::Lerp(Settings.ChargeSquash, FMath::Min(Settings.ChargeFullSquash, Settings.ChargeSquash), Rest);
+}
+
 void UGSTN_GreyboxAnimInstance::NativeInitializeAnimation()
 {
 	Super::NativeInitializeAnimation();
@@ -453,7 +476,37 @@ void UGSTN_GreyboxAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	const float SquashGoal = bCalm ? 1.f
 		: (bAirCrouch ? ShapeSettings.AirCrouchSquash
 			: SquashTarget(ShapeSettings, bBraced, Velocity.Z, Local.X) * FMath::Lerp(1.f, ShapeSettings.DashSquash, DashAlpha));
-	SquashSpring.Step(SquashGoal, DeltaSeconds, ShapeSettings.SpringFrequency, SpringDamping);
+	// Charge (owner 2026-12-01): a held aerial coils the capsule down and trembles, the release pops it out. The goal follows the sim's charge
+	// count, so a rollback that changes the hold changes the coil the next frame
+	const bool bCharging = !bCalm && Combat.bCharging && (!bBraced || ShapeSettings.bChargeSquashOnGround);
+	float ChargeGoal = 1.f;
+	float ChargeTremble = 0.f;
+	if (bCharging)
+	{
+		const float Fraction = ChargeFraction(Combat.ChargeFrames, Combat.ChargeMaxFrames);
+		ChargeGoal = ChargeSquashTarget(ShapeSettings, Combat.ChargeFrames, Combat.ChargeMaxFrames);
+		ChargePhase = FMath::Fmod(ChargePhase + 2.f * PI * ShapeSettings.ChargeTrembleHz * DeltaSeconds, 2.f * PI);
+		ChargeTremble = ShapeSettings.ChargeTrembleSquash * Fraction * FMath::Sin(ChargePhase);
+		ChargeLastFraction = Fraction;
+	}
+	else if (bWasCharging)
+	{
+		// The release (or a landing that ended the hold): the stored charge springs out as a stretch
+		if (!bCalm && Combat.bInMove)
+		{
+			SquashSpring.Velocity += ShapeSettings.ChargeReleaseKick * FMath::Max(ChargeLastFraction, 0.25f);
+		}
+		ChargeLastFraction = 0.f;
+		ChargePhase = 0.f;
+	}
+	bWasCharging = bCharging;
+	SquashSpring.Step(bCharging ? FMath::Min(SquashGoal, ChargeGoal) : SquashGoal, DeltaSeconds, ShapeSettings.SpringFrequency, SpringDamping);
+	if (bCharging)
+	{
+		// Held, not bounced: the coil follows the charge without the spring's overshoot (which would read as a bob, not a coil)
+		SquashSpring.Value = FMath::FInterpTo(SquashSpring.Value, FMath::Min(SquashGoal, ChargeGoal), DeltaSeconds, ShapeSettings.JumpSquatBlendSpeed * 0.5f);
+		SquashSpring.Velocity = 0.f;
+	}
 	// Jump squat: squash fast during the sim's squat frames; on take-off the spring is released from there into the air stretch
 	const bool bJumpSquatting = UGSTN_RunPresentationComponent::IsAnimOwnerJumpSquatting(this);
 	if (bJumpSquatting)
@@ -510,7 +563,7 @@ void UGSTN_GreyboxAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	float SwayPitch = 0.f;
 	const FVector Sway = RunSway(ShapeSettings, SwayPhase, SwayAmplitude, SwayPitch);
 
-	Shape.Squash = FMath::Clamp(SquashSpring.Value + Sway.X + JudderSquash, ShapeSettings.MinSquash * 0.8f, ShapeSettings.MaxStretch * 1.1f)
+	Shape.Squash = FMath::Clamp(SquashSpring.Value + Sway.X + JudderSquash + ChargeTremble, ShapeSettings.MinSquash * 0.8f, ShapeSettings.MaxStretch * 1.1f)
 		* (bRolling ? DiveSquash : 1.f);
 	// The lean is in the component's frame; the mesh is rotated -90 yaw from the actor in GASP pawns, so turn the actor-frame lean into it
 	const FQuat ActorToComponent = GetSkelMeshComponent() ? (GetSkelMeshComponent()->GetComponentQuat().Inverse() * BodyQuat) : FQuat::Identity;
