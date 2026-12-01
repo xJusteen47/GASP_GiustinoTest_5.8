@@ -75,6 +75,12 @@ struct GSTNLINKNP_API FGSTN_LinkSnapshotExt
 	/** The Body link's FGSTN_LinkState::AnchorCm, valid when BodyFlags holds GSTNLinkFlags::AnchorOverride (M7 G6) */
 	int16 BodyAnchorCm[3] = { 0, 0, 0 };
 
+	/**
+	 * How fast the escape timer of the entity this one grabs runs (FGSTN_LinkEscapeScale::QuantizedFor of its tags at the end of the previous
+	 * frame): 255 = normal, 0 = stopped (owner 2026-12-01: a lifted enemy does not escape while its grabber aims). Fits the padding: still 40 B
+	 */
+	uint8 EscapeScaleQ = 255;
+
 	bool IsValid() const { return TypeWord == Magic; }
 	bool IsParked() const { return (Bits & GSTNLinkSnapshotBits::Parked) != 0; }
 

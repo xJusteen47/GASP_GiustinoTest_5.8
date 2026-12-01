@@ -1333,6 +1333,7 @@ void UGSTN_HeldSubsystem::NoteEnemyThrown(AActor* Holder, AGSTN_Projectile& Shot
 	};
 	const bool bHolderPosted = PostBreak(Holder, HolderId, false);
 	const bool bEnemyPosted = PostBreak(Enemy, EnemyId, true);
-	UE_LOG(LogGSTNHeld, Log, TEXT("HeldEnemyThrow holder=%d enemy=%d serial=%d speed=%.0f posted=%d%d frame=%d"), HolderId, EnemyId, static_cast<int32>(Serial),
-		Velocity.Size(), bHolderPosted ? 1 : 0, bEnemyPosted ? 1 : 0, Shot.GetSegment().StartFrame);
+	UE_LOG(LogGSTNHeld, Log, TEXT("HeldEnemyThrow holder=%d enemy=%d serial=%d speed=%.0f posted=%d%d frame=%d velocity=%s pitch=%.1f"), HolderId, EnemyId,
+		static_cast<int32>(Serial), Velocity.Size(), bHolderPosted ? 1 : 0, bEnemyPosted ? 1 : 0, Shot.GetSegment().StartFrame, *Velocity.ToCompactString(),
+		Velocity.Rotation().Pitch);
 }

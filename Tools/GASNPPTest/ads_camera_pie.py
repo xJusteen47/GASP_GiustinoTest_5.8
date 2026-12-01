@@ -205,6 +205,8 @@ def press_toggle():
 
 LOOK_DEG_PER_FRAME = 2.0
 AIM_PITCH = float(os.environ.get('ADS_AIM_PITCH', 6.0))   # control pitch set before an aimed throw
+PICKUP_WAIT = int(os.environ.get('ADS_PICKUP_WAIT', 90))   # frames between an object's spawn and the pickup tap
+ENEMY_AIM_FRAMES = int(os.environ.get('ADS_ENEMY_AIM_FRAMES', 130))   # RT held on a lifted enemy (the escape timer stops meanwhile)
 
 
 def look(x, y, frames):
@@ -231,6 +233,8 @@ def watch(n):
     for _ in range(n):
         yield
         rows.append(st['last'])
+        if 'aiming_tag_frames' in st and _has(_host(), 'Combat.Held.AimingEnemy'):
+            st['aiming_tag_frames'] += 1
     return rows
 
 
@@ -248,11 +252,15 @@ def _carrying(mark):
 
 def _track(actor_fn, n=30):
     pts = []
-    for _ in range(n):
+    for i in range(n):
         yield
         a = actor_fn()
         if a:
             pts.append(a.get_actor_location())
+            mover = a.get_component_by_class(unreal.MoverComponent) if i < 16 else None
+            if mover:
+                _log(f'TRACK {a.get_name()} i={i} mode={_safe(lambda: str(mover.get_movement_mode_name()))} '
+                     f'vel={_safe(lambda: _v(mover.get_velocity()))} loc={_v(a.get_actor_location())}')
     return pts
 
 
@@ -361,6 +369,8 @@ def scenario():
     mv += yield from watch(50)
     g.release(0, 'move')
     st['tag'] = 'ads_jump'
+    _console('gstn.Camera.Trace 1')
+    _log('camera trace on')
     g.hold(0, 'jump', (1.0, 0.0, 0.0))
     jp = yield from watch(6)
     g.release(0, 'jump')
@@ -371,6 +381,8 @@ def scenario():
         g.combat_tap(0, g.button_mask('Attack'))
         at += yield from watch(25)
     at += yield from watch(30)
+    _console('gstn.Camera.Trace 0')
+    _log('camera trace off')
     st['tag'] = 'ads_attack_ground'
     ag = yield from watch(30)
     for _ in range(3):
@@ -394,12 +406,15 @@ def scenario():
     st['tag'] = 'object'
     yield from go_home()
     _console('gstn.Held.Spawn 0 110')
-    yield from wait(20)
+    # Run 8: a tap 20 frames after the spawn did nothing on the playtest kit (no HeldPickup line): give the object's interact record time
+    yield from wait(PICKUP_WAIT)
     mark = g.mark_log()
     g.combat_tap(0, g.button_mask('Interact'))
     yield from wait(40)
     carrying = _carrying(mark)
-    _result('c0_pickup_playtest_kit', {'object': bool(_held_actor()), 'carrying': carrying})
+    _result('c0_pickup_playtest_kit', {'object': bool(_held_actor()), 'carrying': carrying, 'wait_frames': PICKUP_WAIT,
+                                       'log': [l[-170:] for l in g._read_log_since(mark).splitlines() if 'Held' in l or 'Grab' in l or 'Interact' in l][:6]})
+    st['kit_switched'] = not carrying
     if not carrying:
         # KIT_Test_Playtest has no Command.Held.* rows (and is not in GSTNHeld's KitsWithDefaultBindings): the held throws run on KIT_Test_Link (held default bindings + the link grab)
         _log(f'kit KIT_Test_Link: {str(h.kit(0, "KIT_Test_Link"))[:300]}')
@@ -445,7 +460,10 @@ def scenario():
             _clip_end()
             _result('c2_object_tap', {'shown_frames': sum(1 for r in tap if r['shown']), 'side': _stats(tap, 'side'), 'dist': _stats(tap, 'dist')})
 
-    # (d) a lifted dummy: B grabs, Strong held = shoulder view, release = toward the crosshair; then a tap
+    # (d) a lifted dummy on the PLAYTEST kit: B grabs, Strong held = shoulder view, release = toward the crosshair; then a tap
+    if st.get('kit_switched'):
+        _log(f'kit back to KIT_Test_Playtest: {str(h.kit(0, "KIT_Test_Playtest"))[:200]}')
+        yield from wait(60)
     for attempt, kind in enumerate(('aimed', 'tap')):
         st['tag'] = f'enemy_{kind}'
         dummies = h.dummies()
@@ -470,15 +488,23 @@ def scenario():
                 grabbed = True
                 break
         st['grab_frame'] = st['frame']
-        yield from wait(5)
+        # The playtest grab move runs ~38 frames after the Grabber tag shows; a tap inside it expired in run 9 (the hold went through)
+        yield from wait(5 if kind == 'aimed' else 40)
         _log(f'grab {kind}: {grabbed}')
         if not grabbed:
             _result(f'd_enemy_{kind}', {'grabbed': False})
             continue
         if kind == 'aimed':
             _clip('d_enemy_aimed_throw')
-            # Run 6: a 70-frame aim lost the dummy (Link break reason Escape ~71 frames after the grab, the mash rule): aim 30 frames
-            yield from aimed_throw('d1_enemy_aimed_throw', lambda: dummy, 30, (-0.6, 0.4), 10)
+            # Run 6: a 70-frame aim lost the dummy (Link break reason Escape ~71 frames after the grab). Owner 2026-12-01 (option A): the escape
+            # timer stops while RT aims, so hold ENEMY_AIM_FRAMES (130 > 120) and check the dummy is still held at the release
+            mark = g.mark_log()
+            st['aiming_tag_frames'] = 0
+            yield from aimed_throw('d1_enemy_aimed_throw', lambda: dummy, ENEMY_AIM_FRAMES, (-0.6, 0.4), 10)
+            text = g._read_log_since(mark)
+            _result('d1b_escape_while_aiming', {'aim_frames': ENEMY_AIM_FRAMES, 'aiming_tag_frames': st['aiming_tag_frames'],
+                                               'escape_breaks': [l[-140:] for l in text.splitlines() if 'Link break' in l],
+                                               'enemy_throw': [l[-200:] for l in text.splitlines() if 'HeldEnemyThrow' in l or 'HeldThrow:' in l]})
             yield from wait(40)
             _clip_end()
         else:

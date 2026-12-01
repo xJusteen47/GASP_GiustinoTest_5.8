@@ -462,6 +462,9 @@ struct GSTNHELDCORE_API FGSTN_HeldRules
 	/** Whether a press still held after HeldFrames frames shows the aim reticle (the same threshold as the camera aim) */
 	static bool IsAiming(int32 HeldFrames, const FGSTN_HeldThrowInput& Input) { return HeldFrames >= Input.AimHoldFrames; }
 
+	/** Combat.Held.AimingEnemy: lifting an enemy with the throw button held (bHeld) for at least AimHoldFrames */
+	static bool IsAimingLiftedEnemy(bool bLifting, bool bHeld, int32 HeldFrames, const FGSTN_HeldThrowInput& Input) { return bLifting && bHeld && IsAiming(HeldFrames, Input); }
+
 	/**
 	 * What an impact does (M10 G7): the tuning's behaviour for a world contact (Normal = the contact normal) or a fighter hit (bWorld false: Bounce and
 	 * Stick land, Break breaks). A Bounce with BouncesSoFar >= MaxBounces, or whose rebound (Velocity reflected on Normal, times BounceRestitution)
@@ -584,6 +587,14 @@ struct GSTNHELDCORE_API FGSTN_EnemyThrowTuning
 	/** The wind-up of an enemy throw (slice 10), the held object's setting for a lifted body. TEST VALUE: instant */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Held|Enemies")
 	FGSTN_HeldThrowWindup Windup;
+
+	/**
+	 * How fast the lifted enemy's escape timer (GSTNLink's mash end) runs while the grabber aims the throw (Combat.Held.AimingEnemy: the throw
+	 * button held past ThrowInput.AimHoldFrames). 0 = stopped, 1 = as without aiming. MaxAimFrames still throws by itself. Owner 2026-12-01,
+	 * option A, TEST VALUE: 0. Read at startup (handed to GSTNLink like the kit throw blockers)
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Held|Enemies", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float EscapeTimeScaleWhileAiming = 0.f;
 };
 
 /** The pure rules of thrown enemies (M10 G9) */

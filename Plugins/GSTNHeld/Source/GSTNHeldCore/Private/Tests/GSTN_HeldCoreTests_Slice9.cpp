@@ -61,4 +61,21 @@ bool FGSTN_HeldEnemyThrowSlotTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_HeldAimingEnemyTest, "GSTNHeld.Core.AimingEnemy",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FGSTN_HeldAimingEnemyTest::RunTest(const FString& Parameters)
+{
+	// Owner 2026-12-01 (option A): Combat.Held.AimingEnemy = lifting + the throw button held past AimHoldFrames; it stops the escape timer
+	FGSTN_HeldThrowInput Input;
+	Input.AimHoldFrames = 12;
+	TestFalse(TEXT("a tap is not an aim"), FGSTN_HeldRules::IsAimingLiftedEnemy(true, true, 11, Input));
+	TestTrue(TEXT("held AimHoldFrames while lifting aims"), FGSTN_HeldRules::IsAimingLiftedEnemy(true, true, 12, Input));
+	TestFalse(TEXT("released: no aim"), FGSTN_HeldRules::IsAimingLiftedEnemy(true, false, 200, Input));
+	TestFalse(TEXT("not lifting (an object, or nothing): no aim of an enemy"), FGSTN_HeldRules::IsAimingLiftedEnemy(false, true, 200, Input));
+	TestEqual(TEXT("the code default stops the timer while aiming (owner's test value)"), FGSTN_EnemyThrowTuning().EscapeTimeScaleWhileAiming, 0.f);
+	TestTrue(TEXT("the tag is native"), GSTNHeldTags::Held_AimingEnemy.GetTag().IsValid());
+	return true;
+}
+
 #endif

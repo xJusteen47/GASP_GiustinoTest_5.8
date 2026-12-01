@@ -7,6 +7,9 @@
 #include "Data/GSTN_LinkTypeDefinition.h"
 #include "GSTN_HeldLoadEffect.h"
 #include "GSTN_HeldSettings.h"
+#include "GSTN_HeldSlots.h"
+#include "Input/GSTN_ButtonMap.h"
+#include "Input/GSTN_InputHistory.h"
 #include "GSTN_HeldSubsystem.h"
 #include "GSTN_HeldTags.h"
 #include "GSTN_HeldTypes.h"
@@ -150,6 +153,17 @@ void FGSTN_HeldTickExtension::OnCombatHook(EGSTN_CombatHookPoint Point, FGSTN_Co
 	// M10 G9: a grabbed enemy the holder can lift (static data of the two fighters, the frame's own Body link): the enemy throw binding requires it
 	const bool bLifting = !bHolding && Links && UGSTN_HeldSubsystem::FindLiftedEnemy(Context.Owner, Links->Links.Body) != nullptr;
 	Context.AbilitySystem->SetLooseGameplayTagCount(GSTNHeldTags::Held_CarryingEnemy, bLifting ? 1 : 0);
+	// Owner 2026-12-01: aiming a lifted enemy (the throw button held past AimHoldFrames, this frame's input history) slows the grabbed side's
+	// escape timer (GSTNLink reads this tag through the snapshot, FGSTN_LinkEscapeScale)
+	bool bAimingEnemy = false;
+	if (bLifting && Context.Buttons)
+	{
+		const int32 Button = Context.Buttons->GetIndex(FGSTN_HeldSlotInputs::FromSettings().GetThrowButton());
+		int32 HeldFrames = 0;
+		const bool bHeld = Button >= 0 && Context.In.Core.Input.History.IsButtonHeldAt(Button, Context.Frame, HeldFrames);
+		bAimingEnemy = FGSTN_HeldRules::IsAimingLiftedEnemy(bLifting, bHeld, HeldFrames, UGSTN_HeldRules::Get().ThrowInput);
+	}
+	Context.AbilitySystem->SetLooseGameplayTagCount(GSTNHeldTags::Held_AimingEnemy, bAimingEnemy ? 1 : 0);
 	// M10 G6: the size class of the hold from the link's payload (sync state), never from the object
 	int32 SizeIndex = INDEX_NONE;
 	if (bHolding)

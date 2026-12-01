@@ -297,7 +297,12 @@ bool FGSTN_LinkTickExtension::StepMash(const FGSTN_CombatTickContext& Context, F
 	{
 		return false;
 	}
-	return FGSTN_LinkMash::Step(Fragment, Context.In.Core.Input.History, Rules->Mash, FGSTN_LinkMash::ButtonMaskOf(Rules->Mash, Context.Buttons), Context.Frame);
+	// The grabber's escape time scale at the end of the previous frame (a lifted enemy's timer stops while its grabber aims, owner 2026-12-01)
+	const FGSTN_SnapshotEntry* PartnerEntry = Context.Snapshot && PartnerId != INDEX_NONE ? Context.Snapshot->Find(PartnerId) : nullptr;
+	const FGSTN_LinkSnapshotExt* PartnerExt = PartnerEntry ? PartnerEntry->Extension.Get<FGSTN_LinkSnapshotExt>(GSTNFeatureIds::Link) : nullptr;
+	bool bChanged = PartnerExt && PartnerExt->IsValid() && FGSTN_LinkMash::DelayEscape(Fragment, PartnerExt->EscapeScaleQ, Context.Frame);
+	bChanged |= FGSTN_LinkMash::Step(Fragment, Context.In.Core.Input.History, Rules->Mash, FGSTN_LinkMash::ButtonMaskOf(Rules->Mash, Context.Buttons), Context.Frame);
+	return bChanged;
 }
 
 bool FGSTN_LinkTickExtension::StepNeckHold(FGSTN_LinkFragment& Fragment, const UGSTN_LinkRegistry* Registry, const FGSTN_LinkBodyData* SelfBody,

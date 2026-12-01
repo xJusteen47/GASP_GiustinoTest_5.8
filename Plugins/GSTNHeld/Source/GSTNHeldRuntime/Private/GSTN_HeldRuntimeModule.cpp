@@ -16,6 +16,7 @@
 #include "Loadout/GSTN_LoadoutExtensions.h"
 #include "Modules/ModuleManager.h"
 #include "Simulation/GSTN_CombatTickExtension.h"
+#include "State/GSTN_LinkEscapeScale.h"
 
 namespace
 {
@@ -57,6 +58,11 @@ public:
 			FGameplayTagContainer BlockStickOnly;
 			FGSTN_EnemyLiftRules::KitThrowBlockers(UGSTN_HeldRules::Get().ThrownEnemies, BlockAll, BlockStickOnly);
 			UGSTN_LinkSlots::SetThrowBlockers(LoadoutExtensionId, BlockAll, BlockStickOnly);
+		}
+		// Owner 2026-12-01 (option A): the lifted enemy's escape timer runs at the tuning's scale while its grabber aims the throw
+		if (UGSTN_HeldRules::Get().ThrownEnemies.bEnabled)
+		{
+			FGSTN_LinkEscapeScale::Set(LoadoutExtensionId, GSTNHeldTags::Held_AimingEnemy, UGSTN_HeldRules::Get().ThrownEnemies.EscapeTimeScaleWhileAiming);
 		}
 
 		// The pickup meaning the objects' GSTNInteract records carry (M10 G2), unless the project's interact settings list it already. GSTNLink's
@@ -118,6 +124,7 @@ public:
 	{
 		FGSTN_LoadoutExtensionRegistry::Unregister(LoadoutExtensionId);
 		UGSTN_LinkSlots::ClearThrowBlockers(LoadoutExtensionId);
+		FGSTN_LinkEscapeScale::Clear(LoadoutExtensionId);
 		if (bAddedPickupMeaning && UObjectInitialized())
 		{
 			const FGameplayTag Pickup = GSTNHeldTags::Interact_Target_Pickup;

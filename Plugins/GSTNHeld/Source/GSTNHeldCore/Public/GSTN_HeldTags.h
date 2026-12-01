@@ -39,6 +39,11 @@ namespace GSTNHeldTags
 	GSTNHELDCORE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Command_Held_ThrowEnemy);
 	/** The entity grabs an enemy it can lift (M10 G9): projected every frame from its Body link and the lift rules, never granted */
 	GSTNHELDCORE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Held_CarryingEnemy);
+	/**
+	 * The entity lifts an enemy and holds the throw button at least ThrowInput.AimHoldFrames: it aims the throw (owner 2026-12-01). Projected every
+	 * frame from the Body link and the input history, never granted; GSTNLink slows the grabbed side's escape timer by it (EscapeTimeScaleWhileAiming)
+	 */
+	GSTNHELDCORE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Held_AimingEnemy);
 	/** On an enemy: it can be grabbed but never lifted and thrown as a held object (M10 G9), whatever its weight */
 	GSTNHELDCORE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Held_NoLift);
 	/** Source of a thrown enemy's hits (M10 G9): a child of Combat.Source.Thrown, so rules matching thrown hits match it too */

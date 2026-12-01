@@ -11,6 +11,7 @@
 #include "Sim/GSTN_LinkAttach.h"
 #include "Sim/GSTN_LinkFragment.h"
 #include "Sim/GSTN_LinkSnapshotExt.h"
+#include "State/GSTN_LinkEscapeScale.h"
 #include "State/GSTN_LinkMath.h"
 
 uint8 FGSTN_LinkSnapshotContributor::GetTypeId() const
@@ -49,11 +50,13 @@ void FGSTN_LinkSnapshotContributor::Contribute(const FGSTN_SnapshotContributorCo
 		// The tags of the end of the previous frame: the ability system ticked last in the frame the snapshot describes
 		const UAbilitySystemComponent* AbilitySystem = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Context.Owner);
 		Ext.RequestTagMask = AbilitySystem ? FGSTN_LinkRequestTags::MakeMask(AbilitySystem->GetOwnedGameplayTags()) : 0;
+		Ext.EscapeScaleQ = AbilitySystem ? FGSTN_LinkEscapeScale::QuantizedFor(AbilitySystem->GetOwnedGameplayTags()) : FGSTN_LinkEscapeScale::NormalQ;
 	}
 	else if (Previous)
 	{
 		// A rebuild in the victim drain: the tags are those of the snapshot build
 		Ext.RequestTagMask = Previous->RequestTagMask;
+		Ext.EscapeScaleQ = Previous->EscapeScaleQ;
 	}
 	if (!Fragment && Ext.BodyIndex == 0 && Ext.RequestTagMask == 0)
 	{
