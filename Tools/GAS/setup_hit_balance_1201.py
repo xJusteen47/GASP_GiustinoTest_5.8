@@ -125,6 +125,27 @@ def set_arm_hardness(value):
     return None
 
 
+def set_wave_penetration(value):
+    """The wave special's hit lives in its projectile definitions, not in a timeline"""
+    out = []
+    for path in B.WAVE_DEFINITIONS:
+        asset = unreal.load_asset(path)
+        if not asset:
+            log(f'WARNING: no {path}')
+            continue
+        spec = asset.get_editor_property('shot')
+        params = spec.get_editor_property('projectile')
+        hit = params.get_editor_property('hit')
+        others = [e for e in hit.get_editor_property('extension_data') if 'GSTN_PartHitData' not in e.export_text()]
+        hit.set_editor_property('extension_data', others + [_pen(value)])
+        params.set_editor_property('hit', hit)
+        spec.set_editor_property('projectile', params)
+        asset.set_editor_property('shot', spec)
+        log(f'{asset.get_name()}: penetration -> {value}')
+        out.append(asset)
+    return out
+
+
 def run(preset='A', revert=False):
     del _lines[:]
     os.makedirs(SAVED, exist_ok=True)
@@ -176,6 +197,8 @@ def run(preset='A', revert=False):
                     log(f'{name}: StrikeKind -> {rule["kind"]}')
             if changed:
                 saves.append(K.get_move_timeline_asset(cls) if on_asset else unreal.load_asset(cls.get_path_name().rsplit('.', 1)[0]))
+    if not revert:
+        saves += set_wave_penetration(B.PEN_SWORD)
     ps = set_arm_hardness(0 if revert else B.GORILLA_ARM_HARDNESS)
     if ps:
         saves.append(ps)

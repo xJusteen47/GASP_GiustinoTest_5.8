@@ -49,7 +49,7 @@ SIM_HZ_EXACT = 60.0
 CARRY_PROGRESS = False       # owner 2026-11-30: an option, balance unknown (True = V always keeps H's charge and startup progress)
 CARRY_GRACE_FRAMES = 12      # 0.2 s from H's start: the crouch carries anyway, no frame-perfect press needed
 GROWTH = 1.5                # "cresce leggermente nel tempo": half again as big at the end of its life
-PENETRATION = 4
+PENETRATION = 3             # owner 2026-12-01: sword penetration "media" (was 4)
 
 # (total, FAF, charge hold frame, fire frame = the swing crosses the facing, the wave leaves)
 MOVES = {

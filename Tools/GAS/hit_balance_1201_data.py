@@ -21,7 +21,7 @@
 # Angles stay the project's (dropkick 40, dair 75 up: the owner's dair launches, it is not a meteor).
 #
 # PENETRATION (0..15 against hardness; default table: above = full, equal = 65 %, below = ricochet). One scale by move class:
-#   jab 1, tilt/light aerial/body swing 2, heavy kick (dropkick, dair) 3, sword 4-6 (unchanged). Gorilla arms hardness 0 -> 2:
+#   jab 1, tilt/light aerial/body swing 2, heavy kick (dropkick, dair) 3, sword 3 (owner 12-01: "media", was 4-6). Gorilla arms hardness 0 -> 2:
 #   jabs ricochet, tilts and N.L Aerial take 65 %, dropkick/dair and every sword move get through.
 # STRIKE KIND (what a ricochet plays; Config/DefaultGSTNCombat.ini defaults): sword cuts Swing (finish the swing, then the 30 f recoil),
 # punches and kicks Stab (recoil at once, 24 f).
@@ -35,6 +35,10 @@ WIZARDS_FOOT = ((16.0, 14.0), 65, 65)
 GANON_DAIR = (19.0, 20, 100)
 
 PEN_JAB, PEN_TILT, PEN_HEAVY_KICK = 1, 2, 3
+# Owner 2026-12-01 17:27Z: "per ora la durezza della spada mettila media, poi vediamo": one middle value for every sword move (it was 4-6),
+# the middle of the 1..6 scale the moves use. Against the gorilla arms (2) a sword still gets through; a part of hardness 3 takes 65 %.
+PEN_SWORD = 3
+WAVE_DEFINITIONS = ('/Game/GSTN/Characters/Overlord/Moves/Ref/DA_OverlordRef_NSpWaveH', '/Game/GSTN/Characters/Overlord/Moves/Ref/DA_OverlordRef_NSpWaveV')
 GORILLA_ARM_HARDNESS = PEN_TILT
 
 
@@ -61,10 +65,10 @@ RULES = [
     ('GA_Overlord_Dropkick', dict(hit=lambda d, top: (WIZARDS_FOOT[0][0] if d >= top else WIZARDS_FOOT[0][1], round(WIZARDS_FOOT[1] * UNIT_SCALE),
                                                       WIZARDS_FOOT[2]), pen=PEN_HEAVY_KICK, kind='STAB')),
     ('GA_Overlord_DAir', dict(hit=_ref(*GANON_DAIR), pen=PEN_HEAVY_KICK, kind='STAB')),
-    ('GA_Overlord_RefFSGanon', dict(hit=None, pen=None, kind='SWING')),
-    ('GA_Overlord_RefNSIke', dict(hit=None, pen=None, kind='SWING')),
-    ('GA_Overlord_RefNSAirIke', dict(hit=None, pen=None, kind='SWING')),
-    ('GA_Overlord_RefFSAirIke', dict(hit=None, pen=None, kind='SWING')),
+    ('GA_Overlord_RefFSGanon', dict(hit=None, pen=PEN_SWORD, kind='SWING')),
+    ('GA_Overlord_RefNSIke', dict(hit=None, pen=PEN_SWORD, kind='SWING')),
+    ('GA_Overlord_RefNSAirIke', dict(hit=None, pen=PEN_SWORD, kind='SWING')),
+    ('GA_Overlord_RefFSAirIke', dict(hit=None, pen=PEN_SWORD, kind='SWING')),
     ('GA_Overlord_RefNLAirGanon', dict(hit=None, pen=None, kind='STAB')),
     # Gorilla (enemy): knockback untouched (its own tuning thread), only the hardness rule and the recoil
     ('GA_Gorilla_ArmSwing', dict(hit=None, pen=PEN_TILT, kind='STAB')),

@@ -47,7 +47,8 @@ UNIT_CM = 9.5
 HITLAG_CAP = 30
 SIM_HZ, ANIM_FPS = 62.5, 60.0
 
-PENETRATION = {'FS': 6, 'NS': 4, 'NLAir': 2, 'NSAir': 4, 'FSAir': 5}
+# Owner 2026-12-01: sword penetration "media" for now = 3 on every sword move (was FS 6, NS 4, NSAir 4, FSAir 5); N.L Aerial is a kick (2)
+PENETRATION = {'FS': 3, 'NS': 3, 'NLAir': 2, 'NSAir': 3, 'FSAir': 3}
 
 # The moves the playtest kit (KIT_Test_Playtest, the one the hub gives at Play) gets; KIT_Test_Overlord gets them all
 PLAYTEST_MOVES = ('FS', 'FSAir')
