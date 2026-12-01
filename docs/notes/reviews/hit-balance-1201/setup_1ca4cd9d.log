@@ -1,0 +1,94 @@
+GA_Overlord_RefFSGanon_C #0: 24% b1372 g75 (K 0/100 % 2413/5484) -> 24% b1372 g75 (K 2413/5484), pen kept
+GA_Overlord_RefFSGanon_C #1: 24% b1372 g75 (K 0/100 % 2413/5484) -> 24% b1372 g75 (K 2413/5484), pen kept
+GA_Overlord_RefFSGanon_C #2: 24% b1372 g75 (K 0/100 % 2413/5484) -> 24% b1372 g75 (K 2413/5484), pen kept
+GA_Overlord_RefFSGanon_C #3: 24% b1372 g75 (K 0/100 % 2413/5484) -> 24% b1372 g75 (K 2413/5484), pen kept
+GA_Overlord_RefFSGanon_C #4: 24% b1372 g75 (K 0/100 % 2413/5484) -> 24% b1372 g75 (K 2413/5484), pen kept
+GA_Overlord_RefFSGanon_C: StrikeKind -> SWING
+GA_Overlord_RefNSIke_C #0: 13.5% b675 g97 (K 0/100 % 1388/3756) -> 13.5% b675 g97 (K 1388/3756), pen kept
+GA_Overlord_RefNSIke_C: StrikeKind -> SWING
+GA_Overlord_RefNLAirGanon_C #0: 7% b450 g30 (K 0/100 % 601/1027) -> 7% b450 g30 (K 601/1027), pen kept
+GA_Overlord_RefNLAirGanon_C #1: 7% b450 g30 (K 0/100 % 601/1027) -> 7% b450 g30 (K 601/1027), pen kept
+GA_Overlord_RefNLAirGanon_C #2: 7% b450 g30 (K 0/100 % 601/1027) -> 7% b450 g30 (K 601/1027), pen kept
+GA_Overlord_RefNLAirGanon_C #3: 5.2% b450 g30 (K 0/100 % 589/929) -> 5.2% b450 g30 (K 589/929), pen kept
+GA_Overlord_RefNLAirGanon_C #4: 5.2% b450 g30 (K 0/100 % 589/929) -> 5.2% b450 g30 (K 589/929), pen kept
+GA_Overlord_RefNLAirGanon_C #5: 5.2% b450 g30 (K 0/100 % 589/929) -> 5.2% b450 g30 (K 589/929), pen kept
+GA_Overlord_RefNLAirGanon_C #6: 12% b562 g106 (K 0/100 % 1272/3609) -> 12% b562 g106 (K 1272/3609), pen kept
+GA_Overlord_RefNLAirGanon_C #7: 12% b562 g106 (K 0/100 % 1272/3609) -> 12% b562 g106 (K 1272/3609), pen kept
+GA_Overlord_RefNLAirGanon_C #8: 12% b562 g106 (K 0/100 % 1272/3609) -> 12% b562 g106 (K 1272/3609), pen kept
+GA_Overlord_RefNLAirGanon_C #9: 9% b562 g106 (K 0/100 % 1157/2993) -> 9% b562 g106 (K 1157/2993), pen kept
+GA_Overlord_RefNLAirGanon_C #10: 9% b562 g106 (K 0/100 % 1157/2993) -> 9% b562 g106 (K 1157/2993), pen kept
+GA_Overlord_RefNLAirGanon_C #11: 9% b562 g106 (K 0/100 % 1157/2993) -> 9% b562 g106 (K 1157/2993), pen kept
+GA_Overlord_RefNLAirGanon_C: StrikeKind -> STAB
+GA_Overlord_RefNSAirIke_C #0: 7.5% b788 g130 (K 0/100 % 1460/3406) -> 7.5% b788 g130 (K 1460/3406), pen kept
+GA_Overlord_RefNSAirIke_C #1: 7.5% b788 g130 (K 0/100 % 1460/3406) -> 7.5% b788 g130 (K 1460/3406), pen kept
+GA_Overlord_RefNSAirIke_C #2: 7.5% b788 g130 (K 0/100 % 1460/3406) -> 7.5% b788 g130 (K 1460/3406), pen kept
+GA_Overlord_RefNSAirIke_C #3: 6% b788 g130 (K 0/100 % 1413/3051) -> 6% b788 g130 (K 1413/3051), pen kept
+GA_Overlord_RefNSAirIke_C #4: 6% b788 g130 (K 0/100 % 1413/3051) -> 6% b788 g130 (K 1413/3051), pen kept
+GA_Overlord_RefNSAirIke_C #5: 6% b788 g130 (K 0/100 % 1413/3051) -> 6% b788 g130 (K 1413/3051), pen kept
+GA_Overlord_RefNSAirIke_C: StrikeKind -> SWING
+GA_Overlord_RefFSAirIke_C #0: 13% b1238 g60 (K 0/100 % 1665/3083) -> 13% b1238 g60 (K 1665/3083), pen kept
+GA_Overlord_RefFSAirIke_C #1: 13% b1238 g60 (K 0/100 % 1665/3083) -> 13% b1238 g60 (K 1665/3083), pen kept
+GA_Overlord_RefFSAirIke_C #2: 13% b1238 g60 (K 0/100 % 1665/3083) -> 13% b1238 g60 (K 1665/3083), pen kept
+GA_Overlord_RefFSAirIke_C: StrikeKind -> SWING
+GA_Overlord_DAirV9_C #0: 11% b950 g0 (K 0/100 % 950/950) -> 19% b450 g100 (K 1483/4791), pen 3
+GA_Overlord_DAirV9_C: StrikeKind -> STAB
+GA_Overlord_Dropkick_C #0: 10% b851 g42 (K 0/100 % 1100/1894) -> 16% b1462 g65 (K 2020/3863), pen 3
+GA_Overlord_Dropkick_C #1: 10% b851 g42 (K 0/100 % 1100/1894) -> 16% b1462 g65 (K 2020/3863), pen 3
+GA_Overlord_Dropkick_C #2: 10% b851 g42 (K 0/100 % 1100/1894) -> 16% b1462 g65 (K 2020/3863), pen 3
+GA_Overlord_Dropkick_C: StrikeKind -> STAB
+GA_Overlord_Jab1_C #0: 3% b150 g0 (K 0/100 % 150/150) -> 3% b315 g20 (K 401/558), pen 1
+GA_Overlord_Jab1_C #1: 3% b150 g0 (K 0/100 % 150/150) -> 3% b315 g20 (K 401/558), pen 1
+GA_Overlord_Jab1_C: StrikeKind -> STAB
+GA_Overlord_Jab2_C #0: 7% b550 g0 (K 0/100 % 550/550) -> 7% b923 g74 (K 1296/2345), pen 1
+GA_Overlord_Jab2_C #1: 7% b550 g0 (K 0/100 % 550/550) -> 7% b923 g74 (K 1296/2345), pen 1
+GA_Overlord_Jab2_C: StrikeKind -> STAB
+GA_Overlord_DAirV10_C #0: 11% b950 g0 (K 0/100 % 950/950) -> 19% b450 g100 (K 1483/4791), pen 3
+GA_Overlord_DAirV10_C: StrikeKind -> STAB
+GA_Overlord_DAirV10R2_C #0: 11% b950 g0 (K 0/100 % 950/950) -> 19% b450 g100 (K 1483/4791), pen 3
+GA_Overlord_DAirV10R2_C: StrikeKind -> STAB
+GA_Overlord_DAirV10R3_C #0: 11% b950 g0 (K 0/100 % 950/950) -> 19% b450 g100 (K 1483/4791), pen 3
+GA_Overlord_DAirV10R3_C: StrikeKind -> STAB
+GA_Overlord_DAirV10R4_C #0: 11% b950 g0 (K 0/100 % 950/950) -> 19% b450 g100 (K 1483/4791), pen 3
+GA_Overlord_DAirV10R4_C: StrikeKind -> STAB
+GA_Overlord_DAirV7_C #0: 11% b950 g0 (K 0/100 % 950/950) -> 19% b450 g100 (K 1483/4791), pen 3
+GA_Overlord_DAirV7_C: StrikeKind -> STAB
+GA_Overlord_DAirV8_C #0: 11% b950 g0 (K 0/100 % 950/950) -> 19% b450 g100 (K 1483/4791), pen 3
+GA_Overlord_DAirV8_C: StrikeKind -> STAB
+GA_Playtest_GroundHit_C #0: 8% b462 g60 (K 0/100 % 781/1726) -> 11% b922 g74 (K 1388/2904), pen 1
+GA_Playtest_GroundHit_C #1: 8% b462 g60 (K 0/100 % 781/1726) -> 11% b922 g74 (K 1388/2904), pen 1
+GA_Playtest_GroundHit_C: StrikeKind -> STAB
+GA_Overlord_DropkickTB_C #0: 10% b1100 g0 (K 0/100 % 1100/1100) -> 16% b1462 g65 (K 2020/3863), pen 3
+GA_Overlord_DropkickTB_C: StrikeKind -> STAB
+GA_Overlord_DropkickTBK5_C #0: 10% b851 g42 (K 0/100 % 1100/1894) -> 16% b1462 g65 (K 2020/3863), pen 3
+GA_Overlord_DropkickTBK5_C: StrikeKind -> STAB
+GA_Overlord_DropkickTBK6_C #0: 10% b851 g42 (K 0/100 % 1100/1894) -> 16% b1462 g65 (K 2020/3863), pen 3
+GA_Overlord_DropkickTBK6_C: StrikeKind -> STAB
+GA_Overlord_DropkickTBK7_C #0: 14% b1100 g0 (K 0/100 % 1100/1100) -> 16% b1462 g65 (K 2020/3863), pen 3
+GA_Overlord_DropkickTBK7_C #1: 10% b1100 g0 (K 0/100 % 1100/1100) -> 14% b1462 g65 (K 1955/3593), pen 3
+GA_Overlord_DropkickTBK7_C #2: 7% b1100 g0 (K 0/100 % 1100/1100) -> 14% b1462 g65 (K 1955/3593), pen 3
+GA_Overlord_DropkickTBK7_C: StrikeKind -> STAB
+GA_Overlord_DropkickTBK8_C #0: 14% b1100 g0 (K 0/100 % 1100/1100) -> 16% b1462 g65 (K 2020/3863), pen 3
+GA_Overlord_DropkickTBK8_C #1: 10% b1100 g0 (K 0/100 % 1100/1100) -> 14% b1462 g65 (K 1955/3593), pen 3
+GA_Overlord_DropkickTBK8_C #2: 7% b1100 g0 (K 0/100 % 1100/1100) -> 14% b1462 g65 (K 1955/3593), pen 3
+GA_Overlord_DropkickTBK8_C: StrikeKind -> STAB
+GA_Overlord_DropkickTBR2_C #0: 10% b1100 g0 (K 0/100 % 1100/1100) -> 16% b1462 g65 (K 2020/3863), pen 3
+GA_Overlord_DropkickTBR2_C: StrikeKind -> STAB
+GA_Overlord_DropkickTBR3_C #0: 10% b1100 g0 (K 0/100 % 1100/1100) -> 16% b1462 g65 (K 2020/3863), pen 3
+GA_Overlord_DropkickTBR3_C: StrikeKind -> STAB
+GA_Overlord_DropkickTBR4_C #0: 10% b851 g42 (K 0/100 % 1100/1894) -> 16% b1462 g65 (K 2020/3863), pen 3
+GA_Overlord_DropkickTBR4_C: StrikeKind -> STAB
+GA_Gorilla_ArmSwingL_C #0: 10% b462 g60 (K 0/100 % 818/1952) -> 10% b462 g60 (K 818/1952), pen 2
+GA_Gorilla_ArmSwingL_C #1: 10% b462 g60 (K 0/100 % 818/1952) -> 10% b462 g60 (K 818/1952), pen 2
+GA_Gorilla_ArmSwingR_C #0: 10% b462 g60 (K 0/100 % 818/1952) -> 10% b462 g60 (K 818/1952), pen 2
+GA_Gorilla_ArmSwingR_C #1: 10% b462 g60 (K 0/100 % 818/1952) -> 10% b462 g60 (K 818/1952), pen 2
+GA_Gorilla_DoubleSmash_C #0: 12.8% b462 g60 (K 0/100 % 884/2283) -> 12.8% b462 g60 (K 884/2283), pen 2
+GA_Gorilla_DoubleSmash_C #1: 12.8% b462 g60 (K 0/100 % 884/2283) -> 12.8% b462 g60 (K 884/2283), pen 2
+GA_Gorilla_DoubleSmash_C #2: 12.8% b462 g60 (K 0/100 % 884/2283) -> 12.8% b462 g60 (K 884/2283), pen 2
+GA_Gorilla_DoubleSmash_C #3: 12.8% b462 g60 (K 0/100 % 884/2283) -> 12.8% b462 g60 (K 884/2283), pen 2
+GA_Gorilla_Headbutt_C #0: 12% b462 g60 (K 0/100 % 864/2187) -> 12% b462 g60 (K 864/2187), pen 2
+GA_Gorilla_Headbutt_C #1: 12% b462 g60 (K 0/100 % 864/2187) -> 12% b462 g60 (K 864/2187), pen 2
+GA_Gorilla_Dropkick_C #0: 10% b851 g42 (K 0/100 % 1100/1894) -> 10% b851 g42 (K 1100/1894), pen 3
+GA_Gorilla_Dropkick_C #1: 10% b851 g42 (K 0/100 % 1100/1894) -> 10% b851 g42 (K 1100/1894), pen 3
+GA_Gorilla_Dropkick_C #2: 10% b851 g42 (K 0/100 % 1100/1894) -> 10% b851 g42 (K 1100/1894), pen 3
+GA_Gorilla_Dropkick_C: StrikeKind -> STAB
+PS_Enemy_Gorilla ['ArmL', 'ArmR'] hardness -> 2; text has Hardness=2: 2
