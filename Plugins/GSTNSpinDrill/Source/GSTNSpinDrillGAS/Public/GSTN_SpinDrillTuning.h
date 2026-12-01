@@ -18,6 +18,14 @@ class GSTNSPINDRILLGAS_API UGSTN_SpinDrillTuning : public UPrimaryDataAsset
 	GENERATED_BODY()
 
 public:
+	/** How the stick starts a spin: degrees and time (owner 2026-12-01). Applied to the kit's spin bindings when the loadout is compiled */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "SpinDrill|Input")
+	FGSTN_SpinInputTuning Input;
+
+	/** The ground spin: how long the spin state lasts after its timeline (owner 2026-12-01) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "SpinDrill|GroundSpin")
+	FGSTN_GroundSpinTuning GroundSpin;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "SpinDrill|AirSpin")
 	FGSTN_AirSpinTuning AirSpin;
 

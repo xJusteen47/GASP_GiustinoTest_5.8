@@ -29,4 +29,10 @@ struct GSTNSPINDRILLCORE_API FGSTN_SpinSlots
 
 	/** The drill slot: Press(Crouch) on Command.Movement.Drill (D8) */
 	static FGSTN_InputSlotSpec MakeDrillSlot();
+
+	/**
+	 * Writes StickDegrees and StickMaxFrames (FGSTN_SpinInputTuning, owner 2026-12-01) over every GSTNInput Spin condition of the slot, also
+	 * inside an AnyOf (the keyboard roll beside it stays). Returns how many conditions changed; a slot without one is left as it is
+	 */
+	static int32 ApplyStickTuning(FGSTN_InputSlotSpec& Spec, float StickDegrees, int32 StickMaxFrames);
 };

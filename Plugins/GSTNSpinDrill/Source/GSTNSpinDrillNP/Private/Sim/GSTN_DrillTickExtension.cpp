@@ -32,6 +32,7 @@ namespace GSTNDrillTick
 		Fragment.Phase = EGSTN_DrillPhase::None;
 		Fragment.Flags = 0;
 		Fragment.PhaseStartFrame = INDEX_NONE;
+		Fragment.HoldUntilFrame = INDEX_NONE;
 	}
 
 	void ClearLatch(FGSTN_DrillFragment& Fragment)
@@ -46,6 +47,8 @@ namespace GSTNDrillTick
 	{
 		Fragment.Phase = Phase;
 		Fragment.PhaseStartFrame = Frame;
+		// A new phase (a new spin included) never inherits the ground spin's hold
+		Fragment.HoldUntilFrame = INDEX_NONE;
 	}
 
 	/**
@@ -92,13 +95,14 @@ namespace GSTNDrillTick
 
 FGSTN_DrillSimTuning FGSTN_DrillSimTuning::MakeDefault()
 {
-	return FromTuning(FGSTN_AirSpinTuning(), FGSTN_SpinCancelTuning(), FGSTN_DiveTuning(), FGSTN_BoreTuning(), FGSTN_DrillLaunchTuning());
+	return FromTuning(FGSTN_AirSpinTuning(), FGSTN_SpinCancelTuning(), FGSTN_DiveTuning(), FGSTN_BoreTuning(), FGSTN_DrillLaunchTuning(), FGSTN_GroundSpinTuning());
 }
 
 FGSTN_DrillSimTuning FGSTN_DrillSimTuning::FromTuning(const FGSTN_AirSpinTuning& AirSpin, const FGSTN_SpinCancelTuning& Cancel, const FGSTN_DiveTuning& Dive,
-	const FGSTN_BoreTuning& Bore, const FGSTN_DrillLaunchTuning& Launch)
+	const FGSTN_BoreTuning& Bore, const FGSTN_DrillLaunchTuning& Launch, const FGSTN_GroundSpinTuning& GroundSpin)
 {
 	FGSTN_DrillSimTuning Tuning;
+	Tuning.GroundSpinHoldFrames = FMath::Max(0, GroundSpin.HoldFrames);
 	Tuning.CancelFromFrame = Cancel.CancelFromFrame;
 	Tuning.MinDiveFramesBeforeLatch = Dive.MinDiveFramesBeforeLatch;
 	Tuning.UsesPerAirtime = AirSpin.UsesPerAirtime;
@@ -252,7 +256,14 @@ void FGSTN_DrillTickExtension::StepAfterClocks(FGSTN_DrillFragment& Fragment, in
 		}
 		break;
 	case EGSTN_DrillPhase::Spinning:
-		if (Inputs.bPhaseTimelineEnded)
+		if (Inputs.bPhaseTimelineEnded && Inputs.bPhaseTimelineRanOut && !Fragment.IsHoldingGroundSpin() && Tuning.GroundSpinHoldFrames > 0
+			&& (Fragment.Flags & (GSTNDrillFlags::AirSpin | GSTNDrillFlags::SpinJump)) == 0)
+		{
+			// A ground spin that ran out on its own stays a spin for the hold (owner 2026-12-01): same phase, same start frame (its sense, its
+			// cancel and the procedural spin go on), no timeline. The hold's end, or any move, ends it below on a later frame
+			Fragment.HoldUntilFrame = Frame + Tuning.GroundSpinHoldFrames;
+		}
+		else if (Inputs.bPhaseTimelineEnded)
 		{
 			// A ground spin that ran out on its own opens the spin jump grace (its sense and end frame); any other end leaves nothing
 			const bool bGrace = Inputs.bPhaseTimelineRanOut && Tuning.bSpinJump && Tuning.SpinJumpGraceFrames > 0
@@ -378,6 +389,8 @@ void FGSTN_DrillTickExtension::StepAfterExecute(FGSTN_DrillFragment& Fragment, i
 	{
 		const bool bFirst = (Fragment.Flags & GSTNDrillFlags::SpinJump) == 0;
 		Fragment.Flags |= GSTNDrillFlags::SpinJump;
+		// A jump out of the ground spin's hold: the spin jump's own end (landing, next move) takes over
+		Fragment.HoldUntilFrame = INDEX_NONE;
 		// Floating while rising: the window runs from the take-off. Otherwise it opens at the apex (below); until then the rise holds the spin
 		Fragment.LowGravityUntilFrame = !Tuning.bSpinJumpFloatsWhileRising ? INDEX_NONE
 			: Tuning.bAirSpinLastsUntilLanding ? FGSTN_DrillFragment::LowGravityUntilSpinEnds : Frame + FMath::Max(1, Tuning.SpinJumpFrames);
@@ -753,6 +766,11 @@ bool FGSTN_DrillTickExtension::HasSpinJumpEnded(const FGSTN_DrillFragment& Fragm
 	return bLanded || bWindowOver || bOtherMove;
 }
 
+bool FGSTN_DrillTickExtension::HasGroundSpinHoldEnded(const FGSTN_DrillFragment& Fragment, int32 Frame, const FGSTN_CombatSyncCore& Core)
+{
+	return Fragment.IsHoldingGroundSpin() && (Frame >= Fragment.HoldUntilFrame || Core.ActionState != EGSTN_ActionState::Actionable);
+}
+
 bool FGSTN_DrillTickExtension::IsInSpinJumpGrace(const FGSTN_DrillFragment& Fragment, int32 Frame, const FGSTN_DrillSimTuning& Tuning)
 {
 	return Fragment.Phase == EGSTN_DrillPhase::None && Fragment.PhaseStartFrame != INDEX_NONE && Frame >= Fragment.PhaseStartFrame
@@ -801,8 +819,11 @@ FGSTN_DrillFrameInputs FGSTN_DrillTickExtension::GatherInputs(EGSTN_CombatHookPo
 			const bool bStartedNow = Context.Out.Core.ActionState == EGSTN_ActionState::InTimeline && Context.Out.Core.TimelineStartFrame == Context.Frame;
 			// A spin jump outlives the timeline the jump cancelled, and an air spin held until the landing its own: the landing, a window and
 			// the next move end them instead
+			// The ground spin's hold: its end frame, or any move (hit, attack, cancel, dive) ends it
 			Inputs.bPhaseTimelineEnded = !bStartedNow && (IsAirHeldSpin(*Fragment, GetTuning(Context))
-				? HasAirHeldSpinEnded(*Fragment, Context.Frame, Context.Out.Core) : HasPhaseTimelineEnded(*Fragment, Context.Out.Core));
+				? HasAirHeldSpinEnded(*Fragment, Context.Frame, Context.Out.Core)
+				: Fragment->IsHoldingGroundSpin() ? HasGroundSpinHoldEnded(*Fragment, Context.Frame, Context.Out.Core)
+				: HasPhaseTimelineEnded(*Fragment, Context.Out.Core));
 			Inputs.bPhaseTimelineRanOut = Context.Out.Core.ActionState == EGSTN_ActionState::Actionable;
 		}
 		break;

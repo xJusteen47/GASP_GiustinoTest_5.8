@@ -228,8 +228,11 @@ bool FGSTN_DrillNPWireTest::RunTest(const FString& Parameters)
 	FGSTN_DrillFragment GroundLatched = LatchedAfterAirSpin();
 	GroundLatched.AirSpinsUsed = 0;
 	GroundLatched.LowGravityUntilFrame = INDEX_NONE;
+	FGSTN_DrillFragment Held = GroundSpin();
+	Held.HoldUntilFrame = 155;
 	const FCase Cases[] = {
 		{ TEXT("ground spin"), GroundSpin(), 1 + 6 },
+		{ TEXT("ground spin held past its timeline"), Held, 1 + 6 + 4 },
 		{ TEXT("air spin"), AirSpinCcw(), 1 + 6 + 5 },
 		{ TEXT("latched after a ground spin"), GroundLatched, 1 + 6 + 9 },
 		{ TEXT("latched after an air spin"), LatchedAfterAirSpin(), 1 + 6 + 5 + 9 },
@@ -1117,8 +1120,10 @@ bool FGSTN_DrillNPAirSpinUntilLandingTest::RunTest(const FString& Parameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_DrillNPSpinJumpGraceTest, "GSTNSpinDrill.NP.Spin.SpinJumpGrace", GSTNDrillNPTest::Flags)
 bool FGSTN_DrillNPSpinJumpGraceTest::RunTest(const FString& Parameters)
 {
-	const FGSTN_DrillSimTuning Tuning = FGSTN_DrillSimTuning::MakeDefault();
+	// The grace as it was written (2026-12-01 morning): without the ground spin's hold, which comes before it (GSTNSpinDrill.NP.Spin.GroundSpinHold)
+	FGSTN_DrillSimTuning Tuning = FGSTN_DrillSimTuning::MakeDefault();
 	TestEqual(TEXT("12 frames of grace by default"), Tuning.SpinJumpGraceFrames, 12);
+	Tuning.GroundSpinHoldFrames = 0;
 	FGSTN_DrillFrameInputs RanOut;
 	RanOut.bPhaseTimelineEnded = true;
 	RanOut.bPhaseTimelineRanOut = true;
@@ -1174,3 +1179,82 @@ bool FGSTN_DrillNPSpinJumpGraceTest::RunTest(const FString& Parameters)
 }
 
 #endif // WITH_DEV_AUTOMATION_TESTS
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_DrillNPGroundSpinHoldTest, "GSTNSpinDrill.NP.Spin.GroundSpinHold", GSTNDrillNPTest::Flags)
+bool FGSTN_DrillNPGroundSpinHoldTest::RunTest(const FString& Parameters)
+{
+	// Owner 2026-12-01: after one turn the ground spin stays a spin for HoldFrames more (24 by default), then the spin jump grace as before
+	const FGSTN_DrillSimTuning Tuning = FGSTN_DrillSimTuning::MakeDefault();
+	TestEqual(TEXT("24 frames of hold by default"), Tuning.GroundSpinHoldFrames, 24);
+	FGSTN_DrillFrameInputs RanOut;
+	RanOut.bPhaseTimelineEnded = true;
+	RanOut.bPhaseTimelineRanOut = true;
+	FGSTN_DrillFrameInputs Idle;
+
+	// A counter-clockwise ground spin from 100 runs out at 131: still spinning, same start and sense, held until 155
+	FGSTN_DrillFragment F = GroundSpin();
+	F.Flags = GSTNDrillFlags::CounterClockwise;
+	StepFrame(F, 131, RanOut, Tuning);
+	TestTrue(TEXT("held: still spinning"), F.IsSpinning() && F.IsHoldingGroundSpin());
+	TestEqual(TEXT("held until 131 + 24"), F.HoldUntilFrame, 155);
+	TestEqual(TEXT("the spin's start frame is kept"), F.PhaseStartFrame, 100);
+	TestFalse(TEXT("the sense is kept"), F.IsClockwise());
+	FGameplayTagContainer Tags;
+	FGSTN_DrillTickExtension::GatherStateTags(&F, Tuning, Tags);
+	TestTrue(TEXT("Combat.State.Spinning stays on while held"), Tags.HasTagExact(GSTNSpinDrillTags::State_Spinning));
+
+	// A frame of the hold that reads as ended again (the timeline is gone) does not restart it
+	FGSTN_DrillFragment Again = F;
+	StepFrame(Again, 140, Idle, Tuning);
+	TestEqual(TEXT("an idle frame keeps the hold"), Again.HoldUntilFrame, 155);
+
+	// What ends the hold: its end frame, or any move
+	FGSTN_CombatSyncCore Core;
+	TestFalse(TEXT("actionable before the end: held"), FGSTN_DrillTickExtension::HasGroundSpinHoldEnded(F, 154, Core));
+	TestTrue(TEXT("the end frame ends it"), FGSTN_DrillTickExtension::HasGroundSpinHoldEnded(F, 155, Core));
+	Core.ActionState = EGSTN_ActionState::InTimeline;
+	Core.TimelineStartFrame = 140;
+	TestTrue(TEXT("another move ends it"), FGSTN_DrillTickExtension::HasGroundSpinHoldEnded(F, 141, Core));
+
+	// The end of the hold opens the spin jump grace, from that frame
+	FGSTN_DrillFragment Over = F;
+	StepFrame(Over, 155, RanOut, Tuning);
+	TestTrue(TEXT("the hold ran out: no phase"), Over.Phase == EGSTN_DrillPhase::None && Over.HoldUntilFrame == INDEX_NONE);
+	TestTrue(TEXT("the grace counts from the hold's end"), FGSTN_DrillTickExtension::IsInSpinJumpGrace(Over, 155 + 12, Tuning));
+
+	// A jump in the hold is a spin jump; the hold no longer applies
+	FGSTN_DrillFrameInputs Jump;
+	Jump.bGroundJumpStarted = true;
+	FGSTN_DrillFragment Jumped = F;
+	StepFrame(Jumped, 140, Jump, Tuning);
+	TestTrue(TEXT("a jump in the hold is a spin jump"), Jumped.IsSpinning() && (Jumped.Flags & GSTNDrillFlags::SpinJump) != 0 && !Jumped.IsHoldingGroundSpin());
+
+	// Another turn in the same sense starts a new spin (the spin lasts as long as the stick turns); the opposite one cancels it from frame 6
+	FGSTN_DrillFragment Chained = F;
+	StepFrame(Chained, 140, Request(EGSTN_DrillRequest::Spin, false), Tuning);
+	TestTrue(TEXT("a new turn restarts the spin"), Chained.IsSpinning() && Chained.PhaseStartFrame == 140 && !Chained.IsHoldingGroundSpin());
+	FGSTN_DrillFragment Cancelled = F;
+	StepFrame(Cancelled, 140, Request(EGSTN_DrillRequest::Cancel, true), Tuning);
+	TestTrue(TEXT("the opposite turn stops it"), Cancelled.IsDefault());
+
+	// Crouch in the hold: the dive, as during the spin
+	FGSTN_DrillFragment Dived = F;
+	StepFrame(Dived, 140, Request(EGSTN_DrillRequest::Dive), Tuning);
+	TestTrue(TEXT("the drill comes out of the hold"), Dived.Phase == EGSTN_DrillPhase::Diving && Dived.HoldUntilFrame == INDEX_NONE);
+
+	// No hold when the tuning says 0, for a spin replaced by a move, or for a spin in the air
+	FGSTN_DrillSimTuning Off = Tuning;
+	Off.GroundSpinHoldFrames = 0;
+	FGSTN_DrillFragment NoHold = GroundSpin();
+	StepFrame(NoHold, 131, RanOut, Off);
+	TestEqual(TEXT("hold 0: the timeline's end ends the spin"), static_cast<int32>(NoHold.Phase), static_cast<int32>(EGSTN_DrillPhase::None));
+	FGSTN_DrillFrameInputs Replaced;
+	Replaced.bPhaseTimelineEnded = true;
+	FGSTN_DrillFragment Hit = GroundSpin();
+	StepFrame(Hit, 120, Replaced, Tuning);
+	TestTrue(TEXT("replaced: no hold"), Hit.IsDefault());
+	FGSTN_DrillFragment Air = AirSpinCcw();
+	StepFrame(Air, 131, RanOut, TimedAirSpin());
+	TestFalse(TEXT("an air spin is not held on the ground"), Air.IsHoldingGroundSpin());
+	return true;
+}

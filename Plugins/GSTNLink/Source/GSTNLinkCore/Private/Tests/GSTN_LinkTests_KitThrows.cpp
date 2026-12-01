@@ -7,6 +7,7 @@
 #include "Hits/GSTN_HitMathUtils.h"
 #include "Input/GSTN_ButtonMap.h"
 #include "Input/GSTN_CombatButtonTags.h"
+#include "Input/GSTN_InputConditions.h"
 #include "Input/GSTN_InputHistory.h"
 #include "Input/GSTN_InputScript.h"
 #include "Input/GSTN_InputSettings.h"
@@ -475,6 +476,20 @@ bool FGSTN_LinkGrabSpinFillTest::RunTest(const FString& Parameters)
 	const UGSTN_LinkSettings& Project = UGSTN_LinkSettings::Get();
 	TestTrue(TEXT("project: grab spin on"), Project.bGrabSpin);
 	TestTrue(TEXT("project: both spins in the common set"), Project.FallbackThrows.SpinClockwise.IsValid() && Project.FallbackThrows.SpinCounterClockwise.IsValid());
+
+	// Owner 2026-12-01: the stick's degrees and frames of the grab spin come from the settings (the defaults: one turn in 30 frames)
+	TestEqual(TEXT("project: one stick turn"), Project.GrabSpinStickDegrees, 360.f);
+	const FGSTN_InputSlotSpec Default = UGSTN_LinkSlots::BuildGrabSpinSlot(Command_Link_Spin_Clockwise);
+	const FGSTN_InputSlotSpec Two = UGSTN_LinkSlots::BuildGrabSpinSlot(Command_Link_Spin_Clockwise, 720.f, 50);
+	const FGSTN_InputCondition_Spin* DefaultSpin = Default.Pattern.Steps[0].AllOf[0].GetPtr<FGSTN_InputCondition_Spin>();
+	const FGSTN_InputCondition_Spin* TwoSpin = Two.Pattern.Steps[0].AllOf[0].GetPtr<FGSTN_InputCondition_Spin>();
+	TestTrue(TEXT("default slot: 360 in 30"), DefaultSpin && DefaultSpin->MinDegrees == 360.f && DefaultSpin->MaxFrames == 30);
+	TestTrue(TEXT("tuned slot: 720 in 50"), TwoSpin && TwoSpin->MinDegrees == 720.f && TwoSpin->MaxFrames == 50);
+	TArray<FGSTN_InputSlotSpec> TwoTurns = NotationSlots(EGSTN_GrabTurnErgonomics::Instant);
+	TwoTurns.Add(Two);
+	TwoTurns.Add(UGSTN_LinkSlots::BuildGrabSpinSlot(Command_Link_Spin_CounterClockwise, 720.f, 50));
+	const FString OneTurnAt720 = CommandFor(*this, TwoTurns, *Turn(true), *Settings);
+	TestTrue(*FString::Printf(TEXT("720 degrees: one stick turn is not enough (%s)"), *OneTurnAt720), OneTurnAt720 != Spins[0] && OneTurnAt720 != Spins[1]);
 	return true;
 }
 

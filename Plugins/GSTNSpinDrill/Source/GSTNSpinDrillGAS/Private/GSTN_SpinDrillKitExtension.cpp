@@ -10,6 +10,7 @@
 #include "GSTN_SpinDrillSettings.h"
 #include "GSTN_SpinDrillTags.h"
 #include "GSTN_SpinDrillTuning.h"
+#include "Input/GSTN_SpinSlots.h"
 #include "Kits/GSTN_PrimaryKitDefinition.h"
 #include "Loadout/GSTN_LoadoutAssembly.h"
 #include "Loadout/GSTN_LoadoutExtensions.h"
@@ -34,6 +35,21 @@ namespace GSTNSpinDrillLoadout
 		return Command == GSTNSpinDrillTags::Command_Movement_Spin_Clockwise.GetTag() || Command == GSTNSpinDrillTags::Command_Movement_Spin_CounterClockwise.GetTag()
 			|| Command == GSTNSpinDrillTags::Command_Movement_Spin_Button.GetTag() || Command == GSTNSpinDrillTags::Command_Movement_Drill.GetTag();
 	}
+}
+
+int32 FGSTN_SpinDrillLoadout::ApplySpinInput(const FGSTN_SpinInputTuning& InputTuning, TArray<FGSTN_BindingInput>& Bindings)
+{
+	int32 Changed = 0;
+	for (FGSTN_BindingInput& Binding : Bindings)
+	{
+		const bool bSpinCommand = Binding.Command == GSTNSpinDrillTags::Command_Movement_Spin_Clockwise.GetTag()
+			|| Binding.Command == GSTNSpinDrillTags::Command_Movement_Spin_CounterClockwise.GetTag();
+		if (bSpinCommand && Binding.bHasSlotOverride)
+		{
+			Changed += FGSTN_SpinSlots::ApplyStickTuning(Binding.SlotOverride, InputTuning.StickDegrees, InputTuning.StickMaxFrames);
+		}
+	}
+	return Changed;
 }
 
 void FGSTN_SpinDrillLoadout::AttachFromLoadout(const FGSTN_LoadoutExtensionContext& Context, FGSTN_CompileInput& Input)
@@ -76,10 +92,16 @@ void FGSTN_SpinDrillLoadout::AttachFromLoadout(const FGSTN_LoadoutExtensionConte
 		Input.Kit.TriggeredAbilities.AddUnique(Bore);
 	}
 	// Loaded here, where the loadout is compiled, never in a tick; the values are copied, so nothing has to keep the asset alive
-	const TSoftObjectPtr<UGSTN_SpinDrillTuning> TuningRef = Extension ? Extension->Tuning : Settings.DefaultTuning;
+	// The kit's own tuning, else the project's default asset (owner 2026-12-01: one asset to tune in the editor for every kit without its own)
+	const TSoftObjectPtr<UGSTN_SpinDrillTuning> TuningRef = Extension && !Extension->Tuning.IsNull() ? Extension->Tuning : Settings.DefaultTuning;
 	const UGSTN_SpinDrillTuning* Tuning = TuningRef.IsNull() ? nullptr : TuningRef.LoadSynchronous();
+	// The stick's degrees and time go into the spin rows of the table, so every machine compiles the same input from the same tuning
+	const int32 SlotsTuned = ApplySpinInput(Tuning ? Tuning->Input : FGSTN_SpinInputTuning(), Input.Kit.Bindings);
+	UE_LOG(LogGSTNSpinDrillLoadout, Log, TEXT("SpinDrill loadout: tuning=%s stick=%.0f deg in %d frames (%d conditions set) hold=%d"),
+		Tuning ? *Tuning->GetName() : TEXT("defaults"), Tuning ? Tuning->Input.StickDegrees : 360.f, Tuning ? Tuning->Input.StickMaxFrames : 30, SlotsTuned,
+		Tuning ? Tuning->GroundSpin.HoldFrames : FGSTN_GroundSpinTuning().HoldFrames);
 	FGSTN_SpinDrillAttach::Apply(Owner, Tuning
-		? FGSTN_DrillSimTuning::FromTuning(Tuning->AirSpin, Tuning->Cancel, Tuning->Dive, Tuning->Bore, Tuning->Launch)
+		? FGSTN_DrillSimTuning::FromTuning(Tuning->AirSpin, Tuning->Cancel, Tuning->Dive, Tuning->Bore, Tuning->Launch, Tuning->GroundSpin)
 		: FGSTN_DrillSimTuning::MakeDefault());
 }
 
