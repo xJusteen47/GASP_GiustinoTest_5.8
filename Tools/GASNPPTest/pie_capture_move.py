@@ -445,7 +445,25 @@ FS_SEQUENCES = [
     {'name': 'fs_turn_charge_full', 'taps': [], 'frames': 180, 'dummy': None, 'shoot': True, 'holds': [(0, 'Strong', None, 60)],
      'sticks': [(0, _FWD), (3, (1, 0, 0)), (75, None)]},
 ]
-BUG_SEQUENCES = BUG_SEQUENCES + FS_SEQUENCES
+# Charge coil (2026-12-01, greybox capsule: gstn.Greybox 1, KIT_Test_Playtest): aerials pressed on the rise with Attack HELD 'hold' frames
+# (the Charge Hold track stalls the move on its hold frame), the same press tapped, and a held press falling low so the body lands inside the
+# charge (floor check). cc_crl_*: the crouched light aerial (air crouch + Attack, crouch let go 4 frames later, Attack kept down).
+# Run with PIE_CAPTURE_AIR_GIVE_UP=200 (the playtest jump's apex is past the default give-up)
+_CC_RISE = float(os.environ.get('PIE_CAPTURE_CC_RISE', 150.0))
+_CC_LAND = float(os.environ.get('PIE_CAPTURE_CC_LAND_H', 400.0))
+CC_SEQUENCES = [
+    {'name': 'cc_dk_hold', 'taps': [], 'frames': 200, 'dummy': None, 'shoot': True, 'follow': True,
+     'air': {'rise_h': _CC_RISE, 'stick': True, 'press_delay': 5, 'hold': 40}},
+    {'name': 'cc_dk_tap', 'taps': [], 'frames': 160, 'dummy': None, 'shoot': True, 'follow': True,
+     'air': {'rise_h': _CC_RISE, 'stick': True, 'press_delay': 5}},
+    {'name': 'cc_crl_hold', 'taps': [], 'frames': 200, 'dummy': None, 'shoot': True, 'follow': True,
+     'air': {'rise_h': _CC_RISE, 'press_delay': 5, 'hold': 40, 'crouch_lead': 4}},
+    {'name': 'cc_crl_tap', 'taps': [], 'frames': 160, 'dummy': None, 'shoot': True, 'follow': True,
+     'air': {'rise_h': _CC_RISE, 'press_delay': 5, 'crouch_lead': 4}},
+    {'name': 'cc_dk_hold_land', 'taps': [], 'frames': 200, 'dummy': None, 'shoot': True, 'follow': True,
+     'air': {'trigger_h': _CC_LAND, 'stick': True, 'hold': 60}},
+]
+BUG_SEQUENCES = BUG_SEQUENCES + FS_SEQUENCES + CC_SEQUENCES
 if os.environ.get('PIE_CAPTURE_SEQUENCES'):
     SEQUENCES = [s for s in SEQUENCES + MOVE_SEQUENCES + DAIR_SEQUENCES + DROPKICK_SEQUENCES + DOUBLE_SHOT_SEQUENCES + CUE_SEQUENCES + PUSHBOX_SEQUENCES + MINION_SEQUENCES + BUG_SEQUENCES + GRAB_SEQUENCES if s['name'] in os.environ['PIE_CAPTURE_SEQUENCES'].split(',')]
 elif 'DoubleShot' in KIT:
@@ -804,6 +822,50 @@ def _row(frame, tapped, extra=None):
             row['snap'] = {k: se.get(k) for k in ('actionState', 'reactionFlags', 'stateTags', 'grounded') if k in se}
         except Exception as e:
             row['snap_err'] = repr(e)[:80]
+    try:   # charge coil (2026-12-01): the Charge Hold view, the greybox squash and the lowest visible point of the body against the floor
+        _pw = _pawn()
+        _cs = _pw.get_component_by_class(unreal.GSTN_CombatSimComponent)
+        _cv = _cs.get_combat_state_view()
+        row['charge'] = {'on': bool(_cv.get_editor_property('charging')), 'n': _cv.get_editor_property('charge_frames'),
+                         'hold': _cv.get_editor_property('charge_hold_frame'), 'max': _cv.get_editor_property('charge_max_frames'),
+                         'mf': _cv.get_editor_property('move_frame')}
+        _gb = None
+        for _sk in _pw.get_components_by_class(unreal.SkeletalMeshComponent):   # the greybox instance may sit on any mesh, or a linked graph
+            _ai = _sk.get_anim_instance()
+            if _ai is None:
+                continue
+            if not hasattr(_ai, 'get_debug_squash'):
+                _ai = _ai.get_linked_anim_graph_instance_by_tag('Greybox') if hasattr(_ai, 'get_linked_anim_graph_instance_by_tag') else None
+            if _ai is not None and hasattr(_ai, 'get_debug_squash'):
+                _gb = (_sk, _ai)
+                break
+        if _gb is None and 'gb_scan' not in st:   # once: what the meshes run, to find the instance
+            st['gb_scan'] = True
+            _log('charge coil: no greybox instance; meshes: ' + ', '.join(f'{_s.get_name()}={_s.get_anim_instance().get_class().get_name() if _s.get_anim_instance() else None}'
+                                                                     for _s in _pw.get_components_by_class(unreal.SkeletalMeshComponent)))
+        if _gb is not None:
+            row['charge']['sq'] = round(_gb[1].get_debug_squash(), 3)
+            row['charge']['psq'] = round(_gb[1].get_debug_pelvis_squash(), 3)
+            _zs = [_gb[0].get_socket_location(_gb[0].get_bone_name(_i)).z for _i in range(_gb[0].get_num_bones())]
+            if _zs:   # the capsule mesh's lowest and highest bone, world z (floor check, visible height)
+                row['charge']['bone_lo'] = round(min(_zs), 1)
+                row['charge']['bone_hi'] = round(max(_zs), 1)
+            _o, _e, _r = unreal.SystemLibrary.get_component_bounds(_gb[0])
+            row['charge']['gb_lo'] = round(_o.z - _e.z, 1)
+        _al = _pw.get_actor_location()
+        row['charge']['z'] = round(_al.z, 1)
+        _low = None   # the lowest visible static mesh piece (greybox capsule parts) against the actor: the floor check
+        for _c in _pw.get_components_by_class(unreal.StaticMeshComponent):
+            if not _c.is_visible():
+                continue
+            _o, _e, _r = unreal.SystemLibrary.get_component_bounds(_c)
+            if _low is None or _o.z - _e.z < _low[0]:
+                _low = (_o.z - _e.z, _c.get_name())
+        if _low is not None:
+            row['charge']['low_z'] = round(_low[0], 1)
+            row['charge']['low_c'] = _low[1]
+    except Exception as e:  # noqa: BLE001
+        row['charge_err'] = repr(e)[:120]
     try:   # body vs capsule (DROPKICK-CAPSULE): pelvis world z, capsule half height/radius, mesh z relative to the actor
         pawn = _pawn()
         cap = pawn.get_component_by_class(unreal.CapsuleComponent)
@@ -1237,7 +1299,7 @@ def _tick(_dt):
                     g.press(0, 'jump')
                 elif reached is not None and st['jumped'] is not None and st['fired'] is None and frame > PRE + 3 and (
                         reached or frame - PRE >= AIR_GIVE_UP):
-                    st['fired'] = frame + 1                  # crouch now, Attack on the next frame
+                    st['fired'] = frame + air.get('crouch_lead', 1)   # crouch now, Attack on the next frame (or crouch_lead frames later)
                     hold_crouch = True
                     _log(f'{seq["name"]}: crouch on v{frame} (height {height:.0f} cm, {"rising" if rising else "falling"}), attack on v{frame + 1}')
                 tapped = st['fired'] is not None and frame == st['fired']
@@ -1251,10 +1313,19 @@ def _tick(_dt):
                     g.combat_hold(0, st['crouch'])
             if tapped:
                 g.combat_tap(0, st['mask'])                 # read by the next simulation tick
+                if air is not None and air.get('hold'):    # charge coil: keep Attack down (with the air crouch for a crouched aerial)
+                    g.combat_hold(0, st['mask'] | (0 if air.get('stick') else st['crouch']))
+                    _log(f'{seq["name"]}: attack held from v{frame} for {air["hold"]} frames')
             if air is not None and st['fired'] is not None and frame == st['fired'] + AIR_CROUCH_RELEASE:
-                g.combat_clear(0)
+                if air.get('hold') and air['hold'] > AIR_CROUCH_RELEASE:
+                    g.combat_hold(0, st['mask'])            # crouch (or stick) let go, Attack still down
+                else:
+                    g.combat_clear(0)
                 if air.get('stick'):
                     g.release(0, 'move')
+            if air is not None and air.get('hold') and st['fired'] is not None and frame == st['fired'] + max(air['hold'], AIR_CROUCH_RELEASE + 1):
+                g.combat_clear(0)
+                _log(f'{seq["name"]}: attack released on v{frame}')
             if seq.get('marker') and frame == PRE - 5:
                 _console('gstn.DepthMarker.Enable 1')
             if seq.get('proj_volume') and frame == PRE:

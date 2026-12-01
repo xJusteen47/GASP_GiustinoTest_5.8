@@ -24,6 +24,10 @@
    "script": "seed integ-cp3 069287f7",
    "sha256": "b3ad84b2b061de7a1ea91e8ccc92bb2c309809cf4dbb20fda55cb7b7f8d2ece5"
   },
+  "/Game/GSTN/Characters/Overlord/Moves/DAir/GA_Overlord_DAirV9Charge": {
+   "script": "setup_playtest_dair_v9_charge",
+   "sha256": "3365c47c622afb86326988ad573aa47b75f273c7706d2aa97a24170b14f8f339"
+  },
   "/Game/GSTN/Characters/Overlord/Moves/DAir/TL_Overlord_DAirV7": {
    "script": "seed integ-cp3 069287f7",
    "sha256": "d299db211c58fb17cf918c4876a91f977e6bf032191790f3a809aa2af0e6e8d2"
@@ -35,6 +39,10 @@
   "/Game/GSTN/Characters/Overlord/Moves/DAir/TL_Overlord_DAirV9": {
    "script": "seed integ-cp3 069287f7",
    "sha256": "c861c1c008b37260d4e217134e839de65dda6513840ba43b2edbd37759678a78"
+  },
+  "/Game/GSTN/Characters/Overlord/Moves/DAir/TL_Overlord_DAirV9Charge": {
+   "script": "setup_aerial_charge_hold",
+   "sha256": "6b8afce8bcb68a5a58f2f67b0f6e8253850d69525e11353d45dc6fe7ce2dc9e4"
   },
   "/Game/GSTN/Characters/Overlord/Moves/Dropkick/AM_OverlordDropkick": {
    "script": "seed integ-cp3 069287f7",

@@ -265,4 +265,32 @@ bool FGSTN_GreyboxHitCalmTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_GreyboxChargeTest, "GSTNCombat.NP.Greybox.Charge", GSTN_GREYBOX_TEST_FLAGS)
+bool FGSTN_GreyboxChargeTest::RunTest(const FString& Parameters)
+{
+	FGSTN_GreyboxShapeSettings Settings;
+	Settings.ChargeSquash = 0.7f;
+	Settings.ChargeFullSquash = 0.6f;
+	Settings.ChargeSquashFrames = 8;
+	TestEqual(TEXT("no charge, no squash"), UGSTN_GreyboxAnimInstance::ChargeSquashTarget(Settings, 0, 60), 1.f);
+	const float First = UGSTN_GreyboxAnimInstance::ChargeSquashTarget(Settings, 1, 60);
+	TestTrue(TEXT("the first held frame already coils"), First < 0.97f && First > 0.7f);
+	TestTrue(TEXT("ease out: half the frames, more than half the coil"), UGSTN_GreyboxAnimInstance::ChargeSquashTarget(Settings, 4, 60) < 0.85f);
+	TestTrue(TEXT("ChargeSquash at ChargeSquashFrames"), FMath::IsNearlyEqual(UGSTN_GreyboxAnimInstance::ChargeSquashTarget(Settings, 8, 60), 0.7f, 1.e-4f));
+	TestTrue(TEXT("ChargeFullSquash at the longest hold"), FMath::IsNearlyEqual(UGSTN_GreyboxAnimInstance::ChargeSquashTarget(Settings, 60, 60), 0.6f, 1.e-4f));
+	TestTrue(TEXT("never past the full squash"), FMath::IsNearlyEqual(UGSTN_GreyboxAnimInstance::ChargeSquashTarget(Settings, 200, 60), 0.6f, 1.e-4f));
+	float Previous = 1.f;
+	bool bMonotonic = true;
+	for (int32 Frame = 1; Frame <= 60; ++Frame)
+	{
+		const float Value = UGSTN_GreyboxAnimInstance::ChargeSquashTarget(Settings, Frame, 60);
+		bMonotonic &= Value <= Previous + 1.e-5f;
+		Previous = Value;
+	}
+	TestTrue(TEXT("the coil only deepens while held"), bMonotonic);
+	TestEqual(TEXT("fraction"), UGSTN_GreyboxAnimInstance::ChargeFraction(30, 60), 0.5f);
+	TestEqual(TEXT("fraction without a cap counts 60"), UGSTN_GreyboxAnimInstance::ChargeFraction(30, 0), 0.5f);
+	return true;
+}
+
 #endif
