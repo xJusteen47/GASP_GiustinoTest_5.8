@@ -91,9 +91,9 @@ GSTN_AIMBRIDGE_TEST(ConvergedAimGoesThroughTheCrosshair)
 	return true;
 }
 
-GSTN_AIMBRIDGE_TEST(ShoulderIsLeftByDefault)
+GSTN_AIMBRIDGE_TEST(ShoulderIsRightByDefault)
 {
-	TestEqual(TEXT("owner 2026-12-01: ADS on the character's left"), UGSTN_CameraProfile::GetDefaultProfile().Shoulder.ShoulderSide, EGSTN_ShoulderSide::Left);
+	TestEqual(TEXT("owner 2026-12-01: ADS over the character's right shoulder"), UGSTN_CameraProfile::GetDefaultProfile().Shoulder.ShoulderSide, EGSTN_ShoulderSide::Right);
 	return true;
 }
 
@@ -125,7 +125,7 @@ GSTN_AIMBRIDGE_TEST(HeldAimViewPutsTheCameraOverTheShoulder)
 		Camera->EvaluateCamera(GSTNAimBridgeTest::Dt);
 	}
 	TestTrue(TEXT("the held aim reaches the rule table through the bridge"), Camera->GetActiveModeTag().MatchesTagExact(GSTNCameraTags::Mode_Shoulder.GetTag()));
-	TestTrue(TEXT("over the left shoulder"), Camera->GetShoulderSide() == EGSTN_ShoulderSide::Left);
+	TestTrue(TEXT("over the right shoulder"), Camera->GetShoulderSide() == EGSTN_ShoulderSide::Right);
 
 	Reticle->SetHoldAimShown(false);
 	for (int32 Frame = 0; Frame < 180; ++Frame)

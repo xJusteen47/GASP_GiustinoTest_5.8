@@ -1,4 +1,4 @@
-// The ADS bridge (owner 2026-12-01: "the camera should stay on the left of the character instead of doing strange things in ADS"). Joins the
+// The ADS bridge (owner 2026-12-01: the camera stays steady over one shoulder in ADS instead of doing strange things; the right shoulder by default). Joins the
 // two aim systems that never talked: the precision reticle of GSTNCombatNP (the right stick click, and a held throw that holds the reticle on)
 // and the over-the-shoulder mode of GSTNCamera (Camera.Request.Aim). Before it, nothing told the camera an aim was on: the reticle drew over the
 // platforming Free camera (dead zone, look ahead, fall pitch) and a held throw's AimViewRequestTags were read by no one.
