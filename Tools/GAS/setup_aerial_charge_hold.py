@@ -23,7 +23,7 @@
 #
 # Editor:    import sys; sys.path.insert(0, r"<project>/Tools/GAS"); import setup_aerial_charge_hold as s; s.run()            (dry run)
 #            s.run(apply=True)
-# Env:       CHARGE_HOLD_FRACTION (0.33), CHARGE_MAX_HOLD_FRAMES (60), CHARGE_FULL_SCALE (1.0), CHARGE_STEER_DEGREES (15), CHARGE_MIN_AFTER_RELEASE (3)
+# Env:       CHARGE_ONLY (timeline names to write, default every aerial), CHARGE_HOLD_FRACTION (0.33), CHARGE_MAX_HOLD_FRAMES (60), CHARGE_FULL_SCALE (1.0), CHARGE_STEER_DEGREES (15), CHARGE_MIN_AFTER_RELEASE (3)
 # Output:    Saved/AerialCharge/setup_aerial_charge_hold.txt, at most 5 printed lines.
 import os
 import sys
@@ -44,6 +44,9 @@ MIN_AFTER_RELEASE = int(os.environ.get('CHARGE_MIN_AFTER_RELEASE', '3'))
 OUT = os.path.join(unreal.Paths.project_saved_dir(), 'AerialCharge', 'setup_aerial_charge_hold.txt')
 # Timelines never written: the approved, locked dair v9 (anim-approvate.md; coordinator 2026-11-27: no variant for now). CHARGE_SKIP replaces the list
 SKIP = {n.strip() for n in os.environ.get('CHARGE_SKIP', 'TL_Overlord_DAirV9').split(',') if n.strip()}
+# CHARGE_ONLY (or run(only=...)): the timeline names to write; every other aerial is left alone, so a variant such as TL_Overlord_DAirV9Charge
+# gets its track without rewriting the rest. Empty = every aerial. SKIP still wins: a locked timeline is never written, even when named here
+ONLY = {n.strip() for n in os.environ.get('CHARGE_ONLY', '').split(',') if n.strip()}
 _lines = []
 
 
@@ -128,8 +131,9 @@ def _apply(data, family):
     return out, note
 
 
-def run(apply=False, force=False):
+def run(apply=False, force=False, only=None):
     del _lines[:]
+    only = set(only) if only is not None else ONLY
     ok = False
     try:
         guard = setup_guard.Guard.for_unreal('setup_aerial_charge_hold', force=force, log=log)
@@ -149,6 +153,8 @@ def run(apply=False, force=False):
             if key in done:
                 continue
             done.add(key)
+            if only and key.rsplit('/', 1)[-1].split('.')[0] not in only:
+                continue
             if key.rsplit('/', 1)[-1].split('.')[0] in SKIP:
                 log(f'SKIP {key.rsplit("/", 1)[-1]} ({owner} {command}): locked, in CHARGE_SKIP')
                 continue

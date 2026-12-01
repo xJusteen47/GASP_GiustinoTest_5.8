@@ -74,6 +74,44 @@ FGSTN_InputSlotSpec FGSTN_SpinSlots::MakeDrillSlot()
 	return MakeSlot(GSTNSpinDrillTags::Command_Movement_Drill.GetTag(), FCondition::Make<FGSTN_InputCondition_Press>(Press));
 }
 
+namespace GSTNSpinSlots
+{
+	int32 ApplyToConditions(TArray<FCondition>& Conditions, float StickDegrees, int32 StickMaxFrames)
+	{
+		int32 Changed = 0;
+		for (FCondition& Condition : Conditions)
+		{
+			if (FGSTN_InputCondition_Spin* Spin = Condition.GetMutablePtr<FGSTN_InputCondition_Spin>())
+			{
+				if (Spin->MinDegrees != StickDegrees || Spin->MaxFrames != StickMaxFrames)
+				{
+					Spin->MinDegrees = StickDegrees;
+					Spin->MaxFrames = StickMaxFrames;
+					++Changed;
+				}
+			}
+			else if (FGSTN_InputCondition_AnyOf* Either = Condition.GetMutablePtr<FGSTN_InputCondition_AnyOf>())
+			{
+				Changed += ApplyToConditions(Either->Conditions, StickDegrees, StickMaxFrames);
+			}
+		}
+		return Changed;
+	}
+}
+
+int32 FGSTN_SpinSlots::ApplyStickTuning(FGSTN_InputSlotSpec& Spec, float StickDegrees, int32 StickMaxFrames)
+{
+	// The same clamps as the condition's own properties: the editor clamps them, a value written by code must not go past them either
+	const float Degrees = FMath::Clamp(StickDegrees, 45.f, 720.f);
+	const int32 MaxFrames = FMath::Max(1, StickMaxFrames);
+	int32 Changed = 0;
+	for (FGSTN_InputStep& Step : Spec.Pattern.Steps)
+	{
+		Changed += GSTNSpinSlots::ApplyToConditions(Step.AllOf, Degrees, MaxFrames);
+	}
+	return Changed;
+}
+
 bool FGSTN_SpinSlots::Find(const FGameplayTag& Command, FGSTN_InputSlotSpec& OutSpec, bool bKeyboardShortcut)
 {
 	for (FGSTN_InputSlotSpec& Spec : Build(bKeyboardShortcut))

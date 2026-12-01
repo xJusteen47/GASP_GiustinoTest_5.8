@@ -80,7 +80,7 @@ namespace GSTNDrillFlags
  *
  * Wire format: nothing for a fragment at its defaults (IsDefault; the list framing says 0 bytes), else an 8 bit presence mask and the
  * groups present, plain integers: phase (phase 1, flags 1, start frame 4), air (spins used 1, low gravity until 4), latch (latch frame
- * 4, seat frames 2, max bore frames 2, hits 1). Spinning on the ground 1 + 6 bytes, an air spin 1 + 11, latched 1 + 6 + 9 (+ 5 when the
+ * 4, seat frames 2, max bore frames 2, hits 1), hold (hold until 4, only while a ground spin is held past its timeline). Spinning on the ground 1 + 6 bytes, an air spin 1 + 11, latched 1 + 6 + 9 (+ 5 when the
  * air group is live).
  */
 USTRUCT()
@@ -103,8 +103,22 @@ struct GSTNSPINDRILLNP_API FGSTN_DrillFragment : public FGSTN_SyncFragment
 	/** Air spins used in the current airtime; cleared by the refresh events (EGSTN_AirSpinRefresh) */
 	uint8 AirSpinsUsed = 0;
 
-	/** Low gravity of the air spin holds before this frame (exclusive); INDEX_NONE = none. Read by the gravity contributor (seam S6, later) */
+	/**
+	 * Low gravity of the air spin holds before this frame (exclusive); INDEX_NONE = none, LowGravityUntilSpinEnds = for as long as the spin
+	 * lasts (the end of the spin clamps it to its extra frames). Read by the gravity contributor (seam S6, later)
+	 */
 	int32 LowGravityUntilFrame = INDEX_NONE;
+
+	/** A spin held in the air until the landing (bAirSpinLastsUntilLanding) has no window length: its end closes the window */
+	static constexpr int32 LowGravityUntilSpinEnds = MAX_int32;
+
+	// ---- Ground spin hold
+
+	/**
+	 * A ground spin whose timeline ran out keeps the Spinning phase before this frame (exclusive): FGSTN_GroundSpinTuning::HoldFrames
+	 * (owner 2026-12-01). INDEX_NONE = no hold: the spin follows its timeline. Cleared by every other way out of the phase
+	 */
+	int32 HoldUntilFrame = INDEX_NONE;
 
 	// ---- Latch
 
@@ -127,6 +141,7 @@ struct GSTNSPINDRILLNP_API FGSTN_DrillFragment : public FGSTN_SyncFragment
 	bool IsDrilling() const { return Phase == EGSTN_DrillPhase::Diving || Phase == EGSTN_DrillPhase::Seating || Phase == EGSTN_DrillPhase::Boring; }
 	bool IsLatched() const { return Phase == EGSTN_DrillPhase::Seating || Phase == EGSTN_DrillPhase::Boring; }
 	bool IsLowGravity(int32 Frame) const { return LowGravityUntilFrame != INDEX_NONE && Frame < LowGravityUntilFrame; }
+	bool IsHoldingGroundSpin() const { return Phase == EGSTN_DrillPhase::Spinning && HoldUntilFrame != INDEX_NONE; }
 
 	/** Frames since the phase started (0 on its first frame); 0 while the phase is None */
 	int32 FramesInPhase(int32 Frame) const { return PhaseStartFrame == INDEX_NONE ? 0 : Frame - PhaseStartFrame; }
@@ -147,7 +162,7 @@ struct GSTNSPINDRILLNP_API FGSTN_DrillFragment : public FGSTN_SyncFragment
 	/** Discrete state: the copy of the later sample the registry hands over is already the result */
 	virtual void Interpolate(const FGSTN_SyncFragment* From, const FGSTN_SyncFragment* To, float PCT) override {}
 
-	/** "Drill Boring@120 cw air 1 lowg 140 latch 100 seat 12 max 90 hits 3" with the groups that are live */
+	/** "Drill Boring@120 cw air 1 lowg 140 latch 100 seat 12 max 90 hits 3 hold 160" with the groups that are live */
 	virtual void ToString(FAnsiStringBuilderBase& Out) const override;
 };
 

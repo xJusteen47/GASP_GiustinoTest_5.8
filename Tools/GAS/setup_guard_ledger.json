@@ -24,6 +24,10 @@
    "script": "seed integ-cp3 069287f7",
    "sha256": "b3ad84b2b061de7a1ea91e8ccc92bb2c309809cf4dbb20fda55cb7b7f8d2ece5"
   },
+  "/Game/GSTN/Characters/Overlord/Moves/DAir/GA_Overlord_DAirV9Charge": {
+   "script": "setup_playtest_dair_v9_charge",
+   "sha256": "3365c47c622afb86326988ad573aa47b75f273c7706d2aa97a24170b14f8f339"
+  },
   "/Game/GSTN/Characters/Overlord/Moves/DAir/TL_Overlord_DAirV7": {
    "script": "seed integ-cp3 069287f7",
    "sha256": "d299db211c58fb17cf918c4876a91f977e6bf032191790f3a809aa2af0e6e8d2"
@@ -35,6 +39,10 @@
   "/Game/GSTN/Characters/Overlord/Moves/DAir/TL_Overlord_DAirV9": {
    "script": "seed integ-cp3 069287f7",
    "sha256": "c861c1c008b37260d4e217134e839de65dda6513840ba43b2edbd37759678a78"
+  },
+  "/Game/GSTN/Characters/Overlord/Moves/DAir/TL_Overlord_DAirV9Charge": {
+   "script": "setup_aerial_charge_hold",
+   "sha256": "6b8afce8bcb68a5a58f2f67b0f6e8253850d69525e11353d45dc6fe7ce2dc9e4"
   },
   "/Game/GSTN/Characters/Overlord/Moves/Dropkick/AM_OverlordDropkick": {
    "script": "seed integ-cp3 069287f7",
@@ -104,6 +112,34 @@
    "script": "hitbox_tune_jab",
    "sha256": "de5d9eef657f7b8c23d520aa478b7bad9641e6f0463210242017f332083b24ac"
   },
+  "/Game/GSTN/Characters/Overlord/Moves/Playtest/AM_Greybox_Link_Grab": {
+   "script": "make_grab_capsule_clips",
+   "sha256": "230d9a2e23d5c9288ef8180bf068196946ec038c8534ada1388160160d19a543"
+  },
+  "/Game/GSTN/Characters/Overlord/Moves/Playtest/AM_Greybox_Link_GrabSpin": {
+   "script": "make_grab_capsule_clips",
+   "sha256": "74da52cc37d9940db4a98da0d8d8a0524756ec312ec97c2def28e5afcdbd1011"
+  },
+  "/Game/GSTN/Characters/Overlord/Moves/Playtest/AM_Greybox_Link_ThrowCrouchForward": {
+   "script": "make_grab_capsule_clips",
+   "sha256": "99edc9e26e5362a90b03afd0a6615bc28369559966b123ce7921914340bd9560"
+  },
+  "/Game/GSTN/Characters/Overlord/Moves/Playtest/AM_Greybox_Link_ThrowDown": {
+   "script": "make_grab_capsule_clips",
+   "sha256": "87d6b1b1b4d931fc2ad6609c41cd418b981e03d86a42b906bbf335a145f3c660"
+  },
+  "/Game/GSTN/Characters/Overlord/Moves/Playtest/AM_Greybox_Link_ThrowForward": {
+   "script": "make_grab_capsule_clips",
+   "sha256": "e9ec3d662b50b10dbe3705dcda2303ea076d8ffc4c23bd9923919bc75ad8ad02"
+  },
+  "/Game/GSTN/Characters/Overlord/Moves/Playtest/AM_Greybox_Link_ThrowNeutral": {
+   "script": "make_grab_capsule_clips",
+   "sha256": "6cf3a7a2b0e52abf9461c9bf886396f7bb61d10bce9d2a3bafd6d8dbc35cec65"
+  },
+  "/Game/GSTN/Characters/Overlord/Moves/Playtest/AM_Greybox_Link_ThrowUp": {
+   "script": "make_grab_capsule_clips",
+   "sha256": "baecfd3ca6f64824ce82575151f3955b52ee0d85e1930f9aa84044be1f895ece"
+  },
   "/Game/GSTN/Characters/Overlord/Moves/Ref/TL_Overlord_RefFSAirIke": {
    "script": "setup_overlord_ref_moves",
    "sha256": "a530490bb4b8b20902c2a457c9bdd4c462a63873b98d7bdf8f879642357c58f6"
@@ -131,6 +167,34 @@
   "/Game/GSTN/Characters/Overlord/Moves/Ref/TL_Overlord_RefNSpWaveV": {
    "script": "setup_overlord_wave_special",
    "sha256": "4aaf49da1ac3d815123fc64d6f2da9d61513035d9692240281b64d58ee556627"
+  },
+  "/Game/GSTN/Greybox/Clips/AS_GSTN_Greybox_Link_Grab": {
+   "script": "make_grab_capsule_clips",
+   "sha256": "599dc490f3361fcc9f15c4cbce9f9997b7cb88734870877b7ac5a82525fe9ebb"
+  },
+  "/Game/GSTN/Greybox/Clips/AS_GSTN_Greybox_Link_GrabSpin": {
+   "script": "make_grab_capsule_clips",
+   "sha256": "0ebd90a2f38db9edbb731afc626e6203d0cf31a5c781add602b21cf2fdbed4f7"
+  },
+  "/Game/GSTN/Greybox/Clips/AS_GSTN_Greybox_Link_ThrowCrouchForward": {
+   "script": "make_grab_capsule_clips",
+   "sha256": "d7d3bcc702b3697467c37180f07e6cf6975752e4be4a70396b31b9096f2862ca"
+  },
+  "/Game/GSTN/Greybox/Clips/AS_GSTN_Greybox_Link_ThrowDown": {
+   "script": "make_grab_capsule_clips",
+   "sha256": "944f74a9e047c2c78b14d6d39d2736f22bc8473beacb844f46bc7db3df4239c1"
+  },
+  "/Game/GSTN/Greybox/Clips/AS_GSTN_Greybox_Link_ThrowForward": {
+   "script": "make_grab_capsule_clips",
+   "sha256": "6ae2e5911fc21013c25916ef583fb9540b70dc2767d925058afec886b3fa58df"
+  },
+  "/Game/GSTN/Greybox/Clips/AS_GSTN_Greybox_Link_ThrowNeutral": {
+   "script": "make_grab_capsule_clips",
+   "sha256": "3e7d1656706b80fb9cdfd88dc6d54ca63a89ed874c94976cea23e5b47d4e68a0"
+  },
+  "/Game/GSTN/Greybox/Clips/AS_GSTN_Greybox_Link_ThrowUp": {
+   "script": "make_grab_capsule_clips",
+   "sha256": "de28947e10a631b78d517a27eb267c61d35d3823991056204f73fc3b9b482a43"
   }
  },
  "version": 1

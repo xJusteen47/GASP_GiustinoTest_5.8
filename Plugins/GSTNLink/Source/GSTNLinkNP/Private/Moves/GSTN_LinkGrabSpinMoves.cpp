@@ -2,7 +2,9 @@
 
 #include "Moves/GSTN_LinkGrabSpinMoves.h"
 
+#include "Animation/AnimMontage.h"
 #include "Data/GSTN_LinkHitData.h"
+#include "GSTN_LinkSettings.h"
 #include "GSTN_LinkTags.h"
 #include "Hits/GSTN_HitboxTypes.h"
 #include "Hits/GSTN_HitShape.h"
@@ -154,6 +156,42 @@ void UGSTN_GA_LinkGrabSpin::FillGrabSpinTimeline(FGSTN_CombatTimelineData& OutTi
 	Chain.Condition = EGSTN_CancelCondition::Always;
 	Chain.IntoCommands = FGameplayTagQuery::MakeQuery_MatchAnyTags(ChainCommands());
 	OutTimeline.Tracks.Add(TInstancedStruct<FGSTN_TimelineTrack>::Make<FGSTN_TimelineTrack_CancelWindow>(Chain));
+}
+
+FGSTN_GrabSpinMoveSpec UGSTN_GA_LinkGrabSpin::MakeSpecFromSettings()
+{
+	const UGSTN_LinkSettings& Settings = UGSTN_LinkSettings::Get();
+	FGSTN_GrabSpinMoveSpec Spec;
+	const FGSTN_GrabSpinMoveSpec Defaults;
+	const int32 TurnFrames = FMath::Max(8, Settings.GrabSpinTurnFrames);
+	// The frames that hang on the turn keep their share of the default 48 (chain at 3/4, held hit at 1/2, ring to 2 frames before the end)
+	const auto Share = [TurnFrames, &Defaults](int32 DefaultFrame)
+	{
+		return FMath::Clamp(FMath::RoundToInt(static_cast<float>(DefaultFrame) * TurnFrames / Defaults.TurnFrames), 1, TurnFrames - 1);
+	};
+	Spec.TurnFrames = TurnFrames;
+	Spec.Turns = FMath::Clamp(Settings.GrabSpinTurns, 0.25f, 4.f);
+	Spec.GrabTimeCostFrames = FMath::Max(0, Settings.GrabSpinGrabTimeCostFrames);
+	Spec.ChainFromFrame = Share(Defaults.ChainFromFrame);
+	Spec.HeldHitFrame = Share(Defaults.HeldHitFrame);
+	Spec.RingEndFrame = Share(Defaults.RingEndFrame);
+	Spec.ThrowFromFrame = FMath::Min(Defaults.ThrowFromFrame, TurnFrames - 1);
+	return Spec;
+}
+
+void UGSTN_GA_LinkGrabSpin::ApplySettingsToNativeDefaults()
+{
+	const FGSTN_GrabSpinMoveSpec Spec = MakeSpecFromSettings();
+	const TSoftObjectPtr<UAnimMontage>& Montage = UGSTN_LinkSettings::Get().GrabSpinMontage;
+	for (UClass* Class : { UGSTN_GA_LinkGrabSpinClockwise::StaticClass(), UGSTN_GA_LinkGrabSpinCounterClockwise::StaticClass() })
+	{
+		// Refilled every time: the timeline is a pure function of the spec and the sense, so doing it again changes nothing
+		if (UGSTN_GA_LinkGrabSpin* Default = Class->GetDefaultObject<UGSTN_GA_LinkGrabSpin>())
+		{
+			FillGrabSpinTimeline(Default->Timeline, Spec, Default->GetSense());
+			Default->Timeline.Montage = Montage;
+		}
+	}
 }
 
 UGSTN_GA_LinkGrabSpinClockwise::UGSTN_GA_LinkGrabSpinClockwise(const FObjectInitializer& ObjectInitializer)

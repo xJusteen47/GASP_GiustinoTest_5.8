@@ -448,3 +448,52 @@ COSTO: ~6 $ | 0 min desktop, ~45 min laptop | 0
 ESITO: OK spin jump e anello verificati in gioco sul fisso, manca il parere dell'owner sul feel
 SUBAGENTI: 0
 COSTO: ~6 $ | ~45 min desktop, ~45 min laptop | 0
+
+## SD-19 (cloud, 2026-11-30, IN PAUSA per limite di utilizzo): spin jump che non parte + spin aereo fino a terra
+
+- Owner playtest 11-30: lo spin a terra + salto non dà lo spin jump (eppure SD-18 l'aveva verificato il 28/11); lo spin in aria deve
+  durare fino all'atterraggio, opzione attiva di default.
+- Fatto (branch claude/project-thread-thpxuq, commit ff10feab, NON compilato): `FGSTN_AirSpinTuning::bAirSpinLastsUntilLanding` (true,
+  Blueprint, asset tuning per kit). Air spin e spin jump restano Spinning con la gravità bassa fino all'atterraggio o alla mossa successiva
+  (`IsAirHeldSpin`, `HasAirHeldSpinEnded`, finestra `FGSTN_DrillFragment::LowGravityUntilSpinEnds`, chiusa da EndLowGravity). Off = vecchie
+  durate. Test esistenti fissati su `TimedAirSpin()`, nuovo test `GSTNSpinDrill.NP.Spin.AirSpinUntilLanding`.
+- Da fare alla ripresa (sul PORTATILE, owner 11-30): 1) diagnosi spin jump: riprodurre spin a terra + salto sul kit dell'owner (Overlord) e
+  Playtest, loggare per frame fase/flag del fragment drill, Core.Jump (Phase, SquatFramesLeft, StartFrame, bTakeoffWasAir, bKnocked),
+  ActionState, TimelineStartFrame; sospetti: cambi dopo il 28/11 (apex hang 7ebd0330, JumpSquatHeldCommands PR #84, kit Overlord senza
+  finestra di jump cancel sullo spin a terra) che rompono `ReadGroundJumpStart` o la cancel. 2) correggere. 3) build + RunTests
+  GSTNSpinDrill + prova in gioco con video. 4) PR.
+ESITO: IN PAUSA, opzione scritta non compilata, diagnosi spin jump non iniziata
+SUBAGENTI: 0
+COSTO: ~2 $ | 0 | 0
+
+## SD-20 (fisso RC, 2026-12-01): build e diagnosi spin jump, bug non riprodotto
+
+- `_ue59` su claude/project-thread-thpxuq: build OK senza fix, `RunTests GSTNSpinDrill` 36/36 PASS (AirSpinUntilLanding e SpinJump
+  inclusi). Commit f951c046: lo snapshot del componente di test mostra anche `takeoffAir`, `knocked`, `actionState`, `timelineStart`.
+- Diagnosi in PIE (L_Test_Hub, host listen come l'owner: PlayNumberOfClients 1 nel suo ini, GM_GASNPPTest salvato nella mappa, pawn
+  BP_GASNPP_TestCharacter), per frame: fase drill, Core.Jump, ActionState, timeline. Kit Overlord e Playtest, anche con i
+  BP/DA_Locomotion_Default locali dell'owner (copiati e rimessi) e con l'aspetto capsula (`-PlaytestLook`). Su main ca73d508 e sul branch:
+  in tutte le 14 varianti (salto a k13..k40 dopo l'inizio del giro, levetta che continua a girare, levetta tenuta avanti, spin in corsa)
+  il salto è `None -> Launched`, `ReadGroundJumpStart` lo vede, lo spin resta Spinning oltre la sua timeline (30 frame) e la gravità bassa
+  parte all'apice. Il salto non chiude la timeline dello spin ma decolla lo stesso. Nessun blocco trovato in `HasSpinJumpEnded`.
+- Dove NON nasce lo spin jump, per costruzione: salto premuto dopo la fine della timeline dello spin a terra (31 Overlord, 27 Playtest
+  frame dal riconoscimento): salto normale. Salto premuto prima che il giro sia riconosciuto: diventa uno spin in aria (su main dura solo
+  la sua timeline di 26 frame, sul branch fino a terra). Sono le ipotesi più probabili per il playtest dell'owner (tempi umani), non provate.
+- Prove e driver fuori repo: `_catture/spin-jump-2026-12-01/` (spin_jump_capture.py con SJ_KIT/SJ_SEQ/SJ_SHOOT, changes.py, frames/*.jsonl
+  e *.changes.txt, video spin_jump_overlord.mp4 e air_spin_overlord.mp4 + _025x).
+- Decisione aperta (owner): finestra di tolleranza dopo lo spin a terra per il salto, oppure cattura del suo input reale.
+ESITO: PARZIALE build e test OK, spin jump e air spin fino a terra verificati in gioco; bug dell'owner non riprodotto
+SUBAGENTI: 0
+COSTO: ~8 $ | ~45 min desktop | 0
+
+## SD-21 (cloud + desktop RC, 2026-12-01): spin jump grace
+
+- Opzione A consigliata (card aperta all'owner), fatta intanto: `FGSTN_AirSpinTuning::SpinJumpGraceFrames` = 12 (Blueprint, 0 = off).
+  Uno spin a terra finito da solo lascia fase None con il suo verso e il frame di fine in PhaseStartFrame; un salto da terra entro la
+  grace diventa spin jump (fase ripresa da Frame - 1, così l'outbox non lo segnala come spin nuovo). Nessun campo nuovo nello stato.
+- Desktop (_ue59 @ a92eed3d): build OK, GSTNSpinDrill + GSTNCombat 818/818, poi GSTNSpinDrill 37/37 dopo `ToString` con i flag.
+  PIE Overlord: salto 6 f dopo la fine = spin jump fino a terra; 20 f dopo = salto normale; durante = spin jump. Log e video in
+  `_catture/spin-jump-2026-12-01/frames_grace/` (fuori dal repo).
+ESITO: OK grace e spin fino a terra verificati in gioco sul fisso, manca il feel dell'owner
+SUBAGENTI: 0
+COSTO: ~6 $ totali thread | ~1 h desktop | 0

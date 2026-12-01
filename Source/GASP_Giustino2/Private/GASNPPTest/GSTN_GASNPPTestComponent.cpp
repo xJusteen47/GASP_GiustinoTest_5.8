@@ -1589,6 +1589,9 @@ FString UGSTN_GASNPPTestComponent::GetStateSnapshot() const
 				JumpJson->SetNumberField(TEXT("airJumpsUsed"), Jump.AirJumpsUsed);
 				JumpJson->SetNumberField(TEXT("coyote"), Jump.CoyoteFramesLeft);
 				JumpJson->SetNumberField(TEXT("squat"), Jump.SquatFramesLeft);
+				// Spin jump diagnosis (2026-12-01): the fields FGSTN_DrillTickExtension::ReadGroundJumpStart reads
+				JumpJson->SetBoolField(TEXT("takeoffAir"), Jump.bTakeoffWasAir);
+				JumpJson->SetBoolField(TEXT("knocked"), Jump.bKnocked);
 				if (const UMoverComponent* GravityMover = Owner->FindComponentByClass<UMoverComponent>())
 				{
 					const FVector Gravity = GravityMover->GetGravityAcceleration();
@@ -1673,6 +1676,8 @@ FString UGSTN_GASNPPTestComponent::GetStateSnapshot() const
 			}
 			CombatJson->SetBoolField(TEXT("inTimeline"), CombatState->Core.ActionState == EGSTN_ActionState::InTimeline);
 			CombatJson->SetNumberField(TEXT("timeline"), CombatState->Core.ActiveTimeline);
+			CombatJson->SetNumberField(TEXT("actionState"), static_cast<int32>(CombatState->Core.ActionState));
+			CombatJson->SetNumberField(TEXT("timelineStart"), CombatState->Core.TimelineStartFrame);
 			Json->SetObjectField(TEXT("combat"), CombatJson);
 		}
 	}

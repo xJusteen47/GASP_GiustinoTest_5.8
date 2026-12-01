@@ -195,6 +195,33 @@ def attack(times, gap=40):
     return hits
 
 
+def wait_gorilla_up(limit=240):
+    """Wait until the gorilla is out of hitstun, tumble and knockdown (the sword launches it): a swing at a gorilla lying down passes over it,
+    and a grab on a tumbling or knocked-down target is refused (GSTN_GrabRules)"""
+    for _ in range(limit):
+        gor = _gorilla(0)
+        if not any(_has(gor, t) for t in ('Combat.State.Hitstun', 'Combat.State.Tumble', 'Combat.State.Knockdown')):
+            break
+        yield
+    yield from wait(10)
+
+
+def strong_forward(gap=100):
+    """F.S (Strong + stick forward): the sword. Owner 2026-12-01: for now the arms (hardness 2) are broken with the sword only (penetration 3);
+    the playtest ground hit is a jab (penetration 1) and ricochets off them"""
+    hits = []
+    gor = _gorilla(0)
+    v = g._steer_value(0, (gor.get_actor_location().x, gor.get_actor_location().y))   # the stick toward the gorilla = forward
+    g.hold(0, 'move', (v[0], v[1], 0))
+    yield from wait(2)
+    g.combat_tap(0, g.button_mask('Strong'))
+    yield from wait(4)
+    g.release(0, 'move')
+    yield from wait(gap)
+    hits += _hits(_host(), 'host')
+    return hits
+
+
 def scenario():
     srv_g = None
     for _ in range(240):
@@ -286,15 +313,17 @@ def scenario():
     _result('2c_during_attack', {'guard_open_frame': opened, 'host_hits': [HURTBOX.get(x['hurtbox'], x['hurtbox']) for x in during],
                                  'gorilla_hits_on_host': len(got), 'reconciles': rec})
 
-    # 3. Break the left arm, then the right arm (front jabs at the centre pick ArmL first: same priority, lower index)
+    # 3. Break the left arm, then the right arm with the sword (F.S; front hits at the centre pick ArmL first: same priority, lower index)
     yield from wait(60)
     yield from place_host(0.0, 135.0)
     yield from face_gorilla(10, 0.3)
     _clip('4_arm_break')
     broke, all_hits = {}, []
-    for i in range(40):
+    for i in range(12):
+        yield from wait_gorilla_up()
         yield from place_host(0.0, 135.0)
-        all_hits += (yield from attack(1, 34))
+        yield from face_gorilla(4, 0.3)
+        all_hits += (yield from strong_forward())
         gor, cg = _gorilla(0), _gorilla(1)
         for side in ('Left', 'Right'):
             if side not in broke and _has(gor, f'Combat.Part.Effect.ArmLost.{side}'):
@@ -312,7 +341,9 @@ def scenario():
     _result('3_arm_break', {'broken': broke, 'hits': [HURTBOX.get(x['hurtbox'], x['hurtbox']) for x in all_hits],
                             'grab_locked_now': _has(gor, 'Combat.Part.GrabLocked'), 'all_broken': _has(gor, 'Combat.Part.AllBroken')})
 
-    # 4. Both arms gone: the host grabs the gorilla and throws it
+    # 4. Both arms gone: the host grabs the gorilla and throws it. The sword's last hit knocks the gorilla down (ground bounce, then getup):
+    # a grab tapped before the getup ends finds no target, so wait for it first.
+    yield from wait_gorilla_up()
     yield from place_host(0.0, 115.0)
     yield from face_gorilla(8, 0.3)
     _clip('5_grab_throw_gorilla')

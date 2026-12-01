@@ -107,6 +107,38 @@ struct GSTNCOMBATNP_API FGSTN_GreyboxShapeSettings
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Air Crouch", meta = (ClampMin = "0.3", ClampMax = "1"))
 	float AirCrouchSquash = 0.78f;
 
+	/**
+	 * Charge (owner 2026-12-01, dropkick and Cr.L Aerial: "make the greybox capsule really go down / scale during the charge"): while a move
+	 * stands on its Charge Hold frame the capsule coils down to ChargeSquash (1 = off), eased in over ChargeSquashFrames, then keeps sinking
+	 * toward ChargeFullSquash at the move's longest hold, with a tremble that grows with the charge (Smash Ultimate's charge shake). On the
+	 * release the spring is kicked up by ChargeReleaseKick times the charge, so the stored charge pops out into the attack. Presentation only:
+	 * the movement capsule, hitboxes and hurtboxes never read it
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Charge", meta = (ClampMin = "0.3", ClampMax = "1"))
+	float ChargeSquash = 0.7f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Charge", meta = (ClampMin = "0.3", ClampMax = "1"))
+	float ChargeFullSquash = 0.6f;
+
+	/** Simulation frames (60 per second) to reach ChargeSquash from the first held frame */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Charge", meta = (ClampMin = "1", ClampMax = "60", ForceUnits = "Frames"))
+	int32 ChargeSquashFrames = 8;
+
+	/** Tremble at full charge: squash amplitude (0 = none) and frequency */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Charge", meta = (ClampMin = "0", ClampMax = "0.2"))
+	float ChargeTrembleSquash = 0.03f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Charge", meta = (ClampMin = "1", ClampMax = "40", ForceUnits = "Hz"))
+	float ChargeTrembleHz = 22.f;
+
+	/** Stretch kick on the release at full charge, in squash units per second given to the spring (0 = the spring only springs back) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Charge", meta = (ClampMin = "0", ClampMax = "20"))
+	float ChargeReleaseKick = 4.f;
+
+	/** Also on the ground (a charged strong); off = aerial charges only */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Charge")
+	bool bChargeSquashOnGround = false;
+
 	/** How fast the squat squash is reached, 1/s (the squat lasts ~50 ms) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Jump Squat", meta = (ClampMin = "1"))
 	float JumpSquatBlendSpeed = 45.f;
@@ -482,6 +514,13 @@ public:
 
 	virtual FGSTN_GreyboxShape GetGreyboxShape() const override { return Shape; }
 
+	/** Captures and debug (charge coil check 2026-12-01): this frame's body squash (1 = rest) and pelvis squash the shape node applies */
+	UFUNCTION(BlueprintPure, Category = "Greybox|Debug")
+	float GetDebugSquash() const { return Shape.Squash; }
+
+	UFUNCTION(BlueprintPure, Category = "Greybox|Debug")
+	float GetDebugPelvisSquash() const { return Shape.PelvisSquash; }
+
 	/** Pure: the squash target (1 = rest) for a vertical speed in the air and a forward acceleration on the ground */
 	static float SquashTarget(const FGSTN_GreyboxShapeSettings& Settings, bool bOnGround, float VelocityZ, float ForwardAcceleration);
 
@@ -515,6 +554,15 @@ public:
 
 	/** Pure: the start angle of a roll for the capsule's up axis and the travel direction (both unit; the up's pitch toward the travel) */
 	static float RollStartAngle(const FVector& BodyUp, const FVector& Travel);
+
+	/**
+	 * Pure: the squash (1 = rest) of a body ChargeFrames ticks into a Charge Hold whose longest hold is MaxFrames: eased to ChargeSquash over
+	 * ChargeSquashFrames, then linearly toward ChargeFullSquash at MaxFrames. 1 when ChargeFrames <= 0
+	 */
+	static float ChargeSquashTarget(const FGSTN_GreyboxShapeSettings& Settings, int32 ChargeFrames, int32 MaxFrames);
+
+	/** Pure: 0..1 how full a charge is (ChargeFrames over MaxFrames; a hold without a cap counts as full after 60) */
+	static float ChargeFraction(int32 ChargeFrames, int32 MaxFrames);
 
 	/** Pure: the limb marker scale target for the weight of an attack's capsule clip (0 = locomotion only) */
 	static float LimbScaleTarget(const FGSTN_GreyboxShapeSettings& Settings, float AttackWeight);
@@ -673,4 +721,8 @@ private:
 	FVector DiveTravel = FVector::ZeroVector;
 	int32 DiveMoveStartFrame = INDEX_NONE;
 	float DiveSquash = 1.f;
+	/** Charge: the last frame's charge fraction while charging (0 = not charging; the release kick reads it) and the tremble's phase (radians) */
+	float ChargeLastFraction = 0.f;
+	bool bWasCharging = false;
+	float ChargePhase = 0.f;
 };

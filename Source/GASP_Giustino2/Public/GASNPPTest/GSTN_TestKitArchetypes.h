@@ -6,6 +6,8 @@
 #include "Abilities/GSTN_GA_BaseCombat.h"
 #include "Hits/GSTN_ImpactTypes.h"
 #include "Kismet/BlueprintFunctionLibrary.h"
+#include "StructUtils/InstancedStruct.h"
+#include "Timeline/GSTN_TimelineTypes.h"
 #include "GSTN_TestKitArchetypes.generated.h"
 
 class UAnimMontage;
@@ -145,6 +147,20 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, Category = "GSTN|Test|Kits")
 	static bool WriteMoveHitKnockback(TSubclassOf<UGameplayAbility> MoveClass, int32 HitIndex, float BaseKnockback, float KnockbackGrowth, bool bWriteTimelineAsset = false);
+
+	/**
+	 * Hardness / knockback balance (thread 2026-12-01, Tools/GAS/setup_hit_balance_1201.py): the damage, base and growth of ONE hitbox
+	 * (HitIndex as in DescribeMoveKnockback, -1 = every hitbox; a negative value keeps that field) and, when Extension holds a struct, that
+	 * entry of the hit's ExtensionData (replaced by struct type, else appended: the GSTNParts penetration without a module dependency).
+	 * Fixed knockback is cleared when a base or growth is written. Same asset rules as WriteMoveHitKnockback. True when something changed
+	 */
+	UFUNCTION(BlueprintCallable, Category = "GSTN|Test|Kits")
+	static bool WriteMoveHitTuning(TSubclassOf<UGameplayAbility> MoveClass, int32 HitIndex, float Damage, float BaseKnockback, float KnockbackGrowth,
+		const FInstancedStruct& Extension, bool bWriteTimelineAsset = false);
+
+	/** The move's StrikeKind (what a ricochet plays: Swing finishes then recoils, Stab recoils at once, both with the project's default recoil) */
+	UFUNCTION(BlueprintCallable, Category = "GSTN|Test|Kits")
+	static bool WriteMoveStrikeKind(TSubclassOf<UGameplayAbility> MoveClass, EGSTN_StrikeKind Kind, bool bWriteTimelineAsset = false);
 
 	/** The TimelineAsset of a combat move (null when it uses its inline timeline): what a script saves after WriteMoveHitKnockback */
 	UFUNCTION(BlueprintCallable, Category = "GSTN|Test|Kits")

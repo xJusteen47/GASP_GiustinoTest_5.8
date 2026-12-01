@@ -1,8 +1,11 @@
 // Automation tests of the spin and drill plugin: the spin's data and math (plan D4).
 
 #include "Data/GSTN_SpinDrillTracks.h"
+#include "Data/GSTN_SpinDrillTypes.h"
 #include "Data/GSTN_SpinTimelines.h"
 #include "GSTN_SpinDrillTags.h"
+#include "Input/GSTN_InputConditions.h"
+#include "Input/GSTN_SpinSlots.h"
 #include "Hits/GSTN_HitboxTypes.h"
 #include "Jump/GSTN_JumpTypes.h"
 #include "Math/GSTN_DrillMath.h"
@@ -193,3 +196,31 @@ bool FGSTN_SpinDrillHopTest::RunTest(const FString& Parameters)
 }
 
 #endif // WITH_DEV_AUTOMATION_TESTS
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_SpinDrillStickTuningTest, "GSTNSpinDrill.Core.Spin.StickTuning", GSTNSpinDrillSpinTest::Flags)
+bool FGSTN_SpinDrillStickTuningTest::RunTest(const FString& Parameters)
+{
+	// Owner 2026-12-01: the stick's degrees and frames of the spin, from the tuning, over the Spin condition (also the one inside the keyboard AnyOf)
+	const FGSTN_SpinInputTuning Defaults;
+	TestEqual(TEXT("one full turn by default"), Defaults.StickDegrees, 360.f);
+	TestEqual(TEXT("in 30 frames"), Defaults.StickMaxFrames, 30);
+
+	FGSTN_InputSlotSpec WithKeys;
+	TestTrue(TEXT("the clockwise slot"), FGSTN_SpinSlots::Find(GSTNSpinDrillTags::Command_Movement_Spin_Clockwise.GetTag(), WithKeys, true));
+	TestEqual(TEXT("the defaults change nothing"), FGSTN_SpinSlots::ApplyStickTuning(WithKeys, 360.f, 30), 0);
+	TestEqual(TEXT("two turns: the one rotation inside the AnyOf"), FGSTN_SpinSlots::ApplyStickTuning(WithKeys, 720.f, 45), 1);
+	const FGSTN_InputCondition_AnyOf* Either = WithKeys.Pattern.Steps[0].AllOf[0].GetPtr<FGSTN_InputCondition_AnyOf>();
+	const FGSTN_InputCondition_Spin* Spin = Either ? Either->Conditions[0].GetPtr<FGSTN_InputCondition_Spin>() : nullptr;
+	TestTrue(TEXT("720 degrees in 45 frames"), Spin && Spin->MinDegrees == 720.f && Spin->MaxFrames == 45);
+	TestNotNull(TEXT("the keyboard roll stays"), Either ? Either->Conditions[1].GetPtr<FGSTN_InputCondition_Motion>() : nullptr);
+
+	FGSTN_InputSlotSpec StickOnly;
+	FGSTN_SpinSlots::Find(GSTNSpinDrillTags::Command_Movement_Spin_CounterClockwise.GetTag(), StickOnly, false);
+	FGSTN_SpinSlots::ApplyStickTuning(StickOnly, 10.f, 0);
+	const FGSTN_InputCondition_Spin* Clamped = StickOnly.Pattern.Steps[0].AllOf[0].GetPtr<FGSTN_InputCondition_Spin>();
+	TestTrue(TEXT("clamped to the condition's limits (45 degrees, 1 frame)"), Clamped && Clamped->MinDegrees == 45.f && Clamped->MaxFrames == 1);
+
+	FGSTN_InputSlotSpec Drill = FGSTN_SpinSlots::MakeDrillSlot();
+	TestEqual(TEXT("a slot without a rotation is left alone"), FGSTN_SpinSlots::ApplyStickTuning(Drill, 720.f, 45), 0);
+	return true;
+}

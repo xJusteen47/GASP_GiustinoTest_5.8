@@ -139,6 +139,24 @@ struct GSTNCOMBATNP_API FGSTN_CombatStateView
 	UPROPERTY(BlueprintReadOnly, Category = "Combat State|Move")
 	int32 MoveStartFrame = INDEX_NONE;
 
+	/**
+	 * Charge Hold (FGSTN_TimelineTrack_ChargeHold, owner 2026-11-25): the ticks the running move stood on its hold frame so far (it keeps the
+	 * count after the release, for the damage bonus), 0 outside a move or without a hold. Presentation reads it (the greybox charge squash, 2026-12-01)
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Combat State|Move")
+	int32 ChargeFrames = 0;
+
+	/** The running move's hold frame and longest hold (its Charge Hold track), INDEX_NONE and 0 without one */
+	UPROPERTY(BlueprintReadOnly, Category = "Combat State|Move")
+	int32 ChargeHoldFrame = INDEX_NONE;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Combat State|Move")
+	int32 ChargeMaxFrames = 0;
+
+	/** The move stands on its hold frame now (charged at least one tick and the timeline has not gone past the hold frame) */
+	UPROPERTY(BlueprintReadOnly, Category = "Combat State|Move")
+	bool bCharging = false;
+
 	// ---- Dodge landing
 
 	/**

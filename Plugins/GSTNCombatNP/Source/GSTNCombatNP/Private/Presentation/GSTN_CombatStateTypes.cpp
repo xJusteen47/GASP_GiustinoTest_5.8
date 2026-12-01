@@ -51,6 +51,7 @@ FGSTN_CombatStateView FGSTN_CombatStateView::FromCore(const FGSTN_CombatSyncCore
 		// The timeline frame of the combat model (combat-m3 7.1): it stands still in hitstop
 		View.MoveFrame = Core.TimelineStartFrame >= 0 ? FMath::Max(Frame - Core.TimelineStartFrame - Core.TimelinePausedFrames, 0) : INDEX_NONE;
 		View.bInRecoil = Core.RecoilStartFrame != INDEX_NONE;
+		View.ChargeFrames = Core.ChargeFrames;
 	}
 
 	View.DodgeEndLagFrame = Core.DodgeLanding.EndLagFrameNumber(Frame);

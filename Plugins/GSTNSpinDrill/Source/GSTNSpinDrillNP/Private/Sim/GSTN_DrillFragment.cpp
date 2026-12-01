@@ -10,7 +10,8 @@ namespace GSTNDrillFragment
 		constexpr uint8 Phase = 1 << 0;
 		constexpr uint8 Air = 1 << 1;
 		constexpr uint8 Latch = 1 << 2;
-		constexpr uint8 All = Phase | Air | Latch;
+		constexpr uint8 Hold = 1 << 3;
+		constexpr uint8 All = Phase | Air | Latch | Hold;
 	}
 
 	const TCHAR* PhaseName(EGSTN_DrillPhase Phase)
@@ -48,7 +49,8 @@ bool FGSTN_DrillFragment::operator==(const FGSTN_DrillFragment& Other) const
 {
 	return Phase == Other.Phase && Flags == Other.Flags && PhaseStartFrame == Other.PhaseStartFrame
 		&& AirSpinsUsed == Other.AirSpinsUsed && LowGravityUntilFrame == Other.LowGravityUntilFrame
-		&& LatchFrame == Other.LatchFrame && SeatFrames == Other.SeatFrames && MaxBoreFrames == Other.MaxBoreFrames && HitsLanded == Other.HitsLanded;
+		&& LatchFrame == Other.LatchFrame && SeatFrames == Other.SeatFrames && MaxBoreFrames == Other.MaxBoreFrames && HitsLanded == Other.HitsLanded
+		&& HoldUntilFrame == Other.HoldUntilFrame;
 }
 
 void FGSTN_DrillFragment::NetSerialize(FArchive& Ar)
@@ -65,6 +67,7 @@ void FGSTN_DrillFragment::NetSerialize(FArchive& Ar)
 		Mask |= (Phase != EGSTN_DrillPhase::None || Flags != 0 || PhaseStartFrame != INDEX_NONE) ? Presence::Phase : 0;
 		Mask |= (AirSpinsUsed != 0 || LowGravityUntilFrame != INDEX_NONE) ? Presence::Air : 0;
 		Mask |= (LatchFrame != INDEX_NONE || SeatFrames != 0 || MaxBoreFrames != 0 || HitsLanded != 0) ? Presence::Latch : 0;
+		Mask |= HoldUntilFrame != INDEX_NONE ? Presence::Hold : 0;
 	}
 	else
 	{
@@ -106,6 +109,10 @@ void FGSTN_DrillFragment::NetSerialize(FArchive& Ar)
 	{
 		Ar << LatchFrame << SeatFrames << MaxBoreFrames << HitsLanded;
 	}
+	if (Mask & Presence::Hold)
+	{
+		Ar << HoldUntilFrame;
+	}
 	if (Ar.IsLoading() && Ar.IsError())
 	{
 		*this = FGSTN_DrillFragment();
@@ -124,6 +131,11 @@ void FGSTN_DrillFragment::ToString(FAnsiStringBuilderBase& Out) const
 	{
 		Out.Appendf(" %s@%d %s", TCHAR_TO_ANSI(GSTNDrillFragment::PhaseName(Phase)), PhaseStartFrame, IsClockwise() ? "cw" : "ccw");
 	}
+	if (Flags != 0)
+	{
+		// GSTNDrillFlags as hex (0x80 = SpinJump): the captures read the spin jump bit from this text
+		Out.Appendf(" flags 0x%02x", Flags);
+	}
 	if (AirSpinsUsed != 0 || LowGravityUntilFrame != INDEX_NONE)
 	{
 		Out.Appendf(" air %d lowg %d", AirSpinsUsed, LowGravityUntilFrame);
@@ -131,5 +143,9 @@ void FGSTN_DrillFragment::ToString(FAnsiStringBuilderBase& Out) const
 	if (LatchFrame != INDEX_NONE)
 	{
 		Out.Appendf(" latch %d seat %d max %d hits %d", LatchFrame, SeatFrames, MaxBoreFrames, HitsLanded);
+	}
+	if (HoldUntilFrame != INDEX_NONE)
+	{
+		Out.Appendf(" hold %d", HoldUntilFrame);
 	}
 }

@@ -26,6 +26,9 @@ struct GSTNLINKCORE_API FGSTN_KitThrowFill
 	bool bSpecialCrouchGrab = false;
 	/** Grab spin (owner 2026-11-25): add the two Command.Link.Spin.* rows (a 360 stick rotation while grabbing) from the kit's set, else the fallback */
 	bool bGrabSpin = false;
+	/** The grab spin slot's stick rotation (UGSTN_LinkSettings::GrabSpinStickDegrees, GrabSpinStickMaxFrames, owner 2026-12-01) */
+	float GrabSpinStickDegrees = 360.f;
+	int32 GrabSpinStickMaxFrames = 30;
 	/** The kit's own set (its link extension), or null */
 	const FGSTN_LinkThrowSet* KitThrows = nullptr;
 	/** The project's common set, or null */
@@ -123,6 +126,9 @@ public:
 	 * without a held partner the same rotation stays the ordinary spin
 	 */
 	static FGSTN_InputSlotSpec BuildGrabSpinSlot(const FGameplayTag& SpinCommand);
+
+	/** As above with the stick's degrees and frames of the settings (owner 2026-12-01: tunable in the editor) */
+	static FGSTN_InputSlotSpec BuildGrabSpinSlot(const FGameplayTag& SpinCommand, float StickDegrees, int32 StickMaxFrames);
 
 	/** The second grab slot (owner decision 2): special pressed with crouch held, falling through without a grab target */
 	static FGSTN_InputSlotSpec BuildSpecialCrouchGrabSlot();
