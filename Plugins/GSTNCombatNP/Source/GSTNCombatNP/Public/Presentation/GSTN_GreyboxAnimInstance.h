@@ -514,6 +514,13 @@ public:
 
 	virtual FGSTN_GreyboxShape GetGreyboxShape() const override { return Shape; }
 
+	/** Captures and debug (charge coil check 2026-12-01): this frame's body squash (1 = rest) and pelvis squash the shape node applies */
+	UFUNCTION(BlueprintPure, Category = "Greybox|Debug")
+	float GetDebugSquash() const { return Shape.Squash; }
+
+	UFUNCTION(BlueprintPure, Category = "Greybox|Debug")
+	float GetDebugPelvisSquash() const { return Shape.PelvisSquash; }
+
 	/** Pure: the squash target (1 = rest) for a vertical speed in the air and a forward acceleration on the ground */
 	static float SquashTarget(const FGSTN_GreyboxShapeSettings& Settings, bool bOnGround, float VelocityZ, float ForwardAcceleration);
 
