@@ -47,6 +47,20 @@ def _timeline_text(cls):
         return 'none', ''
 
 
+def _outside_tracks(text):
+    """The timeline text without its Tracks=(...) list: the move-level fields (a hitbox track has its own StrikeKind override)"""
+    m = re.search(r'(?<![A-Za-z])Tracks=\(', text)
+    if not m:
+        return text
+    depth, i = 0, m.end() - 1
+    while i < len(text):
+        depth += (text[i] == '(') - (text[i] == ')')
+        if depth == 0:
+            break
+        i += 1
+    return text[:m.start()] + text[i + 1:]
+
+
 def _hits(text):
     """Every FGSTN_HitData in the text, in order: the chunk from one '(Damage=' to the next"""
     starts = [m.start() for m in re.finditer(r'\(Damage=', text)]
@@ -111,8 +125,9 @@ def run():
                                               'require': req_tags, 'ability': name})
                     if name not in moves:
                         where, text = _timeline_text(ability)
-                        moves[name] = {'timeline': where, 'strike_kind': _s(text, 'StrikeKind'),
-                                       'hard_surface': _s(text, 'HardSurfaceBehaviour'),
+                        top = _outside_tracks(text)
+                        moves[name] = {'timeline': where, 'strike_kind': _s(top, 'StrikeKind') or 'Unspecified',
+                                       'hard_surface': _s(top, 'HardSurfaceBehaviour') or 'Auto',
                                        'has_ricochet_response': _s(text, 'bHasRicochetResponse'),
                                        'ricochet_frames': _f(text, 'RecoilFrames'), 'total': _f(text, 'TotalFrames'),
                                        'hits': _hits(text)}
