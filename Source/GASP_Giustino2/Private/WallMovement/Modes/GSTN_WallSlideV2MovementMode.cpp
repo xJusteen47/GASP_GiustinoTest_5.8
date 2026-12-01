@@ -2,6 +2,7 @@
 
 #include "WallMovement/Modes/GSTN_WallSlideV2MovementMode.h"
 
+#include "Kits/GSTN_LocomotionProfile.h"
 #include "MoverComponent.h"
 #include "MoverDataModelTypes.h"
 #include "WallMovement/GSTN_WallMovementDebug.h"
@@ -32,14 +33,46 @@ UGSTN_WallSlideV2MovementMode::UGSTN_WallSlideV2MovementMode(const FObjectInitia
 	Edges.RecessDepth = WallProbeDistance;
 }
 
+namespace GSTNWallSlideV2
+{
+	/**
+	 * The wall values of the pawn's locomotion profile (owner 2026-12-01), null without a kit profile or with Wall From Profile off. The profile is
+	 * attached on every machine from the same loadout data and the active weapon's layer is chosen by the combat tick before Mover ticks the frame
+	 * (FGSTN_LocomotionAttach), as the run stages read it: the same values in every re-simulation of a frame
+	 */
+	const FGSTN_LocomotionSimTuning* FindProfileWall(const UMoverComponent* MoverComp)
+	{
+		const FGSTN_LocomotionSimTuning* Tuning = MoverComp ? FGSTN_LocomotionAttach::Find(MoverComp->GetOwner()) : nullptr;
+		return Tuning && Tuning->bWallFromProfile ? Tuning : nullptr;
+	}
+}
+
+FGSTN_WallSlideControlSettings UGSTN_WallSlideV2MovementMode::GetControlSettings() const
+{
+	const FGSTN_LocomotionSimTuning* Profile = GSTNWallSlideV2::FindProfileWall(GetMoverComponent());
+	return Profile ? Profile->WallSlide : Control;
+}
+
+FGSTN_WallBrakeInput UGSTN_WallSlideV2MovementMode::GetBrakeInput() const
+{
+	const FGSTN_LocomotionSimTuning* Profile = GSTNWallSlideV2::FindProfileWall(GetMoverComponent());
+	return Profile ? Profile->WallBrake : Brake;
+}
+
+FGSTN_WallJumpTuning UGSTN_WallSlideV2MovementMode::GetWallJumpTuning() const
+{
+	const FGSTN_LocomotionSimTuning* Profile = GSTNWallSlideV2::FindProfileWall(GetMoverComponent());
+	return Profile ? Profile->WallJump : Super::GetWallJumpTuning();
+}
+
 float UGSTN_WallSlideV2MovementMode::GetEdgeReferenceSpeed() const
 {
-	return Control.TerminalDownSpeed;
+	return GetControlSettings().TerminalDownSpeed;
 }
 
 FVector UGSTN_WallSlideV2MovementMode::ComputeEntryVelocity(const FVector& InVelocity, const FVector& WallNormal) const
 {
-	return UGSTN_WallControlUtils::ProjectEntryVelocity(Control, InVelocity, WallNormal);
+	return UGSTN_WallControlUtils::ProjectEntryVelocity(GetControlSettings(), InVelocity, WallNormal);
 }
 
 FVector UGSTN_WallSlideV2MovementMode::MapMoveIntentToWall(const FCharacterDefaultInputs& Inputs, const FVector& MoveIntent, const FGSTN_WallMovementPlane& Plane) const
@@ -60,18 +93,20 @@ FVector UGSTN_WallSlideV2MovementMode::ComputeWallVelocity(const FMoverTickStart
 	const FVector2D PriorOnPlane = UGSTN_WallControlUtils::ToPlane(GetPriorVelocityOnPlane(StartState, Plane), HAxis, VAxis);
 	const FVector2D InputOnPlane = UGSTN_WallControlUtils::ToPlane(WallIntent, HAxis, VAxis);
 
-	FGSTN_WallSlideControlSettings Settings = Control;
+	const FGSTN_WallSlideControlSettings ControlSettings = GetControlSettings();
+	const FGSTN_WallBrakeInput BrakeInput = GetBrakeInput();
+	FGSTN_WallSlideControlSettings Settings = ControlSettings;
 	bool bBrakeTag = false;
 	if (const UMoverComponent* MoverComp = GetMoverComponent())
 	{
 		// Gravity along the wall (V is up on the plane): an inclined wall pulls less than a vertical one, in proportion, and its terminal speed
 		// follows (SlopeTerminalScaling). Down the wall is the gravity tangent of the proxy plane, never world Z
-		Settings = UGSTN_WallControlUtils::AdaptToSlope(Control, MoverComp->GetGravityAcceleration(), VAxis);
+		Settings = UGSTN_WallControlUtils::AdaptToSlope(ControlSettings, MoverComp->GetGravityAcceleration(), VAxis);
 		// Mover tags of the simulated state, not the game thread's: a re-simulated frame reads its own
-		bBrakeTag = Brake.BrakeInputTag.IsValid() && MoverComp->HasGameplayTagInState(StartState.SyncState, Brake.BrakeInputTag, false);
+		bBrakeTag = BrakeInput.BrakeInputTag.IsValid() && MoverComp->HasGameplayTagInState(StartState.SyncState, BrakeInput.BrakeInputTag, false);
 	}
 
-	const bool bBrake = UGSTN_WallControlUtils::ResolveBrake(Brake, PriorOnPlane, InputOnPlane, bBrakeTag);
+	const bool bBrake = UGSTN_WallControlUtils::ResolveBrake(BrakeInput, PriorOnPlane, InputOnPlane, bBrakeTag);
 	// The option to slow the slide while pushing into the wall; the stick is only read for it when it is on
 	const float IntoWall = Settings.HoldTowardWallTerminalScale < 1.f
 		? UGSTN_WallControlUtils::IntoWallAmount(GetWorldMoveIntent(StartState, Plane.GravityUp), Plane.Normal, Plane.GravityUp) : 0.f;

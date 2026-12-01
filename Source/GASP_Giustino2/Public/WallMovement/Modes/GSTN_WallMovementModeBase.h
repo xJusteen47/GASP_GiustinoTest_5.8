@@ -299,6 +299,12 @@ protected:
 	virtual void CheckForWallExit(const FSimulationTickParams& Params, FGSTN_WallTickState& InOutState) const;
 
 	/**
+	 * The tick leaves the mode (on purpose or not), after the final state is written: a subclass may add to the output sync state, e.g. queue a
+	 * layered move for the frames after (the wall jump's coyote window, UGSTN_ControlledWallMovementMode). Base: nothing
+	 */
+	virtual void OnLeaveWall(const FSimulationTickParams& Params, const FGSTN_WallTickState& State, FMoverTickEndData& OutputState) const;
+
+	/**
 	 * Whether the pawn is held in place from outside (hitstop): a locked tick skips CheckForWallExit (so no wall jump, no detach, no
 	 * pull-away) and does not advance TimeWithoutWall / PullAwayTime, so the mode is still the same one when the lock ends. Read from
 	 * the start sync state like every simulation input. Base: Mover carries the tag Combat.Mover.Frozen (a freeze layered move of the

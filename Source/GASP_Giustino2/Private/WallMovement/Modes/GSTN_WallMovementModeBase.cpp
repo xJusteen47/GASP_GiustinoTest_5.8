@@ -99,6 +99,7 @@ void UGSTN_WallMovementModeBase::Activate(const FMoverEventContext& Context, FNa
 	WallState.bIsSkidding = false;
 	WallState.PullAwayTime = 0.f;
 	WallState.SurfaceSwitchTicks = 0;
+	WallState.WallJumpSquatFramesLeft = 0;
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -303,6 +304,7 @@ FGSTN_WallTickState UGSTN_WallMovementModeBase::MakeTickState(const FSimulationT
 	State.TimeWithoutWall = StartWallState ? StartWallState->TimeWithoutWall : 0.f;
 	State.PullAwayTime = StartWallState ? StartWallState->PullAwayTime : 0.f;
 	State.SurfaceSwitchTicks = StartWallState ? StartWallState->SurfaceSwitchTicks : 0;
+	State.WallJumpSquatFramesLeft = StartWallState ? StartWallState->WallJumpSquatFramesLeft : 0;
 	State.Velocity = Params.ProposedMove.LinearVelocity;
 	State.Orientation = StartQuat;
 	State.GravityUp = GetMoverComponent()->GetUpDirection();
@@ -529,6 +531,8 @@ void UGSTN_WallMovementModeBase::CaptureFinalState(const FSimulationTickParams& 
 	OutputWallState.bIsSkidding = false;
 	// The surface-switch vote does not outlive a mode change (the mode that takes over starts counting from zero)
 	OutputWallState.SurfaceSwitchTicks = State.IsLeaving() ? 0 : State.SurfaceSwitchTicks;
+	// The squat belongs to this attachment: leaving ends it (OnLeaveWall decides what becomes of a squat cut short)
+	OutputWallState.WallJumpSquatFramesLeft = State.IsLeaving() ? 0 : State.WallJumpSquatFramesLeft;
 
 	// The intended (transported) velocity is used instead of the positional delta: the latter includes adhesion corrections and would jitter
 	OutputSyncState.MoveDirectionIntent = Params.ProposedMove.bHasDirIntent ? Params.ProposedMove.DirectionIntent : FVector::ZeroVector;
@@ -542,7 +546,12 @@ void UGSTN_WallMovementModeBase::CaptureFinalState(const FSimulationTickParams& 
 		OutputState.MovementEndState.RemainingMs = FMath::Clamp(State.UnusedSeconds * 1000.f, 0.f, Params.TimeStep.StepMs);
 		GSTN_WALL_LOG(1, TEXT("-> switching to %s (remaining %.1f ms)"),
 			*State.NextModeName.ToString(), OutputState.MovementEndState.RemainingMs);
+		OnLeaveWall(Params, State, OutputState);
 	}
+}
+
+void UGSTN_WallMovementModeBase::OnLeaveWall(const FSimulationTickParams& Params, const FGSTN_WallTickState& State, FMoverTickEndData& OutputState) const
+{
 }
 
 // ------------------------------------------------------------------------------------------------

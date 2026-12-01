@@ -18,6 +18,12 @@ struct GSTNCOMBATCORE_API FGSTN_JumpMoverSample
 
 	/** The last step started a knockback flight (the knockback move of a hit, which is not a Mover launch): FGSTN_JumpState::bKnocked */
 	bool bKnockbackLaunch = false;
+
+	/**
+	 * Mover reported one of UGSTN_CombatSettings::AirJumpBlockingMoverTags at the end of the last step (the project's wall jump coyote window):
+	 * a jump press then belongs to the movement mode, not to an air jump. Ground jumps are not affected
+	 */
+	bool bAirJumpBlocked = false;
 };
 
 /** Which jump a request would be */

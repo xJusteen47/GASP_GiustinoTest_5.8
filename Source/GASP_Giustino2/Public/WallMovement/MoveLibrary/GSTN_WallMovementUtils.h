@@ -71,6 +71,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Mover|Wall")
 	static FVector ComputeWallJumpVelocity(const FVector& Velocity, const FGSTN_WallMovementPlane& Plane, const FGSTN_WallJump& WallJump);
 
+	/** The same launch from the profile's wall jump numbers (FGSTN_WallJumpTuning) */
+	UFUNCTION(BlueprintPure, Category = "Mover|Wall")
+	static FVector ComputeWallJumpVelocityFromTuning(const FVector& Velocity, const FGSTN_WallMovementPlane& Plane, const FGSTN_WallJumpTuning& WallJump);
+
 	/** Whether the move input, flattened on the gravity plane, points away from the wall by at least MinInputDot */
 	UFUNCTION(BlueprintPure, Category = "Mover|Wall")
 	static bool IsPullingAwayFromWall(const FVector& MoveInput, const FVector& WallNormal, const FVector& GravityUp, float MinInputDot);

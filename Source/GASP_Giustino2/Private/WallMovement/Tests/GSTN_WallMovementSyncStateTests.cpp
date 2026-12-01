@@ -71,6 +71,7 @@ bool FGSTN_WallSyncStateReconcileTest::RunTest(const FString& Parameters)
 	ExpectReconcile(TEXT("LastWallTimeMs"), [](FGSTN_WallMovementSyncState& S) { S.LastWallTimeMs += 50.0; });
 	ExpectReconcile(TEXT("MemoryResetTimeMs value"), [](FGSTN_WallMovementSyncState& S) { S.MemoryResetTimeMs += 50.0; });
 	ExpectReconcile(TEXT("MemoryResetTimeMs set vs unset"), [](FGSTN_WallMovementSyncState& S) { S.MemoryResetTimeMs = -1.0; });
+	ExpectReconcile(TEXT("WallJumpSquatFramesLeft"), [](FGSTN_WallMovementSyncState& S) { S.WallJumpSquatFramesLeft = 2; });
 
 	// Off the wall and without memory, the zero normals must not count as a mismatch
 	{
@@ -141,6 +142,22 @@ bool FGSTN_WallSyncStateSerializeTest::RunTest(const FString& Parameters)
 		Stale.SurfaceSwitchTicks = 3;
 		TestTrue(TEXT("Round trip succeeds without a vote"), RoundTrip(Zero, Stale));
 		TestEqual(TEXT("A zero vote is restored"), static_cast<int32>(Stale.SurfaceSwitchTicks), 0);
+	}
+
+	// The wall jump squat (owner 2026-12-01) travels only while it runs, and a stale count is cleared
+	{
+		FGSTN_WallMovementSyncState In = MakeState();
+		In.WallJumpSquatFramesLeft = 3;
+		FGSTN_WallMovementSyncState Out;
+		TestTrue(TEXT("Round trip succeeds while squatting"), RoundTrip(In, Out));
+		TestEqual(TEXT("WallJumpSquatFramesLeft survives"), static_cast<int32>(Out.WallJumpSquatFramesLeft), 3);
+		TestTrue(TEXT("Squatting state matches after the trip"), !In.ShouldReconcile(Out));
+
+		FGSTN_WallMovementSyncState Zero;
+		FGSTN_WallMovementSyncState Stale;
+		Stale.WallJumpSquatFramesLeft = 2;
+		TestTrue(TEXT("Round trip succeeds without a squat"), RoundTrip(Zero, Stale));
+		TestEqual(TEXT("No squat is restored to zero"), static_cast<int32>(Stale.WallJumpSquatFramesLeft), 0);
 	}
 
 	return true;

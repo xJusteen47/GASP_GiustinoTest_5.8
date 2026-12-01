@@ -28,7 +28,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Wall|Entry and Exit")
 	FGSTN_WallDetach Detach;
 
-	/** Provisional wall jump */
+	/**
+	 * The wall jump. Its JumpModeName always applies; the numbers only where GetWallJumpTuning reads them from here (the slide v2 mode takes
+	 * them from the pawn's locomotion profile when it has one). From here there is no squat and no coyote window, as before
+	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Wall|Entry and Exit")
 	FGSTN_WallJump WallJump;
 
@@ -39,8 +42,23 @@ protected:
 	/** Wall jump, then detach by button, then detach by pulling away: the first that triggers wins */
 	virtual void CheckForWallExit(const FSimulationTickParams& Params, FGSTN_WallTickState& InOutState) const override;
 
-	/** Jump pressed: launch away from the wall into WallJump.JumpModeName */
+	/**
+	 * Jump pressed: launch away from the wall into WallJump.JumpModeName, or start the squat (GetWallJumpTuning().SquatFrames) and launch when
+	 * it runs out. True when the tick leaves the wall or a squat is running (no other exit is checked meanwhile)
+	 */
 	bool TryWallJump(const FMoverTickStartData& StartState, float DeltaSeconds, FGSTN_WallTickState& InOutState) const;
+
+	/** The launch itself: the wall jump velocity, then leave into WallJump.JumpModeName */
+	void LaunchWallJump(const FGSTN_WallJumpTuning& Tuning, float DeltaSeconds, FGSTN_WallTickState& InOutState) const;
+
+	/**
+	 * The wall jump numbers, squat and coyote time of this tick. Base: WallJump's numbers, no squat, no coyote window. Read in the simulation:
+	 * an override must give the same answer on every machine and in every re-simulation of a frame
+	 */
+	virtual FGSTN_WallJumpTuning GetWallJumpTuning() const;
+
+	/** Leaving into the air without a wall jump opens the coyote window (FGSTN_LayeredMove_WallJumpWindow); a squat cut short jumps at once */
+	virtual void OnLeaveWall(const FSimulationTickParams& Params, const FGSTN_WallTickState& State, FMoverTickEndData& OutputState) const override;
 
 	/** Detach button held: let go into Detach.DetachModeName */
 	bool TryDetachByButton(const FMoverTickStartData& StartState, float DeltaSeconds, FGSTN_WallTickState& InOutState) const;

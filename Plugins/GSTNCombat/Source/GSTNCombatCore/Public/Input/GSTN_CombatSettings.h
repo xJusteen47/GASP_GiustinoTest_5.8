@@ -192,6 +192,14 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Combat|Jump", meta = (Categories = "Command"))
 	FGameplayTagContainer JumpSquatHeldCommands;
 
+	/**
+	 * Mover tags that stop the air jump: while the tracked Mover state (end of the previous frame) reports one, a jump press is not an air jump,
+	 * because a movement mode or move of the project takes it (the wall jump's coyote window, Mover.Wall.JumpWindow, owner 2026-12-01). Ground
+	 * jumps and fast fall are not affected. Empty = the air jump is never stopped this way. Every machine of a match must run the same values
+	 */
+	UPROPERTY(Config, EditAnywhere, Category = "Combat|Jump")
+	FGameplayTagContainer AirJumpBlockingMoverTags;
+
 	/** Frames of press that turn an interact tap (grab) into a hold (pick up) in the default movement slots (UGSTN_MovementSlots) */
 	UPROPERTY(Config, EditAnywhere, Category = "Combat|Interact", meta = (ClampMin = "1", ClampMax = "120", ForceUnits = "Frames"))
 	int32 InteractHoldFrames = 12;

@@ -344,6 +344,10 @@ FGSTN_LocomotionSimTuning FGSTN_LocomotionSimTuning::FromProfile(const UGSTN_Loc
 	{
 		FGSTN_JumpDesigner::Refresh(Tuning.JumpDesigner);
 	}
+	Tuning.bWallFromProfile = Profile.bWallFromProfile;
+	Tuning.WallSlide = Profile.WallSlide;
+	Tuning.WallBrake = Profile.WallBrake;
+	Tuning.WallJump = Profile.WallJump;
 	return Tuning;
 }
 
