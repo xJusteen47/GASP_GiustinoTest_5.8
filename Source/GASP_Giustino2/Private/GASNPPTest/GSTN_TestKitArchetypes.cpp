@@ -218,6 +218,111 @@ bool UGSTN_TestKitContentLibrary::WriteMoveHitKnockback(TSubclassOf<UGameplayAbi
 	return true;
 }
 
+namespace GSTN_TestKitWrite
+{
+	/** The timeline a writer edits: the move's asset (only with bWriteTimelineAsset) or its inline one. Null = refused */
+	static FGSTN_CombatTimelineData* Target(TSubclassOf<UGameplayAbility> MoveClass, bool bWriteTimelineAsset, UObject*& OutDirty)
+	{
+		OutDirty = nullptr;
+		if (!MoveClass || !MoveClass->IsChildOf(UGSTN_GA_BaseCombat::StaticClass()) || MoveClass->HasAnyClassFlags(CLASS_Native))
+		{
+			return nullptr;
+		}
+		UGSTN_GA_BaseCombat* Defaults = GetMutableDefault<UGSTN_GA_BaseCombat>(MoveClass.Get());
+		if (!Defaults->TimelineAsset.IsNull())
+		{
+			UGSTN_CombatTimeline* Asset = bWriteTimelineAsset ? Defaults->TimelineAsset.LoadSynchronous() : nullptr;
+			OutDirty = Asset;
+			return Asset ? &Asset->Data : nullptr;
+		}
+		OutDirty = Defaults;
+		return &Defaults->Timeline;
+	}
+
+	static bool Commit(FGSTN_CombatTimelineData& Target, FGSTN_CombatTimelineData&& Data, UObject* Dirty)
+	{
+		if (FGSTN_CombatTimelineData::StaticStruct()->CompareScriptStruct(&Data, &Target, PPF_None))
+		{
+			return false;
+		}
+		Target = MoveTemp(Data);
+		Dirty->MarkPackageDirty();
+		return true;
+	}
+}
+
+bool UGSTN_TestKitContentLibrary::WriteMoveHitTuning(TSubclassOf<UGameplayAbility> MoveClass, int32 HitIndex, float Damage, float BaseKnockback,
+	float KnockbackGrowth, const FInstancedStruct& Extension, bool bWriteTimelineAsset)
+{
+	UObject* Dirty = nullptr;
+	FGSTN_CombatTimelineData* Target = GSTN_TestKitWrite::Target(MoveClass, bWriteTimelineAsset, Dirty);
+	if (!Target)
+	{
+		return false;
+	}
+	FGSTN_CombatTimelineData Data = *Target;
+	int32 Index = 0;
+	for (TInstancedStruct<FGSTN_TimelineTrack>& Instanced : Data.Tracks)
+	{
+		if (FGSTN_TimelineTrack_Hitbox* Track = Instanced.GetMutablePtr<FGSTN_TimelineTrack_Hitbox>())
+		{
+			for (FGSTN_HitboxSpec& Box : Track->Hitboxes)
+			{
+				if (HitIndex < 0 || HitIndex == Index)
+				{
+					FGSTN_HitData& Hit = Box.Data;
+					if (Damage >= 0.f)
+					{
+						Hit.Damage = Damage;
+					}
+					if (BaseKnockback >= 0.f || KnockbackGrowth >= 0.f)
+					{
+						Hit.FixedKnockback = -1.f;
+					}
+					if (BaseKnockback >= 0.f)
+					{
+						Hit.BaseKnockback = BaseKnockback;
+					}
+					if (KnockbackGrowth >= 0.f)
+					{
+						Hit.KnockbackGrowth = KnockbackGrowth;
+					}
+					if (Extension.IsValid())
+					{
+						FInstancedStruct* Same = Hit.ExtensionData.FindByPredicate([&Extension](const FInstancedStruct& E)
+						{
+							return E.GetScriptStruct() == Extension.GetScriptStruct();
+						});
+						if (Same)
+						{
+							*Same = Extension;
+						}
+						else
+						{
+							Hit.ExtensionData.Add(Extension);
+						}
+					}
+				}
+				++Index;
+			}
+		}
+	}
+	return GSTN_TestKitWrite::Commit(*Target, MoveTemp(Data), Dirty);
+}
+
+bool UGSTN_TestKitContentLibrary::WriteMoveStrikeKind(TSubclassOf<UGameplayAbility> MoveClass, EGSTN_StrikeKind Kind, bool bWriteTimelineAsset)
+{
+	UObject* Dirty = nullptr;
+	FGSTN_CombatTimelineData* Target = GSTN_TestKitWrite::Target(MoveClass, bWriteTimelineAsset, Dirty);
+	if (!Target)
+	{
+		return false;
+	}
+	FGSTN_CombatTimelineData Data = *Target;
+	Data.StrikeKind = Kind;
+	return GSTN_TestKitWrite::Commit(*Target, MoveTemp(Data), Dirty);
+}
+
 UObject* UGSTN_TestKitContentLibrary::GetMoveTimelineAsset(TSubclassOf<UGameplayAbility> MoveClass)
 {
 	if (!MoveClass || !MoveClass->IsChildOf(UGSTN_GA_BaseCombat::StaticClass()))

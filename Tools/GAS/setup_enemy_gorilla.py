@@ -68,12 +68,14 @@ HURTBOXES = [
 WEIGHT_SCALE = 2.2
 # Parts: (name, hurtbox, hardness, cap, main transfer, weak point, broken policy, lost mass, OnBreak tag)
 PARTS = [
-    ('ArmL', 'ArmL', 0, 35.0, 0.3, False, 'Disable', 0.3, 'Combat.Part.Effect.ArmLost.Left'),
-    ('ArmR', 'ArmR', 0, 35.0, 0.3, False, 'Disable', 0.3, 'Combat.Part.Effect.ArmLost.Right'),
+    # Arms hardness 2 = the tilts' penetration (design: equal band 65 %, jabs at penetration 1 ricochet); 2026-12-01, setup_hit_balance_1201.py
+    ('ArmL', 'ArmL', 2, 35.0, 0.3, False, 'Disable', 0.3, 'Combat.Part.Effect.ArmLost.Left'),
+    ('ArmR', 'ArmR', 2, 35.0, 0.3, False, 'Disable', 0.3, 'Combat.Part.Effect.ArmLost.Right'),
     ('Head', 'Head', 0, 0.0, 2.0, True, 'Keep', 0.0, None),
 ]
 PART_TYPES = {'ArmL': 'Part.Type.Arm', 'ArmR': 'Part.Type.Arm', 'Head': 'Part.Type.Head'}
-# The playtest moves carry no part data (penetration 0): against hardness 0 that is the default table's equal band (65 %) on a part
+# Penetrations since 2026-12-01 (Tools/GAS/hit_balance_1201_data.py): jab 1, tilt 2, heavy kick 3, swords 4-6. Rerun
+# setup_hit_balance_1201.py after this script: the gorilla moves copied from the playtest jab need their own penetration (2)
 
 ARM_Y = 45.0          # the hitbox of a one-arm swing sits on its side
 SWING_Z = -30.0       # 116 cm above the ground: the player's chest

@@ -294,7 +294,9 @@ def _timeline(key, montage):
     data = unreal.GSTN_CombatTimelineData()
     for prop, value in (('total_frames', m['total']), ('first_actionable_frame', m['faf']), ('montage', montage),
                         ('montage_play_rate', D.SIM_HZ / D.ANIM_FPS),
-                        ('ground_rule', unreal.GSTN_MoveGroundRule.AIR if m['air'] else unreal.GSTN_MoveGroundRule.GROUND)):
+                        ('ground_rule', unreal.GSTN_MoveGroundRule.AIR if m['air'] else unreal.GSTN_MoveGroundRule.GROUND),
+                        # what a ricochet plays (2026-12-01, hit_balance_1201_data.py): sword cuts finish then recoil, the kicks recoil at once
+                        ('strike_kind', unreal.GSTN_StrikeKind.STAB if key == 'NLAir' else unreal.GSTN_StrikeKind.SWING)):
         data.set_editor_property(prop, value)
     for window in m['windows']:
         first, last = D.tl(window[0]), D.tl(window[1])
