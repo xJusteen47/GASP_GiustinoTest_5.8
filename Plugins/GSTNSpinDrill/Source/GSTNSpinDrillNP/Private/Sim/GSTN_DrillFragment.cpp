@@ -124,6 +124,11 @@ void FGSTN_DrillFragment::ToString(FAnsiStringBuilderBase& Out) const
 	{
 		Out.Appendf(" %s@%d %s", TCHAR_TO_ANSI(GSTNDrillFragment::PhaseName(Phase)), PhaseStartFrame, IsClockwise() ? "cw" : "ccw");
 	}
+	if (Flags != 0)
+	{
+		// GSTNDrillFlags as hex (0x80 = SpinJump): the captures read the spin jump bit from this text
+		Out.Appendf(" flags 0x%02x", Flags);
+	}
 	if (AirSpinsUsed != 0 || LowGravityUntilFrame != INDEX_NONE)
 	{
 		Out.Appendf(" air %d lowg %d", AirSpinsUsed, LowGravityUntilFrame);
