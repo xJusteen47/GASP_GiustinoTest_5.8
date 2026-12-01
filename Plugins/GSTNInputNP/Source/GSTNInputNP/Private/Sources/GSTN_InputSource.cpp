@@ -104,7 +104,18 @@ void UGSTN_PlayerInputSource::ProduceInput(const FGSTN_InputSourceContext& Conte
 	const FRotator ControlRotation = PlayerController->GetControlRotation();
 	Out.CameraYaw = FGSTN_DirectionClassifier::QuantizeYaw(static_cast<float>(ControlRotation.Yaw));
 
-	if (Context.Config->bSendCameraAim)
+	// An aim mode of the pawn (IGSTN_CommandAimProvider: the reticle, a held throw) wins over the config: it sends the converged aim while on
+	FRotator ProvidedAim;
+	const UObject* AimProvider = Pawn->GetClass()->ImplementsInterface(UGSTN_CommandAimProvider::StaticClass()) ? static_cast<const UObject*>(Pawn)
+		: Pawn->FindComponentByInterface(UGSTN_CommandAimProvider::StaticClass());
+	const IGSTN_CommandAimProvider* Provider = Cast<IGSTN_CommandAimProvider>(AimProvider);
+	if (Provider && Provider->GetCommandAim(ProvidedAim))
+	{
+		Out.bHasAim = true;
+		Out.AimYaw = FGSTN_DirectionClassifier::QuantizeAim(static_cast<float>(ProvidedAim.Yaw));
+		Out.AimPitch = FGSTN_DirectionClassifier::QuantizeAim(static_cast<float>(ProvidedAim.Pitch));
+	}
+	else if (Context.Config->bSendCameraAim)
 	{
 		Out.bHasAim = true;
 		Out.AimYaw = FGSTN_DirectionClassifier::QuantizeAim(static_cast<float>(ControlRotation.Yaw));

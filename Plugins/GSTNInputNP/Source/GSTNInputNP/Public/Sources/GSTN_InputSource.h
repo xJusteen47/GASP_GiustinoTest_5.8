@@ -75,6 +75,28 @@ public:
 	virtual void ProduceInput(const FGSTN_InputSourceContext& Context, int32 DeltaTimeMS, FGSTN_InputCmd& Out) = 0;
 };
 
+UINTERFACE(MinimalAPI)
+class UGSTN_CommandAimProvider : public UInterface
+{
+	GENERATED_BODY()
+};
+
+/**
+ * An optional aim for the local player's command, implemented by a component of the pawn (or the pawn). While it answers true, the player
+ * source sends its rotation as the command's AimYaw/AimPitch even when the config's bSendCameraAim is off: an aim mode (the reticle, a held
+ * throw over the shoulder) puts the aim on the wire only while it is on, and the camera that knows the converged aim (the point under the
+ * crosshair seen from the character) is the one that answers. Read on the machine that produces the command, never in the simulation: what it
+ * returns enters the predicted command like the stick does
+ */
+class GSTNINPUTNP_API IGSTN_CommandAimProvider
+{
+	GENERATED_BODY()
+
+public:
+	/** True to send OutAim this frame (pitch and yaw, roll ignored); false = the config decides (control rotation or no aim) */
+	virtual bool GetCommandAim(FRotator& OutAim) const = 0;
+};
+
 /**
  * The local player: held buttons and the stick from Enhanced Input, taps from the buttons' Started events.
  *

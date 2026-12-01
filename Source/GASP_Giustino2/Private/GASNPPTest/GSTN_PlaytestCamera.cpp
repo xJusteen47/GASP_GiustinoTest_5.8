@@ -1,5 +1,6 @@
 #include "GASNPPTest/GSTN_PlaytestCamera.h"
 
+#include "Camera/GSTN_CameraAimBridge.h"
 #include "Camera/GSTN_CameraAnchor.h"
 #include "GameFramework/Pawn.h"
 #include "GSTN_CameraComponent.h"
@@ -447,6 +448,8 @@ void UGSTN_PlaytestCameraSubsystem::Tick(float DeltaTime)
 				}
 				if (bWanted && Cam->IsActive())
 				{
+					// ADS: the reticle (right stick click) and a held throw's aim put the camera over the shoulder and send its converged aim
+					UGSTN_CameraAimBridgeComponent::EnsureOn(*Viewed);
 					// The Mover pawn has no adapter in the camera plugin: hand it the presented subject (anchor's capsule-free standing root). Here only
 					// until the anchor runs (first frames, anchor off): the anchor's own update hands it over the same frame, before the camera evaluates
 					UGSTN_CameraAnchorComponent* Anchor = Viewed->FindComponentByClass<UGSTN_CameraAnchorComponent>();

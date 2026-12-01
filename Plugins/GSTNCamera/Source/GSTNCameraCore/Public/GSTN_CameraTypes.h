@@ -432,9 +432,12 @@ struct GSTNCAMERACORE_API FGSTN_CameraShoulderTuning
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera|Shoulder", meta = (ClampMin = "0", ForceUnits = "cm"))
 	float UpOffsetCm = 55.f;
 
-	/** The side used until the player (or the game) overrides it with SetShoulderSide / ToggleShoulderSide */
+	/**
+	 * The side used until the player (or the game) overrides it with SetShoulderSide / ToggleShoulderSide. Left since 2026-12-01 (owner: in ADS
+	 * the camera stays on the character's left)
+	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera|Shoulder")
-	EGSTN_ShoulderSide ShoulderSide = EGSTN_ShoulderSide::Right;
+	EGSTN_ShoulderSide ShoulderSide = EGSTN_ShoulderSide::Left;
 
 	/** A change of side slides the camera across in this time; it never snaps (0 = snap) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera|Shoulder", meta = (ClampMin = "0", ForceUnits = "s"))
