@@ -79,6 +79,8 @@ struct FGSTN_DrillFrameInputs
 	/** EGSTN_AirSpinRefresh events of the frame (landing, wall, trampoline, launch, hit) */
 	int32 RefreshEvents = 0;
 
+	/** The phase's timeline ran out with nothing after it (the combatant is actionable again): a ground spin's end opens the spin jump grace */
+	bool bPhaseTimelineRanOut = false;
 	/** The timeline that drives the current phase ended this frame (spin, launch, lag); for a spin jump, HasSpinJumpEnded */
 	bool bPhaseTimelineEnded = false;
 
@@ -123,6 +125,8 @@ struct GSTNSPINDRILLNP_API FGSTN_DrillSimTuning
 	int32 UsesPerAirtime = 1;
 	int32 RefreshOn = 0;
 	int32 LowGravityExtraFrames = 0;
+	// A spin in the air (air spin or spin jump) lasts until the landing (owner 2026-11-30)
+	bool bAirSpinLastsUntilLanding = true;
 	bool bContinueThroughDestroyed = false;
 	bool bRefreshAirSpinOnLaunch = true;
 
@@ -141,6 +145,7 @@ struct GSTNSPINDRILLNP_API FGSTN_DrillSimTuning
 	int32 SpinJumpFrames = 75;
 	bool bSpinJumpFloatsWhileRising = false;
 	bool bSpinJumpSpendsAirSpin = false;
+	int32 SpinJumpGraceFrames = 12;
 
 	// The dive's movement (D8): read by the dive and bounce effects and the dive ability
 	float PlungeSpeed = 1800.f;
@@ -301,6 +306,25 @@ public:
 	 * counted once the jump stops rising: the window opens at the apex), or another timeline runs (the spin's own one was cancelled by the jump, so any running timeline is a new move). False for anything else
 	 */
 	static bool HasSpinJumpEnded(const FGSTN_DrillFragment& Fragment, int32 Frame, const FGSTN_CombatSyncCore& Core);
+
+	/**
+	 * The spin jump grace (SpinJumpGraceFrames): a ground spin that ran out leaves no phase but keeps its sense and, as PhaseStartFrame, the
+	 * frame it ended on; a ground jump that starts up to SpinJumpGraceFrames later turns it back into a spin jump. Nothing else reads a phase
+	 * start under no phase
+	 */
+	static bool IsInSpinJumpGrace(const FGSTN_DrillFragment& Fragment, int32 Frame, const FGSTN_DrillSimTuning& Tuning);
+
+	/**
+	 * The spin outlives its timeline in the air: a spin jump, or an air spin when the tuning keeps it until the landing (bAirSpinLastsUntilLanding).
+	 * Its end is then HasAirHeldSpinEnded, not the timeline's
+	 */
+	static bool IsAirHeldSpin(const FGSTN_DrillFragment& Fragment, const FGSTN_DrillSimTuning& Tuning);
+
+	/**
+	 * A spin held in the air is over at Frame. A spin jump: HasSpinJumpEnded. An air spin: while its own timeline runs, nothing ends it here (the
+	 * timeline's own end, a landing that cancels it, or a new move does, as for any spin); once the timeline is gone, the landing or another move
+	 */
+	static bool HasAirHeldSpinEnded(const FGSTN_DrillFragment& Fragment, int32 Frame, const FGSTN_CombatSyncCore& Core);
 
 protected:
 	/**
