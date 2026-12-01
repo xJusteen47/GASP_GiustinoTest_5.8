@@ -13,6 +13,12 @@
 Nel ramo R3 il frame non ritorna: gli hit restano in attesa del footprint e il frame gira come un frame tra due tracce (piano salvato
 riproiettato sui piedi di questo frame).
 
-ESITO: (da compilare dopo la prova sul fisso)
+## Prova sul fisso (_ue59, 7338b224)
+Build OK, GSTNDepthMarker.* 71/71. In aria, partenza y 150 (bordi e cambi di piano): marker - radice presentata 0,00 cm in 75/75 e 72/72
+frame (86 e 84 fps), 0 frame fermi, EDGE_HOLD e 7 cambi di superficie senza scatti laterali. Prima: max 5,9-8,1 cm, 4-11 frame fermi.
+Dati in `_scratch\marker-lag\after\compare_before_after.txt` sul fisso.
+Aperto (non legato alla fix): nei frame di hitch senza presentazione smussata il ripiego dell'adapter sta ~4 cm dalla radice.
+
+ESITO: PASS indicatore sotto i piedi ogni frame, anche sui bordi e ai cambi di superficie
 SUBAGENTI: 0 (sessioni Remote Control sul fisso)
-COSTO: (da compilare)
+COSTO: ~8 $ | ~20 min desktop | 0
