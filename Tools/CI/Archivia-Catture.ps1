@@ -56,9 +56,10 @@ $Manifest = Join-Path $ManifestDir 'manifest.csv'
 
 function Find-DriveRoot {
     if ($DriveRoot) { return $DriveRoot }
-    foreach ($d in Get-PSDrive -PSProvider FileSystem) {
+    # DriveInfo vede anche le lettere montate dopo l'avvio della shell (Get-PSDrive no).
+    foreach ($d in [IO.DriveInfo]::GetDrives() | Where-Object IsReady) {
         foreach ($n in 'Il mio Drive', 'My Drive') {
-            $p = Join-Path $d.Root $n
+            $p = Join-Path $d.RootDirectory.FullName $n
             if (Test-Path -LiteralPath $p) { return $p }
         }
     }
@@ -103,7 +104,7 @@ function Get-Candidates {
 
 $drive = Find-DriveRoot
 $archRoot = if ($drive) { Join-Path $drive 'GASP_Archivio' } else { $null }
-$rows = Read-Manifest
+$rows = @(Read-Manifest)
 
 switch ($Fase) {
     'Stato' {
@@ -159,7 +160,7 @@ switch ($Fase) {
             if ($LASTEXITCODE -ne 0) { Write-Warning "tar fallito per $($c.Nome): salto"; continue }
             $zi = Get-Item -LiteralPath $zip
             $md5 = (Get-FileHash -LiteralPath $zip -Algorithm MD5).Hash.ToLower()
-            $rows += [pscustomobject]@{
+            $rows = @($rows) + [pscustomobject]@{
                 Nome = $c.Nome; Tipo = $c.Tipo; Sorgente = $c.Sorgente; ZipDrive = $zip
                 Files = $c.Files; BytesSorgente = $c.Bytes; BytesZip = $zi.Length; MD5Zip = $md5
                 Archiviato = (Get-Date -Format 's'); Verificato = ''; Pulito = ''
