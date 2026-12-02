@@ -218,6 +218,7 @@ In gioco: tasti e stick diventano comandi, con buffer, priorità e blocchi.
 | Domande sull'engine | `Tools/UE59/ask_unreal_assistant.py` | docstring |
 | Indipendenza dei plugin | `Tools/Canary/make_canary.py`, `Tools/Modules/check_modules.py` | `Plugins/README.md` |
 | MCP dell'editor | `unreal-mcp` (`.mcp.json`), toolset `Plugins/GSTNAnimToolsets` | skill `unreal-mcp` |
+| Archiviare catture vecchie e output ComfyUI su Google Drive, poi liberare C: | `Tools/CI/Archivia-Catture.ps1` | `docs/notes/archivio-drive.md` |
 | MCP animazione, cattura deterministica | `Tools/AnimPipeline/gstn_anim_mcp/`, `Tools/AnimPipeline/capdet/` (in main dal 24-11) | `docs/notes/handovers/c5-sessione.md` |
 | Indice dei thread e costi (GENERATI, mai a mano) | `Tools/CI/Build-Indice.py` → `handoffs/INDICE.md`, `handoffs/costi.csv` (nel repo) | testa dello script |
 
