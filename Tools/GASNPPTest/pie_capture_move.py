@@ -464,6 +464,17 @@ CC_SEQUENCES = [
      'air': {'trigger_h': _CC_LAND, 'stick': True, 'hold': 60}},
 ]
 BUG_SEQUENCES = BUG_SEQUENCES + FS_SEQUENCES + CC_SEQUENCES
+# crouch jab (owner playtest 2026-11-30, branch claude/project-thread-4la8p0): crouch held on the ground and Attack tapped (the crouch attack
+# falls back to the jab), slow spam (each jab ends, the body crouches between) and fast spam; cr_jab_ref = the same jab standing. Rows:
+# body.cap_hh, tags (Combat.State.Crouch), hb (hitbox world centre). Run on the capsule (-PlaytestLook), KIT_Test_Playtest
+CROUCH_JAB_SEQUENCES = [
+    {'name': 'cr_jab_ref', 'taps': [40], 'frames': 110, 'dummy': None, 'shoot': True, 'follow': True},
+    {'name': 'cr_jab_spam', 'taps': [40, 80, 120, 160, 200], 'frames': 270, 'dummy': None, 'shoot': True, 'follow': True,
+     'crouch_hold': (5, 240)},
+    {'name': 'cr_jab_spam_fast', 'taps': [40, 46, 52, 58, 64, 70, 76, 82, 88, 94], 'frames': 180, 'dummy': None, 'shoot': True, 'follow': True,
+     'crouch_hold': (5, 150)},
+]
+BUG_SEQUENCES = BUG_SEQUENCES + CROUCH_JAB_SEQUENCES
 if os.environ.get('PIE_CAPTURE_SEQUENCES'):
     SEQUENCES = [s for s in SEQUENCES + MOVE_SEQUENCES + DAIR_SEQUENCES + DROPKICK_SEQUENCES + DOUBLE_SHOT_SEQUENCES + CUE_SEQUENCES + PUSHBOX_SEQUENCES + MINION_SEQUENCES + BUG_SEQUENCES + GRAB_SEQUENCES if s['name'] in os.environ['PIE_CAPTURE_SEQUENCES'].split(',')]
 elif 'DoubleShot' in KIT:

@@ -894,6 +894,14 @@ struct GSTNCOMBATCORE_API FGSTN_CombatTimelineData
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Timeline|Ground", meta = (EditCondition = "GroundRule == EGSTN_MoveGroundRule::Ground && TakeoffFromFrame >= 0", ClampMin = "-1", ForceUnits = "Frames"))
 	int32 TakeoffUntilFrame = -1;
 
+	/**
+	 * A crouch move (owner playtest 2026-11-30): started while crouched on the ground, it keeps the crouch capsule for its length (with the kit's
+	 * FGSTN_GroundCrouchKitExtension::bKeepStanceDuringMoves). Off (default) = the move stands the body up, as its hitboxes are authored on the
+	 * standing body (the jab that the crouch attack command falls back to). A Body Capsule track wins either way
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Timeline|Ground", meta = (EditCondition = "GroundRule != EGSTN_MoveGroundRule::Air"))
+	bool bKeepsCrouch = false;
+
 	/** A ground move that may take off (and so may start in coyote time) */
 	bool AllowsTakeoff() const { return GroundRule == EGSTN_MoveGroundRule::Ground && TakeoffFromFrame >= 0; }
 

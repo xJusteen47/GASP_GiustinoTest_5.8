@@ -29,27 +29,30 @@ FGameplayTag FGSTN_GroundCrouchKitExtension::ResolveHoldButton() const
 	return HoldButton.IsValid() ? HoldButton : GSTNCombatButtonTags::Button_Crouch.GetTag();
 }
 
-bool FGSTN_GroundCrouchKitExtension::HoldsStance(bool bGrounded, bool bHeld, bool bInMove, bool bActionLocked, bool bWasCrouched, const FGameplayTagContainer& OwnerTags) const
+bool FGSTN_GroundCrouchKitExtension::HoldsStance(bool bGrounded, bool bHeld, bool bInMove, bool bActionLocked, bool bWasCrouched, const FGameplayTagContainer& OwnerTags,
+	bool bMoveKeepsCrouch) const
 {
 	if (!bEnabled || !bGrounded || !bHeld || bActionLocked)
 	{
 		return false;
 	}
-	// A move keeps a crouch it started in, never starts one
-	if (bInMove && (!bKeepStanceDuringMoves || !bWasCrouched))
+	// A crouch move keeps a crouch it started in, never starts one. Any other move stands up: its hitboxes are root-relative (the capsule centre)
+	// and authored on the standing body, so a kept crouch capsule would drop them below the clip's standing pose
+	if (bInMove && (!bKeepStanceDuringMoves || !bWasCrouched || !bMoveKeepsCrouch))
 	{
 		return false;
 	}
 	return BlockedTags.IsEmpty() || !OwnerTags.HasAny(BlockedTags);
 }
 
-bool FGSTN_GroundCrouchKitExtension::HoldsTag(bool bGrounded, bool bHeld, bool bInMove, bool bActionLocked, bool bWasCrouched, const FGameplayTagContainer& OwnerTags) const
+bool FGSTN_GroundCrouchKitExtension::HoldsTag(bool bGrounded, bool bHeld, bool bInMove, bool bActionLocked, bool bWasCrouched, const FGameplayTagContainer& OwnerTags,
+	bool bMoveKeepsCrouch) const
 {
 	if (bInMove && !bKeepTagDuringMoves)
 	{
 		return false;
 	}
-	return HoldsStance(bGrounded, bHeld, bInMove, bActionLocked, bWasCrouched, OwnerTags);
+	return HoldsStance(bGrounded, bHeld, bInMove, bActionLocked, bWasCrouched, OwnerTags, bMoveKeepsCrouch);
 }
 
 FGSTN_BodyCapsuleShape FGSTN_GroundCrouchKitExtension::MakeCapsule(float HalfHeight, float Radius, const FGSTN_BodyCapsuleShape& Standing)

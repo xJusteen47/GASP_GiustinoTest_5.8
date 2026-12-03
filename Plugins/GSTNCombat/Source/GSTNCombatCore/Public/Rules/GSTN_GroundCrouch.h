@@ -61,8 +61,10 @@ struct GSTNCOMBATCORE_API FGSTN_GroundCrouchKitExtension : public FGSTN_KitExten
 	bool bCrouchWalk = true;
 
 	/**
-	 * On (default) = a move started while crouched keeps the crouch capsule (a crouch attack does not pop the body up for its length), unless the
-	 * move has its own Body Capsule track, which always wins. A move never STARTS the crouch: pressing crouch during a jab waits for its end
+	 * On (default) = a crouch move (FGSTN_CombatTimelineData::bKeepsCrouch) started while crouched keeps the crouch capsule (a crouch attack does
+	 * not pop the body up for its length), unless the move has its own Body Capsule track, which always wins. Any other move stands the body up
+	 * while it plays (owner playtest 2026-11-30: a jab spammed with crouch held kept the crouch capsule, and its root-relative hitboxes dropped
+	 * below the standing punch). A move never STARTS the crouch: pressing crouch during a jab waits for its end
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Ground Crouch")
 	bool bKeepStanceDuringMoves = true;
@@ -96,12 +98,15 @@ struct GSTNCOMBATCORE_API FGSTN_GroundCrouchKitExtension : public FGSTN_KitExten
 	/**
 	 * Is the combatant crouched (capsule, Mover.IsCrouching) this frame? Pure: the same facts give the same answer on every machine and in every
 	 * resimulation. bGrounded: Mover's ground (end of the previous frame); bHeld: HoldButton in this frame's held buttons; bInMove: a combat
-	 * timeline runs; bActionLocked: a hit reaction or KO holds the combatant; bWasCrouched: the stance of the previous frame (Mover state)
+	 * timeline runs; bActionLocked: a hit reaction or KO holds the combatant; bWasCrouched: the stance of the previous frame (Mover state);
+	 * bMoveKeepsCrouch: the running move is a crouch move (its timeline's bKeepsCrouch), read only while bInMove
 	 */
-	bool HoldsStance(bool bGrounded, bool bHeld, bool bInMove, bool bActionLocked, bool bWasCrouched, const FGameplayTagContainer& OwnerTags) const;
+	bool HoldsStance(bool bGrounded, bool bHeld, bool bInMove, bool bActionLocked, bool bWasCrouched, const FGameplayTagContainer& OwnerTags,
+		bool bMoveKeepsCrouch = true) const;
 
 	/** Combat.State.Crouch this frame: the stance, minus moves unless bKeepTagDuringMoves */
-	bool HoldsTag(bool bGrounded, bool bHeld, bool bInMove, bool bActionLocked, bool bWasCrouched, const FGameplayTagContainer& OwnerTags) const;
+	bool HoldsTag(bool bGrounded, bool bHeld, bool bInMove, bool bActionLocked, bool bWasCrouched, const FGameplayTagContainer& OwnerTags,
+		bool bMoveKeepsCrouch = true) const;
 
 	/** The crouch movement capsule for a pawn whose own capsule is Standing: bottom on the mesh root (between the feet) */
 	FGSTN_BodyCapsuleShape MakeCapsule(const FGSTN_BodyCapsuleShape& Standing) const { return MakeCapsule(CapsuleHalfHeight, CapsuleRadius, Standing); }
