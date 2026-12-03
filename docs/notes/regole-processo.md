@@ -34,6 +34,7 @@ Decisione dell'owner 1A 3A del 2026-11-24. Raccoglie le parti di processo delle 
 - GASP stock (ambito locomotion e ABP): prima di una deviazione chiedi all'Unreal Assistant come lo fa GASP stock e scrivi la riga in `docs/notes/gasp-divergenze.md` (cosa, perché, alternativa stock, costo per tornare indietro).
 - Input: nei brief i tasti sono solo i default dello schema; il codice usa azioni.
 - Review esterne: Neon via Antigravity torna per le review quando tornano i crediti, con la taratura cieca prevista; la review finale resta sotto le regole di `regole-animazione.md`.
+- Rider MCP (owner, 2026-11-30): sui PC (fisso e portatile) i thread usano il Rider MCP (`mcp__rider__*`, server `rider` nello scope utente di Claude Code) se disponibile, per navigazione C++, simboli ed errori dei file. Mai bloccante: se Rider è chiuso, il progetto non è aperto o l'MCP non risponde, si procede da riga di comando. La build resta `Run-Timed.ps1`.
 - Copie degli artifact solo sul branch `claude/artifacts`.
 - Thread di turno (opzionale): su ogni PC un thread lungo può prendere dalla coda del coordinatore una voce alla volta; una decisione bloccante parcheggia la voce e si passa alla successiva.
 
