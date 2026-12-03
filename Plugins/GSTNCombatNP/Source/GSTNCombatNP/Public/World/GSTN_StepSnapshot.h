@@ -227,6 +227,21 @@ struct GSTNCOMBATNP_API FGSTN_SnapshotEntry
 	/** Where the entity was at the end of the previous frame, from the Mover sim state tracker (the actor's own transform for a proxy) */
 	FTransform Transform;
 
+	/**
+	 * Combat root (owner 2026-11-30): world vector from Transform (the capsule centre) to the standing root every hurtbox is placed from
+	 * (UGSTN_CombatSimComponent::ReadCombatRootOffset). Zero while the capsule is the pawn's own and for a provider's entities. Transform itself
+	 * stays the actor: links, held objects, minions and projectiles move actors from it
+	 */
+	FVector CombatRootOffset = FVector::ZeroVector;
+
+	/** Transform moved to the combat root: the frame every hurtbox shape and the broadphase sphere are in */
+	FTransform GetCombatRoot() const
+	{
+		FTransform Root = Transform;
+		Root.AddToTranslation(CombatRootOffset);
+		return Root;
+	}
+
 	/** World space velocity at the end of the previous frame */
 	FVector Velocity = FVector::ZeroVector;
 
@@ -248,7 +263,7 @@ struct GSTNCOMBATNP_API FGSTN_SnapshotEntry
 	/** How each hurtbox of the set takes hits this frame (intangible, invincible, armor), in set order. Derived from the combat state, never stored in it */
 	TArray<FGSTN_HurtboxFrameState> HurtStates;
 
-	/** A sphere around Transform that holds every hurtbox, for the broadphase */
+	/** A sphere around the combat root (GetCombatRoot) that holds every hurtbox, for the broadphase */
 	float BoundRadius = 0.f;
 
 	/**
@@ -455,7 +470,7 @@ struct FGSTN_SnapshotContributorContext
 	EGSTN_ActionState ActionState = EGSTN_ActionState::Actionable;
 
 	/**
-	 * The entity's transform of the entry being filled (end of the previous frame), at the snapshot build only: an extra hurtbox fixed in the
+	 * The entity's combat root of the entry being filled (FGSTN_SnapshotEntry::GetCombatRoot, end of the previous frame), at the snapshot build only: an extra hurtbox fixed in the
 	 * world (the backpack dome, M11 L7c) is made root-relative from it. Identity at a rebuild in the victim drain and in a test that sets nothing
 	 */
 	FTransform Transform = FTransform::Identity;

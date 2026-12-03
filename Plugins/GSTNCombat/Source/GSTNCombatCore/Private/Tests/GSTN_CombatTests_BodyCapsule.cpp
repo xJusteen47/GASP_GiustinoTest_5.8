@@ -142,4 +142,42 @@ bool FGSTN_BodyCapsuleSmoothingTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_BodyCapsuleCombatRootTest, "GSTNCombat.Core.BodyCapsule.CombatRoot", GSTN_CORE_TEST_FLAGS)
+bool FGSTN_BodyCapsuleCombatRootTest::RunTest(const FString& Parameters)
+{
+	using namespace GSTNBodyCapsuleTests;
+	// Owner 2026-11-30: hitboxes and hurtboxes sit on the standing root, so no capsule change (crouch, Body Capsule tracks, the grounded restore)
+	// moves them while the drawn body (the mesh root) stays. Walk the timeline of MakeData plus a crouch and check the root never moves
+	const FGSTN_CombatTimelineData Data = MakeData();
+	TestTrue(TEXT("pawn's own capsule (HalfHeight 0): no offset, today's actor"), FGSTN_BodyCapsule::StandingRootDelta(FGSTN_BodyCapsuleShape(), Standing).IsZero());
+	TestTrue(TEXT("standing applied: no offset"), FGSTN_BodyCapsule::StandingRootDelta(Standing, Standing).IsNearlyZero());
+
+	FGSTN_BodyCapsuleShape Applied = Standing;
+	FVector Actor = FVector(0.0, 0.0, 300.0);
+	const FVector MeshRoot = Actor - Applied.Offset;
+	const FVector CombatRoot = Actor + FGSTN_BodyCapsule::StandingRootDelta(Applied, Standing);
+	const FVector Hitbox = CombatRoot + FVector(60.0, 0.0, 10.0);
+	FGSTN_BodyCapsuleShape Crouch = FGSTN_BodyCapsuleShape::Standing(55.f, 35.f);
+	const FGSTN_BodyCapsuleTarget CrouchTarget = FGSTN_BodyCapsule::ResolveTarget(nullptr, INDEX_NONE, Standing, &Crouch);
+	for (int32 Frame = 0; Frame < 100; ++Frame)
+	{
+		// Frames 0-9 crouched outside the move, then the move's own tracks (air Body anchor, ground Capsule anchor), then standing again
+		const FGSTN_BodyCapsuleTarget Target = Frame < 10 ? CrouchTarget : FGSTN_BodyCapsule::ResolveTarget(&Data, Frame, Standing);
+		const FGSTN_BodyCapsuleStep Step = FGSTN_BodyCapsule::Step(Applied, Target);
+		Applied = Step.Applied;
+		Actor += Step.ActorShiftLocal;
+		if (!(Actor - Applied.Offset).Equals(MeshRoot, 1e-3))
+		{
+			// A Capsule-anchor step moves the mesh root on purpose (the body lies down): the combat root follows the drawn body, not the old place
+			TestTrue(FString::Printf(TEXT("f%d combat root on the drawn body"), Frame),
+				(Actor + FGSTN_BodyCapsule::StandingRootDelta(Applied, Standing)).Equals((Actor - Applied.Offset) + Standing.Offset, 1e-3));
+			continue;
+		}
+		const FVector Root = Actor + FGSTN_BodyCapsule::StandingRootDelta(Applied, Standing);
+		TestTrue(FString::Printf(TEXT("f%d combat root still"), Frame), Root.Equals(CombatRoot, 1e-3));
+		TestTrue(FString::Printf(TEXT("f%d hitbox still"), Frame), (Root + FVector(60.0, 0.0, 10.0)).Equals(Hitbox, 1e-3));
+	}
+	return true;
+}
+
 #endif

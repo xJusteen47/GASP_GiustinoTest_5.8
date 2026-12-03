@@ -25,6 +25,8 @@ struct FGSTN_EntityHistoryRecord
 	float SimTimeMs = 0.f;
 
 	FTransform Transform;
+	/** FGSTN_SnapshotEntry::CombatRootOffset of the frame: a rewound hit tests the hurtboxes on the root the victim had then */
+	FVector CombatRootOffset = FVector::ZeroVector;
 	FVector Velocity = FVector::ZeroVector;
 	FGSTN_VictimReactionState Reaction;
 

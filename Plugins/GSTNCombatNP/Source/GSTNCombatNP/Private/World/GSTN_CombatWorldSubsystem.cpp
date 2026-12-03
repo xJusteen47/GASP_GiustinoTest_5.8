@@ -35,7 +35,7 @@ void FGSTN_StepSnapshot::BuildGrid(double DefaultCellSize)
 	for (int32 Index = 0; Index < Entries.Num(); ++Index)
 	{
 		const FGSTN_SnapshotEntry& Entry = Entries[Index];
-		const FVector Center = Entry.Transform.GetLocation();
+		const FVector Center = Entry.Transform.GetLocation() + Entry.CombatRootOffset;
 		const FVector Extent(Entry.BoundRadius);
 		const FIntVector Min = CellOf(Center - Extent);
 		const FIntVector Max = CellOf(Center + Extent);
@@ -96,7 +96,7 @@ void FGSTN_StepSnapshot::QueryCandidates(const FBox& Box, TArray<int32>& OutEntr
 	OutEntryIndices.RemoveAll([this, &Box](int32 Index)
 	{
 		const FGSTN_SnapshotEntry& Entry = Entries[Index];
-		const FVector Center = Entry.Transform.GetLocation();
+		const FVector Center = Entry.Transform.GetLocation() + Entry.CombatRootOffset;
 		return FVector::DistSquared(Center, Box.GetClosestPointTo(Center)) > FMath::Square(static_cast<double>(Entry.BoundRadius));
 	});
 }
@@ -410,6 +410,7 @@ void UGSTN_CombatWorldSubsystem::RecordHistory(const FGSTN_StepSnapshot& Source,
 		Record.Frame = Source.Frame;
 		Record.SimTimeMs = SimTimeMs;
 		Record.Transform = Entry.Transform;
+		Record.CombatRootOffset = Entry.CombatRootOffset;
 		Record.Velocity = Entry.Velocity;
 		Record.Reaction = Entry.Reaction;
 		Record.Extension = Entry.Extension;
@@ -451,6 +452,7 @@ bool UGSTN_CombatWorldSubsystem::SampleHistory(int32 EntityId, float SimTimeMs, 
 		const FTransform From = Out.Transform;
 		Out.Transform.Blend(From, Next.Transform, Alpha);
 		Out.Velocity = FMath::Lerp(Out.Velocity, Next.Velocity, Alpha);
+		Out.CombatRootOffset = FMath::Lerp(Out.CombatRootOffset, Next.CombatRootOffset, static_cast<double>(Alpha));
 	}
 	return true;
 }

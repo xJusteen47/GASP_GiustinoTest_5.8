@@ -83,7 +83,7 @@ struct GSTNCOMBATCORE_API FGSTN_GroundCrouchKitExtension : public FGSTN_KitExten
 
 	/**
 	 * The body volume(s) while crouched outside moves, at the Simple detail level (root-relative like FGSTN_MovementHurtboxExtension: the root is the
-	 * crouched capsule's centre). Default: one capsule from the feet to about one metre. Empty = the standing movement hurtbox stays
+	 * standing combat root, FGSTN_BodyCapsule::StandingRootDelta, never the crouched capsule's centre). Default: one capsule from the feet to about one metre. Empty = the standing movement hurtbox stays
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Ground Crouch")
 	TArray<FGSTN_MovementHurtboxShape> CrouchHurtboxShapes;

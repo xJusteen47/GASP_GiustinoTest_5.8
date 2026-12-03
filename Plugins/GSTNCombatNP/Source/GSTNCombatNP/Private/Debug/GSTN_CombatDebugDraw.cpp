@@ -107,7 +107,7 @@ void GSTNCombatDebug::DrawHurtboxes(const UWorld* World, const FGSTN_SnapshotEnt
 	{
 		return;
 	}
-	FTransform Carrier = Entry.Transform;
+	FTransform Carrier = Entry.GetCombatRoot();
 	Carrier.AddToTranslation(Offset);
 	for (int32 Index = 0; Index < Entry.Hurtboxes->Hurtboxes.Num(); ++Index)
 	{

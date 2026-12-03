@@ -496,21 +496,21 @@ bool UGSTN_ProjectileSubsystem::StepProjectile(FGSTN_ActiveProjectile& Projectil
 			{
 				continue;
 			}
-			if (UGSTN_HitShapeUtils::SweptOverlap(Shape, Previous, Current, Victim.GetHurtShape(HurtIndex), Victim.Transform)
-				&& (!Hurtboxes[HurtIndex].Opening.bEnabled || UGSTN_HitShapeUtils::PassesOpening(Hurtboxes[HurtIndex].Opening, Shape, Previous, Current, true, Victim.Transform)))
+			if (UGSTN_HitShapeUtils::SweptOverlap(Shape, Previous, Current, Victim.GetHurtShape(HurtIndex), Victim.GetCombatRoot())
+				&& (!Hurtboxes[HurtIndex].Opening.bEnabled || UGSTN_HitShapeUtils::PassesOpening(Hurtboxes[HurtIndex].Opening, Shape, Previous, Current, true, Victim.GetCombatRoot())))
 			{
 				Overlapped.Add(HurtIndex);
 			}
 		}
 		// The posed extensions (a move's Hurtbox track, a kit's movement body) count as the set hurtbox they name, as for a melee hitbox
 		Victim.AppendExtensionOverlaps(Overlapped,
-			[&](const FGSTN_HitShape& HurtShape) { return UGSTN_HitShapeUtils::SweptOverlap(Shape, Previous, Current, HurtShape, Victim.Transform); },
+			[&](const FGSTN_HitShape& HurtShape) { return UGSTN_HitShapeUtils::SweptOverlap(Shape, Previous, Current, HurtShape, Victim.GetCombatRoot()); },
 			[&](int32 HurtIndex) { return Victim.HurtStates.IsValidIndex(HurtIndex) && Victim.HurtStates[HurtIndex].State == EGSTN_HurtState::Intangible; });
 		for (int32 ExtraPosition = 0; ExtraPosition < Victim.ExtraHurtboxes.Num(); ++ExtraPosition)
 		{
 			// An outside-only shell (the backpack dome, M11 L7c) is not there for a projectile whose previous position is inside it
-			if (!Victim.ExtraHurtboxes[ExtraPosition].IsSkippedFrom(Previous.GetLocation(), Victim.Transform)
-				&& UGSTN_HitShapeUtils::SweptOverlap(Shape, Previous, Current, Victim.ExtraHurtboxes[ExtraPosition].Shape, Victim.Transform))
+			if (!Victim.ExtraHurtboxes[ExtraPosition].IsSkippedFrom(Previous.GetLocation(), Victim.GetCombatRoot())
+				&& UGSTN_HitShapeUtils::SweptOverlap(Shape, Previous, Current, Victim.ExtraHurtboxes[ExtraPosition].Shape, Victim.GetCombatRoot()))
 			{
 				Overlapped.Add(GSTNHurtboxIndex::FromExtraPosition(ExtraPosition));
 			}
@@ -531,7 +531,7 @@ bool UGSTN_ProjectileSubsystem::StepProjectile(FGSTN_ActiveProjectile& Projectil
 		Entry.AttackerId = Params.OwnerEntityId;
 		Entry.AttackerTeam = Params.OwnerTeamId;
 		Entry.Hit = Params.Hit;
-		Entry.HitLocation = (Center + ShapeCenterOf(*PickedShape, Victim.Transform)) * 0.5;
+		Entry.HitLocation = (Center + ShapeCenterOf(*PickedShape, Victim.GetCombatRoot())) * 0.5;
 		Entry.HitboxVelocity = Velocity;
 		// An explosion pushes everyone away from its centre (M10 G7); a victim right at the centre takes the shot's facing
 		const FVector Away = (Victim.Transform.GetLocation() - Center).GetSafeNormal2D();

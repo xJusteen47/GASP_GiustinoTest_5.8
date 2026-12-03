@@ -1363,10 +1363,10 @@ void UGSTN_MinionCombatSubsystem::ApplyHit(int32 Slot, int32 Frame, const FGSTN_
 	Incoming.AttackerFacing = FRotator(0.0, Hit.AttackerYaw, 0.0).Vector();
 	Incoming.HitboxVelocity = Hit.HitboxVelocity;
 	Incoming.bVictimGrounded = MoveColumns.bGrounded[Slot] != 0;
-	FVector VictimCenter = Self.Transform.GetLocation();
+	FVector VictimCenter = Self.GetCombatRoot().GetLocation();
 	if (const FGSTN_HitShape* HurtShape = Self.FindHurtboxShape(Hit.HurtboxIndex))
 	{
-		VictimCenter = ShapeCenterOf(*HurtShape, Self.Transform);
+		VictimCenter = ShapeCenterOf(*HurtShape, Self.GetCombatRoot());
 	}
 	Incoming.HitboxToVictim = (VictimCenter - Hit.HitLocation).GetSafeNormal(UE_SMALL_NUMBER, Incoming.AttackerFacing);
 
@@ -2110,10 +2110,10 @@ void UGSTN_MinionCombatSubsystem::RunAttackQueries(int32 Slot, int32 Frame, cons
 				// The fighter's posed hurtbox (bones, detail level: owner 2026-11-16), the same shape the pawn attacker tests
 				const FGSTN_HitShape& HurtShape = Victim.GetHurtShape(HurtIndex);
 				const bool bTouches = Spec.bSweepBetweenFrames
-					? UGSTN_HitShapeUtils::SweptOverlap(HitShape, PreviousCarrier, Carrier, HurtShape, Victim.Transform)
-					: UGSTN_HitShapeUtils::Overlap(HitShape, Carrier, HurtShape, Victim.Transform);
+					? UGSTN_HitShapeUtils::SweptOverlap(HitShape, PreviousCarrier, Carrier, HurtShape, Victim.GetCombatRoot())
+					: UGSTN_HitShapeUtils::Overlap(HitShape, Carrier, HurtShape, Victim.GetCombatRoot());
 				// Same opening rule as the pawn attacker (P18): a hurtbox with an opening counts only through its mouth. No opening: one bool
-				if (bTouches && (!Hurtboxes[HurtIndex].Opening.bEnabled || UGSTN_HitShapeUtils::PassesOpening(Hurtboxes[HurtIndex].Opening, HitShape, PreviousCarrier, Carrier, Spec.bSweepBetweenFrames, Victim.Transform)))
+				if (bTouches && (!Hurtboxes[HurtIndex].Opening.bEnabled || UGSTN_HitShapeUtils::PassesOpening(Hurtboxes[HurtIndex].Opening, HitShape, PreviousCarrier, Carrier, Spec.bSweepBetweenFrames, Victim.GetCombatRoot())))
 				{
 					Overlapped.Add(HurtIndex);
 				}
@@ -2122,21 +2122,21 @@ void UGSTN_MinionCombatSubsystem::RunAttackQueries(int32 Slot, int32 Frame, cons
 				[&](const FGSTN_HitShape& Shape)
 				{
 					return Spec.bSweepBetweenFrames
-						? UGSTN_HitShapeUtils::SweptOverlap(HitShape, PreviousCarrier, Carrier, Shape, Victim.Transform)
-						: UGSTN_HitShapeUtils::Overlap(HitShape, Carrier, Shape, Victim.Transform);
+						? UGSTN_HitShapeUtils::SweptOverlap(HitShape, PreviousCarrier, Carrier, Shape, Victim.GetCombatRoot())
+						: UGSTN_HitShapeUtils::Overlap(HitShape, Carrier, Shape, Victim.GetCombatRoot());
 				},
 				[&](int32 HurtIndex) { return Victim.HurtStates.IsValidIndex(HurtIndex) && Victim.HurtStates[HurtIndex].State == EGSTN_HurtState::Intangible; });
 			for (int32 ExtraPosition = 0; ExtraPosition < Victim.ExtraHurtboxes.Num(); ++ExtraPosition)
 			{
 				// Same outside-only rule as the pawn attacker (M11 L7c): a minion inside a dome never touches its shell
-				if (Victim.ExtraHurtboxes[ExtraPosition].IsSkippedFrom(Root.GetLocation(), Victim.Transform))
+				if (Victim.ExtraHurtboxes[ExtraPosition].IsSkippedFrom(Root.GetLocation(), Victim.GetCombatRoot()))
 				{
 					continue;
 				}
 				const FGSTN_HitShape& ExtraShape = Victim.ExtraHurtboxes[ExtraPosition].Shape;
 				const bool bTouches = Spec.bSweepBetweenFrames
-					? UGSTN_HitShapeUtils::SweptOverlap(HitShape, PreviousCarrier, Carrier, ExtraShape, Victim.Transform)
-					: UGSTN_HitShapeUtils::Overlap(HitShape, Carrier, ExtraShape, Victim.Transform);
+					? UGSTN_HitShapeUtils::SweptOverlap(HitShape, PreviousCarrier, Carrier, ExtraShape, Victim.GetCombatRoot())
+					: UGSTN_HitShapeUtils::Overlap(HitShape, Carrier, ExtraShape, Victim.GetCombatRoot());
 				if (bTouches)
 				{
 					Overlapped.Add(GSTNHurtboxIndex::FromExtraPosition(ExtraPosition));
@@ -2164,7 +2164,7 @@ void UGSTN_MinionCombatSubsystem::RunAttackQueries(int32 Slot, int32 Frame, cons
 			Candidate.HurtboxIndex = Picked;
 			Candidate.HurtState = Victim.HurtStates.IsValidIndex(Picked) ? Victim.HurtStates[Picked].State : EGSTN_HurtState::Normal;
 			Candidate.HitboxCenter = HitboxCenter;
-			Candidate.HitLocation = (HitboxCenter + ShapeCenterOf(*PickedShape, Victim.Transform)) * 0.5;
+			Candidate.HitLocation = (HitboxCenter + ShapeCenterOf(*PickedShape, Victim.GetCombatRoot())) * 0.5;
 			Candidate.HitboxVelocity = HitboxVelocity;
 			Candidate.TargetKey = TargetKey;
 
@@ -2237,7 +2237,7 @@ void UGSTN_MinionCombatSubsystem::RunAttackQueries(int32 Slot, int32 Frame, cons
 		Incoming.AttackerFacing = AttackerFacing;
 		Incoming.Frame = Frame;
 		const FGSTN_HitShape* VictimShape = Victim.FindHurtboxShape(Candidate.HurtboxIndex);
-		const FVector VictimCenter = VictimShape ? ShapeCenterOf(*VictimShape, Victim.Transform) : Victim.Transform.GetLocation();
+		const FVector VictimCenter = VictimShape ? ShapeCenterOf(*VictimShape, Victim.GetCombatRoot()) : Victim.Transform.GetLocation();
 		Incoming.HitboxToVictim = (VictimCenter - Candidate.HitboxCenter).GetSafeNormal(UE_SMALL_NUMBER, AttackerFacing);
 		Incoming.HitboxVelocity = Candidate.HitboxVelocity;
 		Incoming.bVictimGrounded = false;

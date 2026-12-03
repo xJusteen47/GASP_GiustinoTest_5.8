@@ -181,10 +181,11 @@ void FGSTN_CombatVictim::Resolve(const FGSTN_VictimTickInput& In, FGSTN_CombatSy
 		Incoming.AttackerFacing = FRotator(0.0, Entry.AttackerYaw, 0.0).Vector();
 		Incoming.HitboxVelocity = Entry.HitboxVelocity;
 		Incoming.bVictimGrounded = In.bGrounded;
-		FVector VictimCenter = Self.Transform.GetLocation();
+		const FTransform SelfRoot = Self.GetCombatRoot();
+		FVector VictimCenter = SelfRoot.GetLocation();
 		if (const FGSTN_HitShape* HurtShape = Self.FindHurtboxShape(Entry.HurtboxIndex))
 		{
-			VictimCenter = ShapeCenterOf(*HurtShape, Self.Transform);
+			VictimCenter = ShapeCenterOf(*HurtShape, SelfRoot);
 		}
 		// HitLocation is the middle of the two centres (the attacker wrote it so), which makes this the direction the attacker computed
 		Incoming.HitboxToVictim = (VictimCenter - Entry.HitLocation).GetSafeNormal(UE_SMALL_NUMBER, Incoming.AttackerFacing);
