@@ -223,11 +223,17 @@
 		},
 		{
 			"Name": "GSTNCombatDebug",
-			"Enabled": true
+			"Enabled": true,
+			"TargetAllowList": [
+				"Editor"
+			]
 		},
 		{
 			"Name": "GSTNCapture",
-			"Enabled": true
+			"Enabled": true,
+			"TargetAllowList": [
+				"Editor"
+			]
 		},
 		{
 			"Name": "GSTNParts",

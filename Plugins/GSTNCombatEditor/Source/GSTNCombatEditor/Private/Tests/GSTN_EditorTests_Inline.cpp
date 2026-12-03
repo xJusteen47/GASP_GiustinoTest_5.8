@@ -551,6 +551,36 @@ bool FGSTN_InlineValidatorTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("a reference that resolves is valid again"), Validator->ValidateLoadedAsset(AssetData, Blueprint, Context), EDataValidationResult::Valid);
 	}
 
+	// NamedTimelines on a Host (bPlayTimelineOnActivation off): empty inline Timeline is allowed, and NamedTimelines entries are validated
+	Ability->TimelineAsset = nullptr;
+	Ability->Timeline = FGSTN_CombatTimelineData();
+	Ability->bPlayTimelineOnActivation = false;
+	{
+		FGSTN_CombatTimelineData ValidPhase;
+		FillData(ValidPhase);
+		Ability->NamedTimelines.Add(TEXT("Startup"), ValidPhase);
+		FDataValidationContext Context;
+		TestEqual(TEXT("host with valid NamedTimelines is valid"), Validator->ValidateLoadedAsset(AssetData, Blueprint, Context), EDataValidationResult::Valid);
+	}
+	{
+		FGSTN_CombatTimelineData BrokenPhase;
+		FillData(BrokenPhase);
+		BrokenPhase.FirstActionableFrame = 99;
+		Ability->NamedTimelines.Add(TEXT("Broken"), BrokenPhase);
+		FDataValidationContext Context;
+		TestEqual(TEXT("broken NamedTimelines entry makes ability invalid"), Validator->ValidateLoadedAsset(AssetData, Blueprint, Context), EDataValidationResult::Invalid);
+	}
+	Ability->NamedTimelines.Reset();
+	{
+		FGSTN_CombatTimelineData ValidPhase;
+		FillData(ValidPhase);
+		Ability->NamedTimelines.Add(NAME_None, ValidPhase);
+		FDataValidationContext Context;
+		TestEqual(TEXT("NAME_None key in NamedTimelines makes ability invalid"), Validator->ValidateLoadedAsset(AssetData, Blueprint, Context), EDataValidationResult::Invalid);
+	}
+	Ability->NamedTimelines.Reset();
+	Ability->bPlayTimelineOnActivation = true;
+
 	// Another Blueprint is not this validator's
 	FBlueprintFixture Other(UObject::StaticClass());
 	if (TestTrue(TEXT("a Blueprint of another class was made"), Other.IsOk()))

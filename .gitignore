@@ -45,6 +45,10 @@ Plugins/**/Content/
 
 __pycache__/
 
+catture/
+extracted_animator/
+user_tweaked_keys.json
+
 # GSTN plugins whose Content is project-owned (the standard combat rules asset); the rule above is for engine-level plugin copies
 !Plugins/GSTNCombat/Content/
 !Plugins/GSTNParts/Content/

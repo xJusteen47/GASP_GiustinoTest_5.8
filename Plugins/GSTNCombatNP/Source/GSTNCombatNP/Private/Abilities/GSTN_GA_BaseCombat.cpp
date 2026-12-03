@@ -44,6 +44,16 @@ UGSTN_GA_BaseCombat::UGSTN_GA_BaseCombat(const FObjectInitializer& ObjectInitial
 	ReportedHitGroups.Value = 0;
 	MoveEventsFrame.Value = INDEX_NONE;
 	PlayTaskIndex.Value = INDEX_NONE;
+	MoveIntSlot0.Value = 0;
+	MoveIntSlot1.Value = 0;
+	MoveIntSlot2.Value = 0;
+	MoveIntSlot3.Value = 0;
+	MoveBoolMask.Value = 0;
+	MoveIntSlot0.Value = 0;
+	MoveIntSlot1.Value = 0;
+	MoveIntSlot2.Value = 0;
+	MoveIntSlot3.Value = 0;
+	MoveBoolMask.Value = 0;
 	for (int32 Slot = 0; Slot < MaxTagWindows; ++Slot)
 	{
 		TagWindowTag(Slot).Value = FGameplayTag();
@@ -79,6 +89,11 @@ void UGSTN_GA_BaseCombat::LoadTimelineContent(TArray<TObjectPtr<UObject>>& OutKe
 			OutKeep.AddUnique(Loaded);
 			LoadTimelineDataContent(Loaded->Data, OutKeep);
 		}
+	}
+	// Inline named phases: keep all soft references alive on the CDO / instance
+	for (const TPair<FName, FGSTN_CombatTimelineData>& Phase : NamedTimelines)
+	{
+		LoadTimelineDataContent(Phase.Value, OutKeep);
 	}
 }
 
@@ -225,6 +240,11 @@ void UGSTN_GA_BaseCombat::ActivateAbility(const FGameplayAbilitySpecHandle Handl
 	ReportedHitGroups.Value = 0;
 	MoveEventsFrame.Value = INDEX_NONE;
 	PlayTaskIndex.Value = INDEX_NONE;
+	MoveIntSlot0.Value = 0;
+	MoveIntSlot1.Value = 0;
+	MoveIntSlot2.Value = 0;
+	MoveIntSlot3.Value = 0;
+	MoveBoolMask.Value = 0;
 
 	// Captures the activation context and applies the interrupt policy
 	Super::ActivateAbility(Handle, ActorInfo, ActivationInfo, TriggerEventData);
@@ -340,6 +360,10 @@ void UGSTN_GA_BaseCombat::BeginTimeline(int32 StateStart)
 
 bool UGSTN_GA_BaseCombat::CanRaiseMoveEvents() const
 {
+	if (!CurrentActorInfo)
+	{
+		return false;
+	}
 	const UNpAbilitySystemComponent* AbilitySystem = GetNpAbilitySystemComponent();
 	return AbilitySystem && !AbilitySystem->GetIsRestoringFrame();
 }
@@ -392,9 +416,17 @@ void UGSTN_GA_BaseCombat::RaiseMoveEvents()
 	if (NewGroups != 0 && IsActive() && bStarted.Value)
 	{
 		OnMoveHitConfirmed(NewGroups, Groups);
-		if (UGSTN_PlayCombatTimelineTask* Task = IsActive() && bStarted.Value ? GetPlayTask() : nullptr)
+		if (IsActive() && bStarted.Value && PredictionTasksInstances.IsValidIndex(PlayTaskIndex.Value))
 		{
-			Task->HandleHitConfirmed(NewGroups, Groups);
+			UBasePredictionTask* RawTask = PredictionTasksInstances[PlayTaskIndex.Value];
+			if (UGSTN_PlayCombatTimelineTask* Task = Cast<UGSTN_PlayCombatTimelineTask>(RawTask))
+			{
+				Task->HandleHitConfirmed(NewGroups, Groups);
+			}
+			else if (UGSTN_PlayNamedTimelineTask* NamedTask = Cast<UGSTN_PlayNamedTimelineTask>(RawTask))
+			{
+				NamedTask->HandleHitConfirmed(NewGroups, Groups);
+			}
 		}
 	}
 
@@ -433,11 +465,16 @@ void UGSTN_GA_BaseCombat::RunKey(const FGSTN_TimelineTrack_Event& Key, int32 Tra
 	{
 		OnMoveKey(Key, TrackIndex, TimelineFrame);
 	}
-	if (IsRunning())
+	if (IsRunning() && PredictionTasksInstances.IsValidIndex(PlayTaskIndex.Value))
 	{
-		if (UGSTN_PlayCombatTimelineTask* Task = GetPlayTask())
+		UBasePredictionTask* RawTask = PredictionTasksInstances[PlayTaskIndex.Value];
+		if (UGSTN_PlayCombatTimelineTask* Task = Cast<UGSTN_PlayCombatTimelineTask>(RawTask))
 		{
 			Task->HandleKey(Key.KeyTag, TimelineFrame);
+		}
+		else if (UGSTN_PlayNamedTimelineTask* NamedTask = Cast<UGSTN_PlayNamedTimelineTask>(RawTask))
+		{
+			NamedTask->HandleKey(Key.KeyTag, TimelineFrame);
 		}
 	}
 }
@@ -445,6 +482,85 @@ void UGSTN_GA_BaseCombat::RunKey(const FGSTN_TimelineTrack_Event& Key, int32 Tra
 bool UGSTN_GA_BaseCombat::CanRunMoveActions() const
 {
 	return IsActive() && bStarted.Value && CanRaiseMoveEvents();
+}
+
+bool UGSTN_GA_BaseCombat::CanMutateSimState() const
+{
+	if (!IsActive() || !CurrentActorInfo)
+	{
+		return false;
+	}
+	const UNpAbilitySystemComponent* AbilitySystem = GetNpAbilitySystemComponent();
+	return AbilitySystem && AbilitySystem->IsInSimulationTick() && !AbilitySystem->GetIsRestoringFrame();
+}
+
+FSyncInteger& UGSTN_GA_BaseCombat::MoveIntSlot(int32 Slot)
+{
+	switch (Slot)
+	{
+	case 0: return MoveIntSlot0;
+	case 1: return MoveIntSlot1;
+	case 2: return MoveIntSlot2;
+	default: return MoveIntSlot3;
+	}
+}
+
+const FSyncInteger& UGSTN_GA_BaseCombat::MoveIntSlot(int32 Slot) const
+{
+	switch (Slot)
+	{
+	case 0: return MoveIntSlot0;
+	case 1: return MoveIntSlot1;
+	case 2: return MoveIntSlot2;
+	default: return MoveIntSlot3;
+	}
+}
+
+bool UGSTN_GA_BaseCombat::SetMoveInt(int32 Slot, int32 Value)
+{
+	if (Slot < 0 || Slot >= MaxMoveIntSlots || !CanMutateSimState())
+	{
+		return false;
+	}
+	MoveIntSlot(Slot).Value = Value;
+	return true;
+}
+
+int32 UGSTN_GA_BaseCombat::GetMoveInt(int32 Slot) const
+{
+	if (Slot < 0 || Slot >= MaxMoveIntSlots)
+	{
+		return 0;
+	}
+	return MoveIntSlot(Slot).Value;
+}
+
+bool UGSTN_GA_BaseCombat::SetMoveBool(int32 Slot, bool bValue)
+{
+	if (Slot < 0 || Slot >= MaxMoveBoolSlots || !CanMutateSimState())
+	{
+		return false;
+	}
+	const uint8 Bit = static_cast<uint8>(1u << Slot);
+	if (bValue)
+	{
+		MoveBoolMask.Value |= Bit;
+	}
+	else
+	{
+		MoveBoolMask.Value &= ~Bit;
+	}
+	return true;
+}
+
+bool UGSTN_GA_BaseCombat::GetMoveBool(int32 Slot) const
+{
+	if (Slot < 0 || Slot >= MaxMoveBoolSlots)
+	{
+		return false;
+	}
+	const uint8 Bit = static_cast<uint8>(1u << Slot);
+	return (MoveBoolMask.Value & Bit) != 0;
 }
 
 bool UGSTN_GA_BaseCombat::SendMoveEvent(FGameplayTag EventTag, float Magnitude)
@@ -948,9 +1064,17 @@ bool UGSTN_GA_BaseCombat::FinishTimelinePlay(bool bWasCancelled, bool bAbilityEn
 	if (bRaiseEnded)
 	{
 		OnMoveEnded(EndReason);
-		if (UGSTN_PlayCombatTimelineTask* Task = PredictionTasksInstances.IsValidIndex(TaskIndex) ? Cast<UGSTN_PlayCombatTimelineTask>(PredictionTasksInstances[TaskIndex]) : nullptr)
+		if (PredictionTasksInstances.IsValidIndex(TaskIndex))
 		{
-			Task->HandleEnded(OutResult, EndReason);
+			UBasePredictionTask* RawTask = PredictionTasksInstances[TaskIndex];
+			if (UGSTN_PlayCombatTimelineTask* Task = Cast<UGSTN_PlayCombatTimelineTask>(RawTask))
+			{
+				Task->HandleEnded(OutResult, EndReason);
+			}
+			else if (UGSTN_PlayNamedTimelineTask* NamedTask = Cast<UGSTN_PlayNamedTimelineTask>(RawTask))
+			{
+				NamedTask->HandleEnded(OutResult, EndReason);
+			}
 		}
 	}
 	return true;
@@ -963,17 +1087,31 @@ UGSTN_PlayCombatTimelineTask* UGSTN_GA_BaseCombat::GetPlayTask() const
 
 EGSTN_TimelineStartRefusal UGSTN_GA_BaseCombat::PlayTimeline(const UGSTN_CombatTimeline* PlayedTimeline, int32 TaskIndex)
 {
-	UGSTN_CombatSimComponent* Combat = GetCombatComponent();
-	UNpAbilitySystemComponent* AbilitySystem = GetNpAbilitySystemComponent();
+	const UGSTN_CombatSimComponent* Combat = GetCombatComponent();
 	const UGSTN_CombatTableSet* Set = Combat ? Combat->GetActiveTableSet() : nullptr;
 	const int32 Entry = Set ? Set->FindPlayEntry(GetClass(), PlayedTimeline) : INDEX_NONE;
+	return StartPlayEntry(Entry, TaskIndex, GetNameSafe(PlayedTimeline), TEXT("add it to Playable Timelines"));
+}
+
+EGSTN_TimelineStartRefusal UGSTN_GA_BaseCombat::PlayNamedTimeline(FName PhaseName, int32 TaskIndex)
+{
+	const UGSTN_CombatSimComponent* Combat = GetCombatComponent();
+	const UGSTN_CombatTableSet* Set = Combat ? Combat->GetActiveTableSet() : nullptr;
+	const int32 Entry = Set ? Set->FindNamedPlayEntry(GetClass(), PhaseName) : INDEX_NONE;
+	return StartPlayEntry(Entry, TaskIndex, PhaseName.ToString(), TEXT("add the phase to NamedTimelines"));
+}
+
+EGSTN_TimelineStartRefusal UGSTN_GA_BaseCombat::StartPlayEntry(int32 Entry, int32 TaskIndex, const FString& TargetLabel, const TCHAR* MissingHint)
+{
+	UGSTN_CombatSimComponent* Combat = GetCombatComponent();
+	UNpAbilitySystemComponent* AbilitySystem = GetNpAbilitySystemComponent();
 	// Checked before the running play is touched, so a refused Play changes nothing
 	EGSTN_TimelineStartRefusal Refusal = FGSTN_TimelinePlayRules::CheckStart(IsActive() && AbilitySystem && AbilitySystem->IsInSimulationTick(),
 		AbilitySystem && AbilitySystem->GetIsRestoringFrame(), false, Entry != INDEX_NONE);
 	if (Refusal != EGSTN_TimelineStartRefusal::None)
 	{
-		UE_LOG(LogGSTNBaseCombat, Warning, TEXT("%s: Play Combat PlayedTimeline %s refused (%d): %s"), *GetName(), *GetNameSafe(PlayedTimeline), static_cast<int32>(Refusal),
-			Refusal == EGSTN_TimelineStartRefusal::NotRegistered ? TEXT("add it to Playable Timelines") : TEXT("call it from the ability's simulation (its events, a pin of a task)"));
+		UE_LOG(LogGSTNBaseCombat, Warning, TEXT("%s: Play timeline %s refused (%d): %s"), *GetName(), *TargetLabel, static_cast<int32>(Refusal),
+			Refusal == EGSTN_TimelineStartRefusal::NotRegistered ? MissingHint : TEXT("call it from the ability's simulation (its events, a pin of a task)"));
 		return Refusal;
 	}
 
@@ -1000,9 +1138,12 @@ EGSTN_TimelineStartRefusal UGSTN_GA_BaseCombat::PlayTimeline(const UGSTN_CombatT
 	// The commit of a played timeline is the ability's own business (Commit Ability): bCommitDue is not acted on here
 
 	PlayTaskIndex.Value = TaskIndex;
-	if (UGSTN_PlayCombatTimelineTask* Task = GetPlayTask())
+	if (PredictionTasksInstances.IsValidIndex(PlayTaskIndex.Value))
 	{
-		Task->ActivateTask();
+		if (UBasePredictionTask* Task = PredictionTasksInstances[PlayTaskIndex.Value])
+		{
+			Task->ActivateTask();
+		}
 	}
 	BeginTimeline(Combat->GetSimulationFrame());
 	return EGSTN_TimelineStartRefusal::None;

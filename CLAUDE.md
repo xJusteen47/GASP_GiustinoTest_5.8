@@ -3,7 +3,7 @@
 Unreal Engine **5.9** project built on the Game Animation Sample (GASP). One C++ module, `GASP_Giustino2` (prefix `GSTN_`).
 Focus: wall movement for **Mover**, driven by **Gameplay Abilities** simulated by **Network Prediction** (the "GAS-NPP fork").
 
-Read linked docs only when the task touches that area. Every plugin has a README next to its `.uplugin`; index in [Plugins/README.md](Plugins/README.md). Do not read the whole `Plugins/` tree: it is engine-level code.
+Read linked docs only when the task touches that area. Every plugin has a README next to its `.uplugin`; index in [Plugins/README.md](Plugins/README.md) (which contains the complete list of all 45 GSTN plugins). Do not read the whole `Plugins/` tree: it is engine-level code.
 
 ## Where things are
 
@@ -48,7 +48,7 @@ Headers carry doc comments explaining intent and invariants: read the class head
 
 ## Content and versioning
 
-- Only `Content/{Blueprints,GAS,GASNPPTest,Input,Levels}` are versioned via Git LFS (no locks). Tell the user before editing a shared Blueprint; never edit the same one from two sessions.
+- Only `Content/{Blueprints,GAS,GASNPPTest,Input,Levels,GSTN,AnimPipeline/Published}` are versioned via Git LFS (no locks). Tell the user before editing a shared Blueprint; never edit the same one from two sessions.
 - `Tools/GAS/setup_gas_assets.py` is idempotent and backs up to `Saved/Backups/GAS`. Prefer it (or `unreal-mcp`) over hand-editing uassets.
 - Ability input mapping contexts must be listed in `Config/DefaultGame.ini` under `AbilitySystemMappingContexts`.
 

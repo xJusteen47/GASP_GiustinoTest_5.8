@@ -9,8 +9,8 @@ Regola generale: se è un numero, si cambia in un **asset** o in una **cvar**, n
 cerca nell'indice se esiste già.
 
 ### 1. Velocità di corsa, stadi della corsa, frenata
-Asset `DA_Locomotion_*` (classe `UGSTN_LocomotionProfile`, `GAS/Kits/GSTN_LocomotionProfile.h`), sezioni Run Stages e Skid.
-Il kit punta al suo profilo con l'estensione "Locomotion". Non committare mai `DA_Locomotion_Default` dell'owner: si fa
+Asset `BP_Locomotion_*` (classe `UGSTN_LocomotionProfile`, `GAS/Kits/GSTN_LocomotionProfile.h`), sezioni Run Stages e Skid.
+Il kit punta al suo profilo con l'estensione "Locomotion". Non committare mai `DA_Locomotion_Default` dell'owner (o fallback `DA_Locomotion_*`): si fa
 una copia o si usa lo script `Tools/GAS/setup_locomotion_profile.py`.
 
 ### 2. Altezza e tempi del salto
@@ -18,7 +18,7 @@ Stesso asset, sezione Jump Designer (altezza e tempi in numeri da designer, `Cor
 proprietà "Jump" sull'abilità `GSTN_GA_PlatformJump`. Il vecchio `Prj/GAS/GSTN_GA_Jump.h` non c'entra.
 
 ### 3. Controllo in aria (drift, quanto lo stick frena le spinte)
-`DA_Locomotion_*` > Run Stages > Air > Momentum (`Core/Movement/GSTN_AirMomentumTypes.h`). Rotazione in aria: sezione
+`BP_Locomotion_*` (fallback `DA_Locomotion_*`) > Run Stages > Air > Momentum (`Core/Movement/GSTN_AirMomentumTypes.h`). Rotazione in aria: sezione
 Analog Walk (`NP/Movement/GSTN_AirTurn.h`).
 
 ### 4. Frame data di una mossa (startup, attivi, FAF, cancel)
@@ -56,7 +56,7 @@ Si espone una cvar o un additivo regolabile (regola 15c). Per farla comparire da
 essere `gstn.<Gruppo>.Debug<Qualcosa>` (pannello `Plugins/GSTNCombatDebug/.../Window/SGSTN_DebugOptionsPanel.cpp`).
 
 ### 12. Tasti e comandi
-Azioni e mapping: `Content/GASNPPTest/Input/`; nuovi comandi o pulsanti da designer: `Config/Tags/GSTNCommands.ini`;
+Azioni e mapping: `Content/GSTN/Input/`; nuovi comandi o pulsanti da designer: `Config/Tags/GSTNCommands.ini`;
 legame comando→abilità nel kit. Un nuovo contesto di mapping va aggiunto a `Config/DefaultGame.ini`
 (`AbilitySystemMappingContexts`). Doc `docs/architecture/input.md`.
 
@@ -71,8 +71,7 @@ Camera nuova a modi: `Plugins/GSTNCamera` (non ancora sul pawn vero). Decidere p
 
 ### 15. Presa e lanci
 Plugin GSTNLink: tipo di link (asset `GSTN_LinkTypeDefinition`), regole di presa (`GSTN_GrabRules.h`), lanci dal kit
-(`Input/GSTN_LinkSlots.h`, `Moves/GSTN_LinkThrowMoves.h`). Il lavoro "presa al collo" è sul branch `claude/grab-link`:
-guardare lì prima di ricominciare.
+(`Input/GSTN_LinkSlots.h`, `Moves/GSTN_LinkThrowMoves.h`). I branch `grab-link` e `grab-ganon` sono stati integrati in `main`.
 
 ## Cosa non toccare mai
 - `Content/Blueprints`, `Content/Input`, `Content/Levels` (GASP di Epic) e `Plugins/EngineOverrides`, `Plugins/GASNPP` senza un piano.

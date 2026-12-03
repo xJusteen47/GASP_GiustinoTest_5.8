@@ -89,4 +89,83 @@ FLinearColor UGSTN_PlayCombatTimelineTask::GetNodeTitleColor() const
 	return FLinearColor(0.15f, 0.42f, 0.70f, 1.f);
 }
 
+// ---------------------------------------------------------------------------------------------------------------------------------------------
+// Play Named Timeline And Wait
+
+UGSTN_PlayNamedTimelineTask::UGSTN_PlayNamedTimelineTask(const FObjectInitializer& ObjectInitializer)
+	: Super(ObjectInitializer)
+{
+	DataType = nullptr;
+	StartTaskFunctionName = GET_FUNCTION_NAME_CHECKED(UGSTN_PlayNamedTimelineTask, ExecuteTask);
+	ShouldTaskTick = false;
+}
+
+void UGSTN_PlayNamedTimelineTask::ExecuteTask(FName PhaseName)
+{
+	if (!GetOwningAbility() || IsInRollback())
+	{
+		return;
+	}
+	UGSTN_GA_BaseCombat* Ability = Cast<UGSTN_GA_BaseCombat>(GetOwningAbility());
+	if (!Ability)
+	{
+		UE_LOG(LogGSTNPlayTimelineTask, Warning, TEXT("%s: Play Named Timeline And Wait needs a combat ability (a child of GSTN_GA_BaseCombat)"), *GetNameSafe(GetOwningAbility()));
+		OnCancelled.Broadcast();
+		return;
+	}
+	const int32 TaskIndex = Ability->PredictionTasksInstances.IndexOfByKey(this);
+	if (Ability->PlayNamedTimeline(PhaseName, TaskIndex) != EGSTN_TimelineStartRefusal::None)
+	{
+		DeactivateTask(true);
+		OnCancelled.Broadcast();
+	}
+}
+
+void UGSTN_PlayNamedTimelineTask::HandleKey(FGameplayTag KeyTag, int32 TimelineFrame)
+{
+	if (ShouldTriggerCallbacks())
+	{
+		OnKey.Broadcast(KeyTag, TimelineFrame);
+	}
+}
+
+void UGSTN_PlayNamedTimelineTask::HandleHitConfirmed(int32 NewHitGroups, int32 AllHitGroups)
+{
+	if (ShouldTriggerCallbacks())
+	{
+		OnHitConfirmed.Broadcast(NewHitGroups, AllHitGroups);
+	}
+}
+
+void UGSTN_PlayNamedTimelineTask::HandleEnded(EGSTN_TimelinePlayResult Result, EGSTN_MoveEndReason Reason)
+{
+	if (!ShouldTriggerCallbacks())
+	{
+		return;
+	}
+	DeactivateTask(Result == EGSTN_TimelinePlayResult::Cancelled);
+	switch (Result)
+	{
+	case EGSTN_TimelinePlayResult::Completed:
+		OnCompleted.Broadcast();
+		break;
+	case EGSTN_TimelinePlayResult::Interrupted:
+		OnInterrupted.Broadcast(Reason);
+		break;
+	default:
+		OnCancelled.Broadcast();
+		break;
+	}
+}
+
+FText UGSTN_PlayNamedTimelineTask::GetNodeTitle() const
+{
+	return LOCTEXT("PlayNamedTimelineAndWait", "Play Named Timeline And Wait");
+}
+
+FLinearColor UGSTN_PlayNamedTimelineTask::GetNodeTitleColor() const
+{
+	return FLinearColor(0.15f, 0.42f, 0.70f, 1.f);
+}
+
 #undef LOCTEXT_NAMESPACE

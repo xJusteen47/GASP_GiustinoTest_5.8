@@ -68,3 +68,48 @@ protected:
 	virtual FText GetNodeTitle() const override;
 	virtual FLinearColor GetNodeTitleColor() const override;
 };
+
+/**
+ * Play Named Timeline And Wait: plays an inline phase from this ability's NamedTimelines map (by PhaseName) without needing an external
+ * UGSTN_CombatTimeline asset per phase, and relays the same pins as Play Combat Timeline And Wait.
+ */
+UCLASS(BlueprintType, meta = (DisplayName = "Play Named Timeline And Wait"))
+class GSTNCOMBATNP_API UGSTN_PlayNamedTimelineTask : public UBasePredictionTask
+{
+	GENERATED_UCLASS_BODY()
+
+public:
+	/** An Event key of the timeline was crossed (once per crossing; it stands still in hitstop). Compare KeyTag */
+	UPROPERTY(BlueprintAssignable)
+	FGSTN_TimelinePlayKeyDelegate OnKey;
+
+	/** A hit of the timeline was confirmed (hit or blocked). NewHitGroups: the groups that confirmed this frame, bit i = hit group i */
+	UPROPERTY(BlueprintAssignable)
+	FGSTN_TimelinePlayHitDelegate OnHitConfirmed;
+
+	/** The timeline played to its last frame. A Play from here starts the next one in this same frame */
+	UPROPERTY(BlueprintAssignable)
+	FGSTN_TimelinePlayDelegate OnCompleted;
+
+	/** The timeline was cut: a hit taken, a command through a cancel window, a tail cancel, a ricochet, another Play in this ability */
+	UPROPERTY(BlueprintAssignable)
+	FGSTN_TimelinePlayInterruptedDelegate OnInterrupted;
+
+	/** The ability ended while the timeline ran, or PhaseName could not start (not in NamedTimelines, or called outside the simulation) */
+	UPROPERTY(BlueprintAssignable)
+	FGSTN_TimelinePlayDelegate OnCancelled;
+
+	/** Plays PhaseName from this ability's NamedTimelines map */
+	UFUNCTION(BlueprintCallable, Category = "Ability|Tasks|Combat", meta = (BlueprintInternalUseOnly = "TRUE"))
+	void ExecuteTask(FName PhaseName);
+
+	// ---- Called by UGSTN_GA_BaseCombat for the play this task owns, inside its simulation step
+
+	void HandleKey(FGameplayTag KeyTag, int32 TimelineFrame);
+	void HandleHitConfirmed(int32 NewHitGroups, int32 AllHitGroups);
+	void HandleEnded(EGSTN_TimelinePlayResult Result, EGSTN_MoveEndReason Reason);
+
+protected:
+	virtual FText GetNodeTitle() const override;
+	virtual FLinearColor GetNodeTitleColor() const override;
+};

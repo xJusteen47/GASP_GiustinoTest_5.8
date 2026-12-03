@@ -304,11 +304,30 @@ void FGSTN_CombatValidators::ValidateAbilityTimeline(const UGSTN_GA_BaseCombat& 
 					FText::FromString(Ability.TimelineAsset.GetAssetName())),
 				Asset);
 		}
-		return;
+	}
+	else if (Ability.bPlayTimelineOnActivation || HasInlineContent(Ability.Timeline))
+	{
+		const FGSTN_TimelineRuleContext Context = MakeTimelineContext(Ability.Timeline, Asset, TickRate, bLoadMontage);
+		ValidateTimeline(Ability.Timeline, Context, Report);
 	}
 
-	const FGSTN_TimelineRuleContext Context = MakeTimelineContext(Ability.Timeline, Asset, TickRate, bLoadMontage);
-	ValidateTimeline(Ability.Timeline, Context, Report);
+	// Validate inline NamedTimelines in lexical key order for deterministic reports
+	TArray<FName> PhaseNames;
+	Ability.NamedTimelines.GetKeys(PhaseNames);
+	PhaseNames.Sort(FNameLexicalLess());
+	for (const FName& PhaseName : PhaseNames)
+	{
+		if (PhaseName.IsNone())
+		{
+			Report.Add(EGSTN_Severity::Error, GSTNValidationCodes::FrameRange(),
+				LOCTEXT("NamedTimelineEmptyKey", "NamedTimelines contains an entry with key None: give each phase a non-empty name."),
+				Asset);
+			continue;
+		}
+		const FGSTN_CombatTimelineData& PhaseData = Ability.NamedTimelines[PhaseName];
+		const FGSTN_TimelineRuleContext PhaseContext = MakeTimelineContext(PhaseData, Asset, TickRate, bLoadMontage);
+		ValidateTimeline(PhaseData, PhaseContext, Report);
+	}
 }
 
 void FGSTN_CombatValidators::CheckCoreRules(const FGSTN_CombatTimelineData& Data, const FGSTN_TimelineRuleContext& Context, FGSTN_ValidationReport& Report)

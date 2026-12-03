@@ -53,7 +53,7 @@ public:
  * the avatar so the same press does not jump twice. Jumps off walls stay with the wall movement modes (WallJump
  * settings), which read the jump press from Mover's own input.
  */
-UCLASS(DisplayName = "GSTN Jump (test character only)")
+UCLASS(NotBlueprintable, HideDropdown, DisplayName = "GSTN Jump (test character only)")
 class GASP_GIUSTINO2_API UGSTN_GA_Jump : public UGSTN_GameplayAbility
 {
 	GENERATED_BODY()
