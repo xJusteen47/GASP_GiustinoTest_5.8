@@ -1,0 +1,48 @@
+{
+ "step": "relax",
+ "before": {
+  "curv_noise_std": 0.0559,
+  "curv_noise_std_ears": 0.0195,
+  "outer_creases_gt60": 212,
+  "outer_creases_gt120": 8,
+  "skewed_gt55": 262,
+  "selfint_faces": 140,
+  "nostril_verts_outside_skin": 0
+ },
+ "nostril_final_push": 14,
+ "limits": {
+  "normal_real_mm": 2.5,
+  "normal_model_mm": 10.29,
+  "groove_real_mm": 4.5,
+  "groove_model_mm": 18.52,
+  "groove_verts": 510,
+  "ear_weight": 0.4,
+  "locked": 4450
+ },
+ "after": {
+  "curv_noise_std": 0.0206,
+  "curv_noise_std_ears": 0.0201,
+  "outer_creases_gt60": 164,
+  "outer_creases_gt120": 8,
+  "skewed_gt55": 142,
+  "selfint_faces": 148,
+  "nostril_verts_outside_skin": 0
+ },
+ "displacement": {
+  "max_model_mm": 28.36,
+  "max_real_mm": 6.89,
+  "mean_outer_model_mm": 5.044,
+  "max_at": [
+   0.003,
+   0.178,
+   -0.442
+  ]
+ },
+ "groove_area": {
+  "max_normal_model_mm": 4.07,
+  "max_normal_real_mm": 0.99,
+  "mean_normal_model_mm": 0.69
+ },
+ "mirror_max_dev_mm": 0.0,
+ "all_quads": true
+}

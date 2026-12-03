@@ -1,0 +1,252 @@
+{
+ "topology": {
+  "verts_old": 13445,
+  "verts_new": 13445,
+  "faces_old": 13336,
+  "faces_new": 13336,
+  "same": true
+ },
+ "non_quads_new": 0,
+ "bbox_mm": {
+  "old": [
+   553.1,
+   539.0,
+   784.3
+  ],
+  "new": [
+   553.7,
+   539.0,
+   803.2
+  ],
+  "ratio": [
+   1.0012,
+   1.0,
+   1.0241
+  ]
+ },
+ "centre_shift_mm": [
+  0.72,
+  0.01,
+  1.18
+ ],
+ "symmetry_new_mm": {
+  "max": 12.291,
+  "p99": 0.0,
+  "pairs": 13445
+ },
+ "selfint_faces": {
+  "old": 138,
+  "new": 138
+ },
+ "flipped_vs_old": 44,
+ "creases_gt60_gt120": {
+  "old": [
+   465,
+   90
+  ],
+  "new": [
+   598,
+   137
+  ]
+ },
+ "moved_by_region_mm": {
+  "cheeks": {
+   "n": 480,
+   "mean": 1.7,
+   "max": 6.54
+  },
+  "ears": {
+   "n": 920,
+   "mean": 0.29,
+   "max": 3.4
+  },
+  "eyes": {
+   "n": 1740,
+   "mean": 4.28,
+   "max": 26.05
+  },
+  "forehead": {
+   "n": 884,
+   "mean": 6.08,
+   "max": 20.16
+  },
+  "interior": {
+   "n": 3400,
+   "mean": 1.51,
+   "max": 13.86
+  },
+  "jaw_chin": {
+   "n": 749,
+   "mean": 4.0,
+   "max": 14.5
+  },
+  "mouth": {
+   "n": 827,
+   "mean": 4.22,
+   "max": 7.25
+  },
+  "neck": {
+   "n": 2144,
+   "mean": 0.69,
+   "max": 18.3
+  },
+  "nose": {
+   "n": 466,
+   "mean": 7.99,
+   "max": 17.56
+  },
+  "skull_back": {
+   "n": 1835,
+   "mean": 3.26,
+   "max": 21.54
+  }
+ },
+ "moved_any_mm": {
+  "max": 26.05,
+  "moved_gt1mm": 6394
+ },
+ "uniform_scale_fit": {
+  "factor": 1.006,
+  "residual_mean_mm": 3.14,
+  "residual_p95_mm": 9.65
+ },
+ "head_size": {
+  "old": {
+   "skull_top_z": 0.2748,
+   "chin": [
+    0.2981,
+    0.0,
+    -0.2298
+   ],
+   "eye_L": [
+    0.2503,
+    0.1097,
+    -0.0294
+   ],
+   "eye_chin_mm": 200.5,
+   "skull_top_to_chin_mm": 504.6,
+   "eye_distance_mm": 219.5,
+   "eye_opening_w_mm": 126.5,
+   "eye_opening_h_mm": 90.1
+  },
+  "new": {
+   "skull_top_z": 0.2937,
+   "chin": [
+    0.2981,
+    0.0,
+    -0.226
+   ],
+   "eye_L": [
+    0.2546,
+    0.1114,
+    -0.0313
+   ],
+   "eye_chin_mm": 194.6,
+   "skull_top_to_chin_mm": 519.7,
+   "eye_distance_mm": 222.9,
+   "eye_opening_w_mm": 124.8,
+   "eye_opening_h_mm": 92.8
+  }
+ },
+ "real_scale_note": {
+  "rule": "misure.json uniform_scale_for_19_5cm_head = 0.243 (hair top to chin 0.8026 model = 19.5 cm)",
+  "skull_top_to_chin_cm_old": 12.26,
+  "skull_top_to_chin_cm_new": 12.63
+ },
+ "flow_bad_faces_outer": {
+  "old": 348,
+  "new": 294,
+  "skew_gt55_new": 292,
+  "area_ratio_outliers_new": 8
+ },
+ "flow_clusters_top": [
+  {
+   "centre": [
+    0.01,
+    0.186,
+    -0.124
+   ],
+   "faces": 18,
+   "region": "skull_back",
+   "max_skew": 84.5,
+   "min_area_ratio": 0.655
+  },
+  {
+   "centre": [
+    0.285,
+    0.034,
+    -0.059
+   ],
+   "faces": 13,
+   "region": "nose",
+   "max_skew": 68.9,
+   "min_area_ratio": 0.704
+  },
+  {
+   "centre": [
+    -0.045,
+    0.128,
+    -0.45
+   ],
+   "faces": 12,
+   "region": "neck",
+   "max_skew": 88.4,
+   "min_area_ratio": 0.187
+  },
+  {
+   "centre": [
+    0.219,
+    0.066,
+    -0.279
+   ],
+   "faces": 11,
+   "region": "jaw_chin",
+   "max_skew": 67.7,
+   "min_area_ratio": 0.693
+  },
+  {
+   "centre": [
+    -0.025,
+    0.169,
+    -0.434
+   ],
+   "faces": 10,
+   "region": "neck",
+   "max_skew": 87.0,
+   "min_area_ratio": 0.668
+  },
+  {
+   "centre": [
+    0.255,
+    0.077,
+    -0.081
+   ],
+   "faces": 9,
+   "region": "eyes",
+   "max_skew": 60.6,
+   "min_area_ratio": 0.266
+  },
+  {
+   "centre": [
+    -0.063,
+    0.108,
+    -0.447
+   ],
+   "faces": 9,
+   "region": "neck",
+   "max_skew": 87.6,
+   "min_area_ratio": 0.21
+  },
+  {
+   "centre": [
+    0.063,
+    0.198,
+    -0.141
+   ],
+   "faces": 8,
+   "region": "cheeks",
+   "max_skew": 85.3,
+   "min_area_ratio": 0.569
+  }
+ ]
+}
