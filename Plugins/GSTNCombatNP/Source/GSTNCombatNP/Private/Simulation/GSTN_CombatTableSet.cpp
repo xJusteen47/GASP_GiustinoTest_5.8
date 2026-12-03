@@ -55,7 +55,7 @@ FGSTN_CombatTableConvertInput::FGSTN_CombatTableConvertInput(TFunction<UClass*(c
 {
 }
 
-int32 UGSTN_CombatTableSet::AddTimelineClass(TSubclassOf<UGSTN_GA_BaseCombat> TimelineClass, int32 Tier, int32 DefaultOverrideFrames, bool bShareExisting, UGSTN_CombatTimeline* Override)
+int32 UGSTN_CombatTableSet::AddTimelineClass(TSubclassOf<UGSTN_GA_BaseCombat> TimelineClass, int32 Tier, int32 DefaultOverrideFrames, bool bShareExisting, UGSTN_CombatTimeline* Override, FName NamedKey)
 {
 	if (!TimelineClass)
 	{
@@ -65,7 +65,8 @@ int32 UGSTN_CombatTableSet::AddTimelineClass(TSubclassOf<UGSTN_GA_BaseCombat> Ti
 	{
 		for (int32 Existing = 0; Existing < TimelineRegistry.Num(); ++Existing)
 		{
-			if (TimelineRegistry[Existing] == TimelineClass && TimelineOverrides[Existing] == Override)
+			const FName ExistingNamedKey = TimelineNamedKeys.IsValidIndex(Existing) ? TimelineNamedKeys[Existing] : NAME_None;
+			if (TimelineRegistry[Existing] == TimelineClass && TimelineOverrides[Existing] == Override && ExistingNamedKey == NamedKey)
 			{
 				return Existing;
 			}
@@ -73,6 +74,7 @@ int32 UGSTN_CombatTableSet::AddTimelineClass(TSubclassOf<UGSTN_GA_BaseCombat> Ti
 	}
 	const int32 Index = TimelineRegistry.Add(TimelineClass);
 	TimelineOverrides.Add(Override);
+	TimelineNamedKeys.Add(NamedKey);
 	TimelineTier.Add(Tier);
 	TimelineDefaultOverride.Add(DefaultOverrideFrames);
 
@@ -97,7 +99,13 @@ const FGSTN_CombatTimelineData* UGSTN_CombatTableSet::GetTimelineData(int32 Inde
 	{
 		return &Override->Data;
 	}
-	return &TimelineRegistry[Index]->GetDefaultObject<UGSTN_GA_BaseCombat>()->GetTimelineData();
+	const UGSTN_GA_BaseCombat* Default = TimelineRegistry[Index]->GetDefaultObject<UGSTN_GA_BaseCombat>();
+	const FName NamedKey = TimelineNamedKeys.IsValidIndex(Index) ? TimelineNamedKeys[Index] : NAME_None;
+	if (!NamedKey.IsNone())
+	{
+		return Default->NamedTimelines.Find(NamedKey);
+	}
+	return &Default->GetTimelineData();
 }
 
 uint8 UGSTN_CombatTableSet::MakeReactionFlags(const UClass* AbilityClass)
@@ -122,6 +130,7 @@ void UGSTN_CombatTableSet::DeriveFromBindings(const UGSTN_InputSettings& InputSe
 {
 	TimelineRegistry.Reset();
 	TimelineOverrides.Reset();
+	TimelineNamedKeys.Reset();
 	TimelineContent.Reset();
 	BindingTimeline.Reset();
 	BindingJumpRole.Reset();
@@ -214,6 +223,26 @@ void UGSTN_CombatTableSet::AppendPlayableTimelines()
 				AddTimelineClass(Class, 0, 0, true, Timeline);
 			}
 		}
+
+		// Inline named phases (NamedTimelines): sorted lexically by key so every machine assigns the exact same registry indices regardless of map insertion order
+		TArray<FName> NamedKeys;
+		Default->NamedTimelines.GetKeys(NamedKeys);
+		NamedKeys.Sort(FNameLexicalLess());
+		for (const FName& PhaseName : NamedKeys)
+		{
+			if (PhaseName.IsNone())
+			{
+				continue;
+			}
+			if (TimelineRegistry.Num() >= FGSTN_CompiledBindingTable::MaxRegistryEntries)
+			{
+				return;
+			}
+			if (FindNamedPlayEntry(Class, PhaseName) == INDEX_NONE)
+			{
+				AddTimelineClass(Class, 0, 0, true, nullptr, PhaseName);
+			}
+		}
 	}
 }
 
@@ -235,7 +264,8 @@ int32 UGSTN_CombatTableSet::FindPlayEntry(const UClass* AbilityClass, const UGST
 		{
 			return Index;
 		}
-		if (!Override && DefaultEntry == INDEX_NONE)
+		const bool bIsNamed = TimelineNamedKeys.IsValidIndex(Index) && !TimelineNamedKeys[Index].IsNone();
+		if (!Override && !bIsNamed && DefaultEntry == INDEX_NONE)
 		{
 			DefaultEntry = Index;
 		}
@@ -245,9 +275,37 @@ int32 UGSTN_CombatTableSet::FindPlayEntry(const UClass* AbilityClass, const UGST
 	return Default && DefaultEntry != INDEX_NONE && !Default->TimelineAsset.IsNull() && Default->TimelineAsset.Get() == Timeline ? DefaultEntry : INDEX_NONE;
 }
 
+int32 UGSTN_CombatTableSet::FindNamedPlayEntry(const UClass* AbilityClass, FName PhaseName) const
+{
+	if (!AbilityClass || PhaseName.IsNone())
+	{
+		return INDEX_NONE;
+	}
+	for (int32 Index = 0; Index < TimelineRegistry.Num(); ++Index)
+	{
+		if (TimelineRegistry[Index].Get() == AbilityClass && TimelineNamedKeys.IsValidIndex(Index) && TimelineNamedKeys[Index] == PhaseName)
+		{
+			return Index;
+		}
+	}
+	return INDEX_NONE;
+}
+
 int32 UGSTN_CombatTableSet::FindMoveEntry(const UClass* AbilityClass) const
 {
-	return AbilityClass ? TimelineRegistry.IndexOfByPredicate([AbilityClass](const TSubclassOf<UGSTN_GA_BaseCombat>& Class) { return Class.Get() == AbilityClass; }) : INDEX_NONE;
+	if (!AbilityClass)
+	{
+		return INDEX_NONE;
+	}
+	for (int32 Index = 0; Index < TimelineRegistry.Num(); ++Index)
+	{
+		const bool bIsNamed = TimelineNamedKeys.IsValidIndex(Index) && !TimelineNamedKeys[Index].IsNone();
+		if (TimelineRegistry[Index].Get() == AbilityClass && !bIsNamed)
+		{
+			return Index;
+		}
+	}
+	return INDEX_NONE;
 }
 
 namespace
@@ -362,6 +420,7 @@ uint32 UGSTN_CombatTableSet::ComputeChecksum() const
 	{
 		WriteString(Ar, TimelineRegistry[Index] ? TimelineRegistry[Index]->GetPathName() : FString());
 		WriteString(Ar, TimelineOverrides.IsValidIndex(Index) && TimelineOverrides[Index] ? TimelineOverrides[Index]->GetPathName() : FString());
+		WriteString(Ar, TimelineNamedKeys.IsValidIndex(Index) && !TimelineNamedKeys[Index].IsNone() ? TimelineNamedKeys[Index].ToString() : FString());
 		int32 Tier = TimelineTier.IsValidIndex(Index) ? TimelineTier[Index] : 0;
 		Ar << Tier;
 		int32 DefaultOverride = TimelineDefaultOverride.IsValidIndex(Index) ? TimelineDefaultOverride[Index] : 0;

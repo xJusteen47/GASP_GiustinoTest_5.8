@@ -223,11 +223,17 @@
 		},
 		{
 			"Name": "GSTNCombatDebug",
-			"Enabled": true
+			"Enabled": true,
+			"TargetAllowList": [
+				"Editor"
+			]
 		},
 		{
 			"Name": "GSTNCapture",
-			"Enabled": true
+			"Enabled": true,
+			"TargetAllowList": [
+				"Editor"
+			]
 		},
 		{
 			"Name": "GSTNParts",
@@ -299,6 +305,14 @@
 		},
 		{
 			"Name": "GSTNEnemy",
+			"Enabled": true
+		},
+		{
+			"Name": "StateTree",
+			"Enabled": true
+		},
+		{
+			"Name": "GameplayStateTree",
 			"Enabled": true
 		},
 		{

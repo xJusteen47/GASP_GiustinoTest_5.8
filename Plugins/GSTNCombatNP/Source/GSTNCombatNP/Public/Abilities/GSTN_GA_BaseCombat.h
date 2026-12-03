@@ -92,10 +92,17 @@ public:
 	TArray<TSoftObjectPtr<UGSTN_CombatTimeline>> PlayableTimelines;
 
 	/**
+	 * Inline timeline phases owned by this ability Blueprint (keyed by phase name, e.g. "Startup", "Loop", "Finisher").
+	 * Registered deterministically in lexical key order when tables are built, and played from the graph with Play Named Timeline And Wait.
+	 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Combat|Timeline")
+	TMap<FName, FGSTN_CombatTimelineData> NamedTimelines;
+
+	/**
 	 * For a host: a played timeline that is interrupted (a hit, a cancel into another move, a ricochet, a tail cancel) ends the whole ability after
 	 * its On Interrupted pin ran, as it ends a standard move. Off: the host stays active and its graph decides. A completed play never ends a host
 	 */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Combat|Timeline", meta = (EditCondition = "!bPlayTimelineOnActivation"))
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Combat|Timeline", meta = (EditCondition = "!bPlayTimelineOnActivation", EditConditionHides))
 	bool bEndWhenTimelineInterrupted = true;
 
 	/** True for a host (bPlayTimelineOnActivation off) */
@@ -108,6 +115,11 @@ public:
 	 * ability system's simulation step, while a frame is restored, with the gate closed or for a timeline not registered for this class
 	 */
 	EGSTN_TimelineStartRefusal PlayTimeline(const UGSTN_CombatTimeline* Timeline, int32 TaskIndex = INDEX_NONE);
+
+	/**
+	 * Starts the inline phase PhaseName from NamedTimelines in the frame being simulated, with the same rules and pins as PlayTimeline.
+	 */
+	EGSTN_TimelineStartRefusal PlayNamedTimeline(FName PhaseName, int32 TaskIndex = INDEX_NONE);
 
 	/** True while a timeline of this ability runs (its own on activation, or one played by the node) */
 	UFUNCTION(BlueprintPure, Category = "Combat|Timeline")
@@ -247,6 +259,30 @@ public:
 	/** Tag windows a move holds at a time (Open Move Tag Window) */
 	static constexpr int32 MaxTagWindows = 2;
 
+	// ---- Rollback-safe Blueprint state slots: synced via FSync* so Blueprint graphs can track phases/counters without desync
+
+	/** Number of rollback-safe integer slots available to Blueprint move graphs (0..3) */
+	static constexpr int32 MaxMoveIntSlots = 4;
+
+	/** Number of rollback-safe boolean slots available to Blueprint move graphs (0..7) */
+	static constexpr int32 MaxMoveBoolSlots = 8;
+
+	/** Writes a rollback-safe integer slot (0..3). Refused outside the active simulation tick or during frame restore */
+	UFUNCTION(BlueprintCallable, Category = "Combat|Move State", meta = (DisplayName = "Set Move Int"))
+	bool SetMoveInt(int32 Slot, int32 Value);
+
+	/** Reads a rollback-safe integer slot (0..3); 0 when Slot is out of range */
+	UFUNCTION(BlueprintPure, Category = "Combat|Move State", meta = (DisplayName = "Get Move Int"))
+	int32 GetMoveInt(int32 Slot) const;
+
+	/** Writes a rollback-safe boolean slot (0..7). Refused outside the active simulation tick or during frame restore */
+	UFUNCTION(BlueprintCallable, Category = "Combat|Move State", meta = (DisplayName = "Set Move Bool"))
+	bool SetMoveBool(int32 Slot, bool bValue);
+
+	/** Reads a rollback-safe boolean slot (0..7); false when Slot is out of range */
+	UFUNCTION(BlueprintPure, Category = "Combat|Move State", meta = (DisplayName = "Get Move Bool"))
+	bool GetMoveBool(int32 Slot) const;
+
 protected:
 	/**
 	 * Called once when the timeline starts: in ActivateAbility for a command, in the adoption tick for an activation that waited.
@@ -332,6 +368,16 @@ private:
 
 	/** Move events are simulation events: none while the ability system restores a frame */
 	bool CanRaiseMoveEvents() const;
+
+	/** True when this ability may mutate synced move slots (active, inside simulation tick, not restoring a frame) */
+	bool CanMutateSimState() const;
+
+	/** Starts a resolved timeline registry entry from PlayTimeline / PlayNamedTimeline */
+	EGSTN_TimelineStartRefusal StartPlayEntry(int32 Entry, int32 TaskIndex, const FString& TargetLabel, const TCHAR* MissingHint);
+
+	/** Rollback-safe integer slots (0..3) */
+	FSyncInteger& MoveIntSlot(int32 Slot);
+	const FSyncInteger& MoveIntSlot(int32 Slot) const;
 
 	/** An Event key was crossed: its cue, its gameplay event and its move actions (CP2), then On Move Key. Stops when the move stops running */
 	void RunKey(const FGSTN_TimelineTrack_Event& Key, int32 TrackIndex, int32 TimelineFrame);
@@ -449,4 +495,29 @@ private:
 	/** What PreloadTimelineContent loaded (the timeline asset and the montage): nothing else keeps them in memory, and a montage collected on one machine only would desynchronise the played montages */
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UObject>> LoadedContent;
+
+	UPROPERTY(Transient)
+	FSyncInteger MoveIntSlot0;
+
+	UPROPERTY(Transient)
+	FSyncInteger MoveIntSlot1;
+
+	UPROPERTY(Transient)
+	FSyncInteger MoveIntSlot2;
+
+	UPROPERTY(Transient)
+	FSyncInteger MoveIntSlot3;
+
+	UPROPERTY(Transient)
+	FSyncByte MoveBoolMask;
+};
+
+/**
+ * Concrete data-driven combat move (standard timeline, no custom Blueprint graph needed): bind it directly in a kit or weapon with
+ * a TimelineOverride instead of creating an empty GA_* Blueprint per move.
+ */
+UCLASS(BlueprintType, Blueprintable, meta = (DisplayName = "GSTN Timeline Move"))
+class GSTNCOMBATNP_API UGSTN_GA_TimelineMove : public UGSTN_GA_BaseCombat
+{
+	GENERATED_BODY()
 };

@@ -35,6 +35,7 @@
 #include "MoverSimulationTypes.h"
 #include "MoveLibrary/MovementUtilsTypes.h"
 #include "Input/GSTN_InputConfigSource.h"
+#include "Sources/GSTN_InputSource.h"
 #include "GSTN_CombatSimComponent.generated.h"
 
 enum class EGSTN_SupportWeaponStats : uint8;
@@ -121,7 +122,7 @@ struct TStructOpsTypeTraits<FGSTN_BodyCapsulePresentTickFunction> : public TStru
 
 UCLASS(ClassGroup = (Combat), Blueprintable, meta = (BlueprintSpawnableComponent))
 class GSTNCOMBATNP_API UGSTN_CombatSimComponent : public UNetworkPredictionComponent, public IGSTN_InputSimHost, public IGSTN_CommandSourceInterface, public IGSTN_SnapshotSource, public IGSTN_CombatTickServices,
-	public IMoverInputProducerInterface, public IGSTN_InputConfigSource
+	public IMoverInputProducerInterface, public IGSTN_InputConfigSource, public IGSTN_AIInputSourceProvider
 {
 	GENERATED_BODY()
 
@@ -747,6 +748,9 @@ public:
 	/** Makes the input command; must implement IGSTN_InputSource. Default: the local player (UGSTN_PlayerInputSource), use UGSTN_AIInputSource for pawns the server drives */
 	UPROPERTY(EditDefaultsOnly, Instanced, Category = "Combat|Input", meta = (MustImplement = "/Script/GSTNInputNP.GSTN_InputSource"))
 	TObjectPtr<UObject> InputSource;
+
+	virtual UGSTN_AIInputSource* GetAIInputSource() const override { return Cast<UGSTN_AIInputSource>(InputSource.Get()); }
+	virtual void SetAIInputSource(UGSTN_AIInputSource* NewSource) override { InputSource = NewSource; }
 
 	/** Facing, context tags and landing events of the owner's movement. Default: Mover */
 	UPROPERTY(EditDefaultsOnly, Instanced, Category = "Combat|Input")

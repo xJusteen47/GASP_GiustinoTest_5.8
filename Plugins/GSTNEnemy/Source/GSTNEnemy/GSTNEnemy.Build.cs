@@ -17,6 +17,8 @@ public class GSTNEnemy : ModuleRules
 			"GameplayTags",
 			"GameplayAbilities",
 			"AIModule",
+			"StateTreeModule",
+			"GameplayStateTreeModule",
 			"GSTNInputCore",
 			"GSTNInputNP",
 			"GSTNCombatCore",

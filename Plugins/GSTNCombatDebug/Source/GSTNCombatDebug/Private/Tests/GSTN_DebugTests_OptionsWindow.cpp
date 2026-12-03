@@ -48,4 +48,24 @@ bool FGSTN_DebugOptionsWindowTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_DebugOptionsTabsTest, "GSTNCombat.Debug.OptionsWindow.Tabs",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FGSTN_DebugOptionsTabsTest::RunTest(const FString& Parameters)
+{
+	TestEqual(TEXT("Greybox belongs to Playtest"), SGSTN_DebugOptionsPanel::TabOf(TEXT("gstn.Greybox")), EGSTN_DebugOptionsTab::Playtest);
+	TestEqual(TEXT("Loco.Base belongs to Playtest"), SGSTN_DebugOptionsPanel::TabOf(TEXT("gstn.Loco.Base")), EGSTN_DebugOptionsTab::Playtest);
+	TestEqual(TEXT("Hitboxes belongs to Playtest"), SGSTN_DebugOptionsPanel::TabOf(TEXT("gstn.Combat.Debug.Hitboxes")), EGSTN_DebugOptionsTab::Playtest);
+	TestEqual(TEXT("Camera.Anchor belongs to Playtest"), SGSTN_DebugOptionsPanel::TabOf(TEXT("gstn.Camera.AnchorBlend")), EGSTN_DebugOptionsTab::Playtest);
+	TestEqual(TEXT("Enemy debug belongs to Playtest"), SGSTN_DebugOptionsPanel::TabOf(TEXT("gstn.Enemy.Debug.Brain")), EGSTN_DebugOptionsTab::Playtest);
+
+	TestEqual(TEXT("Skid.Motion belongs to Tuning"), SGSTN_DebugOptionsPanel::TabOf(TEXT("gstn.Skid.Motion")), EGSTN_DebugOptionsTab::Tuning);
+	TestEqual(TEXT("Grab belongs to Tuning"), SGSTN_DebugOptionsPanel::TabOf(TEXT("gstn.Grab.MaxHold")), EGSTN_DebugOptionsTab::Tuning);
+	TestEqual(TEXT("Audio belongs to Tuning"), SGSTN_DebugOptionsPanel::TabOf(TEXT("gstn.Audio.Surface")), EGSTN_DebugOptionsTab::Tuning);
+	TestEqual(TEXT("Camera non-anchor belongs to Tuning"), SGSTN_DebugOptionsPanel::TabOf(TEXT("gstn.Camera.Distance")), EGSTN_DebugOptionsTab::Tuning);
+
+	TestEqual(TEXT("Minion debug falls into AllLegacy"), SGSTN_DebugOptionsPanel::TabOf(TEXT("gstn.Minion.Debug.LOD")), EGSTN_DebugOptionsTab::AllLegacy);
+	TestEqual(TEXT("Unclassified probe falls into AllLegacy"), SGSTN_DebugOptionsPanel::TabOf(TEXT("gstn.TestProbe.Debug.Switch")), EGSTN_DebugOptionsTab::AllLegacy);
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

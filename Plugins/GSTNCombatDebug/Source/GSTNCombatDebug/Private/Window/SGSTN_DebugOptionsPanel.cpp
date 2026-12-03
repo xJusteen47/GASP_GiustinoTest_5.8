@@ -207,6 +207,48 @@ FString SGSTN_DebugOptionsPanel::GroupOf(const FString& VariableName)
 	return Parts.Num() >= 3 ? Parts[1] : FString(TEXT("Other"));
 }
 
+EGSTN_DebugOptionsTab SGSTN_DebugOptionsPanel::TabOf(const FString& VariableName)
+{
+	// Daily playtest switches: greybox, loco base, hitbox/hurtbox/hitlog overlays, camera anchor, enemy spawn/debug, key debug draws
+	if (VariableName.Equals(TEXT("gstn.Greybox"), ESearchCase::IgnoreCase)
+		|| VariableName.Equals(TEXT("gstn.Loco.Base"), ESearchCase::IgnoreCase)
+		|| VariableName.Equals(TEXT("gstn.Combat.Debug.Hitboxes"), ESearchCase::IgnoreCase)
+		|| VariableName.Equals(TEXT("gstn.Combat.Debug.Hurtboxes"), ESearchCase::IgnoreCase)
+		|| VariableName.Equals(TEXT("gstn.Combat.Debug.HitLog"), ESearchCase::IgnoreCase)
+		|| VariableName.Equals(TEXT("gstn.Combat.KitPlaceholderLook"), ESearchCase::IgnoreCase)
+		|| VariableName.StartsWith(TEXT("gstn.Camera.Anchor"), ESearchCase::IgnoreCase)
+		|| VariableName.StartsWith(TEXT("gstn.Debug.SpeedGraph"), ESearchCase::IgnoreCase)
+		|| VariableName.Equals(TEXT("gstn.Debug.ShowTestKits"), ESearchCase::IgnoreCase)
+		|| VariableName.StartsWith(TEXT("gstn.Enemy."), ESearchCase::IgnoreCase)
+		|| VariableName.Equals(TEXT("gstn.Wall.Debug.Draw"), ESearchCase::IgnoreCase)
+		|| VariableName.Equals(TEXT("gstn.Platform.Debug.Draw"), ESearchCase::IgnoreCase)
+		|| VariableName.Equals(TEXT("gstn.Anim.Debug.GroundContactFix"), ESearchCase::IgnoreCase))
+	{
+		return EGSTN_DebugOptionsTab::Playtest;
+	}
+
+	// Active gameplay & presentation tuning switches
+	if (VariableName.StartsWith(TEXT("gstn.Skid."), ESearchCase::IgnoreCase)
+		|| VariableName.StartsWith(TEXT("gstn.RunStage."), ESearchCase::IgnoreCase)
+		|| VariableName.StartsWith(TEXT("gstn.RunStart."), ESearchCase::IgnoreCase)
+		|| VariableName.StartsWith(TEXT("gstn.Grab."), ESearchCase::IgnoreCase)
+		|| VariableName.StartsWith(TEXT("gstn.Held."), ESearchCase::IgnoreCase)
+		|| VariableName.StartsWith(TEXT("gstn.Equipment."), ESearchCase::IgnoreCase)
+		|| VariableName.StartsWith(TEXT("gstn.Camera."), ESearchCase::IgnoreCase)
+		|| VariableName.StartsWith(TEXT("gstn.Loco."), ESearchCase::IgnoreCase)
+		|| VariableName.StartsWith(TEXT("gstn.Audio."), ESearchCase::IgnoreCase)
+		|| VariableName.StartsWith(TEXT("gstn.Haptics."), ESearchCase::IgnoreCase)
+		|| VariableName.StartsWith(TEXT("gstn.Respawn."), ESearchCase::IgnoreCase)
+		|| VariableName.StartsWith(TEXT("gstn.Mission."), ESearchCase::IgnoreCase)
+		|| VariableName.StartsWith(TEXT("gstn.Getup."), ESearchCase::IgnoreCase)
+		|| VariableName.StartsWith(TEXT("gstn.Mesh."), ESearchCase::IgnoreCase))
+	{
+		return EGSTN_DebugOptionsTab::Tuning;
+	}
+
+	return EGSTN_DebugOptionsTab::AllLegacy;
+}
+
 void SGSTN_DebugOptionsPanel::Construct(const FArguments& InArgs)
 {
 	for (const FString& Name : FGSTN_DebugKitPicker::GetMenuKitNames())
@@ -369,6 +411,32 @@ void SGSTN_DebugOptionsPanel::Construct(const FArguments& InArgs)
 			]
 		]
 		+ SVerticalBox::Slot()
+		.AutoHeight()
+		.Padding(6.f, 0.f, 6.f, 4.f)
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot()
+			.AutoWidth()
+			.Padding(0.f, 0.f, 4.f, 0.f)
+			[
+				MakeTabButton(EGSTN_DebugOptionsTab::Playtest, LOCTEXT("TabPlaytest", "Playtest"),
+					LOCTEXT("TabPlaytestTip", "Daily playtest switches (greybox, locomotion base, hitboxes, hurtboxes, camera anchor, enemy)."))
+			]
+			+ SHorizontalBox::Slot()
+			.AutoWidth()
+			.Padding(0.f, 0.f, 4.f, 0.f)
+			[
+				MakeTabButton(EGSTN_DebugOptionsTab::Tuning, LOCTEXT("TabTuning", "Tuning"),
+					LOCTEXT("TabTuningTip", "Active gameplay and presentation tuning variables (skid, run stages, grab, held, audio, haptics)."))
+			]
+			+ SHorizontalBox::Slot()
+			.AutoWidth()
+			[
+				MakeTabButton(EGSTN_DebugOptionsTab::AllLegacy, LOCTEXT("TabAllLegacy", "All / Legacy"),
+					LOCTEXT("TabAllLegacyTip", "Every remaining gstn.* variable (collapsed by default; typing in Search searches all tabs)."))
+			]
+		]
+		+ SVerticalBox::Slot()
 		.FillHeight(1.f)
 		[
 			SNew(SScrollBox)
@@ -381,15 +449,72 @@ void SGSTN_DebugOptionsPanel::Construct(const FArguments& InArgs)
 	Rebuild();
 }
 
+TSharedRef<SWidget> SGSTN_DebugOptionsPanel::MakeTabButton(EGSTN_DebugOptionsTab Tab, const FText& Label, const FText& Tooltip)
+{
+	return SNew(SButton)
+		.ToolTipText(Tooltip)
+		.ButtonColorAndOpacity_Lambda([this, Tab]()
+		{
+			return ActiveTab == Tab ? FLinearColor(0.20f, 0.48f, 0.85f, 1.f) : FLinearColor(0.18f, 0.18f, 0.18f, 1.f);
+		})
+		.OnClicked_Lambda([this, Tab]()
+		{
+			SetActiveTab(Tab);
+			return FReply::Handled();
+		})
+		[
+			SNew(STextBlock)
+			.Text(Label)
+			.Font(FAppStyle::GetFontStyle("BoldFont"))
+		];
+}
+
+void SGSTN_DebugOptionsPanel::SetActiveTab(EGSTN_DebugOptionsTab Tab)
+{
+	if (ActiveTab != Tab)
+	{
+		ActiveTab = Tab;
+		Rebuild();
+	}
+}
+
 void SGSTN_DebugOptionsPanel::Rebuild()
 {
 	Rows->ClearChildren();
 
+	const bool bHasFilter = !Filter.IsEmpty();
+	TArray<FString> Candidates;
+	if (bHasFilter || ActiveTab == EGSTN_DebugOptionsTab::AllLegacy)
+	{
+		// In All/Legacy or while searching, include every registered gstn.* variable so nothing is hidden
+		IConsoleManager::Get().ForEachConsoleObjectThatStartsWith(FConsoleObjectVisitor::CreateLambda(
+			[&Candidates](const TCHAR* Name, IConsoleObject* Object)
+			{
+				if (Object != nullptr && Object->AsVariable() != nullptr && !Object->TestFlags(ECVF_Unregistered))
+				{
+					Candidates.Add(FString(Name));
+				}
+			}), VariablePrefix);
+		Candidates.Sort();
+	}
+	else
+	{
+		Candidates = CollectVariableNames();
+	}
+
 	// Group the names, keeping the alphabetical order inside each group; Combat first, then the others alphabetically
 	TMap<FString, TArray<FString>> Groups;
-	for (const FString& Name : CollectVariableNames())
+	for (const FString& Name : Candidates)
 	{
-		if (Filter.IsEmpty() || Name.Contains(Filter, ESearchCase::IgnoreCase))
+		if (bHasFilter)
+		{
+			if (Name.Contains(Filter, ESearchCase::IgnoreCase))
+			{
+				Groups.FindOrAdd(GroupOf(Name)).Add(Name);
+			}
+			continue;
+		}
+		if (TabOf(Name) == ActiveTab)
 		{
 			Groups.FindOrAdd(GroupOf(Name)).Add(Name);
 		}
@@ -410,12 +535,13 @@ void SGSTN_DebugOptionsPanel::Rebuild()
 		.Padding(8.f)
 		[
 			SNew(STextBlock)
-			.Text(LOCTEXT("Empty", "No gstn.*Debug* variable matches. Clear the filter, or press Refresh after enabling a plugin."))
+			.Text(LOCTEXT("Empty", "No gstn.* variable matches. Clear the filter, switch tab, or press Refresh after enabling a plugin."))
 			.AutoWrapText(true)
 		];
 		return;
 	}
 
+	const bool bStartCollapsed = !bHasFilter && ActiveTab == EGSTN_DebugOptionsTab::AllLegacy;
 	for (const FString& GroupName : GroupNames)
 	{
 		TSharedRef<SVerticalBox> Body = SNew(SVerticalBox);
@@ -437,7 +563,7 @@ void SGSTN_DebugOptionsPanel::Rebuild()
 		.Padding(4.f, 2.f)
 		[
 			SNew(SExpandableArea)
-			.InitiallyCollapsed(false)
+			.InitiallyCollapsed(bStartCollapsed)
 			.HeaderContent()
 			[
 				SNew(STextBlock)

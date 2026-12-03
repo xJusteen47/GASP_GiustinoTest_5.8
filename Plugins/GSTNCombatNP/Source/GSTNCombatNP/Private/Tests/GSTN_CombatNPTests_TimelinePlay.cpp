@@ -173,4 +173,98 @@ bool FGSTN_NPTimelinePlayStartTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_NPNamedTimelinesRegistryTest, "GSTNCombat.NP.TimelinePlay.NamedTimelines", GSTN_TIMELINE_PLAY_TEST_FLAGS)
+bool FGSTN_NPNamedTimelinesRegistryTest::RunTest(const FString& Parameters)
+{
+	using namespace GSTNTimelinePlayTest;
+
+	// UGSTN_GA_TimelineMove is concrete and instantiable for data-driven moves without a Blueprint subclass
+	TestFalse(TEXT("UGSTN_GA_TimelineMove is not abstract"), UGSTN_GA_TimelineMove::StaticClass()->HasAnyClassFlags(CLASS_Abstract));
+
+	UGSTN_TestTimelineHost* HostDefault = GetMutableDefault<UGSTN_TestTimelineHost>();
+	const TMap<FName, FGSTN_CombatTimelineData> SavedNamed = HostDefault->NamedTimelines;
+
+	auto BuildChecksum = [&]() -> uint32
+	{
+		UGSTN_CombatTableSet* Set = NewObject<UGSTN_CombatTableSet>(GetTransientPackage());
+		Set->AddTimelineClass(UGSTN_GA_TimelineMove::StaticClass(), 1, 2, true);
+		Set->AddTimelineClass(UGSTN_TestTimelineHost::StaticClass(), 0, 0, true);
+		Set->AppendAdoptable({});
+
+		const int32 AlphaIdx = Set->FindNamedPlayEntry(UGSTN_TestTimelineHost::StaticClass(), TEXT("Alpha"));
+		const int32 ZebraIdx = Set->FindNamedPlayEntry(UGSTN_TestTimelineHost::StaticClass(), TEXT("Zebra"));
+		TestTrue(TEXT("Alpha registered"), AlphaIdx != INDEX_NONE);
+		TestTrue(TEXT("Zebra registered"), ZebraIdx != INDEX_NONE);
+		TestTrue(TEXT("Lexical order puts Alpha before Zebra"), AlphaIdx < ZebraIdx);
+		TestEqual(TEXT("Missing phase returns INDEX_NONE"), Set->FindNamedPlayEntry(UGSTN_TestTimelineHost::StaticClass(), TEXT("Missing")), INDEX_NONE);
+		TestEqual(TEXT("NAME_None returns INDEX_NONE"), Set->FindNamedPlayEntry(UGSTN_TestTimelineHost::StaticClass(), NAME_None), INDEX_NONE);
+		TestEqual(TEXT("FindMoveEntry never returns a named phase"), Set->FindMoveEntry(UGSTN_TestTimelineHost::StaticClass()), 1);
+
+		const FGSTN_CombatTimelineData* AlphaData = Set->GetTimelineData(AlphaIdx);
+		const FGSTN_CombatTimelineData* ZebraData = Set->GetTimelineData(ZebraIdx);
+		TestTrue(TEXT("Alpha data matches NamedTimelines[Alpha]"), AlphaData == HostDefault->NamedTimelines.Find(TEXT("Alpha")));
+		TestTrue(TEXT("Zebra data matches NamedTimelines[Zebra]"), ZebraData == HostDefault->NamedTimelines.Find(TEXT("Zebra")));
+		TestEqual(TEXT("Alpha TotalFrames"), AlphaData ? AlphaData->TotalFrames : 0, 11);
+		TestEqual(TEXT("Zebra TotalFrames"), ZebraData ? ZebraData->TotalFrames : 0, 22);
+		return Set->ComputeChecksum();
+	};
+
+	FGSTN_CombatTimelineData AlphaData;
+	AlphaData.TotalFrames = 11;
+	AlphaData.FirstActionableFrame = 8;
+	FGSTN_CombatTimelineData ZebraData;
+	ZebraData.TotalFrames = 22;
+	ZebraData.FirstActionableFrame = 15;
+
+	// Insertion order A then Z
+	HostDefault->NamedTimelines.Reset();
+	HostDefault->NamedTimelines.Add(TEXT("Alpha"), AlphaData);
+	HostDefault->NamedTimelines.Add(TEXT("Zebra"), ZebraData);
+	const uint32 ChecksumAZ = BuildChecksum();
+
+	// Insertion order Z then A: must produce identical registry indices and checksum
+	HostDefault->NamedTimelines.Reset();
+	HostDefault->NamedTimelines.Add(TEXT("Zebra"), ZebraData);
+	HostDefault->NamedTimelines.Add(TEXT("Alpha"), AlphaData);
+	const uint32 ChecksumZA = BuildChecksum();
+
+	TestEqual(TEXT("Checksum independent of map insertion order"), ChecksumZA, ChecksumAZ);
+
+	HostDefault->NamedTimelines = SavedNamed;
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_NPMoveStateSlotsTest, "GSTNCombat.NP.TimelinePlay.MoveStateSlots", GSTN_TIMELINE_PLAY_TEST_FLAGS)
+bool FGSTN_NPMoveStateSlotsTest::RunTest(const FString& Parameters)
+{
+	UGSTN_GA_TimelineMove* Move = NewObject<UGSTN_GA_TimelineMove>(GetTransientPackage());
+	TestNotNull(TEXT("Move instantiated"), Move);
+
+	// Defaults are 0 / false
+	for (int32 Slot = 0; Slot < UGSTN_GA_BaseCombat::MaxMoveIntSlots; ++Slot)
+	{
+		TestEqual(TEXT("Default move int is 0"), Move->GetMoveInt(Slot), 0);
+	}
+	for (int32 Slot = 0; Slot < UGSTN_GA_BaseCombat::MaxMoveBoolSlots; ++Slot)
+	{
+		TestFalse(TEXT("Default move bool is false"), Move->GetMoveBool(Slot));
+	}
+
+	// Out-of-range reads are safe defaults
+	TestEqual(TEXT("Int slot -1 reads 0"), Move->GetMoveInt(-1), 0);
+	TestEqual(TEXT("Int slot Max reads 0"), Move->GetMoveInt(UGSTN_GA_BaseCombat::MaxMoveIntSlots), 0);
+	TestFalse(TEXT("Bool slot -1 reads false"), Move->GetMoveBool(-1));
+	TestFalse(TEXT("Bool slot Max reads false"), Move->GetMoveBool(UGSTN_GA_BaseCombat::MaxMoveBoolSlots));
+
+	// Writes outside an active simulation tick are refused
+	TestFalse(TEXT("SetMoveInt refused outside simulation"), Move->SetMoveInt(0, 42));
+	TestEqual(TEXT("Move int unchanged after refused write"), Move->GetMoveInt(0), 0);
+	TestFalse(TEXT("SetMoveBool refused outside simulation"), Move->SetMoveBool(0, true));
+	TestFalse(TEXT("Move bool unchanged after refused write"), Move->GetMoveBool(0));
+	TestFalse(TEXT("Out-of-bounds SetMoveInt refused"), Move->SetMoveInt(UGSTN_GA_BaseCombat::MaxMoveIntSlots, 1));
+	TestFalse(TEXT("Out-of-bounds SetMoveBool refused"), Move->SetMoveBool(UGSTN_GA_BaseCombat::MaxMoveBoolSlots, true));
+
+	return true;
+}
+
 #endif

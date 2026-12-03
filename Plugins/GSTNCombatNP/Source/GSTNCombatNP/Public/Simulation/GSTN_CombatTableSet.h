@@ -72,6 +72,13 @@ public:
 	TArray<TObjectPtr<UGSTN_CombatTimeline>> TimelineOverrides;
 
 	/**
+	 * Per registry entry: inline named phase key (UGSTN_GA_BaseCombat::NamedTimelines) when this entry plays an inline phase of the
+	 * ability class instead of TimelineAsset/Timeline or an external TimelineOverride; NAME_None otherwise.
+	 */
+	UPROPERTY(Transient)
+	TArray<FName> TimelineNamedKeys;
+
+	/**
 	 * The frame data registry entry Index runs: its override's, else its class default's (UGSTN_GA_BaseCombat::GetTimelineData).
 	 * Null if the index is not an entry. The one place the simulation, the abilities and the extensions read a move's frame data from
 	 */
@@ -240,6 +247,12 @@ public:
 	 */
 	int32 FindPlayEntry(const UClass* AbilityClass, const UGSTN_CombatTimeline* Timeline) const;
 
+	/**
+	 * The registry entry an ability of class AbilityClass plays its inline named phase PhaseName with (UGSTN_GA_BaseCombat::NamedTimelines).
+	 * INDEX_NONE when PhaseName is none or not registered
+	 */
+	int32 FindNamedPlayEntry(const UClass* AbilityClass, FName PhaseName) const;
+
 	/** The first registry entry of AbilityClass, the one a command, a forced start or Start Combat Move runs. INDEX_NONE when it is not registered */
 	int32 FindMoveEntry(const UClass* AbilityClass) const;
 
@@ -247,10 +260,11 @@ public:
 	static bool IsHostClass(const UClass* AbilityClass);
 
 	/**
-	 * Registers one timeline class and loads its content. Returns its registry index; with bShareExisting an entry of the same class
-	 * and the same override is not added twice. Override (may be null) replaces the class default's frame data for this entry only
+	 * Registers one timeline class and loads its content. Returns its registry index; with bShareExisting an entry of the same class,
+	 * the same override and the same named key is not added twice. Override (may be null) replaces the class default's frame data for this
+	 * entry only; NamedKey (non-None) points to an entry of the class's NamedTimelines map
 	 */
-	int32 AddTimelineClass(TSubclassOf<UGSTN_GA_BaseCombat> TimelineClass, int32 Tier, int32 DefaultOverrideFrames, bool bShareExisting, UGSTN_CombatTimeline* Override = nullptr);
+	int32 AddTimelineClass(TSubclassOf<UGSTN_GA_BaseCombat> TimelineClass, int32 Tier, int32 DefaultOverrideFrames, bool bShareExisting, UGSTN_CombatTimeline* Override = nullptr, FName NamedKey = NAME_None);
 
 	/**
 	 * CRC32 of the table as bytes: the compiled table, the commands by tag name, the bindings (command, source mask, class path,
