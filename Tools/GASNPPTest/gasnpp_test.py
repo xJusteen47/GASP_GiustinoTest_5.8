@@ -273,10 +273,65 @@ def report(pos_tol=2.0, proxy_pos_tol=None):
     return '\n'.join(lines)
 
 
+# ---- pawns sharing a PlayerStart. The test pawn's capsule is a Blueprint component, so the class default object has no root primitive and
+# AGameModeBase::ChoosePlayerStart sees every PlayerStart as free (EncroachingBlockingGeometry has nothing to test): starts are picked at
+# random and two pawns often spawn on one, pushed ~25 cm apart and still interpenetrating. A scenario that walks one of them into the
+# other pushes it the whole way: the owner of the pushed pawn cannot predict the push (it sees the pusher interpolated, in the past), so
+# Mover reconciles every few frames (bursts of 40-70) and the pushed pawn moves inside a hitstop window. Not netcode: the start pose.
+# Scenarios that do not place the pawns themselves need a reset first: reset_starts() (one PlayerStart each) for a direct call, or run_suite.
+# reset_lanes() measures each lane from the pawn's own spawn, so on L_Test_Combat a pawn that spawned on (-300, 0) gets lane 1 at (-1800, 0)
+# and falls while walking (3 of 5 checked second PIEs, 2026-11-29): it does not undo a random spawn.
+START_APART_CM = 150.0
+
+
+def reset_starts():
+    """Authoritative reset of every pawn (as reset_lanes: pose, velocity zero, Walking, test state) onto its own PlayerStart of the map: keys sorted,
+    starts sorted by location, pawn i on start i. Every pawn ends on a spot ChoosePlayerStart would give it if its occupancy test worked, whatever
+    start it got. Returns the target per key for lanes_settled. Needs at least as many PlayerStarts as pawns."""
+    starts = sorted((a.get_actor_location() for a in unreal.GameplayStatics.get_all_actors_of_class(worlds()[0], unreal.PlayerStart)),
+                    key=lambda v: (round(v.x), round(v.y)))
+    keys = lane_keys()
+    if len(starts) < len(keys):
+        raise RuntimeError(f'{len(keys)} pawns, only {len(starts)} PlayerStarts: use reset_lanes()')
+    targets = {}
+    for key, st in zip(keys, starts):
+        c = comps(worlds()[0])[key]
+        sp = c.get_spawn_location()
+        off = unreal.Vector(st.x - sp.x, st.y - sp.y, 0.0)
+        c.server_reset_test_state(off)
+        targets[key] = (sp.x + off.x, sp.y + off.y, sp.z)
+    for w in worlds():
+        for c in comps(w).values():
+            c.set_stats_probe_enabled(False)
+    return targets
+
+
+def pawn_overlaps(min_cm=START_APART_CM):
+    """Pairs of pawns (authority's copies) closer than min_cm horizontally: [(key_a, key_b, distance_cm)]. Empty = every pawn stands apart."""
+    v = sorted(snap(worlds()[0]).items(), key=lambda kv: str(kv[0]))
+    out = []
+    for i in range(len(v)):
+        for j in range(i + 1, len(v)):
+            a, b = v[i][1]['location'], v[j][1]['location']
+            d = ((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) ** 0.5
+            if d < min_cm:
+                out.append((str(v[i][0]), str(v[j][0]), round(d, 1)))
+    return out
+
+
+def _warn_overlaps(name):
+    """Logs a warning when pawns start on top of each other (see pawn_overlaps); returns the pairs."""
+    pairs = pawn_overlaps()
+    if pairs:
+        unreal.log_warning(f'GASNPP {name}: pawns start on one spot {pairs}: Mover reconciles and positions of this run are not valid, run reset_starts() first')
+    return pairs
+
+
 def scenario_abilities(clients=None, stagger=0.3):
     """Each player: walk forward, dash, buff, dash on cooldown, dash again, stop. Players start `stagger` seconds apart.
     clients: world indices (0 = the host, listen only); default = every player (all_players())."""
     clients = all_players() if clients is None else clients
+    _warn_overlaps('abilities')
     steps = []
     for n, c in enumerate(clients):
         o = n * stagger
@@ -312,6 +367,7 @@ def server_apply(player_key, effect_class_name):
 
 
 def scenario_forced_rollback(client=1):
+    _warn_overlaps('forced_rollback')
     steps = [
         (0.0, lambda: ('move', hold(client, 'move', (0, 1, 0)))),
         (1.0, lambda: ('dash', press(client, 'dash'))),
@@ -1106,6 +1162,9 @@ def scenario_combat_spike(client=1, dash_button='Dash'):
     except Exception:
         hs, hs_frames = -1, 8
     run = _Run('combat_spike', client)
+    # Valid only from separate start spots: a pawn spawned on the same PlayerStart is pushed by the walk (see pawn_overlaps)
+    overlaps = _warn_overlaps('combat_spike')
+    run.check('pawns start apart (reset_starts before a direct call)', not overlaps, f'{overlaps}' if overlaps else '')
 
     def dash_checks(t0, t1):
         return [
