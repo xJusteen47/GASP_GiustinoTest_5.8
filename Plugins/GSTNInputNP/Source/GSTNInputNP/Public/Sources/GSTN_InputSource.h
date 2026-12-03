@@ -150,6 +150,26 @@ private:
 	uint32 Taps = 0;
 	FVector2D Stick = FVector2D::ZeroVector;
 	FGameplayTag ForcedCommand;
+	UPROPERTY()
 	FRotator Aim = FRotator::ZeroRotator;
 	bool bAimSet = false;
+};
+
+UINTERFACE(MinimalAPI)
+class UGSTN_AIInputSourceProvider : public UInterface
+{
+	GENERATED_BODY()
+};
+
+/**
+ * Implemented by a component that owns the active IGSTN_InputSource (e.g. UGSTN_CombatSimComponent) so external AI drivers
+ * such as GSTNEnemy can read or bind a UGSTN_AIInputSource without linking GSTNCombatNP.
+ */
+class GSTNINPUTNP_API IGSTN_AIInputSourceProvider
+{
+	GENERATED_BODY()
+
+public:
+	virtual UGSTN_AIInputSource* GetAIInputSource() const = 0;
+	virtual void SetAIInputSource(UGSTN_AIInputSource* NewSource) = 0;
 };

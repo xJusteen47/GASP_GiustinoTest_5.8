@@ -7,6 +7,9 @@
 #include "Loadout/GSTN_LoadoutData.h"
 #include "GSTN_EnemyAIController.generated.h"
 
+class UStateTreeAIComponent;
+class UGSTN_EnemyArchetype;
+
 /**
  * Possesses an enemy fighter on the authority. Once the pawn has begun play it accepts Loadout on the fighter's UGSTN_LoadoutComponent,
  * looked up like the combat component does (on the pawn first: the test character carries one; else on the PlayerState, which is why it
@@ -37,8 +40,14 @@ protected:
 	virtual void Tick(float DeltaSeconds) override;
 
 private:
+	/** Applies UGSTN_EnemyConfigComponent::Archetype (loadout, team, brain/StateTree) if present on InPawn */
+	void ApplyArchetypeFromPawn(APawn& InPawn);
+
 	/** Accepts Loadout on the PlayerState's loadout component; false while the PlayerState or the pawn is not ready */
 	bool TryApplyLoadout();
+
+	UPROPERTY(Transient)
+	TObjectPtr<UStateTreeAIComponent> StateTreeComponent;
 
 	bool bLoadoutPending = false;
 	int32 LoadoutAttempts = 0;

@@ -1,8 +1,13 @@
 #include "GSTN_EnemyAIController.h"
 
+#include "Components/StateTreeAIComponent.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerState.h"
+#include "GSTN_EnemyArchetype.h"
+#include "GSTN_FighterBrainSource.h"
 #include "Loadout/GSTN_LoadoutComponent.h"
+#include "Sources/GSTN_InputSource.h"
+#include "StateTree.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogGSTNEnemy, Log, All);
 
@@ -17,6 +22,10 @@ AGSTN_EnemyAIController::AGSTN_EnemyAIController(const FObjectInitializer& Objec
 void AGSTN_EnemyAIController::OnPossess(APawn* InPawn)
 {
 	Super::OnPossess(InPawn);
+	if (InPawn)
+	{
+		ApplyArchetypeFromPawn(*InPawn);
+	}
 	SetGenericTeamId(FGenericTeamId(Team));
 	if (!HasAuthority() || !Loadout.PrimaryKit.IsValid())
 	{
@@ -27,6 +36,76 @@ void AGSTN_EnemyAIController::OnPossess(APawn* InPawn)
 	LoadoutAttempts = 0;
 	bLoadoutPending = true;
 	SetActorTickEnabled(true);
+}
+
+void AGSTN_EnemyAIController::ApplyArchetypeFromPawn(APawn& InPawn)
+{
+	const UGSTN_EnemyConfigComponent* Config = InPawn.FindComponentByClass<UGSTN_EnemyConfigComponent>();
+	const UGSTN_EnemyArchetype* Archetype = Config ? Config->Archetype.Get() : nullptr;
+	if (!Archetype)
+	{
+		return;
+	}
+
+	Loadout = Archetype->Loadout;
+	Team = Archetype->Team;
+
+	// Bind or update the pawn's AI input source without linking GSTNCombatNP directly
+	UActorComponent* ProviderComponent = nullptr;
+	IGSTN_AIInputSourceProvider* Provider = nullptr;
+	for (UActorComponent* Component : InPawn.GetComponents())
+	{
+		if (IGSTN_AIInputSourceProvider* Found = Cast<IGSTN_AIInputSourceProvider>(Component))
+		{
+			ProviderComponent = Component;
+			Provider = Found;
+			break;
+		}
+	}
+
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	if (!Archetype->StateTreeAsset.IsNull())
+	{
+		if (UStateTree* Tree = Archetype->StateTreeAsset.LoadSynchronous())
+		{
+			if (Provider)
+			{
+				UGSTN_AIInputSource* Existing = Provider->GetAIInputSource();
+				if (!Existing || Existing->IsA<UGSTN_FighterBrainSource>())
+				{
+					Provider->SetAIInputSource(NewObject<UGSTN_AIInputSource>(ProviderComponent));
+				}
+			}
+			if (!StateTreeComponent)
+			{
+				StateTreeComponent = NewObject<UStateTreeAIComponent>(this, TEXT("GSTN_EnemyStateTree"));
+				StateTreeComponent->RegisterComponent();
+			}
+			StateTreeComponent->SetStartLogicAutomatically(false);
+			StateTreeComponent->SetStateTree(Tree);
+			StateTreeComponent->StartLogic();
+		}
+		return;
+	}
+
+	if (Provider)
+	{
+		UGSTN_FighterBrainSource* Brain = Cast<UGSTN_FighterBrainSource>(Provider->GetAIInputSource());
+		if (!Brain)
+		{
+			Brain = NewObject<UGSTN_FighterBrainSource>(ProviderComponent);
+			Provider->SetAIInputSource(Brain);
+		}
+		Brain->Tuning = Archetype->BrainTuning;
+		if (!Archetype->Actions.IsEmpty())
+		{
+			Brain->Actions = Archetype->Actions;
+		}
+	}
 }
 
 void AGSTN_EnemyAIController::Tick(float DeltaSeconds)

@@ -8,6 +8,14 @@
 class IConsoleVariable;
 class SVerticalBox;
 
+/** Tabs of the Debug Options panel to separate daily playtest switches from tuning and full cvar list */
+enum class EGSTN_DebugOptionsTab : uint8
+{
+	Playtest,
+	Tuning,
+	AllLegacy,
+};
+
 /**
  * The Debug Options window: the editor tab that gathers every debug switch of the GSTN plugins, in the spirit of the options window of the
  * Game Animation Sample (an editor tab whose buttons set console variables, next to the viewport instead of over the game).
@@ -32,9 +40,15 @@ public:
 	/** The group a name belongs to: the second part of gstn.<Group>.<...>, or "Other" */
 	static FString GroupOf(const FString& VariableName);
 
+	/** Which tab of the panel owns VariableName (Playtest = daily switches, Tuning = active gameplay tuning, AllLegacy = everything else) */
+	static EGSTN_DebugOptionsTab TabOf(const FString& VariableName);
+
 private:
 	/** Builds the rows again from the console (a plugin loaded later registers its variables later) */
 	void Rebuild();
+
+	TSharedRef<SWidget> MakeTabButton(EGSTN_DebugOptionsTab Tab, const FText& Label, const FText& Tooltip);
+	void SetActiveTab(EGSTN_DebugOptionsTab Tab);
 
 	TSharedRef<SWidget> MakeRow(const FString& Name, IConsoleVariable* Variable);
 
@@ -58,4 +72,5 @@ private:
 
 	TSharedPtr<SVerticalBox> Rows;
 	FString Filter;
+	EGSTN_DebugOptionsTab ActiveTab = EGSTN_DebugOptionsTab::Playtest;
 };
