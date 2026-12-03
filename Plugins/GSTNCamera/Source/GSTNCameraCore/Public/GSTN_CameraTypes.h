@@ -432,7 +432,10 @@ struct GSTNCAMERACORE_API FGSTN_CameraShoulderTuning
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera|Shoulder", meta = (ClampMin = "0", ForceUnits = "cm"))
 	float UpOffsetCm = 55.f;
 
-	/** The side used until the player (or the game) overrides it with SetShoulderSide / ToggleShoulderSide */
+	/**
+	 * The side used until the player (or the game) overrides it with SetShoulderSide / ToggleShoulderSide. Right by default (owner 2026-12-01, 19:28 UTC: ADS over the right
+	 * shoulder; a morning request for the left was reverted)
+	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera|Shoulder")
 	EGSTN_ShoulderSide ShoulderSide = EGSTN_ShoulderSide::Right;
 

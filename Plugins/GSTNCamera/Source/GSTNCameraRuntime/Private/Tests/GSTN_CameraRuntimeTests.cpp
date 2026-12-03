@@ -17,6 +17,7 @@
 #include "GSTN_CameraSubjectAdapters.h"
 #include "GSTN_CameraTags.h"
 #include "GameFramework/Actor.h"
+#include "Kismet/GameplayStatics.h"
 #include "Misc/AutomationTest.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -523,6 +524,45 @@ GSTN_CAM_RT_TEST(ShoulderSideSwapSlides)
 	TestTrue(TEXT("toggle flips"), Camera->GetShoulderSide() != Default);
 	Camera->SetShoulderSide(Default);
 	TestEqual(TEXT("set overrides"), Camera->GetShoulderSide(), Default);
+	return true;
+}
+
+GSTN_CAM_RT_TEST(ShoulderSideIsAPlayerSetting)
+{
+	// Owner 2026-12-01: the ADS shoulder is a setting (right by default), saved with the other camera options
+	TestEqual(TEXT("right by default"), FGSTN_CameraUserOptions().ShoulderSide, EGSTN_ShoulderSide::Right);
+
+	FRig Rig;
+	UGSTN_CameraComponent* Camera = Rig.AddCamera(Rig.SpawnSubject(FVector(0, 0, 100)));
+	Run(Camera, 0.1f);
+	TestEqual(TEXT("the default setting reaches the camera"), Camera->GetShoulderSide(), EGSTN_ShoulderSide::Right);
+
+	FGSTN_CameraUserOptions Options = Camera->GetUserOptions();
+	Options.ShoulderSide = EGSTN_ShoulderSide::Left;
+	Camera->SetUserOptions(Options);
+	Run(Camera, 0.1f);
+	TestEqual(TEXT("changing the setting moves the camera to that shoulder"), Camera->GetShoulderSide(), EGSTN_ShoulderSide::Left);
+
+	// A game's own swap stays until the player changes the setting again (the setting is applied on change, not every frame)
+	Camera->ToggleShoulderSide();
+	Run(Camera, 0.1f);
+	TestEqual(TEXT("a game swap is kept"), Camera->GetShoulderSide(), EGSTN_ShoulderSide::Right);
+	Options.ShoulderSide = EGSTN_ShoulderSide::Right;
+	Camera->SetUserOptions(Options);
+	Run(Camera, 0.1f);
+	Options.ShoulderSide = EGSTN_ShoulderSide::Left;
+	Camera->SetUserOptions(Options);
+	Run(Camera, 0.1f);
+	TestEqual(TEXT("the next change of the setting wins again"), Camera->GetShoulderSide(), EGSTN_ShoulderSide::Left);
+
+	// It persists in the options save game (the slot the local player subsystem writes)
+	const FString Slot(TEXT("GSTNCamera_Options_Test"));
+	UGSTN_CameraOptionsSaveGame* Save = NewObject<UGSTN_CameraOptionsSaveGame>();
+	Save->Options.ShoulderSide = EGSTN_ShoulderSide::Left;
+	TestTrue(TEXT("saved"), UGameplayStatics::SaveGameToSlot(Save, Slot, 0));
+	const UGSTN_CameraOptionsSaveGame* Loaded = Cast<UGSTN_CameraOptionsSaveGame>(UGameplayStatics::LoadGameFromSlot(Slot, 0));
+	TestTrue(TEXT("loaded back with the left shoulder"), Loaded && Loaded->Options.ShoulderSide == EGSTN_ShoulderSide::Left);
+	UGameplayStatics::DeleteGameInSlot(Slot, 0);
 	return true;
 }
 

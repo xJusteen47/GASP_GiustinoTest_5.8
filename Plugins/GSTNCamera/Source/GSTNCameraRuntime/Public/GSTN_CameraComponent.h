@@ -133,6 +133,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Camera")
 	void ToggleShoulderSide();
 
+	/**
+	 * The player's ADS shoulder setting (FGSTN_CameraUserOptions::ShoulderSide) reaches the camera through SetShoulderSide when it differs from
+	 * the last one applied (first frame, a load, a change); otherwise nothing, so a game's own SetShoulderSide stays. True when it applied
+	 */
+	bool ApplyUserShoulderSide(const FGSTN_CameraUserOptions& UserOptions);
+
 	/** The side in force: the override, else the settings default */
 	UFUNCTION(BlueprintPure, Category = "Camera")
 	EGSTN_ShoulderSide GetShoulderSide() const;
@@ -271,6 +277,9 @@ private:
 	bool bHasShoulderSideOverride = false;
 	EGSTN_ShoulderSide ShoulderSideOverride = EGSTN_ShoulderSide::Right;
 	bool bSwapShoulderWasDown = false;
+	/** The user shoulder setting last handed to SetShoulderSide (ApplyUserShoulderSide) */
+	bool bUserShoulderApplied = false;
+	EGSTN_ShoulderSide AppliedUserShoulder = EGSTN_ShoulderSide::Right;
 	FGSTN_CameraSubjectState SubjectOverride;
 	bool bHasSubjectOverride = false;
 

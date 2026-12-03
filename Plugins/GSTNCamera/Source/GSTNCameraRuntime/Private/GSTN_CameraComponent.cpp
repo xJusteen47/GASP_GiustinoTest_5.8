@@ -27,6 +27,8 @@ namespace GSTNCameraComponentPrivate
 	static TAutoConsoleVariable<int32> CVarAutoFollow(TEXT("gstn.Camera.AutoFollow"), 1, TEXT("0 turns the gentle auto follow (camera turns behind the runner) off, 1 on."));
 	static TAutoConsoleVariable<int32> CVarAssist(TEXT("gstn.Camera.Assist"), 0, TEXT("1 turns Camera Assist on: hold recenter and the move stick turns the camera."));
 	static TAutoConsoleVariable<int32> CVarDistance(TEXT("gstn.Camera.Distance"), 1, TEXT("Camera distance: 0 = near, 1 = medium, 2 = far."));
+	static TAutoConsoleVariable<int32> CVarShoulderSide(TEXT("gstn.Camera.ShoulderSide"), 0,
+		TEXT("Player setting, the ADS (over the shoulder) side: 0 = right (default), 1 = left. Saved in the camera options slot when changed."));
 	static TAutoConsoleVariable<int32> CVarLookLog(TEXT("gstn.Camera.LookLog"), 0, TEXT("1 = one CSV row per camera frame in Saved/Logs/gstn_camera_look_<pawn>.csv: control rotation before the camera, look delta, orbit pitch and its clamp, view pitch, written control rotation. Diagnostics for the P1a pitch lock (2026-11-21)."));
 	static TAutoConsoleVariable<int32> CVarOcclusion(TEXT("gstn.Camera.Occlusion"), 1, TEXT("0 turns the occlusion probe (fade and pull-in) off."));
 
@@ -503,6 +505,22 @@ void UGSTN_CameraComponent::ApplyLook(const FGSTN_CameraSubjectState& Subject, F
 	{
 		Subsystem->EnsureInputContext(Controller, Settings);
 	}
+
+	// The ADS shoulder is a player setting (owner 2026-12-01: right by default, the player can choose left). Until a settings menu exists the
+	// cvar sets it and saves it in the options slot; the option reaches the camera through SetShoulderSide whenever it differs from the last
+	// one applied (load, change), so a game's own SetShoulderSide stays until the player changes the setting
+	static int32 LastShoulder = 0;
+	const int32 NowShoulder = FMath::Clamp(CVarShoulderSide.GetValueOnGameThread(), 0, 1);
+	if (NowShoulder != LastShoulder)
+	{
+		LastShoulder = NowShoulder;
+		UserOptions.ShoulderSide = NowShoulder == 1 ? EGSTN_ShoulderSide::Left : EGSTN_ShoulderSide::Right;
+		if (Subsystem)
+		{
+			Subsystem->SaveUserOptions();
+		}
+	}
+	ApplyUserShoulderSide(UserOptions);
 
 	// The Enhanced Input actions are polled, so the plugin needs no input component of its own
 	bool bRecenterDown = false;
@@ -1354,6 +1372,18 @@ FGSTN_CameraUserOptions UGSTN_CameraComponent::GetUserOptions()
 void UGSTN_CameraComponent::SetUserOptions(const FGSTN_CameraUserOptions& NewOptions)
 {
 	Options() = NewOptions;
+}
+
+bool UGSTN_CameraComponent::ApplyUserShoulderSide(const FGSTN_CameraUserOptions& UserOptions)
+{
+	if (bUserShoulderApplied && AppliedUserShoulder == UserOptions.ShoulderSide)
+	{
+		return false;
+	}
+	bUserShoulderApplied = true;
+	AppliedUserShoulder = UserOptions.ShoulderSide;
+	SetShoulderSide(UserOptions.ShoulderSide);
+	return true;
 }
 
 void UGSTN_CameraComponent::SetDistancePreset(EGSTN_CameraDistancePreset Preset)

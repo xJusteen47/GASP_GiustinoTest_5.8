@@ -37,4 +37,11 @@ struct GSTNLINKNP_API FGSTN_LinkMash
 	 * EndFrame (no mash) or once the escape frame is reached
 	 */
 	static bool Step(FGSTN_LinkFragment& Fragment, const FGSTN_InputHistory& History, const FGSTN_MashRule& Rule, uint32 Mask, int32 Frame);
+
+	/**
+	 * The grabber's escape time scale (its snapshot extension's EscapeScaleQ, FGSTN_LinkEscapeScale): pushes the Body EndFrame later by the
+	 * frames the scale takes away on Frame (a stopped timer: one per frame), before the mash counts. Nothing without an EndFrame, once the escape
+	 * frame is reached, or at the normal scale. True when EndFrame changed
+	 */
+	static bool DelayEscape(FGSTN_LinkFragment& Fragment, uint8 GrabberEscapeScaleQ, int32 Frame);
 };

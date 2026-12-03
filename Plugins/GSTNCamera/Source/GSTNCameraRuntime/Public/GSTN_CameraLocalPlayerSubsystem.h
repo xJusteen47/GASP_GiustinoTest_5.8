@@ -43,6 +43,14 @@ struct GSTNCAMERARUNTIME_API FGSTN_CameraUserOptions
 	/** Accessibility: hold recenter and the move stick turns the camera (Astro Bot) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera|Options")
 	bool bCameraAssist = false;
+
+	/**
+	 * Which shoulder the aim (ADS) camera looks over: a player setting, right by default (owner 2026-12-01). Applied through
+	 * UGSTN_CameraComponent::SetShoulderSide when it loads or changes; the cvar gstn.Camera.ShoulderSide (0 right, 1 left) sets and saves it
+	 * until a settings menu exists
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera|Options")
+	EGSTN_ShoulderSide ShoulderSide = EGSTN_ShoulderSide::Right;
 };
 
 UCLASS()

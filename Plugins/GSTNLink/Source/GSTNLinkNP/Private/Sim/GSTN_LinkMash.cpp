@@ -7,6 +7,7 @@
 #include "Input/GSTN_ButtonMap.h"
 #include "Input/GSTN_InputHistory.h"
 #include "Sim/GSTN_LinkFragment.h"
+#include "State/GSTN_LinkEscapeScale.h"
 #include "State/GSTN_LinkMath.h"
 
 int32 FGSTN_LinkMash::InitialEndFrame(const FGSTN_MashRule& Rule, int32 LinkFrame, float DamagePercent, float Resistance)
@@ -79,4 +80,20 @@ bool FGSTN_LinkMash::Step(FGSTN_LinkFragment& Fragment, const FGSTN_InputHistory
 	Body.EndFrame = NewEnd;
 	Fragment.MashProcessedFrame = FMath::Max(Fragment.MashProcessedFrame, Latest);
 	return bChanged;
+}
+
+bool FGSTN_LinkMash::DelayEscape(FGSTN_LinkFragment& Fragment, uint8 GrabberEscapeScaleQ, int32 Frame)
+{
+	FGSTN_LinkState& Body = Fragment.Links.Body;
+	if (!Body.IsActive() || Body.EndFrame <= 0 || UGSTN_LinkMath::MashEscaped(Body.EndFrame, Frame))
+	{
+		return false;
+	}
+	const int32 Delay = FGSTN_LinkEscapeScale::DelayFrames(GrabberEscapeScaleQ, Frame);
+	if (Delay <= 0)
+	{
+		return false;
+	}
+	Body.EndFrame += Delay;
+	return true;
 }

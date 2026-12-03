@@ -57,6 +57,13 @@ public:
 	bool IsReticleShown() const { return (bReticleOn && bModeAllowsReticle) || bHoldAimShown; }
 
 	/**
+	 * True while the player's own toggle (the right stick click) has the reticle on in a mode that allows it: the aim mode the player chose, as
+	 * opposed to a move holding the reticle on for a moment (SetHoldAimShown). The project's camera reads it to go over the shoulder (ADS)
+	 */
+	UFUNCTION(BlueprintPure, Category = "Combat|Precision")
+	bool IsReticleToggledOn() const { return bReticleOn && bModeAllowsReticle; }
+
+	/**
 	 * Shows the reticle while a held button aims (M10: the strong button held with an object in hand aims the throw along the camera), in every
 	 * match mode, without touching the toggle. Local presentation: the move that sets it clears it when it ends. It also sets the command's
 	 * bPrecisionAim, so a simulation that reads it sees the same frames the player saw the reticle

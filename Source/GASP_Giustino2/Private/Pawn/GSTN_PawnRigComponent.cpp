@@ -1,6 +1,7 @@
 #include "Pawn/GSTN_PawnRigComponent.h"
 
 #include "Camera/CameraComponent.h"
+#include "Camera/GSTN_CameraAimBridge.h"
 #include "Camera/GSTN_CameraAnchor.h"
 #include "Camera/GSTN_CameraAnchorLibrary.h"
 #include "Engine/World.h"
@@ -94,6 +95,8 @@ void UGSTN_PawnRigComponent::GetCameraTags_Implementation(FGameplayTagContainer&
 	{
 		OutTags.AddTag(GSTNCameraTags::Request_Aim);
 	}
+	// The camera reads one tag source, and the rig may be the one it finds before the ADS bridge: report the reticle's aim here too
+	UGSTN_CameraAimBridgeComponent::GatherAimCameraTags(GetOwner(), true, OutTags);
 }
 
 void UGSTN_PawnRigComponent::BeginPlay()
@@ -166,6 +169,8 @@ void UGSTN_PawnRigComponent::BuildRig()
 			}
 		}
 		Found->Activate(true);
+		// The reticle (ADS) puts this camera over the shoulder and sends its converged aim
+		UGSTN_CameraAimBridgeComponent::EnsureOn(*Owner);
 	}
 	WireTickOrder();
 }

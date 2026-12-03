@@ -5,6 +5,7 @@
 #include "AbilitySystemComponent.h"
 #include "AbilitySystemGlobals.h"
 #include "CollisionQueryParams.h"
+#include "Components/PrimitiveComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
@@ -277,6 +278,10 @@ void UGSTN_HeldSubsystem::HandlePostFixedTick(int32 ServerFrame, int32 EndTimeMS
 		DrawDebugFrame(ServerFrame);
 	}
 #endif
+	if (!bResimulating)
+	{
+		UpdateAimedBodyView();
+	}
 	if (bResimulating || !HasAuthority())
 	{
 		return;
@@ -285,6 +290,51 @@ void UGSTN_HeldSubsystem::HandlePostFixedTick(int32 ServerFrame, int32 EndTimeMS
 	StepHolds(ServerFrame);
 	ResolvePickups(ServerFrame);
 	StepObjects(ServerFrame);
+}
+
+void UGSTN_HeldSubsystem::UpdateAimedBodyView()
+{
+	// Owner 2026-12-01: while a local player aims a lifted enemy over the shoulder, the body in its hands covers the crosshair. Presentation
+	// only, on this machine: its drawn components are hidden while the player's pawn carries Combat.Held.AimingEnemy, and shown again after.
+	// Nothing in the simulation reads visibility
+	AActor* Hide = nullptr;
+	if (UWorld* World = GetWorld())
+	{
+		for (FConstPlayerControllerIterator It = World->GetPlayerControllerIterator(); It && !Hide; ++It)
+		{
+			const APlayerController* Controller = It->Get();
+			const APawn* Pawn = Controller && Controller->IsLocalController() ? Controller->GetPawn() : nullptr;
+			const UAbilitySystemComponent* AbilitySystem = Pawn ? UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Pawn) : nullptr;
+			if (AbilitySystem && AbilitySystem->HasMatchingGameplayTag(GSTNHeldTags::Held_AimingEnemy))
+			{
+				Hide = FindLiftedEnemy(Pawn);
+			}
+		}
+	}
+	if (AimHiddenBody.Get() != Hide)
+	{
+		for (const TWeakObjectPtr<UPrimitiveComponent>& Weak : AimHiddenComponents)
+		{
+			if (UPrimitiveComponent* Component = Weak.Get())
+			{
+				Component->SetHiddenInGame(false);
+			}
+		}
+		AimHiddenComponents.Reset();
+		AimHiddenBody = Hide;
+		if (Hide)
+		{
+			TInlineComponentArray<UPrimitiveComponent*> Components(Hide);
+			for (UPrimitiveComponent* Component : Components)
+			{
+				if (Component && Component->IsVisible() && !Component->bHiddenInGame)
+				{
+					Component->SetHiddenInGame(true);
+					AimHiddenComponents.Add(Component);
+				}
+			}
+		}
+	}
 }
 
 void UGSTN_HeldSubsystem::PostHoldCommand(AActor* Holder, UGSTN_HeldObjectComponent& Object, bool bHold, EGSTN_HeldBreakReason Reason)
@@ -1323,7 +1373,8 @@ void UGSTN_HeldSubsystem::NoteEnemyThrown(AActor* Holder, AGSTN_Projectile& Shot
 			Command.ExitPosition = FVector3f(Side->GetActorLocation());
 			Command.ExitYawDeg = static_cast<float>(Side->GetActorRotation().Yaw);
 			Command.ExitVelocity = FVector3f(Velocity);
-			Command.ExitFlags = GSTNLinkExitFlags::Teleport;
+			// Owner 2026-12-01, option A: the body flies the shot's arc until it lands (GSTNLink's thrown flight, gravity registered at startup)
+			Command.ExitFlags = static_cast<uint8>(GSTNLinkExitFlags::Teleport | (UGSTN_HeldRules::Get().ThrownEnemies.bBodyFollowsShot ? GSTNLinkExitFlags::ThrownFlight : 0));
 			Command.ImmunityEndFrame = Stamp + 1 + RegrabLockFrames;
 		}
 		FGSTN_InboxEntry Entry = FGSTN_LinkInboxHandlers::MakeCommand(Command);
@@ -1333,6 +1384,7 @@ void UGSTN_HeldSubsystem::NoteEnemyThrown(AActor* Holder, AGSTN_Projectile& Shot
 	};
 	const bool bHolderPosted = PostBreak(Holder, HolderId, false);
 	const bool bEnemyPosted = PostBreak(Enemy, EnemyId, true);
-	UE_LOG(LogGSTNHeld, Log, TEXT("HeldEnemyThrow holder=%d enemy=%d serial=%d speed=%.0f posted=%d%d frame=%d"), HolderId, EnemyId, static_cast<int32>(Serial),
-		Velocity.Size(), bHolderPosted ? 1 : 0, bEnemyPosted ? 1 : 0, Shot.GetSegment().StartFrame);
+	UE_LOG(LogGSTNHeld, Log, TEXT("HeldEnemyThrow holder=%d enemy=%d serial=%d speed=%.0f posted=%d%d frame=%d velocity=%s pitch=%.1f"), HolderId, EnemyId,
+		static_cast<int32>(Serial), Velocity.Size(), bHolderPosted ? 1 : 0, bEnemyPosted ? 1 : 0, Shot.GetSegment().StartFrame, *Velocity.ToCompactString(),
+		Velocity.Rotation().Pitch);
 }
