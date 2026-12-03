@@ -230,4 +230,31 @@ bool FGSTN_WallDebugMetricsCsvTest::RunTest(const FString& Parameters)
 
 #endif
 
+// The profile's wall jump (FGSTN_WallJumpTuning, owner 2026-12-01) launches exactly like the mode's own FGSTN_WallJump with the same numbers
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_WallUtilsJumpFromTuningTest, "GSTN.Wall.Utils.WallJumpFromTuningMatchesLegacy", GSTNWallUtilsCharTest::TestFlags)
+
+bool FGSTN_WallUtilsJumpFromTuningTest::RunTest(const FString& Parameters)
+{
+	FGSTN_WallJump Legacy;
+	Legacy.AwaySpeed = 410.f;
+	Legacy.UpSpeed = 320.f;
+	Legacy.HorizontalMomentumScale = 0.4f;
+	FGSTN_WallJumpTuning Tuning;
+	Tuning.AwaySpeed = Legacy.AwaySpeed;
+	Tuning.UpSpeed = Legacy.UpSpeed;
+	Tuning.HorizontalMomentumScale = Legacy.HorizontalMomentumScale;
+
+	for (const FVector& Up : GSTNWallUtilsCharTest::UpVectors())
+	{
+		const FVector Normal = FVector::CrossProduct(Up, FVector(0.3, 0.7, 0.2)).GetSafeNormal();
+		const FGSTN_WallMovementPlane Plane = UGSTN_WallMovementUtils::MakeMovementPlane(FQuat::Identity, Normal, Up);
+		const FVector Velocity = Plane.HorizontalAxis * 250.0 - Up * 400.0;
+		const FVector A = UGSTN_WallMovementUtils::ComputeWallJumpVelocity(Velocity, Plane, Legacy);
+		const FVector B = UGSTN_WallMovementUtils::ComputeWallJumpVelocityFromTuning(Velocity, Plane, Tuning);
+		UtilsNearlyEq(*this, TEXT("same launch"), (A - B).Size(), 0.0, 1e-3);
+		UtilsNearlyEq(*this, TEXT("away speed"), FVector::DotProduct(B, Normal), Tuning.AwaySpeed, 1e-2);
+	}
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

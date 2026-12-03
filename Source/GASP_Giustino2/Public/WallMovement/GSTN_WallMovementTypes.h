@@ -6,6 +6,7 @@
 #include "Engine/HitResult.h"
 #include "GameplayTagContainer.h"
 #include "MoverTypes.h"
+#include "Movement/GSTN_WallSlideTuningTypes.h"
 #include "GSTN_WallMovementTypes.generated.h"
 
 class UPrimitiveComponent;
@@ -543,6 +544,13 @@ struct GASP_GIUSTINO2_API FGSTN_WallMovementSyncState : public FMoverDataStructB
 	UPROPERTY(BlueprintReadOnly, Category = "Mover|Wall")
 	uint8 SurfaceSwitchTicks = 0;
 
+	/**
+	 * Frames of the wall jump squat still to go (FGSTN_WallJumpTuning::SquatFrames): the jump was pressed, the slide goes on and the take-off
+	 * happens when this reaches zero. 0 = not squatting. Per attachment (reset by Activate), sent only when non-zero, compared exactly
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Mover|Wall")
+	uint8 WallJumpSquatFramesLeft = 0;
+
 	virtual FMoverDataStructBase* Clone() const override;
 	virtual bool NetSerialize(FArchive& Ar, UPackageMap* Map, bool& bOutSuccess) override;
 	virtual UScriptStruct* GetScriptStruct() const override { return StaticStruct(); }
@@ -640,6 +648,12 @@ struct FGSTN_WallTickState
 
 	/** Ticks in a row the surface asked for another mode (FGSTN_WallMovementSyncState::SurfaceSwitchTicks) */
 	uint8 SurfaceSwitchTicks = 0;
+
+	/** Wall jump squat frames left (FGSTN_WallMovementSyncState::WallJumpSquatFramesLeft) */
+	uint8 WallJumpSquatFramesLeft = 0;
+
+	/** The tick left the wall with a wall jump (no coyote window after it). Tick-local */
+	bool bWallJumped = false;
 
 	/** Mode switch decided this tick, with the simulation time it leaves unused */
 	FName NextModeName = NAME_None;

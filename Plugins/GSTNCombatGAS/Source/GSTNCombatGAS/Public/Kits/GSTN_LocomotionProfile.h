@@ -8,6 +8,7 @@
 #include "Jump/GSTN_JumpDesigner.h"
 #include "Movement/GSTN_AnalogWalkTypes.h"
 #include "Movement/GSTN_RunStageTypes.h"
+#include "Movement/GSTN_WallSlideTuningTypes.h"
 #include "Rules/GSTN_KitExtension.h"
 #include "GSTN_LocomotionProfile.generated.h"
 
@@ -36,14 +37,14 @@ struct FGSTN_LoadoutExtensionContext;
 /*
  * Details panel layout (owner 2026-11-24, "duplicates and poor organisation"): the three tuning structs are pushed out
  * (ShowOnlyInnerProperties), so every inner property shows in the category its own struct gives it. Those categories are the final layout:
- * RunStages, Skid, Walk, Air, Jump, then ModeBindings (the Blueprint variable names) and Legacy (the old skid models), both collapsed. The
+ * RunStages, Skid, Walk, Air, Jump, Wall, then ModeBindings (the Blueprint variable names) and Legacy (the old skid models), both collapsed. The
  * multi-word categories are written as one word (the panel shows "Run Stages", "Mode Bindings") because PrioritizeCategories and
  * AutoCollapseCategories are space separated lists.
  * Checked on the laptop editor (Italian): a bare "Run" category is translated as the verb ("Esegui"), and AdvancedDisplay rows of pushed-out
  * structs and of this class did not show even with "show all advanced", so neither is used. Never rename a property to tidy the panel:
  * categories and display names are free, a rename needs a CoreRedirect and breaks the setup scripts that set values by name.
  */
-UCLASS(BlueprintType, Blueprintable, AutoCollapseCategories = ("ModeBindings", "Legacy"), meta = (PrioritizeCategories = "RunStages Skid Walk Air Jump"))
+UCLASS(BlueprintType, Blueprintable, AutoCollapseCategories = ("ModeBindings", "Legacy"), meta = (PrioritizeCategories = "RunStages Skid Walk Air Jump Wall"))
 class GSTNCOMBATGAS_API UGSTN_LocomotionProfile : public UPrimaryDataAsset
 {
 	GENERATED_BODY()
@@ -136,6 +137,26 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Jump", meta = (ShowOnlyInnerProperties))
 	FGSTN_JumpDesignerTuning JumpDesigner;
 
+	/**
+	 * Wall (owner 2026-12-01: "li aggiungerei alla locomotion"): the wall slide, its brake and the wall jump of the kit. On a pawn whose kit has a
+	 * profile these are the values the wall slide mode uses (UGSTN_WallSlideV2MovementMode); the same fields on the Mover's mode only apply to a
+	 * pawn without a kit. Off = the mode's own values for this kit too
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wall", meta = (DisplayName = "Wall From Profile"))
+	bool bWallFromProfile = true;
+
+	/** Momentum in, drag and control along the wall, gravity toward the terminal speed, braking */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wall", meta = (EditCondition = "bWallFromProfile"))
+	FGSTN_WallSlideControlSettings WallSlide;
+
+	/** Which input brakes the slide */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wall", meta = (EditCondition = "bWallFromProfile"))
+	FGSTN_WallBrakeInput WallBrake;
+
+	/** The wall jump: speeds, jump squat and coyote time */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wall", meta = (EditCondition = "bWallFromProfile"))
+	FGSTN_WallJumpTuning WallJump;
+
 	virtual void PostLoad() override;
 #if WITH_EDITOR
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent) override;
@@ -159,6 +180,11 @@ struct GSTNCOMBATGAS_API FGSTN_LocomotionSimTuning
 	FGSTN_AnalogWalkTuning AnalogWalk;
 	/** Derived values refreshed when copied (FromProfile) */
 	FGSTN_JumpDesignerTuning JumpDesigner;
+	/** The wall values (UGSTN_LocomotionProfile::bWallFromProfile and the three below); the wall slide mode reads them in the simulation */
+	bool bWallFromProfile = true;
+	FGSTN_WallSlideControlSettings WallSlide;
+	FGSTN_WallBrakeInput WallBrake;
+	FGSTN_WallJumpTuning WallJump;
 
 	static FGSTN_LocomotionSimTuning FromProfile(const UGSTN_LocomotionProfile& Profile);
 };

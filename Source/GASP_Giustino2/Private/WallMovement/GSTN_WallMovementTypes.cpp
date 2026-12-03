@@ -75,9 +75,18 @@ bool FGSTN_WallMovementSyncState::NetSerialize(FArchive& Ar, UPackageMap* Map, b
 	const bool bHasResetTime = MemoryResetTimeMs >= 0.0;
 	// Bit 32: base-relative memory (T2), only together with the memory itself
 	const bool bSendBaseMemory = bHasWallMemory && bLastWallOnMovingBase;
+	// Bit 64: the wall jump squat is running (its frame count follows)
 	uint8 Flags = (bHasWall ? 1 : 0) | (bIsSkidding ? 2 : 0) | (bHasWallMemory ? 4 : 0) | (bHasResetTime ? 8 : 0) | (SurfaceSwitchTicks > 0 ? 16 : 0)
-		| (bSendBaseMemory ? 32 : 0);
-	Ar.SerializeBits(&Flags, 6);
+		| (bSendBaseMemory ? 32 : 0) | (WallJumpSquatFramesLeft > 0 ? 64 : 0);
+	Ar.SerializeBits(&Flags, 7);
+	if ((Flags & 64) != 0)
+	{
+		Ar << WallJumpSquatFramesLeft;
+	}
+	else if (Ar.IsLoading())
+	{
+		WallJumpSquatFramesLeft = 0;
+	}
 	bHasWall = (Flags & 1) != 0;
 	bIsSkidding = (Flags & 2) != 0;
 	bHasWallMemory = (Flags & 4) != 0;
@@ -136,7 +145,7 @@ void FGSTN_WallMovementSyncState::ToString(FAnsiStringBuilderBase& Out) const
 {
 	Super::ToString(Out);
 
-	Out.Appendf("HasWall: %d  TimeWithoutWall: %.2f  Skidding: %d  PullAway: %.2f\n", bHasWall ? 1 : 0, TimeWithoutWall, bIsSkidding ? 1 : 0, PullAwayTime);
+	Out.Appendf("HasWall: %d  TimeWithoutWall: %.2f  Skidding: %d  PullAway: %.2f  JumpSquat: %d\n", bHasWall ? 1 : 0, TimeWithoutWall, bIsSkidding ? 1 : 0, PullAwayTime, WallJumpSquatFramesLeft);
 	Out.Appendf("WallNormal: X=%.3f Y=%.3f Z=%.3f\n", WallNormal.X, WallNormal.Y, WallNormal.Z);
 	Out.Appendf("WallContact: X=%.2f Y=%.2f Z=%.2f\n", WallContactPoint.X, WallContactPoint.Y, WallContactPoint.Z);
 	if (bHasWallMemory)
@@ -167,7 +176,8 @@ bool FGSTN_WallMovementSyncState::ShouldReconcile(const FMoverDataStructBase& Au
 	if (bHasWall != Authority.bHasWall
 		|| bIsSkidding != Authority.bIsSkidding
 		|| bHasWallMemory != Authority.bHasWallMemory
-		|| (MemoryResetTimeMs >= 0.0) != (Authority.MemoryResetTimeMs >= 0.0))
+		|| (MemoryResetTimeMs >= 0.0) != (Authority.MemoryResetTimeMs >= 0.0)
+		|| WallJumpSquatFramesLeft != Authority.WallJumpSquatFramesLeft)
 	{
 		return true;
 	}
@@ -227,4 +237,5 @@ void FGSTN_WallMovementSyncState::Interpolate(const FMoverDataStructBase& From, 
 	LastWallBaseHeight = ToState.LastWallBaseHeight;
 	MemoryResetTimeMs = ToState.MemoryResetTimeMs;
 	SurfaceSwitchTicks = ToState.SurfaceSwitchTicks;
+	WallJumpSquatFramesLeft = ToState.WallJumpSquatFramesLeft;
 }

@@ -108,6 +108,15 @@ void UGSTN_CombatSimComponent::StepJump(int32 Frame, uint32 HeldButtons, FGSTN_C
 	FrameJumpSample.bExternalLaunch = Tracker->WasExternallyLaunchedThisFrame();
 	// The knockback move is not a Mover launch (it overrides velocity on its own first frame), so the tracker is asked for it by name
 	FrameJumpSample.bKnockbackLaunch = Tracker->WasMoveStartedThisFrame(FGSTN_LayeredMove_Knockback::StaticStruct());
+	FrameJumpSample.bAirJumpBlocked = false;
+	for (const FGameplayTag& BlockingTag : UGSTN_CombatSettings::Get().AirJumpBlockingMoverTags)
+	{
+		if (Tracker->HasGameplayTag(BlockingTag, false))
+		{
+			FrameJumpSample.bAirJumpBlocked = true;
+			break;
+		}
+	}
 	bFrameJumpValid = true;
 
 	// The hold is read from the command of this frame: the button that started the jump, still down or not
@@ -150,9 +159,14 @@ bool UGSTN_CombatSimComponent::IsJumpBindingAllowed(int32 BindingIndex) const
 	}
 
 	const EGSTN_PlatformJumpRole Role = static_cast<EGSTN_PlatformJumpRole>(BindingJumpRole[BindingIndex] - 1);
-	return Role == EGSTN_PlatformJumpRole::FastFall
-		? FGSTN_JumpLogic::CanFastFall(GateCore->Jump, FrameJumpSample.bGrounded)
-		: FGSTN_JumpLogic::ClassifyJump(GateCore->Jump, FrameJumpSample.bGrounded, FrameJumpParams) != EGSTN_JumpKind::None;
+	if (Role == EGSTN_PlatformJumpRole::FastFall)
+	{
+		return FGSTN_JumpLogic::CanFastFall(GateCore->Jump, FrameJumpSample.bGrounded);
+	}
+	// A press that a Mover tag of AirJumpBlockingMoverTags owns (the wall jump, its coyote window) is let through and used up: ApplyJumpRequest
+	// then takes no air jump and the ability ends at once. Refusing it kept it in the input buffer, and it became an air jump on the frame after
+	// the wall jump, once the tag was gone (wall_jump_coyote, desktop 2026-12-01)
+	return FGSTN_JumpLogic::ClassifyJump(GateCore->Jump, FrameJumpSample.bGrounded, FrameJumpParams) != EGSTN_JumpKind::None;
 }
 
 void UGSTN_CombatSimComponent::ApplyJumpRequest(int32 Frame, int32 BindingIndex, FGSTN_CombatSyncCore& Core)
@@ -171,7 +185,8 @@ void UGSTN_CombatSimComponent::ApplyJumpRequest(int32 Frame, int32 BindingIndex,
 	}
 
 	const EGSTN_JumpKind Kind = FGSTN_JumpLogic::ClassifyJump(Core.Jump, FrameJumpSample.bGrounded, FrameJumpParams);
-	if (Kind != EGSTN_JumpKind::None)
+	// A Mover tag of AirJumpBlockingMoverTags (the wall jump's coyote window) takes the press: no air jump on top of it
+	if (Kind != EGSTN_JumpKind::None && !(Kind == EGSTN_JumpKind::Air && FrameJumpSample.bAirJumpBlocked))
 	{
 		// RequestButton is 1 + the button index, 0 for none (a forced command has no button, nothing to hold)
 		const int32 Button = Core.Input.RequestButton >= 1 && Core.Input.RequestButton != FGSTN_InputSimState::CommandWithoutButton ? static_cast<int32>(Core.Input.RequestButton) - 1 : INDEX_NONE;

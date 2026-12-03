@@ -781,6 +781,8 @@ FGSTN_LoadoutData (what a player owns and saves)
   correction for feet that barely miss a ledge; a swept move before the parent's move, outside its movement record, so
   the velocity is untouched; never against pawns or in a knocked flight). Wall jump reach is the wall entry's
   `ProbeDistance`.
+  Wall jump squat and coyote time (owner 2026-12-01) are the wall mode's (wall-movement.md, "Locomotion profile and wall
+  jump forgiveness"); the only combat side is `AirJumpBlockingMoverTags`: a Mover tag that keeps a press from also being an air jump.
 - Fast fall input: *Open*. Default proposal: crouch pressed while airborne and past the apex (crouch already means
   "down" in the slot set, 9.1).
 

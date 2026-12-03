@@ -177,6 +177,12 @@ FVector UGSTN_WallMovementUtils::ComputeEntryVelocity(const FVector& InVelocity,
 	return Plane.MakeVelocity(HorizontalSpeed, VerticalSpeed);
 }
 
+FVector UGSTN_WallMovementUtils::ComputeWallJumpVelocityFromTuning(const FVector& Velocity, const FGSTN_WallMovementPlane& Plane, const FGSTN_WallJumpTuning& WallJump)
+{
+	return Plane.Normal * WallJump.AwaySpeed + Plane.GravityUp * WallJump.UpSpeed
+		+ Plane.HorizontalAxis * Plane.GetHorizontalSpeed(Velocity) * WallJump.HorizontalMomentumScale;
+}
+
 FVector UGSTN_WallMovementUtils::ComputeWallJumpVelocity(const FVector& Velocity, const FGSTN_WallMovementPlane& Plane, const FGSTN_WallJump& WallJump)
 {
 	return Plane.Normal * WallJump.AwaySpeed + Plane.GravityUp * WallJump.UpSpeed

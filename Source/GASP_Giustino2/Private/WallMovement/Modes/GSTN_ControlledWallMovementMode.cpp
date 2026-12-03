@@ -6,6 +6,8 @@
 #include "DefaultMovementSet/CharacterMoverComponent.h"
 #include "MoverDataModelTypes.h"
 #include "MoverSimulationTypes.h"
+#include "MoverTypes.h"
+#include "WallMovement/GSTN_LayeredMove_WallJumpWindow.h"
 #include "WallMovement/GSTN_WallMovementDebug.h"
 #include "WallMovement/MoveLibrary/GSTN_WallMovementUtils.h"
 
@@ -16,6 +18,17 @@ UGSTN_ControlledWallMovementMode::UGSTN_ControlledWallMovementMode(const FObject
 {
 	Detach.DetachModeName = DefaultModeNames::Falling;
 	WallJump.JumpModeName = DefaultModeNames::Falling;
+}
+
+bool UGSTN_ControlledWallMovementMode::HasGameplayTag(FGameplayTag TagToFind, bool bExactMatch) const
+{
+	if (Super::HasGameplayTag(TagToFind, bExactMatch))
+	{
+		return true;
+	}
+	const FGameplayTag Window = GSTNWallTags::Mover_Wall_JumpWindow.GetTag();
+	const bool bMatches = bExactMatch ? TagToFind == Window : Window.MatchesTag(TagToFind);
+	return bMatches && !WallJump.JumpModeName.IsNone() && GetWallJumpTuning().bEnableWallJump;
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -95,16 +108,93 @@ bool UGSTN_ControlledWallMovementMode::TryWallJump(const FMoverTickStartData& St
 	{
 		bJumpPressed |= Inputs->bIsJumpJustPressed;
 	}
-	if (!WallJump.bEnableWallJump || WallJump.JumpModeName.IsNone() || !bJumpPressed)
+	const FGSTN_WallJumpTuning Tuning = GetWallJumpTuning();
+	if (!Tuning.bEnableWallJump || WallJump.JumpModeName.IsNone())
 	{
+		InOutState.WallJumpSquatFramesLeft = 0;
 		return false;
 	}
 
+	// Squatting (owner 2026-12-01): the press is already taken, the slide goes on and nothing else leaves the wall until the take-off
+	if (InOutState.WallJumpSquatFramesLeft > 0)
+	{
+		--InOutState.WallJumpSquatFramesLeft;
+		if (InOutState.WallJumpSquatFramesLeft == 0)
+		{
+			LaunchWallJump(Tuning, DeltaSeconds, InOutState);
+		}
+		return true;
+	}
+
+	if (!bJumpPressed)
+	{
+		return false;
+	}
+	if (Tuning.SquatFrames > 0)
+	{
+		InOutState.WallJumpSquatFramesLeft = static_cast<uint8>(FMath::Clamp(Tuning.SquatFrames, 1, 255));
+		GSTN_WALL_LOG(1, TEXT("WALL JUMP squat %d frames"), InOutState.WallJumpSquatFramesLeft);
+		return true;
+	}
+	LaunchWallJump(Tuning, DeltaSeconds, InOutState);
+	return true;
+}
+
+void UGSTN_ControlledWallMovementMode::LaunchWallJump(const FGSTN_WallJumpTuning& Tuning, float DeltaSeconds, FGSTN_WallTickState& InOutState) const
+{
 	const FGSTN_WallMovementPlane Plane = UGSTN_WallMovementUtils::MakeMovementPlane(InOutState.Orientation, InOutState.WallNormal, InOutState.GravityUp);
-	InOutState.Velocity = UGSTN_WallMovementUtils::ComputeWallJumpVelocity(InOutState.Velocity, Plane, WallJump);
+	InOutState.Velocity = UGSTN_WallMovementUtils::ComputeWallJumpVelocityFromTuning(InOutState.Velocity, Plane, Tuning);
+	InOutState.WallJumpSquatFramesLeft = 0;
+	InOutState.bWallJumped = true;
 	InOutState.LeaveTo(WallJump.JumpModeName, DeltaSeconds);
 	GSTN_WALL_LOG(1, TEXT("WALL JUMP vel=%s"), *GSTNWallDebug::Vec(InOutState.Velocity));
-	return true;
+}
+
+FGSTN_WallJumpTuning UGSTN_ControlledWallMovementMode::GetWallJumpTuning() const
+{
+	FGSTN_WallJumpTuning Tuning;
+	Tuning.bEnableWallJump = WallJump.bEnableWallJump;
+	Tuning.AwaySpeed = WallJump.AwaySpeed;
+	Tuning.UpSpeed = WallJump.UpSpeed;
+	Tuning.HorizontalMomentumScale = WallJump.HorizontalMomentumScale;
+	Tuning.SquatFrames = 0;
+	Tuning.CoyoteFrames = 0;
+	return Tuning;
+}
+
+void UGSTN_ControlledWallMovementMode::OnLeaveWall(const FSimulationTickParams& Params, const FGSTN_WallTickState& State, FMoverTickEndData& OutputState) const
+{
+	Super::OnLeaveWall(Params, State, OutputState);
+	if (State.bWallJumped)
+	{
+		return;
+	}
+
+	// Only into the air: a floor, another wall mode (the slide/climb switch) or an unknown mode ends the wall jump here
+	const UMoverComponent* MoverComp = GetMoverComponent();
+	const UBaseMovementMode* NextMode = MoverComp ? MoverComp->FindMovementModeByName(State.NextModeName) : nullptr;
+	if (!NextMode || Cast<UGSTN_WallMovementModeBase>(NextMode) || !NextMode->HasGameplayTag(Mover_IsInAir, true))
+	{
+		return;
+	}
+
+	const FGSTN_WallJumpTuning Tuning = GetWallJumpTuning();
+	const bool bSquatCutShort = State.WallJumpSquatFramesLeft > 0;
+	if (!Tuning.bEnableWallJump || (Tuning.CoyoteFrames <= 0 && !bSquatCutShort))
+	{
+		return;
+	}
+
+	// Starts on the next frame (the flush of the next tick), in the mode that follows. One frame lasts StepMs on the fixed tick
+	TSharedPtr<FGSTN_LayeredMove_WallJumpWindow> Window = MakeShared<FGSTN_LayeredMove_WallJumpWindow>();
+	Window->WallNormal = State.WallNormal;
+	Window->AwaySpeed = Tuning.AwaySpeed;
+	Window->UpSpeed = Tuning.UpSpeed;
+	Window->HorizontalMomentumScale = Tuning.HorizontalMomentumScale;
+	Window->bJumpPending = bSquatCutShort;
+	Window->DurationMs = Params.TimeStep.StepMs * static_cast<float>(FMath::Max(Tuning.CoyoteFrames, 1));
+	OutputState.SyncState.LayeredMoves.QueueLayeredMove(Window);
+	GSTN_WALL_LOG(1, TEXT("WALL JUMP window %d frames%s"), FMath::Max(Tuning.CoyoteFrames, 1), bSquatCutShort ? TEXT(" (squat cut short: jumps next frame)") : TEXT(""));
 }
 
 bool UGSTN_ControlledWallMovementMode::TryDetachByButton(const FMoverTickStartData& StartState, float DeltaSeconds, FGSTN_WallTickState& InOutState) const
