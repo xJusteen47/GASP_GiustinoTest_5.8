@@ -1,0 +1,39 @@
+{
+ "mode": "light",
+ "normal_limit_real_mm": 1.0,
+ "normal_limit_model_mm": 4.12,
+ "iters": 30,
+ "locked_verts": 5152,
+ "before": {
+  "curv_noise_std": 0.0548,
+  "curv_std": 0.099,
+  "outer_creases_gt60": 214,
+  "outer_creases_gt120": 4,
+  "skewed_gt55": 242,
+  "selfint_faces": 127
+ },
+ "after": {
+  "curv_noise_std": 0.0208,
+  "curv_std": 0.0744,
+  "outer_creases_gt60": 172,
+  "outer_creases_gt120": 4,
+  "skewed_gt55": 144,
+  "selfint_faces": 131
+ },
+ "displacement_model_mm": {
+  "max": 13.02,
+  "mean": 3.075,
+  "max_normal": 4.12,
+  "max_at": [
+   -0.013,
+   0.19,
+   -0.431
+  ]
+ },
+ "displacement_real_mm": {
+  "max": 3.16,
+  "max_normal": 1.0
+ },
+ "mirror_max_dev_mm": 0.0,
+ "all_quads": true
+}
