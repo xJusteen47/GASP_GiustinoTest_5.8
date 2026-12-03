@@ -981,11 +981,22 @@ void UGSTN_DepthMarkerSubsystem::RefreshMarker(FMarker& Marker, double Time, boo
 				TArray<AActor*> Ignored;
 				Ignored.Add(const_cast<AActor*>(Component->GetOwner()));
 				IssueFootprint(Marker, Ignored, Time);
-				return;
+				// The hits stay pending for the footprint answer, but this frame is still drawn: it runs as a frame between traces (the stored
+				// plane put under this frame's feet). Returning here left the previous frame's result on screen, one frame behind the character on
+				// every surface change and every other frame over an edge (measured 2026-12-01: 4-8 cm at 90 fps, 190 cm after a hitch)
+				Raw.Reset();
+			}
+			else
+			{
+				bProbed = true;
+				Marker.bHasNewHits = false;
 			}
 		}
-		bProbed = true;
-		Marker.bHasNewHits = false;
+		else
+		{
+			bProbed = true;
+			Marker.bHasNewHits = false;
+		}
 	}
 	// A "no ground" ring is re-derived every frame from the plane; it needs the probe flag but no new hits
 	const bool bRing = !bProbed && Marker.LastBelow.Kind == EGSTN_DepthTargetKind::ReferencePlane;
