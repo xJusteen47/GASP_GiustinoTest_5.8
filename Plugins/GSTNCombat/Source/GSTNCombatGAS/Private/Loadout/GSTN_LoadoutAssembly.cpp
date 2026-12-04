@@ -4,6 +4,7 @@
 #include "Abilities/GameplayAbility.h"
 #include "GSTN_CombatTags.h"
 #include "Kits/GSTN_AbilityBinding.h"
+#include "Kits/GSTN_MoveDefinition.h"
 #include "Kits/GSTN_PrimaryKitDefinition.h"
 #include "Kits/GSTN_SkinDefinition.h"
 #include "Kits/GSTN_SuperDefinition.h"
@@ -14,6 +15,35 @@
 
 namespace
 {
+	/** The move a path names, loaded (outside the simulation: a loadout is assembled when it is applied or validated) */
+	const UGSTN_MoveDefinition* LoadMove(const FSoftObjectPath& Path)
+	{
+		return Path.IsNull() ? nullptr : Cast<UGSTN_MoveDefinition>(Path.TryLoad());
+	}
+
+	/** The registry entries of a move's variant: its main timeline and its phases, each on the move's Behaviour */
+	void AppendMoveEntries(const UGSTN_MoveDefinition& Move, const FSoftObjectPath& MovePath, bool bMain, TArray<FGSTN_TimelineRegistryEntry>& Out)
+	{
+		const FGSTN_MoveVariant* Variant = Move.ResolveVariant();
+		if (!Variant)
+		{
+			return;
+		}
+		const FSoftObjectPath Behaviour = Move.GetBehaviourPath();
+		if (bMain && !Variant->Timeline.IsNull())
+		{
+			Out.Add({ Behaviour, Variant->Timeline.ToSoftObjectPath(), MovePath });
+		}
+		// The compiler sorts the registry by path, so the map's order does not reach it
+		for (const TPair<FName, TSoftObjectPtr<UGSTN_CombatTimeline>>& Phase : Variant->Phases)
+		{
+			if (!Phase.Value.IsNull())
+			{
+				Out.Add({ Behaviour, Phase.Value.ToSoftObjectPath(), MovePath });
+			}
+		}
+	}
+
 	void AppendPaths(const TArray<TSoftClassPtr<UGameplayAbility>>& Abilities, TArray<FSoftObjectPath>& Out)
 	{
 		for (const TSoftClassPtr<UGameplayAbility>& Ability : Abilities)
@@ -21,6 +51,16 @@ namespace
 			Out.Add(Ability.ToSoftObjectPath());
 		}
 	}
+}
+
+FSoftObjectPath FGSTN_LoadoutAssembly::GetBindingAbilityPath(const FGSTN_AbilityBinding& Binding)
+{
+	if (!Binding.Move.IsNull())
+	{
+		const UGSTN_MoveDefinition* Move = LoadMove(Binding.Move.ToSoftObjectPath());
+		return Move ? Move->GetBehaviourPath() : FSoftObjectPath();
+	}
+	return Binding.Ability.ToSoftObjectPath();
 }
 
 FGSTN_BindingInput FGSTN_LoadoutAssembly::MakeBindingInput(const FGSTN_AbilityBinding& Binding)
@@ -35,6 +75,16 @@ FGSTN_BindingInput FGSTN_LoadoutAssembly::MakeBindingInput(const FGSTN_AbilityBi
 	}
 	Input.Ability = Binding.Ability.ToSoftObjectPath();
 	Input.TimelineOverride = Binding.TimelineOverride.ToSoftObjectPath();
+	// A move replaces the pair (Ability, TimelineOverride) with (its Behaviour, its active variant's timeline). The variant is decided here, when
+	// the kit compiles: it is part of the loadout's revision, so a change of variant is a loadout change. A move that does not load binds nothing
+	if (!Binding.Move.IsNull())
+	{
+		Input.Move = Binding.Move.ToSoftObjectPath();
+		const UGSTN_MoveDefinition* Move = LoadMove(Input.Move);
+		const FGSTN_MoveVariant* Variant = Move ? Move->ResolveVariant() : nullptr;
+		Input.Ability = Move ? Move->GetBehaviourPath() : FSoftObjectPath();
+		Input.TimelineOverride = Variant ? Variant->Timeline.ToSoftObjectPath() : FSoftObjectPath();
+	}
 	Input.PriorityOffset = Binding.PriorityOffset;
 	Input.BufferFramesOverride = Binding.BufferFramesOverride;
 	return Input;
@@ -110,6 +160,70 @@ void FGSTN_LoadoutAssembly::BuildCompileInput(const FGSTN_ResolvedLoadout& Resol
 	Context.Resolved = &Resolved;
 	Context.WorldContext = Resolved.WorldContext;
 	FGSTN_LoadoutExtensionRegistry::RunContributeCompileInput(Context, OutInput);
+
+	// After the extensions, so a move an extension binds brings its phases too
+	AppendMoveTimelines(OutInput);
+}
+
+void FGSTN_LoadoutAssembly::AppendMoveTimelines(FGSTN_CompileInput& InOutInput)
+{
+	// The moves the rows bind, in row order (kit, weapons, supers have no move); then, breadth first, what each reaches. Visited once each, so a
+	// cycle of reachable moves ends. The order here never reaches the registry: the compiler sorts it
+	TArray<FSoftObjectPath> Queue;
+	TArray<bool> IsBound;
+	auto Enqueue = [&Queue, &IsBound](const FSoftObjectPath& Path, bool bBound)
+	{
+		if (Path.IsNull())
+		{
+			return;
+		}
+		const int32 Existing = Queue.IndexOfByKey(Path);
+		if (Existing == INDEX_NONE)
+		{
+			Queue.Add(Path);
+			IsBound.Add(bBound);
+		}
+		else
+		{
+			IsBound[Existing] |= bBound;
+		}
+	};
+	for (const FGSTN_BindingInput& Binding : InOutInput.Kit.Bindings)
+	{
+		Enqueue(Binding.Move, true);
+	}
+	for (const FGSTN_WeaponCompileInput& Weapon : InOutInput.Weapons)
+	{
+		for (const FGSTN_BindingInput& Binding : Weapon.Bindings)
+		{
+			Enqueue(Binding.Move, true);
+		}
+	}
+	for (int32 Index = 0; Index < Queue.Num() && Index < FGSTN_CompiledBindingTable::MaxRegistryEntries; ++Index)
+	{
+		const UGSTN_MoveDefinition* Move = LoadMove(Queue[Index]);
+		if (!Move)
+		{
+			continue;
+		}
+		// A bound move's main timeline is its rows' entry already; a reached one has no row, so its main timeline is added here
+		AppendMoveEntries(*Move, Queue[Index], !IsBound[Index], InOutInput.ExtraTimelines);
+		for (const TSoftObjectPtr<UGSTN_MoveDefinition>& Reachable : Move->ReachableMoves)
+		{
+			Enqueue(Reachable.ToSoftObjectPath(), false);
+		}
+		for (const FGSTN_AbilityBinding& StanceMove : Move->StanceMoves)
+		{
+			if (!StanceMove.Move.IsNull())
+			{
+				Enqueue(StanceMove.Move.ToSoftObjectPath(), false);
+			}
+			else if (!StanceMove.Ability.IsNull())
+			{
+				InOutInput.ExtraTimelines.Add({ StanceMove.Ability.ToSoftObjectPath(), StanceMove.TimelineOverride.ToSoftObjectPath(), FSoftObjectPath() });
+			}
+		}
+	}
 }
 
 void FGSTN_LoadoutAssembly::BuildRulesView(const FGSTN_ResolvedLoadout& Resolved, const FGSTN_CompiledBindingTable& Table, const FGSTN_CompileReport& Report, FGSTN_LoadoutRulesView& OutView)

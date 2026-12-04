@@ -19,6 +19,7 @@
 
 class UGameplayAbility;
 class UGSTN_CombatTimeline;
+class UGSTN_MoveDefinition;
 
 class UGSTN_CombatSettings;
 class UGSTN_GA_BaseCombat;
@@ -79,6 +80,22 @@ public:
 	TArray<FName> TimelineNamedKeys;
 
 	/**
+	 * Per registry entry: the move asset the entry came from (a binding that names a move, a move's phase, a reachable or stance move), null for
+	 * an entry of a class. What is per move on a shared class reads it: cost, cooldown, required and blocked tags, owned tags, identity tags
+	 */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UGSTN_MoveDefinition>> TimelineMoves;
+
+	/** The move of registry entry Index, null for an entry of a class or an index that is not an entry */
+	const UGSTN_MoveDefinition* GetMoveDefinition(int32 Index) const;
+
+	/**
+	 * The identity tags of registry entry Index: its class default's asset tags plus its move's MoveTags. What the move events, the hit
+	 * descriptions and the tag queries of other abilities match a running move against (never the class alone: several moves share one)
+	 */
+	void GetEntryTags(int32 Index, FGameplayTagContainer& OutTags) const;
+
+	/**
 	 * The frame data registry entry Index runs: its override's, else its class default's (UGSTN_GA_BaseCombat::GetTimelineData).
 	 * Null if the index is not an entry. The one place the simulation, the abilities and the extensions read a move's frame data from
 	 */
@@ -106,6 +123,8 @@ public:
 	/** The flags of an ability class: Combat.Ability.IgnoreHitstunOnActivation in its tags, UGSTN_GA_Base::bEndReactionOnActivation */
 	static uint8 MakeReactionFlags(const UClass* AbilityClass);
 	static uint8 MakeReactionFlags(const UGameplayAbility* Default);
+	/** The class's flags plus the move's: Combat.Ability.IgnoreHitstunOnActivation in the move's MoveTags */
+	static uint8 MakeReactionFlags(const UGameplayAbility* Default, const UGSTN_MoveDefinition* Move);
 
 	/** Per registry entry: the priority tier of the first command bound to it (the running tier of the override rule) and its default window */
 	TArray<int32> TimelineTier;
@@ -253,8 +272,34 @@ public:
 	 */
 	int32 FindNamedPlayEntry(const UClass* AbilityClass, FName PhaseName) const;
 
-	/** The first registry entry of AbilityClass, the one a command, a forced start or Start Combat Move runs. INDEX_NONE when it is not registered */
+	/**
+	 * The registry entry a class stands for (a forced start, Start Combat Move by class, an adoption, a follow-up by class): its first entry
+	 * that is no named phase and has no move, else its first entry that is no named phase. The entries of a move asset on a shared class
+	 * (every data-only move runs on UGSTN_GA_TimelineMove) are found by their move (FindMoveEntryForMove). INDEX_NONE when it is not registered
+	 */
 	int32 FindMoveEntry(const UClass* AbilityClass) const;
+
+	/**
+	 * The main entry of a move asset: the entry of the move whose timeline is the variant's (VariantLabel None = the move's active variant), else
+	 * the move's first entry. INDEX_NONE when the move is not in the registry. For Start Combat Move by asset (phase 2) and the chained moves
+	 */
+	int32 FindMoveEntryForMove(const UGSTN_MoveDefinition* Move, FName VariantLabel = NAME_None) const;
+
+	/**
+	 * The entry a move chains into by class (a follow-up, a landing or ledge continuation, a bounce): when the running entry is a move asset,
+	 * the one move of its ReachableMoves whose Behaviour is Class (a data-only chain names UGSTN_GA_TimelineMove and the move says which);
+	 * otherwise FindMoveEntry(Class). Per entry, so two moves on one class may chain into different moves. INDEX_NONE when none
+	 */
+	int32 ResolveChainedEntry(int32 FromEntry, const UClass* Class) const;
+
+	/**
+	 * Step 3 of the combat tick, the adoption candidates (FGSTN_CombatTimelineLogic::Adopt): ONE registry entry per ability class whose instance
+	 * IsAwaiting says waits. An instanced ability is one spec per class however many entries name it (a kit mod's override, a host's played
+	 * timelines), so listing every entry of the class would make the class its own loser: Adopt's CancelAbility for the second entry cancels the
+	 * spec it just adopted. The entry of a class is RunningEntry when that entry is of the class (a retrigger keeps its own move and is not
+	 * cancelled), else its move entry (FindMoveEntry), else its first entry. In registry order of each class's first entry. Pure: reads the registry
+	 */
+	void CollectAdoptionCandidates(int32 RunningEntry, TFunctionRef<bool(const UClass*)> IsAwaiting, TArray<int32, TInlineAllocator<8>>& OutAwaiting) const;
 
 	/** True for a combat ability class that does not play a timeline when activated (a host: Play Timeline On Activation off). Its bindings are plain */
 	static bool IsHostClass(const UClass* AbilityClass);
@@ -264,7 +309,8 @@ public:
 	 * the same override and the same named key is not added twice. Override (may be null) replaces the class default's frame data for this
 	 * entry only; NamedKey (non-None) points to an entry of the class's NamedTimelines map
 	 */
-	int32 AddTimelineClass(TSubclassOf<UGSTN_GA_BaseCombat> TimelineClass, int32 Tier, int32 DefaultOverrideFrames, bool bShareExisting, UGSTN_CombatTimeline* Override = nullptr, FName NamedKey = NAME_None);
+	int32 AddTimelineClass(TSubclassOf<UGSTN_GA_BaseCombat> TimelineClass, int32 Tier, int32 DefaultOverrideFrames, bool bShareExisting, UGSTN_CombatTimeline* Override = nullptr, FName NamedKey = NAME_None,
+		UGSTN_MoveDefinition* Move = nullptr);
 
 	/**
 	 * CRC32 of the table as bytes: the compiled table, the commands by tag name, the bindings (command, source mask, class path,
@@ -297,6 +343,9 @@ struct GSTNCOMBATNP_API FGSTN_CombatTableConvertInput
 	 * error). Default: the object already in memory (a kit mod's derived timeline is a transient object), else a synchronous load
 	 */
 	TFunction<UGSTN_CombatTimeline*(const FSoftObjectPath&)> LoadTimeline;
+
+	/** The move asset of a registry entry's Move path, null if it does not load (the entry then has no per-move data, with an error). Default: in memory, else a synchronous load */
+	TFunction<UGSTN_MoveDefinition*(const FSoftObjectPath&)> LoadMove;
 
 	TArray<FGSTN_WeaponStatsEntry> WeaponStats;
 	TArray<FGSTN_RicochetResponse> WeaponRicochet;

@@ -912,9 +912,19 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Combat|State")
 	int32 GetFramesSinceLanded() const;
 
-	/** The asset tags of the running move's ability (what a move is called to a designer: Move.Attack.Jab...). Empty outside a move */
+	/**
+	 * The identity tags of the running move (what a move is called to a designer: Move.Attack.Jab...): its ability's asset tags plus, for a move
+	 * asset, its MoveTags. Empty outside a move
+	 */
 	UFUNCTION(BlueprintPure, Category = "Combat|State")
 	FGameplayTagContainer GetCurrentMoveTags() const;
+
+	/**
+	 * Cancels the running move when it is a move asset whose MoveTags match any of Tags (its spec only carries the shared class's tags, which the
+	 * ability system already matched). Ignore is never cancelled (the ability that asks). Called inside the ability system's simulation step, on
+	 * the state of the frame. True when it cancelled
+	 */
+	bool CancelRunningMoveWithTags(const FGameplayTagContainer& Tags, const UGameplayAbility* Ignore);
 
 	/** The last hit this combatant received, as its confirmed event reported it on this machine. False before the first */
 	UFUNCTION(BlueprintPure, Category = "Combat|State")

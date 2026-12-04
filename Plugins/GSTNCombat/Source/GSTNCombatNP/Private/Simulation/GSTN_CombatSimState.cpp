@@ -11,6 +11,8 @@
 #include "MoverComponent.h"
 #include "MoverTypes.h"
 #include "Simulation/GSTN_CombatTableSet.h"
+#include "Kits/GSTN_MoveDefinition.h"
+#include "Abilities/NpAbilitySystemComponent.h"
 #include "Timeline/GSTN_ChargeHold.h"
 
 namespace GSTNCombatStateEvents
@@ -97,13 +99,33 @@ FGameplayTagContainer UGSTN_CombatSimComponent::GetCurrentMoveTags() const
 	if (Sync && Sync->Core.ActionState == EGSTN_ActionState::InTimeline)
 	{
 		const UGSTN_CombatTableSet& Set = Tables();
-		const int32 Entry = Sync->Core.ActiveTimeline;
-		if (Set.TimelineRegistry.IsValidIndex(Entry) && Set.TimelineRegistry[Entry])
-		{
-			Tags = Set.TimelineRegistry[Entry]->GetDefaultObject<UGSTN_GA_BaseCombat>()->GetAssetTags();
-		}
+		// The entry's tags, not the class's: several moves can share one class (a move asset's MoveTags tell them apart)
+		Set.GetEntryTags(Sync->Core.ActiveTimeline, Tags);
 	}
 	return Tags;
+}
+
+bool UGSTN_CombatSimComponent::CancelRunningMoveWithTags(const FGameplayTagContainer& Tags, const UGameplayAbility* Ignore)
+{
+	const FGSTN_CombatSyncState* Sync = GetSyncState();
+	if (Tags.IsEmpty() || !AbilitySystem || !Sync || Sync->Core.ActionState != EGSTN_ActionState::InTimeline)
+	{
+		return false;
+	}
+	const UGSTN_CombatTableSet& Set = Tables();
+	const int32 Entry = Sync->Core.ActiveTimeline;
+	const UGSTN_MoveDefinition* Move = Set.GetMoveDefinition(Entry);
+	if (!Move || !Move->MoveTags.HasAny(Tags) || !Set.TimelineRegistry.IsValidIndex(Entry))
+	{
+		return false;
+	}
+	const FGameplayAbilitySpec* Spec = AbilitySystem->FindAbilitySpecFromClass(Set.TimelineRegistry[Entry]);
+	if (!Spec || !Spec->IsActive() || Spec->GetPrimaryInstance() == Ignore)
+	{
+		return false;
+	}
+	AbilitySystem->CancelAbilityHandle(Spec->Handle);
+	return true;
 }
 
 bool UGSTN_CombatSimComponent::GetLastHitReceived(FGSTN_CombatHitEventData& OutHit) const

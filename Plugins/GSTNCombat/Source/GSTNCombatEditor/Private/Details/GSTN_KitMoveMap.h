@@ -12,9 +12,9 @@ class UGSTN_PrimaryKitDefinition;
 /** What a row of the kit's move map says about its binding (UX-4) */
 enum class EGSTN_MoveMapStatus : uint8
 {
-	/** A binding with an ability */
+	/** A binding with a move or an ability */
 	Ok,
-	/** A binding without an ability: it does nothing (or hides its parent's, for a weapon) */
+	/** A binding without a move and without an ability: it does nothing (or hides its parent's, for a weapon) */
 	NoAbility,
 	/** A command of the kit's command set that no binding answers (the missing-move fallback may still fill it) */
 	Unbound,
@@ -24,11 +24,14 @@ enum class EGSTN_MoveMapStatus : uint8
 	Conflict
 };
 
-/** One row of the move map: Command | Context | Ability | Source */
+/** One row of the move map: Command | Context | Move | Ability | Source */
 struct FGSTN_MoveMapRow
 {
 	FGameplayTag Command;
 	FString Context;
+	/** The move asset the binding names (MD_..., with its active variant when the asset is loaded); empty for a binding that names a class */
+	FString Move;
+	/** The class the binding starts: its own Ability, or for a move the move's Behaviour (GSTN_GA_TimelineMove for a data-only move) when loaded */
 	FString Ability;
 	FString Source;
 	EGSTN_MoveMapStatus Status = EGSTN_MoveMapStatus::Ok;
