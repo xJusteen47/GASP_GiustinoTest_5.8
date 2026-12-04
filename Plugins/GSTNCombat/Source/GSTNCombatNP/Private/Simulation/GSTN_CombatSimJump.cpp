@@ -223,8 +223,16 @@ void UGSTN_CombatSimComponent::ApplyJumpGravity(UMoverComponent& MoverComp, doub
 	const FVector CurrentGravity = MoverComp.GetGravityAcceleration();
 	const FVector AuthoredGravity = GravityBase.bValid ? GravityBase.Base : CurrentGravity;
 	const double DownSpeed = AuthoredGravity.IsNearlyZero() ? 0.0 : Velocity.Dot(AuthoredGravity.GetSafeNormal());
+	// The running move's Air Momentum tracks (owner 2026-12-04: "a different gravity during the charge and during the attack"), in the air only:
+	// the jump state's phase says airborne (Rising / Falling), not a launch, which keeps its own arc
+	FGSTN_AirMoveModifier Move;
+	if (State.Phase == EGSTN_JumpPhase::Rising || State.Phase == EGSTN_JumpPhase::Falling)
+	{
+		Move = ReadRunningAirModifier();
+	}
 	bool bWrite = false;
-	const FVector Gravity = FGSTN_GravityPhases::Resolve(GravityBase, CurrentGravity, FGSTN_JumpLogic::LimitedGravityScale(State, Params, DownSpeed, AuthoredGravity.Size(), DeltaSeconds), bWrite);
+	const FVector Gravity = FGSTN_GravityPhases::Resolve(GravityBase, CurrentGravity,
+		FGSTN_JumpLogic::LimitedGravityScale(State, Params, DownSpeed, AuthoredGravity.Size(), DeltaSeconds, Move.Gravity, Move.MaxFallSpeed), bWrite);
 	if (bWrite)
 	{
 		MoverComp.SetGravityOverride(true, Gravity);

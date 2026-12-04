@@ -90,6 +90,31 @@ public:
 	void GetUsedStages(TArray<FGSTN_RunStage>& OutStages) const;
 
 	/**
+	 * Run start curve for tools (FGSTN_RunStartStampTuning::AccelerationCurve): its keys as (frame, acceleration fraction). Empty = no curve
+	 * (the legacy stamp numbers, or no start shaping). Python cannot reach a rich curve's keys
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Locomotion|Tools")
+	TArray<FVector2D> GetRunStartCurveKeys() const;
+
+	/**
+	 * Replaces the run start curve with Keys (frame, acceleration fraction; frames at 60 Hz). bStepped: each key holds until the next (a flat
+	 * stamp), else linear in between (a ramp). Empty Keys = no curve (the legacy stamp numbers again, if any). The setup scripts' way to author it
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Locomotion|Tools")
+	void SetRunStartCurve(const TArray<FVector2D>& Keys, bool bStepped = false);
+
+	/**
+	 * The legacy run start stamp of this profile (Frames / AccelFraction) written as the equivalent flat curve, the legacy frames cleared: the
+	 * same start, now drawn as a curve. Nothing happens when the curve already has keys or the stamp is off. True when it converted (scripts)
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Locomotion|Tools")
+	bool TryConvertRunStartStampToCurve();
+
+	/** Details panel button of TryConvertRunStartStampToCurve (a profile class's defaults, or a data asset) */
+	UFUNCTION(CallInEditor, Category = "RunStages", meta = (DisplayName = "Convert Run Start Stamp To Curve"))
+	void ConvertRunStartStampToCurve();
+
+	/**
 	 * Moves an asset saved with the old list (RunStages.Stages, version 0) into the slots. Data asset instances only: a Blueprint class is
 	 * newer than the slots, and its stale list must never overwrite slots it inherits. Called by PostLoad
 	 */

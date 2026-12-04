@@ -36,6 +36,7 @@
 #include "MoveLibrary/MovementUtilsTypes.h"
 #include "Input/GSTN_InputConfigSource.h"
 #include "Sources/GSTN_InputSource.h"
+#include "Timeline/GSTN_AirMomentumTrack.h"
 #include "GSTN_CombatSimComponent.generated.h"
 
 enum class EGSTN_SupportWeaponStats : uint8;
@@ -646,6 +647,14 @@ public:
 	 * The latest simulated state's move, the same on every machine (read by the run stage air values before the Mover tick)
 	 */
 	float GetRunningMoveAirControl() const;
+
+	/**
+	 * The running move's Air Momentum tracks (FGSTN_TimelineTrack_AirMomentum, owner 2026-12-04) live on the frame being simulated: their combined
+	 * scales (neutral outside a move or without tracks), from the timeline frame the combat tick evaluated and the synced charge counter, so the
+	 * same on every machine. OutTimelineStart: the move's start frame (INDEX_NONE outside a move), the key of the entry bits in the run state.
+	 * OutData: the running timeline (for the entry scales), null outside a move. Read from Mover's tick (the combat model ticked before it)
+	 */
+	FGSTN_AirMoveModifier ReadRunningAirModifier(int32* OutTimelineStart = nullptr, const FGSTN_CombatTimelineData** OutData = nullptr) const;
 
 	/**
 	 * The external air channel the air momentum model computed in the substep that started at StepBaseTimeMs (FGSTN_RunStageMover::

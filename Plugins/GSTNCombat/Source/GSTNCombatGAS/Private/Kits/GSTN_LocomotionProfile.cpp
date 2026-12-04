@@ -301,6 +301,58 @@ void UGSTN_LocomotionProfile::GetUsedStages(TArray<FGSTN_RunStage>& OutStages) c
 	}
 }
 
+TArray<FVector2D> UGSTN_LocomotionProfile::GetRunStartCurveKeys() const
+{
+	TArray<FVector2D> Keys;
+	if (const FRichCurve* Curve = RunStages.StartStamp.AccelerationCurve.GetRichCurveConst())
+	{
+		for (auto It = Curve->GetKeyIterator(); It; ++It)
+		{
+			Keys.Emplace(It->Time, It->Value);
+		}
+	}
+	return Keys;
+}
+
+void UGSTN_LocomotionProfile::SetRunStartCurve(const TArray<FVector2D>& Keys, bool bStepped)
+{
+	Modify();
+	FRuntimeFloatCurve& Curve = RunStages.StartStamp.AccelerationCurve;
+	Curve.ExternalCurve = nullptr;
+	Curve.EditorCurveData.Reset();
+	for (const FVector2D& Key : Keys)
+	{
+		const FKeyHandle Handle = Curve.EditorCurveData.AddKey(static_cast<float>(FMath::Max(Key.X, 0.0)), static_cast<float>(Key.Y));
+		Curve.EditorCurveData.SetKeyInterpMode(Handle, bStepped ? RCIM_Constant : RCIM_Linear);
+	}
+}
+
+bool UGSTN_LocomotionProfile::TryConvertRunStartStampToCurve()
+{
+	FGSTN_RunStartStampTuning Converted = RunStages.StartStamp;
+	if (!Converted.ConvertLegacyToCurve())
+	{
+		return false;
+	}
+	Modify();
+	RunStages.StartStamp = Converted;
+	UE_LOG(LogGSTNLocomotionProfile, Display, TEXT("%s: run start stamp converted to a curve (%d frames)"), *GetPathName(), Converted.GetLength());
+	return true;
+}
+
+void UGSTN_LocomotionProfile::ConvertRunStartStampToCurve()
+{
+	if (!TryConvertRunStartStampToCurve())
+	{
+		UE_LOG(LogGSTNLocomotionProfile, Display, TEXT("%s: nothing to convert (the curve has keys, or the stamp is off)"), *GetPathName());
+	}
+#if WITH_EDITOR
+	// The details panel shows the new keys and a Blueprint class's children see the change
+	FPropertyChangedEvent Changed(FindFProperty<FProperty>(StaticClass(), GET_MEMBER_NAME_CHECKED(UGSTN_LocomotionProfile, RunStages)));
+	PostEditChangeProperty(Changed);
+#endif
+}
+
 void UGSTN_LocomotionProfile::SyncLegacyStages()
 {
 	GetUsedStages(RunStages.Stages);

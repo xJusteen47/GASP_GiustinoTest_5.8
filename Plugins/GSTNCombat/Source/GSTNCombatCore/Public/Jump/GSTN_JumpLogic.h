@@ -104,8 +104,11 @@ struct GSTNCOMBATCORE_API FGSTN_JumpLogic
 	 * (FastFallSpeed while fast falling, else MaxFallSpeed; <= 0 = none). A cap on the acceleration, so nothing is written to the
 	 * velocity: DownSpeed is the speed along down at the start of the step, GravityMagnitude the authored gravity. A speed already
 	 * past the cap (a launch downwards) is kept, not reduced: the scale is 0 then. Gliding (M11 L7b) uses GlideMaxFallSpeed as the cap.
+	 * MoveGravityScale / MoveFallSpeedScale: the running move's Air Momentum tracks (FGSTN_AirMoveModifier::Gravity / MaxFallSpeed), applied on top
+	 * of the phase's scale and of the cap (only a cap the state has: a lower cap stops the fall gaining speed, a faster fall is kept)
 	 */
-	static float LimitedGravityScale(const FGSTN_JumpState& State, const FGSTN_JumpParams& Params, double DownSpeed, double GravityMagnitude, double DeltaSeconds);
+	static float LimitedGravityScale(const FGSTN_JumpState& State, const FGSTN_JumpParams& Params, double DownSpeed, double GravityMagnitude, double DeltaSeconds,
+		float MoveGravityScale = 1.f, float MoveFallSpeedScale = 1.f);
 
 	/**
 	 * Jumps under constant gravity of magnitude GravityMagnitude along GravityDir with the button held for HoldFrames frames

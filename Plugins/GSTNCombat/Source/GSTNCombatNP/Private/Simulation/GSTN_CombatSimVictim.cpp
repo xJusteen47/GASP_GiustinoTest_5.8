@@ -802,6 +802,35 @@ float UGSTN_CombatSimComponent::GetRunningMoveAirControl() const
 	return -1.f;
 }
 
+FGSTN_AirMoveModifier UGSTN_CombatSimComponent::ReadRunningAirModifier(int32* OutTimelineStart, const FGSTN_CombatTimelineData** OutData) const
+{
+	if (OutTimelineStart)
+	{
+		*OutTimelineStart = INDEX_NONE;
+	}
+	if (OutData)
+	{
+		*OutData = nullptr;
+	}
+	int32 Frame = INDEX_NONE;
+	const FGSTN_CombatTimelineData* Data = ReadEvaluatedTimeline(Frame);
+	// The simulated state of the frame being simulated, as ReadEvaluatedTimeline reads it
+	const FGSTN_CombatSyncState* Sync = NetworkPredictionProxy.ReadSyncState<FGSTN_CombatSyncState>(ENetworkPredictionStateRead::Simulation);
+	if (!Data || !Sync || Frame == INDEX_NONE)
+	{
+		return FGSTN_AirMoveModifier();
+	}
+	if (OutTimelineStart)
+	{
+		*OutTimelineStart = Sync->Core.TimelineStartFrame;
+	}
+	if (OutData)
+	{
+		*OutData = Data;
+	}
+	return FGSTN_AirMomentumTrackLogic::Resolve(*Data, Frame, static_cast<int32>(Sync->Core.ChargeFrames));
+}
+
 bool UGSTN_CombatSimComponent::IsTumbleAirRecoveryOn() const
 {
 	return FGSTN_TumbleRecoveryResolved::IsAfterHitstun(CombatRules ? &CombatRules->TumbleRecovery : nullptr, TumbleRecoveryOverride);

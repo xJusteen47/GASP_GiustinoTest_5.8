@@ -2,8 +2,13 @@
 Cleanup-Branches.ps1 - prune the claude/* branches of origin (owner decision 1A, 2026-11-24: `main` is the only trunk).
 Replaces the old script that used feature/gas-npp-5.8 as reference and the second script Remove-MergedRemoteBranches.ps1.
 
+Owner rule 2026-12-04: deleting branches already merged into main needs no permission. So by default -Apply deletes ONLY category A
+(the tip is already in origin/main: nothing is lost, no tag needed), on origin and locally (git branch -d, never a branch checked out in a
+worktree). The other categories need an explicit switch: -IncludeOld (B/C/D, each tagged archivio/<name> first) and -IncludeCode (E).
+The recovery branch claude/archivio-pre-pulizia-2026-12-04 and open PRs are always kept. The list goes to Saved\ (not to docs).
+
 What it does (DRY RUN by default: it only rewrites the list, nothing on origin changes):
-  1. fetches origin (claude/*, main, tags);
+  1. fetches origin (claude/*, main; no tags: a local approved/* tag that differs from origin would make the fetch fail);
   2. runs Tools\CI\branch_elenco.py, which classifies every claude/* branch against origin/main (and the integration branches) and
      writes docs\notes\pulizia-2026-11-24\branch-elenco.csv: A already in the trunk, B subset of another branch, C old history,
      D docs only, E code not in the trunk yet, TIENI kept (artifacts, integration, approved-* without tag, open PRs, -Keep);
@@ -19,11 +24,13 @@ Console: max 5 lines. Detail: the CSV and Saved\Logs\ci\cleanup-<date>.log.
 #>
 param(
     [switch]$Apply,
+    [switch]$IncludeOld,                          # also delete B/C/D (not in main: subsets, old history, docs only), each tagged archivio/<name> first
     [switch]$IncludeCode,                         # also delete E (code not in main): only after the code was merged or on purpose
+    [switch]$NoLocal,                             # do not delete the merged local branches
     [string]$Trunk = 'main',
-    [string[]]$Integration = @('claude/anim-skill-t3'),   # extra "already integrated" references (used when they exist on origin)
-    [string[]]$Keep = @(),                        # extra branches to keep (e.g. the branch of the running thread)
-    [string]$Csv = 'docs\notes\pulizia-2026-11-24\branch-elenco.csv',
+    [string[]]$Integration = @(),   # extra "already integrated" references (used when they exist on origin)
+    [string[]]$Keep = @('claude/archivio-pre-pulizia-2026-12-04'),   # branches to keep (the recovery branch of the 2026-12-04 cleanup)
+    [string]$Csv = 'Saved\CI\branch-elenco.csv',
     [string]$Root
 )
 $ErrorActionPreference = 'Stop'
@@ -35,7 +42,7 @@ New-Item -ItemType Directory -Force (Split-Path $log) | Out-Null
 New-Item -ItemType Directory -Force (Split-Path $csvPath) | Out-Null
 
 $ErrorActionPreference = 'Continue'   # git writes progress on stderr
-git fetch --quiet --prune --tags origin "+refs/heads/claude/*:refs/remotes/origin/claude/*" "+refs/heads/${Trunk}:refs/remotes/origin/$Trunk" 2>>$log
+git fetch --quiet --prune --no-tags origin "+refs/heads/claude/*:refs/remotes/origin/claude/*" "+refs/heads/${Trunk}:refs/remotes/origin/$Trunk" 2>>$log
 if ($LASTEXITCODE -ne 0) { Write-Output "ERRORE: fetch fallito (vedi $log)"; exit 1 }
 git fetch --quiet origin "+refs/heads/feature/gas-npp-5.8:refs/remotes/origin/feature/gas-npp-5.8" 2>>$log
 
@@ -55,13 +62,14 @@ $summary = & python @pyArgs 2>>$log
 if ($LASTEXITCODE -ne 0) { Write-Output "ERRORE: classificazione fallita (vedi $log)"; exit 1 }
 
 $rows = @(Import-Csv -LiteralPath $csvPath)
-$delCats = @('A_GIA_IN_INTEGRAZIONE', 'B_SOTTOINSIEME', 'C_STORIA_VECCHIA', 'D_SOLO_DOCS')
+$delCats = @('A_GIA_IN_INTEGRAZIONE')
+if ($IncludeOld) { $delCats += @('B_SOTTOINSIEME', 'C_STORIA_VECCHIA', 'D_SOLO_DOCS') }
 if ($IncludeCode) { $delCats += 'E_CODICE' }
 $todo = @($rows | Where-Object { $delCats -contains $_.categoria })
 
 if ($Apply -and $todo.Count) {
     $tags = @()
-    foreach ($r in $todo) {
+    foreach ($r in @($todo | Where-Object { $_.categoria -ne 'A_GIA_IN_INTEGRAZIONE' })) {   # A is in main: no tag needed
         $tag = "archivio/$($r.branch -replace '^claude/', '')"
         git tag -f $tag $r.sha 2>>$log | Out-Null
         $tags += "refs/tags/$tag"
@@ -83,8 +91,17 @@ if ($Apply -and $todo.Count) {
         if ($LASTEXITCODE -ne 0) { Write-Output "ERRORE: cancellazione parziale (vedi $log); i tag archivio/* esistono gia" ; exit 1 }
     }
 }
-$mode = if ($Apply) { "ESEGUITO: $($todo.Count) branch cancellati dopo il tag archivio/<nome>" } else { 'PROVA (niente cambiato su origin; -Apply per eseguire)' }
+# Local branches already merged into the trunk (never the current one or one checked out in a worktree: git refuses those itself)
+$localDeleted = 0
+if ($Apply -and -not $NoLocal) {
+    $merged = @(git branch --format='%(refname:short)' --merged "origin/$Trunk" 2>>$log | Where-Object { $_ -like 'claude/*' -and $Keep -notcontains $_ })
+    foreach ($b in $merged) {
+        git branch -d $b 2>>$log | Out-Null
+        if ($LASTEXITCODE -eq 0) { $localDeleted++ }
+    }
+}
+$mode = if ($Apply) { "ESEGUITO: $($todo.Count) branch cancellati su origin (A senza tag, gli altri dopo il tag archivio/<nome>)" } else { 'PROVA (niente cambiato su origin; -Apply per eseguire)' }
 Write-Output "PULIZIA $mode"
 Write-Output $summary
-Write-Output "da cancellare=$($todo.Count) (E_CODICE tenuti: $(@($rows | Where-Object { $_.categoria -eq 'E_CODICE' }).Count) senza -IncludeCode)"
-Write-Output "elenco: $csvPath"
+Write-Output "da cancellare=$($todo.Count) (solo gia in main; B/C/D con -IncludeOld, E_CODICE con -IncludeCode)"
+Write-Output "elenco: $csvPath; branch locali cancellati: $localDeleted"
