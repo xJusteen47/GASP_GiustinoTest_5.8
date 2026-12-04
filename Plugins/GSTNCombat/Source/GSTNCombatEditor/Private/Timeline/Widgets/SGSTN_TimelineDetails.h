@@ -13,16 +13,8 @@ class IStructureDetailsView;
 struct FPropertyChangedEvent;
 
 /**
- * The Details tab of the timeline editor (combat-m5-editor 5.1): the fields of the selected track, shown through a structure
- * details view over a transient copy (UGSTN_TimelineSelectionProxy). It follows the model's selection and its data; an edit goes
- * back through the model's ApplyTrackEdit, so the panel writes nothing itself and an undo of the edit is the editor's undo.
- *
- * It shows one track at a time. With nothing selected, or tracks of several rows, it says so instead of guessing.
- *
- * A selected hitbox (a key of a Hitbox track, picked in the timeline, the viewport or the Hitboxes tab) gets two views of its own, owner 2026-11-16:
- * "Hitbox" with that hitbox's fields only (shape, hit data, parenting...) and "Key" with the selected key (offset, rotation, scale: the numbers the
- * viewport gizmo can only drag). The group's view stays above, without its Hitboxes array, so nothing is edited three menus deep. All three views
- * edit the same transient copy and commit through the model, so an edit in any of them is one undo step.
+ * The Details tab of the timeline editor (combat-m5-editor 5.1, UX-2): edits the selected track via UGSTN_TimelineSelectionProxy
+ * using horizontal tabs (Track / Group | Hitbox | Key) so the active section gets 100% of the vertical space with built-in search.
  */
 class SGSTN_TimelineDetails : public SCompoundWidget
 {
@@ -37,6 +29,9 @@ public:
 	/** The row whose track is shown: the one track every selected item belongs to, INDEX_NONE for none or several */
 	static int32 ResolveShownTrack(const TArray<FGSTN_Selection>& Selection);
 
+	/** True when PropertyName is an attack-only Hitbox field hidden on FGSTN_TimelineTrack_Hurtbox (UX-2). */
+	static bool IsAttackOnlyPropertyForHurtbox(FName PropertyName);
+
 	/** The proxy, for tests and for the toolkit's debugging */
 	UGSTN_TimelineSelectionProxy* GetProxy() const { return Proxy.Get(); }
 
@@ -47,7 +42,7 @@ private:
 	/** The details view finished a change (interactive or committed) to the copy */
 	void HandleFinishedChanging(const FPropertyChangedEvent& Event);
 
-	/** Points the views at the proxy's current copy */
+	/** Points the views at the proxy's current copy and updates the active tab */
 	void ShowProxy();
 
 	/** The hitbox and key the selection points at inside the shown track: (spec, key in spec), INDEX_NONE for none */
@@ -60,6 +55,9 @@ private:
 	TSharedPtr<IStructureDetailsView> View;
 	TSharedPtr<IStructureDetailsView> HitboxView;
 	TSharedPtr<IStructureDetailsView> KeyView;
+	int32 ActiveTab = 0;
+	int32 LastFocusedSpec = INDEX_NONE;
+	int32 LastFocusedKey = INDEX_NONE;
 	FDelegateHandle DataHandle;
 	FDelegateHandle SelectionHandle;
 };

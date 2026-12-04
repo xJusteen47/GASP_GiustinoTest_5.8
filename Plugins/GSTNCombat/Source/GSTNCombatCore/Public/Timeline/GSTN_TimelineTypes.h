@@ -481,15 +481,15 @@ struct GSTNCOMBATCORE_API FGSTN_TimelineTrack_Hitbox : public FGSTN_TimelineTrac
 	bool bUseGroupTransform = false;
 
 	/** Where the group lives: Root, BakedSocket (on GroupSocket) or WorldAtMoveStart. Projectile is not a group space and places nothing */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hitbox|Group Transform", meta = (EditCondition = "bUseGroupTransform"))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hitbox|Group Transform", meta = (EditCondition = "bUseGroupTransform", EditConditionHides))
 	EGSTN_HitboxSpace GroupSpace = EGSTN_HitboxSpace::Root;
 
 	/** The baked socket (or bone) the group follows with GroupSpace BakedSocket. Baked like a hitbox's socket (Ctrl+B) */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hitbox|Group Transform", meta = (EditCondition = "bUseGroupTransform && GroupSpace == EGSTN_HitboxSpace::BakedSocket"))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hitbox|Group Transform", meta = (EditCondition = "bUseGroupTransform && GroupSpace == EGSTN_HitboxSpace::BakedSocket", EditConditionHides))
 	FName GroupSocket = NAME_None;
 
 	/** The group's transform in its space: its children's keys are relative to it */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hitbox|Group Transform", meta = (EditCondition = "bUseGroupTransform"))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hitbox|Group Transform", meta = (EditCondition = "bUseGroupTransform", EditConditionHides))
 	FTransform GroupOffset = FTransform::Identity;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hitbox")
@@ -503,20 +503,20 @@ struct GSTNCOMBATCORE_API FGSTN_TimelineTrack_Hitbox : public FGSTN_TimelineTrac
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hitbox|Strike")
 	bool bOverrideStrike = false;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hitbox|Strike", meta = (EditCondition = "bOverrideStrike"))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hitbox|Strike", meta = (EditCondition = "bOverrideStrike", EditConditionHides))
 	EGSTN_StrikeKind StrikeKind = EGSTN_StrikeKind::Unspecified;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hitbox|Strike", meta = (EditCondition = "bOverrideStrike"))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hitbox|Strike", meta = (EditCondition = "bOverrideStrike", EditConditionHides))
 	EGSTN_HardSurfaceBehaviour HardSurfaceBehaviour = EGSTN_HardSurfaceBehaviour::Auto;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hitbox|Strike", meta = (EditCondition = "bOverrideStrike"))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hitbox|Strike", meta = (EditCondition = "bOverrideStrike", EditConditionHides))
 	FGSTN_SweepDeflection SweepDeflection;
 
 	/** This group's own recoil, first in the chain: group, move, weapon, kit, project default of the strike kind (UGSTN_CombatSettings) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hitbox|Strike")
 	bool bHasRicochetResponse = false;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hitbox|Strike", meta = (EditCondition = "bHasRicochetResponse"))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hitbox|Strike", meta = (EditCondition = "bHasRicochetResponse", EditConditionHides))
 	FGSTN_RicochetResponse RicochetResponse;
 
 	virtual EGSTN_TimelineTrackKind GetKind() const override { return EGSTN_TimelineTrackKind::Hitbox; }

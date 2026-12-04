@@ -52,7 +52,7 @@ static TAutoConsoleVariable<int32> CVarTimelineOpenAtFrame(TEXT("gstn.Combat.Tim
 
 #define LOCTEXT_NAMESPACE "GSTNCombatEditor"
 
-const FName FGSTN_TimelineEditorToolkit::LayoutName(TEXT("GSTN_TimelineEditor_Layout_v2"));
+const FName FGSTN_TimelineEditorToolkit::LayoutName(TEXT("GSTN_TimelineEditor_Layout_v3"));
 const FName FGSTN_TimelineEditorToolkit::ViewportTabId(TEXT("GSTNTimelineEditor_Viewport"));
 const FName FGSTN_TimelineEditorToolkit::TimelineTabId(TEXT("GSTNTimelineEditor_Timeline"));
 const FName FGSTN_TimelineEditorToolkit::DetailsTabId(TEXT("GSTNTimelineEditor_Details"));
@@ -147,7 +147,7 @@ void FGSTN_TimelineEditorToolkit::Release()
 
 TSharedRef<FTabManager::FLayout> FGSTN_TimelineEditorToolkit::MakeDefaultLayout()
 {
-	// Left: the preview above the timeline. Right: the hitbox outliner, the details of the selection, the frame data
+	// Left (68%): preview above timeline. Right (32%): full Details above stacked [Hitboxes | Frame Data] tabs (UX-2)
 	return FTabManager::NewLayout(LayoutName)
 		->AddArea
 		(
@@ -157,7 +157,7 @@ TSharedRef<FTabManager::FLayout> FGSTN_TimelineEditorToolkit::MakeDefaultLayout(
 			(
 				FTabManager::NewSplitter()
 				->SetOrientation(Orient_Vertical)
-				->SetSizeCoefficient(0.75f)
+				->SetSizeCoefficient(0.68f)
 				->Split
 				(
 					FTabManager::NewStack()
@@ -175,24 +175,20 @@ TSharedRef<FTabManager::FLayout> FGSTN_TimelineEditorToolkit::MakeDefaultLayout(
 			(
 				FTabManager::NewSplitter()
 				->SetOrientation(Orient_Vertical)
-				->SetSizeCoefficient(0.25f)
+				->SetSizeCoefficient(0.32f)
 				->Split
 				(
 					FTabManager::NewStack()
-					->SetSizeCoefficient(0.3f)
-					->AddTab(HitboxesTabId, ETabState::OpenedTab)
-				)
-				->Split
-				(
-					FTabManager::NewStack()
-					->SetSizeCoefficient(0.4f)
+					->SetSizeCoefficient(0.65f)
 					->AddTab(DetailsTabId, ETabState::OpenedTab)
 				)
 				->Split
 				(
 					FTabManager::NewStack()
-					->SetSizeCoefficient(0.3f)
+					->SetSizeCoefficient(0.35f)
+					->AddTab(HitboxesTabId, ETabState::OpenedTab)
 					->AddTab(FrameDataTabId, ETabState::OpenedTab)
+					->SetForegroundTab(HitboxesTabId)
 				)
 			)
 		);

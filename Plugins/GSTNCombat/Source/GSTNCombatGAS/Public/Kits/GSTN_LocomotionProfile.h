@@ -146,15 +146,15 @@ public:
 	bool bWallFromProfile = true;
 
 	/** Momentum in, drag and control along the wall, gravity toward the terminal speed, braking */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wall", meta = (EditCondition = "bWallFromProfile"))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wall", meta = (EditCondition = "bWallFromProfile", EditConditionHides))
 	FGSTN_WallSlideControlSettings WallSlide;
 
 	/** Which input brakes the slide */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wall", meta = (EditCondition = "bWallFromProfile"))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wall", meta = (EditCondition = "bWallFromProfile", EditConditionHides))
 	FGSTN_WallBrakeInput WallBrake;
 
 	/** The wall jump: speeds, jump squat and coyote time */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wall", meta = (EditCondition = "bWallFromProfile"))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wall", meta = (EditCondition = "bWallFromProfile", EditConditionHides))
 	FGSTN_WallJumpTuning WallJump;
 
 	virtual void PostLoad() override;
