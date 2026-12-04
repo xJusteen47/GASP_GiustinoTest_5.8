@@ -45,7 +45,7 @@ namespace GSTNPresentationCVars
 	static TAutoConsoleVariable<int32> Log(TEXT("GSTN.Presentation.Log"), 0, TEXT("1 = log every accepted presentation event (LogGSTNPresentation)"));
 	// Owner 2026-11-24 (3A, "make each one switchable"): the launch puff and the tumble trail have their own switch, independent of the VFX kit
 	// switch above, so the launch readability can be judged (and kept) while the rest of the VFX stays off
-	static TAutoConsoleVariable<int32> LaunchEffects(TEXT("gstn.Launch.Debug.Effects"), 1,
+	static TAutoConsoleVariable<int32> LaunchEffects(TEXT("gstn.Launch.Debug.Effects"), 0,
 		TEXT("1 = launch puff and tumble trail play (players: both; small enemies: puff only; important enemies: both, max 3 trails); 0 = never"));
 }
 

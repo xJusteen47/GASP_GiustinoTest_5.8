@@ -180,4 +180,53 @@ bool FGSTN_BodyCapsuleCombatRootTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_BodyCapsuleCrouchDAirTest, "GSTNCombat.Core.BodyCapsule.CrouchDAirLanding", GSTN_CORE_TEST_FLAGS)
+bool FGSTN_BodyCapsuleCrouchDAirTest::RunTest(const FString& Parameters)
+{
+	// UX-3 regression (2026-12-04): crouched on the floor, jump, a dair whose tuck track starts from the crouch capsule, land on the tuck capsule,
+	// stand up. On the floor the capsule bottom never leaves it; in the air the mesh root never moves; at the end the pawn stands on the floor
+	const FGSTN_BodyCapsuleShape Standing = FGSTN_BodyCapsuleShape::Standing(90.f, 30.f);
+	FGSTN_BodyCapsuleShape Crouch;
+	Crouch.HalfHeight = 55.f;
+	Crouch.Radius = 30.f;
+	Crouch.Offset = FVector(0.0, 0.0, 55.0);
+	FGSTN_CombatTimelineData DAir;
+	DAir.TotalFrames = 40;
+	DAir = UGSTN_TimelineUtils::AddBodyCapsuleTrack(DAir, 0, 40, 35.f, 0.f, FVector(0.0, 0.0, 85.0), EGSTN_BodyCapsuleAnchor::Body, 20.f);
+
+	FGSTN_BodyCapsuleShape Applied = Standing;
+	FVector Actor(0.0, 0.0, 90.0);
+	auto Advance = [&](const FGSTN_BodyCapsuleTarget& Target, bool bGrounded)
+	{
+		FGSTN_BodyCapsuleStep Step = FGSTN_BodyCapsule::Step(Applied, FGSTN_BodyCapsule::GroundedRestore(Target, Standing, bGrounded));
+		FGSTN_BodyCapsule::KeepBottomOnFloor(Step, Applied, bGrounded);
+		Applied = Step.Applied;
+		Actor += Step.ActorShiftLocal;
+	};
+
+	// Crouch on the floor
+	Advance(FGSTN_BodyCapsule::ResolveTarget(nullptr, INDEX_NONE, Standing, &Crouch), true);
+	TestEqual(TEXT("crouched: bottom on the floor"), Actor.Z - Applied.HalfHeight, 0.0, 1e-3);
+	// Jump 150 cm (the sim moves the actor), then the dair in the air
+	Actor.Z += 150.0;
+	const FVector MeshRoot = Actor - Applied.Offset;
+	for (int32 Frame = 0; Frame < 10; ++Frame)
+	{
+		Advance(FGSTN_BodyCapsule::ResolveTarget(&DAir, Frame, Standing, &Crouch), false);
+		TestTrue(TEXT("air: the mesh root does not move"), (Actor - Applied.Offset).Equals(MeshRoot, 1e-3));
+	}
+	TestTrue(TEXT("tuck reached"), Applied.NearlyEquals(FGSTN_BodyCapsule::ResolveTarget(&DAir, 10, Standing).Shape));
+	// Fall onto the floor on the tuck capsule (bottom at 0), still in the move
+	Actor.Z = Applied.HalfHeight;
+	Advance(FGSTN_BodyCapsule::ResolveTarget(&DAir, 20, Standing, &Crouch), true);
+	TestEqual(TEXT("landed: bottom on the floor"), Actor.Z - Applied.HalfHeight, 0.0, 1e-3);
+	// Move over, crouch still held, then released
+	Advance(FGSTN_BodyCapsule::ResolveTarget(nullptr, INDEX_NONE, Standing, &Crouch), true);
+	TestEqual(TEXT("back to crouch: bottom on the floor"), Actor.Z - Applied.HalfHeight, 0.0, 1e-3);
+	Advance(FGSTN_BodyCapsule::ResolveTarget(nullptr, INDEX_NONE, Standing, nullptr), true);
+	TestTrue(TEXT("standing again"), Applied.NearlyEquals(Standing));
+	TestEqual(TEXT("standing on the floor, not sunk"), Actor.Z, 90.0, 1e-3);
+	return true;
+}
+
 #endif

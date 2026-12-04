@@ -30,6 +30,17 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "DepthMarker", meta = (ClampMin = "0.0", ForceUnits = "cm/s"))
 	float AirborneSpeed = 5.f;
 
+	/**
+	 * Frames without a smoothed state written by Mover (state change, rollback, hitstop) for which the marker keeps the last smoothing offset
+	 * on top of the simulated root, instead of snapping to the simulated root or reading the cosmetically offset mesh back (UX-3)
+	 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "DepthMarker", meta = (ClampMin = "0"))
+	int32 PresentedHoldFrames = 12;
+
+	/** Frames over which the kept offset then fades to the simulated root (0 = snap after the hold) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "DepthMarker", meta = (ClampMin = "0"))
+	int32 PresentedBlendFrames = 12;
+
 	virtual bool CanHandle(const AActor* Actor) const override;
 	virtual bool ReadState(const AActor* Actor, FGSTN_DepthSubjectState& OutState) const override;
 
@@ -43,4 +54,16 @@ public:
 
 	/** Pure part, for tests: Visual = Base * Root, so Root = Base^-1 * Visual */
 	static FTransform PresentedRootFromVisual(const FTransform& VisualWorld, const FTransform& BaseVisualRelative);
+
+	/** Pure part, for tests: the smoothing offset kept FramesSinceSmoothed frames after the last smoothed state (full, then fading to zero) */
+	static FVector HeldPresentedOffset(const FVector& LastOffset, uint64 FramesSinceSmoothed, int32 HoldFrames, int32 BlendFrames);
+
+private:
+	/** Last smoothed state per Mover (presentation only; the adapter is a shared default object, so the cache is keyed by component) */
+	struct FPresentedCache
+	{
+		FVector Offset = FVector::ZeroVector;	// smoothed root location - simulated root location
+		uint64 Frame = 0;
+	};
+	mutable TMap<TWeakObjectPtr<const UMoverComponent>, FPresentedCache> PresentedCache;
 };

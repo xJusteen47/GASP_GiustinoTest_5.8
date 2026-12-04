@@ -235,6 +235,43 @@ bool FGSTN_CameraAnchorLandingCatchUpTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_CameraAnchorCrouchDAirTest, "GSTN.Camera.Anchor.CrouchDAirLandingNoStep", GSTNCameraAnchorTest::TestFlags)
+bool FGSTN_CameraAnchorCrouchDAirTest::RunTest(const FString&)
+{
+	using namespace GSTNCameraAnchorTest;
+	// UX-3 regression (2026-12-04): crouch, jump, dair tuck, land on the small capsule, stand up. Every capsule change keeps the drawn body
+	// (in the air) or the capsule bottom (on the floor) where it is, so the camera anchor must not step on any of them
+	const double Standing = 90.0;
+	const FVector Up = FVector::UpVector;
+	// Grounded frames: capsule centre and half height; the bottom stays on the floor (z 0)
+	const TPair<double, double> Grounded[] = { {90.0, 90.0}, {55.0, 55.0}, {35.0, 35.0}, {90.0, 90.0} };
+	for (const TPair<double, double>& Frame : Grounded)
+	{
+		Near(*this, TEXT("grounded: the standing height ignores the capsule"),
+			FGSTN_CameraAnchorDamper::StandingHeightFromCapsule(FVector(0, 0, Frame.Key), Up, Frame.Value, Standing), Standing, 1e-6);
+	}
+	// Air frames: the crouched capsule (base raised 35) then the dair tuck (Body anchor: the actor moves onto the body, the base back by as much)
+	const FTransform StandingRel(FRotator(0, -90, 0), FVector(0, 0, -90));
+	const FVector MeshRoot(0, 0, 200);
+	const FVector Before = FGSTN_CameraAnchorDamper::StandingRootFromVisual(FTransform(FRotator(0, -90, 0), MeshRoot), StandingRel);
+	for (const double Offset : { 55.0, 75.0, 100.0 })
+	{
+		const FTransform Actor(FRotator::ZeroRotator, MeshRoot + FVector(0, 0, Offset));
+		const FTransform Rel(FRotator(0, -90, 0), FVector(0, 0, -Offset));
+		const FVector Read = FGSTN_CameraAnchorDamper::StandingRootFromVisual(Rel * Actor, StandingRel);
+		TestTrue(FString::Printf(TEXT("air, capsule offset %.0f: the anchor stays with the drawn body"), Offset), Read.Equals(Before, 1e-3));
+	}
+	// The damped anchor fed the grounded heights does not move at all
+	FGSTN_CameraAnchorDamper D;
+	D.Reset(FVector(0, 0, Standing));
+	for (const TPair<double, double>& Frame : Grounded)
+	{
+		const double Height = FGSTN_CameraAnchorDamper::StandingHeightFromCapsule(FVector(0, 0, Frame.Key), Up, Frame.Value, Standing);
+		Near(*this, TEXT("damped anchor still"), D.Step(FVector(0, 0, Height), Up, Dt, Settings(0.07f), false).Z, Standing, 1e-6);
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_CameraTiltShiftMathTest, "GSTN.Camera.TiltShift.Math", GSTNCameraAnchorTest::TestFlags)
 bool FGSTN_CameraTiltShiftMathTest::RunTest(const FString&)
 {

@@ -20,9 +20,9 @@
 
 namespace GSTNLaunchReadability
 {
-	static TAutoConsoleVariable<int32> CVarZoom(TEXT("gstn.Launch.Debug.Zoom"), 1,
+	static TAutoConsoleVariable<int32> CVarZoom(TEXT("gstn.Launch.Debug.Zoom"), 0,
 		TEXT("1 = the camera backs off for a while to keep a strong launch you caused in frame (players and important enemies when they tumble, small enemies only when flying out); 0 = never"));
-	static TAutoConsoleVariable<int32> CVarArrow(TEXT("gstn.Launch.Debug.Arrow"), 1,
+	static TAutoConsoleVariable<int32> CVarArrow(TEXT("gstn.Launch.Debug.Arrow"), 0,
 		TEXT("1 = an arrow on the screen edge points at every other player out of frame (never at enemies); 0 = no arrows"));
 
 	static FVector VelocityOf(const AActor* Actor)

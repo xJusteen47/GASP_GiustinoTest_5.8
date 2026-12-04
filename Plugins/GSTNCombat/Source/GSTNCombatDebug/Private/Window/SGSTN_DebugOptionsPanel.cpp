@@ -200,6 +200,35 @@ TArray<FString> SGSTN_DebugOptionsPanel::CollectVariableNames()
 	return Names;
 }
 
+bool SGSTN_DebugOptionsPanel::IsDebugDrawSwitch(const FString& VariableName, const IConsoleVariable* Variable)
+{
+	if (!Variable || !VariableName.StartsWith(VariablePrefix, ESearchCase::IgnoreCase) || !VariableName.Contains(TEXT("Debug"), ESearchCase::IgnoreCase))
+	{
+		return false;
+	}
+	if (!Variable->IsVariableBool() && !Variable->IsVariableInt())
+	{
+		return false;
+	}
+	// A mode, not a draw: 1 = hit shapes follow the presented mesh (GSTN_CombatDebugDraw.cpp)
+	return !VariableName.Equals(TEXT("gstn.Combat.Debug.FollowMesh"), ESearchCase::IgnoreCase);
+}
+
+int32 SGSTN_DebugOptionsPanel::TurnOffAllDebugDraws()
+{
+	int32 TurnedOff = 0;
+	for (const FString& Name : CollectVariableNames())
+	{
+		IConsoleVariable* Variable = FindVariable(Name);
+		if (IsDebugDrawSwitch(Name, Variable) && Variable->GetInt() != 0)
+		{
+			Variable->Set(0, ECVF_SetByConsole);
+			++TurnedOff;
+		}
+	}
+	return TurnedOff;
+}
+
 FString SGSTN_DebugOptionsPanel::GroupOf(const FString& VariableName)
 {
 	TArray<FString> Parts;
@@ -399,6 +428,15 @@ void SGSTN_DebugOptionsPanel::Construct(const FArguments& InArgs)
 				.ToolTipText(LOCTEXT("GameplayDebuggerTip", "Opens or closes the Gameplay Debugger in the running play session (the same as its key). Needs a play session."))
 				.IsEnabled(this, &SGSTN_DebugOptionsPanel::HasPlayWorld)
 				.OnClicked(this, &SGSTN_DebugOptionsPanel::OnToggleGameplayDebugger)
+			]
+			+ SHorizontalBox::Slot()
+			.AutoWidth()
+			.Padding(6.f, 0.f, 0.f, 0.f)
+			[
+				SNew(SButton)
+				.Text(LOCTEXT("TurnOffDebugDraws", "Spegni tutti i Debug Draw"))
+				.ToolTipText(LOCTEXT("TurnOffDebugDrawsTip", "Sets every gstn debug draw / debug log switch (int or bool with Debug in the name) to 0. Tuning overrides and modes are left alone."))
+				.OnClicked(this, &SGSTN_DebugOptionsPanel::OnTurnOffAllDebugDraws)
 			]
 			+ SHorizontalBox::Slot()
 			.AutoWidth()
@@ -740,6 +778,13 @@ TSharedRef<SWidget> SGSTN_DebugOptionsPanel::MakeRow(const FString& Name, IConso
 
 FReply SGSTN_DebugOptionsPanel::OnRefresh()
 {
+	Rebuild();
+	return FReply::Handled();
+}
+
+FReply SGSTN_DebugOptionsPanel::OnTurnOffAllDebugDraws()
+{
+	TurnOffAllDebugDraws();
 	Rebuild();
 	return FReply::Handled();
 }
