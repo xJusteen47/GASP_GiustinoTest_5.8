@@ -11,6 +11,8 @@ class UAnimMontage;
 class UGameplayAbility;
 class UGSTN_CombatTimeline;
 class UGSTN_PrimaryKitDefinition;
+class UGSTN_MoveDefinition;
+class UGameplayEffect;
 
 /**
  * Editor scripting of the same class chain test content (Tools/GAS/setup_same_class_chain_test.py, scenario same_class_chain in
@@ -36,6 +38,18 @@ public:
 	/** Binds Command (no requirements) to Ability with Timeline as its TimelineOverride, in the kit's own bindings (added when missing) */
 	UFUNCTION(BlueprintCallable, Category = "GASNPP Test|Same Class Chain")
 	static bool BindKitCommandWithTimeline(UGSTN_PrimaryKitDefinition* Kit, FGameplayTag Command, TSubclassOf<UGameplayAbility> Ability, UGSTN_CombatTimeline* Timeline);
+
+	/**
+	 * Move-as-asset phase 1 (Tools/GAS/setup_move_definition_test.py): one variant "v1" on Timeline, Behaviour, cost, cooldown and the tags the move owns
+	 * while it runs. Returns whether it changed the asset
+	 */
+	UFUNCTION(BlueprintCallable, Category = "GASNPP Test|Same Class Chain")
+	static bool FillTestMove(UGSTN_MoveDefinition* Move, TSubclassOf<UGameplayAbility> Behaviour, UGSTN_CombatTimeline* Timeline, TSubclassOf<UGameplayEffect> Cost,
+		TSubclassOf<UGameplayEffect> Cooldown, FGameplayTagContainer OwnedTags);
+
+	/** Binds Command (no requirements) to Move in the kit's own bindings, clearing the binding's Ability and TimelineOverride (added when missing) */
+	UFUNCTION(BlueprintCallable, Category = "GASNPP Test|Same Class Chain")
+	static bool BindKitCommandToMove(UGSTN_PrimaryKitDefinition* Kit, FGameplayTag Command, UGSTN_MoveDefinition* Move);
 
 	/** "Command -> Ability (override)" per kit binding, for the script's log */
 	UFUNCTION(BlueprintCallable, Category = "GASNPP Test|Same Class Chain")
