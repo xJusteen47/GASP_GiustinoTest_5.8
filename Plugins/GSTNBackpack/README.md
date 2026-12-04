@@ -14,8 +14,9 @@ Optional plugin, `EnabledByDefault` false. Disabled = no backpacks; a saved load
 `GSTNBackpackCore` also holds the sim data (M11 L7b): the fragment `FGSTN_BackpackFragment`, the tracks `FGSTN_BackpackChargeTrack` and
 `FGSTN_BackpackDomeTrack`, the pure step `FGSTN_BackpackStep`, the movement struct `FGSTN_BackpackMovement`.
 
-The pickup payload lives in the bridge plugin [GSTNBackpackPickups](../GSTNBackpackPickups) (`FGSTN_BackpackPickupPayload`), so this plugin
-never names `GSTNPickups` and the reverse.
+The pickup payload lives in the bridge module `GSTNBackpackPickups` ([README](README_GSTNBackpackPickups.md), `FGSTN_BackpackPickupPayload`),
+a separate plugin until decision 2B (2026-12-04). The plugin now lists `GSTNPickups` for that module only: the three backpack modules
+never name `GSTNPickups`, and `GSTNPickups` never names the backpack.
 
 ## Designer flow (no Blueprint wiring)
 

@@ -3,7 +3,7 @@
 	"Version": 1,
 	"VersionName": "0.1",
 	"FriendlyName": "GSTN Animation",
-	"Description": "Feature animation decoupled from the main anim graph (GSTNAnimationCore, GSTNAnimationEditor) plus AI MCP editor toolsets for Animation Blueprints and Chooser Tables (GSTNAnimToolsets, Editor-only).",
+	"Description": "Feature animation decoupled from the main anim graph (GSTNAnimationCore, GSTNAnimationEditor) plus AI MCP editor toolsets for Animation Blueprints and Chooser Tables (GSTNAnimToolsets, Editor-only). GSTNCapture (Editor target only, never in Shipping; merged from its own plugin, decision 2B 2026-12-04): fast review capture for animation reviews.",
 	"Category": "Animation",
 	"CreatedBy": "xJusteen47",
 	"CreatedByURL": "",
@@ -32,6 +32,17 @@
 			"LoadingPhase": "PostEngineInit",
 			"TargetAllowList": [
 				"Editor"
+			]
+		},
+		{
+			"Name": "GSTNCapture",
+			"Type": "Runtime",
+			"LoadingPhase": "Default",
+			"TargetAllowList": [
+				"Editor"
+			],
+			"TargetConfigurationDenyList": [
+				"Shipping"
 			]
 		}
 	],

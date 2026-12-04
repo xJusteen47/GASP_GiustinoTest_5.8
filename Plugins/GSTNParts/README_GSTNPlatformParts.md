@@ -1,10 +1,12 @@
 # GSTNPlatformParts
 
+> **Merged (decision 2B, 2026-12-04).** This was the plugin `GSTNPlatformParts`; its module `GSTNPlatformParts` now lives in the plugin [GSTNParts](README.md), unchanged (same module name, so `/Script/GSTNPlatformParts` asset references still resolve). The plugin GSTNParts now lists GSTNPlatform because of this module; the parts modules themselves still never name GSTNPlatform, and GSTNPlatform still names nothing of the parts (it only asks whether the module `GSTNPlatformParts` is loaded). Decision 3A freezes new features here: moving the code is all this change does.
+
 The bridge between destructible parts (`GSTNParts`) and enemy platforms (`GSTNPlatform`): a platform shape named after a body part
 goes away when that part, or an ancestor of it, is broken, with the shape's Breaking telegraph, and comes back when the part is
-restored (traversal-surfaces.md 4.4, TS.5). Neither plugin names the other; removing this one leaves both building and working.
+restored (traversal-surfaces.md 4.4, TS.5). No parts module names the platform and the platform names no parts module; only this module knows both.
 
-Status: **experimental (0.1)**, `EnabledByDefault: false` (enabled in this branch's `.uproject`). Checkpoint T6 of
+Status: **experimental (0.1)**, a module of GSTNParts. Checkpoint T6 of
 [traversal-surfaces-plan.md](../../docs/architecture/plans/traversal-surfaces-plan.md).
 
 ## Module
@@ -42,7 +44,7 @@ at once. Before a set is attached, and for a name the set lacks, a shape is body
 
 ## Using it
 
-1. Enable the plugin. On the fighter: GSTN Enemy Platform (shapes with `PartName`), GSTN Parts Attach (or a kit with a part set),
+1. Enable GSTNParts (it brings GSTNPlatform). On the fighter: GSTN Enemy Platform (shapes with `PartName`), GSTN Parts Attach (or a kit with a part set),
    GSTN Platform Parts.
 2. Validation: a part name the set lacks is an **error** here (the platform plugin's own "no bridge" warning goes away when this
    module is loaded). The set checked is `ValidationPartSet`, else the attach component's `DefaultPartSet`.

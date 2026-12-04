@@ -3,7 +3,7 @@
 	"Version": 1,
 	"VersionName": "0.1",
 	"FriendlyName": "GSTN Platform",
-	"Description": "Enemies as solid platforms and traversal surfaces: kinematic, unattached colliders (shapes) authored in an enemy's frame, posed at one defined point per simulation step from a function of the simulation frame, with per-shape traversal behaviours (GSTNSurface) and per-shape activation. Fighters only in this version (no minion proxy). Depends on GSTNCore (pose history), GSTNSurface (Core) and Mover; needs no GAS and no direct Network Prediction code.",
+	"Description": "Enemies as solid platforms and traversal surfaces: kinematic, unattached colliders (shapes) authored in an enemy's frame, posed at one defined point per simulation step from a function of the simulation frame, with per-shape traversal behaviours (GSTNSurface) and per-shape activation. Fighters only in this version (no minion proxy). Depends on GSTNCore (pose history), GSTNSurface (Core) and Mover; needs no GAS and no direct Network Prediction code. GSTNLevelObjects (merged from its own plugin, decision 2B 2026-12-04): placeable level objects that offer surfaces, the trampoline.",
 	"Category": "Gameplay",
 	"CreatedBy": "xJusteen47",
 	"CreatedByURL": "",
@@ -25,6 +25,11 @@
 			"Name": "GSTNPlatformRuntime",
 			"Type": "Runtime",
 			"LoadingPhase": "Default"
+		},
+		{
+			"Name": "GSTNLevelObjects",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
 		}
 	],
 	"Plugins": [
@@ -38,6 +43,10 @@
 		},
 		{
 			"Name": "Mover",
+			"Enabled": true
+		},
+		{
+			"Name": "GSTNCombat",
 			"Enabled": true
 		}
 	]

@@ -3,7 +3,7 @@
 Unreal Engine **5.9** project built on the Game Animation Sample (GASP). One C++ module, `GASP_Giustino2` (prefix `GSTN_`).
 Focus: wall movement for **Mover**, driven by **Gameplay Abilities** simulated by **Network Prediction** (the "GAS-NPP fork").
 
-Read linked docs only when the task touches that area. Every plugin has a README next to its `.uplugin`; index in [Plugins/README.md](Plugins/README.md) (which contains the complete list of all 45 GSTN plugins). Do not read the whole `Plugins/` tree: it is engine-level code.
+Read linked docs only when the task touches that area. Every plugin has a README next to its `.uplugin`; index in [Plugins/README.md](Plugins/README.md) (the complete list of the GSTN plugins). Do not read the whole `Plugins/` tree: it is engine-level code.
 
 ## Where things are
 
@@ -18,7 +18,7 @@ Read linked docs only when the task touches that area. Every plugin has a README
 | Defence (shield, parry, DI/SDI; optional, never depends on GSTNLink) | `Plugins/GSTNDefence/` | [README](Plugins/GSTNDefence/README.md), [combat.md](docs/architecture/combat.md) §12 |
 | Link (grabs, throws, latch; optional, never depends on GSTNDefence) | `Plugins/GSTNLink/` | [README](Plugins/GSTNLink/README.md), [combat.md](docs/architecture/combat.md) §12b |
 | Pickups (kit and support weapon payloads; optional) | `Plugins/GSTNPickups/` | [README](Plugins/GSTNPickups/README.md) |
-| Extension test plugin (enable locally for `GSTNExtTest.*`) | `Plugins/GSTNExtensionTest/` | [README](Plugins/GSTNExtensionTest/README.md) |
+| Extension test modules (`GSTNExtTest.*`, built with the project, never in Shipping) | `Plugins/GSTNLink/Source/GSTNExtTestLink/`, `Plugins/GSTNDefence/Source/GSTNExtTestDefence/` | [README](Plugins/GSTNLink/README_GSTNExtensionTest.md) |
 | Combat editor tooling & debug adapter (`FGSTN_ValidationExtensions`, `GSTNKitModsEditor`) | `Plugins/GSTNCombatEditor/`, `Plugins/GSTNCombatDebug/` | [combat-m5-editor.md](docs/architecture/combat-m5-editor.md), [m5-doc-deltas.md](docs/notes/m5-doc-deltas.md) |
 | Traversal surface contract (`Surface.*` tags) | `Plugins/GSTNSurface/` | [traversal-surfaces.md](docs/architecture/traversal-surfaces.md) |
 | Animation plugin & wall slide anim state | `Plugins/GSTNAnimation/`, `Source/GASP_Giustino2/.../WallMovement/Animation/` | [anim-layers.md](docs/architecture/anim-layers.md), [wall-anim.md](docs/architecture/wall-anim.md) |

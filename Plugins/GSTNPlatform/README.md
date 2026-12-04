@@ -8,8 +8,8 @@ combat code knows it is an enemy.
 Status: **experimental (0.1)**, `EnabledByDefault: false` (enabled in this branch's `.uproject`). Checkpoint T3 of
 [traversal-surfaces-plan.md](../../docs/architecture/plans/traversal-surfaces-plan.md): the platform minimum for **fighters**
 (many-enemies-replication.md §4.2–4.5) plus shapes with behaviours (traversal-surfaces.md §4.1, §4.2, §4.4 input). No
-platform-minion proxy and no minion seams (combat-m8-minions.md §4d.5 stays for `GSTNPlatformMinion`); the part bridge is the separate plugin
-[GSTNPlatformParts](../GSTNPlatformParts/README.md) (T6); no combat-state wiring (T7). Design:
+platform-minion proxy and no minion seams (combat-m8-minions.md §4d.5 stays for `GSTNPlatformMinion`); the part bridge is the module `GSTNPlatformParts`
+in the plugin GSTNParts ([README](../GSTNParts/README_GSTNPlatformParts.md), T6); no combat-state wiring (T7). Design:
 [many-enemies-replication.md](../../docs/architecture/many-enemies-replication.md) §4,
 [traversal-surfaces.md](../../docs/architecture/traversal-surfaces.md) §4. Deviations from the specs:
 [traversal-doc-deltas.md](../../docs/notes/traversal-doc-deltas.md) (T3).

@@ -42,7 +42,6 @@ TEST_PREFIX = {
     "GSTNCombatDebug": "GSTNCombat.Debug",
     "GSTNCombatEditor": "GSTNCombat.Editor",
     "GSTNInputNP": "GSTNInput.NP",
-    "GSTNExtensionTest": "GSTNExtTest",
 }
 
 

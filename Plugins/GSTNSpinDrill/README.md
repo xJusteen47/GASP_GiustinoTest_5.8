@@ -38,7 +38,8 @@ project and for Game Feature plugins, so the `GameplayCue.SpinDrill.*` leaves (i
   GSTNSpinDrillCore, GSTNSpinDrillNP, GSTNLinkCore, GSTNLinkGAS (the drill link type, `FGSTN_DrillLinkType`).
 - `GSTNSpinDrillPresentation`: Core, CoreUObject, Engine, GameplayTags, GSTNSpinDrillCore, GSTNSpinDrillNP.
 - `GSTNSpinDrillTests`: the four modules above.
-- Never: `GSTNParts`, `GSTNLevelObjects` (their bridges are separate small plugins, spec §4), an Editor module or the project module.
+- Never: `GSTNParts`, `GSTNLevelObjects` (their bridges are separate small modules, spec §4), `GSTNHeld` (only the bridge module `GSTNSpinScrew`
+  of this plugin lists it), an Editor module or the project module.
   `GSTNLink` is used through its public API only (D9), never edited from here.
 
 ## Data and math (D2)
@@ -139,7 +140,7 @@ BeforeCandidates yet; the request of the frame and the bore end rules (`UGSTN_Dr
   runs (`FGSTN_SpinTimelineParams::AirControl` = 1: a movement track with no curve, read only for its `AirControlOverride`). All tunable.
 - **Turnables**: `IGSTN_SpinTurnable` (Core, Blueprint implementable) + `UGSTN_SpinTurnSubsystem` (NP module, authority only) from the new
   event `Combat.Event.Spin.Started` and from `Combat.Event.Drill.GroundLag`; both carry the sense tag. Spec 13d. First user: the floor screw
-  in the bridge plugin [GSTNSpinScrew](../GSTNSpinScrew/README.md).
+  in the bridge module `GSTNSpinScrew` of this plugin ([README](README_GSTNSpinScrew.md); its own plugin until decision 2B).
 
 ## Tags
 

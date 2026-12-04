@@ -1,10 +1,12 @@
 # GSTNLevelObjects
 
+> **Merged (decision 2B, 2026-12-04).** This was the plugin `GSTNLevelObjects`; its module `GSTNLevelObjects` now lives in the plugin [GSTNPlatform](README.md), unchanged (same module name, so `/Script/GSTNLevelObjects` asset references still resolve). The plugin GSTNPlatform now lists GSTNCombat because of this module; the platform modules themselves do not use it. It could not go into GSTNSurface: GSTNCombat already depends on GSTNSurface, and a GSTNSurface that lists GSTNCombat would be a cycle.
+
 Placeable level objects that offer traversal surfaces. First object: the **trampoline** (`AGSTN_Trampoline`), an adjustable box
 whose top face launches whoever lands on it. Objects here are data: they implement the GSTNSurface provider contract
 (`IGSTN_SurfaceProvider`) and nothing else, so the combat impacts and the launch consumer read them without knowing the class.
 
-Status: **experimental (0.1)**, `EnabledByDefault: false`. Checkpoint H11b of the M4 hits plan.
+Status: **experimental (0.1)**, a module of GSTNPlatform. Checkpoint H11b of the M4 hits plan.
 
 ## Modules
 
