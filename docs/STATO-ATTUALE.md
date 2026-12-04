@@ -2,7 +2,7 @@
 
 Aggiornato il **2026-12-04** (pulizia del repo, `main` 861d4add). Pagine sorelle: [INDICE-PROGETTO.md](INDICE-PROGETTO.md) (mappa codice),
 [DOVE-METTO-MANO.md](DOVE-METTO-MANO.md) (guida rapida), [notes/regole-progetto.md](notes/regole-progetto.md) (regole di lavoro), [AGENTS.md](../AGENTS.md) (guardrail Antigravity).
-Questo file vince sugli altri documenti; le copie nei project files di claude.ai sono copie di questo.
+Questo file vince sugli altri documenti. Il repo è l'unica fonte: niente copie nei file del progetto claude.ai (owner, 04-12).
 
 ## 0. A che punto siamo
 - **Fatto e in `main`:** audit M1-M4 (governance, mosse BP rollback-safe, menu GSTN Debug a 3 tab, nemici BP con StateTree, hub a zone,
