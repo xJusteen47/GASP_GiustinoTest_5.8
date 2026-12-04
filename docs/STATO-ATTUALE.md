@@ -28,6 +28,12 @@ Le 8 regole vivono solo in [notes/regole-progetto.md](notes/regole-progetto.md) 
 | **Locomotion & Grafica** | Profili `BP_Locomotion_Default` → `BP_Locomotion_<Kit>` (`DA_Locomotion_Default` locale mai committato). Default playtest: `gstn.Greybox 1`, `gstn.Loco.Base 2` (harness fissa `gstn.Loco.Base 1`). | `INDICE-PROGETTO.md` §5.2–5.3, §5.12 |
 | **Documenti e catture** | Catture di review in `Saved/Reviews/` (fuori da git); handover solo del ciclo in corso; storia nel branch `claude/archivio-pre-pulizia-2026-12-04` (owner 1A 2A 3A 4A, 04-12). | `docs/notes/plans/pulizia-repo-2026-12-04.md` |
 
+### Decisioni architettura del 2026-12-04 (owner 1A 2B 3A 4A, dettagli: https://claude.ai/artifact/7bRKvWzujzBWkE7Bp5QRfn)
+- **1A Mossa come asset:** `UGSTN_MoveDefinition`, implementata in un thread nuovo; la fase 1 parte solo dopo il merge di UX-4 (tocca i binding del kit).
+- **2B Plugin piccoli:** i 6 plugin sotto 600 righe si accorpano nei plugin vicini.
+- **3A Vertical slice:** Overlord + un livello co-op + gorilla. Il resto è congelato: niente codice nuovo su SpinScrew, Backpack, PlatformParts, Cosmetics modulari (scadenza del congelamento da definire).
+- **4A** Smontare `UGSTN_CombatSimComponent`.
+
 ## 3. Versioni approvate e bloccate (`approved/*`: non sovrascrivere)
 | Mossa | Versione | Tag / Pubblicazione |
 |---|---|---|
