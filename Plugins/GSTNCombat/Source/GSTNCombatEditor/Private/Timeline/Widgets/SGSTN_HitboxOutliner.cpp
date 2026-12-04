@@ -6,6 +6,7 @@
 #include "Framework/MultiBox/MultiBoxBuilder.h"
 #include "Styling/AppStyle.h"
 #include "Widgets/Images/SImage.h"
+#include "Widgets/Input/SButton.h"
 #include "Widgets/Text/SInlineEditableTextBlock.h"
 #include "Styling/CoreStyle.h"
 #include "Timeline/GSTN_TimelineEditorModel.h"
@@ -127,6 +128,42 @@ void SGSTN_HitboxOutliner::Construct(const FArguments& InArgs)
 	ChildSlot
 	[
 		SNew(SVerticalBox)
+		+ SVerticalBox::Slot()
+		.AutoHeight()
+		.Padding(FMargin(6.f, 4.f))
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot()
+			.AutoWidth()
+			.VAlign(VAlign_Center)
+			[
+				SNew(SButton)
+				.ButtonStyle(FAppStyle::Get(), "FlatButton.Default")
+				.ToolTipText(LOCTEXT("AddHitboxToolbarTip", "Add a hitbox to the selected group (or the first hitbox group)."))
+				.IsEnabled_Lambda([this]() { return !Roots.IsEmpty(); })
+				.OnClicked_Lambda([this]()
+				{
+					const FItemPtr Selected = GetSelectedItem();
+					const int32 TargetTrack = Selected.IsValid() ? Selected->Track : (!Roots.IsEmpty() && Roots[0].IsValid() ? Roots[0]->Track : INDEX_NONE);
+					if (TargetTrack != INDEX_NONE && Model.IsValid())
+					{
+						GSTNHitboxOutline::AddHitbox(*Model, TargetTrack);
+					}
+					return FReply::Handled();
+				})
+				[
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 4.f, 0.f))
+					[
+						SNew(SImage).Image(FAppStyle::Get().GetBrush("Icons.Plus")).ColorAndOpacity(FSlateColor::UseForeground())
+					]
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+					[
+						SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Bold", 9)).Text(LOCTEXT("AddHitboxButton", "Add Hitbox"))
+					]
+				]
+			]
+		]
 		+ SVerticalBox::Slot()
 		.FillHeight(1.f)
 		[

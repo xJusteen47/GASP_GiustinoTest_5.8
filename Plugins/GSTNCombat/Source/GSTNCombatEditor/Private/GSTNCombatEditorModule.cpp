@@ -3,6 +3,8 @@
 #include "GSTNCombatEditorModule.h"
 
 #include "Bake/GSTN_BakeAll.h"
+#include "Details/GSTN_LocomotionProfileCustomization.h"
+#include "Kits/GSTN_LocomotionProfile.h"
 #include "Modules/ModuleManager.h"
 #include "Moves/GSTN_CombatMoveFactory.h"
 #include "Preview/GSTN_GizmoEdMode.h"
@@ -45,6 +47,8 @@ void FGSTN_CombatEditorModule::StartupModule()
 	PropertyEditor.RegisterCustomPropertyTypeLayout(FGSTN_TimelineDataCustomization::GetStructName(), FOnGetPropertyTypeCustomizationInstance::CreateStatic(&FGSTN_TimelineDataCustomization::MakeInstance));
 	// The groups, the angle dial and the knockback preview of a hit (E12), wherever an FGSTN_HitData is edited
 	PropertyEditor.RegisterCustomPropertyTypeLayout(FGSTN_HitDataCustomization::GetStructName(), FOnGetPropertyTypeCustomizationInstance::CreateStatic(&FGSTN_HitDataCustomization::MakeInstance));
+	// UX-1: tabbed + compact stage layout for UGSTN_LocomotionProfile (BP_Locomotion_*, DA_Locomotion_*)
+	PropertyEditor.RegisterCustomClassLayout(UGSTN_LocomotionProfile::StaticClass()->GetFName(), FOnGetDetailCustomizationInstance::CreateStatic(&FGSTN_LocomotionProfileCustomization::MakeInstance));
 
 	// Add to Kit or Weapon... on a move Blueprint (CP5). The Combat Move factory itself registers by reflection, like every UFactory
 	GSTNCombatMoveMenu::Register();
@@ -57,6 +61,7 @@ void FGSTN_CombatEditorModule::ShutdownModule()
 	GSTNCombatMoveMenu::Unregister();
 	if (FPropertyEditorModule* PropertyEditor = FModuleManager::GetModulePtr<FPropertyEditorModule>(TEXT("PropertyEditor")))
 	{
+		PropertyEditor->UnregisterCustomClassLayout(UGSTN_LocomotionProfile::StaticClass()->GetFName());
 		PropertyEditor->UnregisterCustomPropertyTypeLayout(FGSTN_HitDataCustomization::GetStructName());
 		PropertyEditor->UnregisterCustomPropertyTypeLayout(FGSTN_TimelineDataCustomization::GetStructName());
 	}

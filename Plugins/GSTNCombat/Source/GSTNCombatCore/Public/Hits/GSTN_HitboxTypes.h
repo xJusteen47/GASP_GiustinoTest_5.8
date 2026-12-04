@@ -96,7 +96,7 @@ struct GSTNCOMBATCORE_API FGSTN_HitboxSpec
 	EGSTN_HitboxSpace Space = EGSTN_HitboxSpace::Root;
 
 	/** The baked socket with Space BakedSocket */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Hitbox", meta = (EditCondition = "Space == EGSTN_HitboxSpace::BakedSocket"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Hitbox", meta = (EditCondition = "Space == EGSTN_HitboxSpace::BakedSocket", EditConditionHides))
 	FName Socket = NAME_None;
 
 	/** The path, sorted by Frame. Empty = the shape stays where its space puts it */
@@ -153,7 +153,7 @@ struct GSTNCOMBATCORE_API FGSTN_HitboxSpec
 	EGSTN_ReachAxis ReachAxis = EGSTN_ReachAxis::None;
 
 	/** False keeps the extent when the position scales: a tip sweetspot that moves to the new tip but keeps its size */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Hitbox|Reach", meta = (EditCondition = "ReachAxis != EGSTN_ReachAxis::None"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Hitbox|Reach", meta = (EditCondition = "ReachAxis != EGSTN_ReachAxis::None", EditConditionHides))
 	bool bScaleExtentWithReach = true;
 
 	/** Label only (data, no reader in M4) */
