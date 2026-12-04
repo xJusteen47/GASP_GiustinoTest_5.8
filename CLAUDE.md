@@ -63,6 +63,7 @@ Headers carry doc comments explaining intent and invariants: read the class head
 
 `main` is the only trunk; daily integration `claude/integ-<date>`, thread branches `claude/*`. Commit messages: short imperative subject + body explaining why.
 Track multi-step work, follow-ups and open decisions in GitHub Issues of this repo where it fits (owner, 2026-12-04), not in new notes under `docs/`; the repo is public, so nothing private there.
+Opening PRs (as drafts) to `main` and deleting branches already merged into `main` need no owner permission (owner, 2026-12-04); the merge stays his. Claude Code deny rules still block branch deletion for agents: until they change, the owner runs `Tools/CI/Cleanup-Branches.ps1 -Apply`.
 
 ## Working with owner feedback
 
