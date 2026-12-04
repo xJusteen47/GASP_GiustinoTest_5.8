@@ -256,6 +256,15 @@ public:
 	/** The first registry entry of AbilityClass, the one a command, a forced start or Start Combat Move runs. INDEX_NONE when it is not registered */
 	int32 FindMoveEntry(const UClass* AbilityClass) const;
 
+	/**
+	 * Step 3 of the combat tick, the adoption candidates (FGSTN_CombatTimelineLogic::Adopt): ONE registry entry per ability class whose instance
+	 * IsAwaiting says waits. An instanced ability is one spec per class however many entries name it (a kit mod's override, a host's played
+	 * timelines), so listing every entry of the class would make the class its own loser: Adopt's CancelAbility for the second entry cancels the
+	 * spec it just adopted. The entry of a class is RunningEntry when that entry is of the class (a retrigger keeps its own move and is not
+	 * cancelled), else its move entry (FindMoveEntry), else its first entry. In registry order of each class's first entry. Pure: reads the registry
+	 */
+	void CollectAdoptionCandidates(int32 RunningEntry, TFunctionRef<bool(const UClass*)> IsAwaiting, TArray<int32, TInlineAllocator<8>>& OutAwaiting) const;
+
 	/** True for a combat ability class that does not play a timeline when activated (a host: Play Timeline On Activation off). Its bindings are plain */
 	static bool IsHostClass(const UClass* AbilityClass);
 

@@ -308,6 +308,32 @@ int32 UGSTN_CombatTableSet::FindMoveEntry(const UClass* AbilityClass) const
 	return INDEX_NONE;
 }
 
+void UGSTN_CombatTableSet::CollectAdoptionCandidates(int32 RunningEntry, TFunctionRef<bool(const UClass*)> IsAwaiting, TArray<int32, TInlineAllocator<8>>& OutAwaiting) const
+{
+	OutAwaiting.Reset();
+	const UClass* RunningClass = TimelineRegistry.IsValidIndex(RunningEntry) ? TimelineRegistry[RunningEntry].Get() : nullptr;
+	for (int32 Index = 0; Index < TimelineRegistry.Num(); ++Index)
+	{
+		const UClass* Class = TimelineRegistry[Index].Get();
+		if (!Class)
+		{
+			continue;
+		}
+		// Only at the class's first entry: the later ones name the same spec
+		bool bSeen = false;
+		for (int32 Earlier = 0; Earlier < Index && !bSeen; ++Earlier)
+		{
+			bSeen = TimelineRegistry[Earlier].Get() == Class;
+		}
+		if (bSeen || !IsAwaiting(Class))
+		{
+			continue;
+		}
+		const int32 MoveEntry = FindMoveEntry(Class);
+		OutAwaiting.Add(Class == RunningClass ? RunningEntry : (MoveEntry != INDEX_NONE ? MoveEntry : Index));
+	}
+}
+
 namespace
 {
 	/** The follow-up class of a timeline's data when it is a combat timeline ability (loaded with the timeline's content, so Get is enough) */

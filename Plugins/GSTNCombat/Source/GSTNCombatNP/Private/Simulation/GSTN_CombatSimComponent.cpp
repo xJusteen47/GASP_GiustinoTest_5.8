@@ -1721,16 +1721,15 @@ void UGSTN_CombatSimComponent::SimulationTick(const FNetSimTimeStep& TimeStep, c
 	// waiting abilities hold makes every frame without one a single tag test
 	if (!bFrameGateClosed && AbilitySystem && AbilitySystem->HasMatchingGameplayTag(GSTNCombatTags::Ability_AwaitingAdoption))
 	{
+		// One candidate per class (several registry entries can share one: a kit mod's override, a move asset): the spec is the class's
 		TArray<int32, TInlineAllocator<8>> Awaiting;
-		for (int32 Index = 0; Index < FrameSet.TimelineRegistry.Num(); ++Index)
+		const int32 RunningEntry = OutSync.Core.ActionState == EGSTN_ActionState::InTimeline ? static_cast<int32>(OutSync.Core.ActiveTimeline) : INDEX_NONE;
+		FrameSet.CollectAdoptionCandidates(RunningEntry, [this](const UClass* Class)
 		{
-			const FGameplayAbilitySpec* Spec = AbilitySystem->FindAbilitySpecFromClass(FrameSet.TimelineRegistry[Index]);
+			const FGameplayAbilitySpec* Spec = AbilitySystem->FindAbilitySpecFromClass(const_cast<UClass*>(Class));
 			const UGSTN_GA_BaseCombat* Instance = Spec && Spec->IsActive() ? Cast<UGSTN_GA_BaseCombat>(Spec->GetPrimaryInstance()) : nullptr;
-			if (Instance && Instance->IsAwaitingAdoption())
-			{
-				Awaiting.Add(Index);
-			}
-		}
+			return Instance && Instance->IsAwaitingAdoption();
+		}, Awaiting);
 		const int32 Adopted = FGSTN_CombatTimelineLogic::Adopt(OutSync.Core, Frame, Awaiting);
 #if !UE_BUILD_SHIPPING
 		if (Adopted != INDEX_NONE)
