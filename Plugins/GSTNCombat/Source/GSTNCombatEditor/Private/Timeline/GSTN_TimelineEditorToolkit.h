@@ -13,8 +13,14 @@
 class FGSTN_PreviewController;
 class FGSTN_TimelineEditorModel;
 class FGSTN_TimelineUndoClient;
+class IDetailsView;
 class SDockTab;
+class SGSTN_MoveVariantBar;
 class UBlueprint;
+class UGSTN_CombatTimeline;
+class UGSTN_MoveDefinition;
+struct FGSTN_MoveEditorState;
+enum class EGSTN_MoveVariantState : uint8;
 
 /**
  * The asset editor of a timeline (combat-m5-editor 5.1): a standalone (or world-centric) window with five tabs, Viewport, Timeline,
@@ -33,6 +39,16 @@ class UBlueprint;
  * opens the Blueprint editor and does not focus this one. It listens to the compiles of the Blueprint: the default object is a new one
  * after each, the editor refreshes from it, and closes with a message when the Blueprint no longer has an inline timeline. A strip above
  * the timeline names the Blueprint and offers Extract to timeline asset.
+ *
+ * Move mode (move-as-asset phase 3) is the same window opened on a move asset (MD_): it edits one timeline of the move at a time, the active variant's
+ * main timeline first. A bar on top (SGSTN_MoveVariantBar, its own tab) shows the variants as tabs coloured by state and the phases of the current
+ * variant as a second row; a click edits that timeline in place (SwitchTimeline: the model, the preview and the tab contents are rebuilt on it, the
+ * window stays). Its buttons duplicate a variant, make it active, change its state or approve it, compare it with another and open the logic. A
+ * Mossa tab on the right shows the move's own details (parameters, variables, tags). The move and the timeline being edited are the toolkit's
+ * editing objects, so Save saves both (and any other dirty timeline of the move), and double-clicking either brings this window to the front.
+ *
+ * An approved variant is read-only (owner rule 5): the model refuses every edit and the bar says why. A timeline opened on its own is read-only too
+ * when an approved variant of some move uses it.
  */
 class FGSTN_TimelineEditorToolkit : public FAssetEditorToolkit
 {
@@ -46,6 +62,10 @@ public:
 	static const FName FrameDataTabId;
 	/** The hitbox outliner: groups and hitboxes, selection shared with the viewport (owner 2026-11-13) */
 	static const FName HitboxesTabId;
+	/** Move mode: the variant and phase bar (top) and the move's details (right) */
+	static const FName MoveBarTabId;
+	static const FName MoveTabId;
+	static const FName MoveLayoutName;
 
 	FGSTN_TimelineEditorToolkit();
 	virtual ~FGSTN_TimelineEditorToolkit() override;
@@ -65,7 +85,42 @@ public:
 	 * (that editor is brought to the front: the second toolkit is refused, combat-m5-editor 4.1). Call OpenFor instead: a toolkit
 	 * this refuses must not be destroyed (see OpenFor).
 	 */
-	bool InitEditor(const EToolkitMode::Type Mode, const TSharedPtr<IToolkitHost>& InitToolkitHost, const FGSTN_TimelineEditContext& InContext);
+	bool InitEditor(const EToolkitMode::Type Mode, const TSharedPtr<IToolkitHost>& InitToolkitHost, const FGSTN_TimelineEditContext& InContext,
+		UGSTN_MoveDefinition* InMove = nullptr);
+
+	/**
+	 * Move mode: opens the move editor on the active variant's main timeline, or brings the open one to the front. A timeline editor already open on
+	 * that timeline alone is closed first (its edits stay in memory). False when nothing new opened: the move has no variant with a timeline that loads
+	 * (the caller then shows the plain asset editor), or another move's editor holds that timeline
+	 */
+	static bool OpenForMove(const EToolkitMode::Type Mode, const TSharedPtr<IToolkitHost>& InitToolkitHost, UGSTN_MoveDefinition* InMove);
+
+	/** The open move editor of a move asset, null when none */
+	static TSharedPtr<FGSTN_TimelineEditorToolkit> FindOpenForMove(const UGSTN_MoveDefinition* InMove);
+
+	/** The timeline of (Variant, Phase) of a move: the variant's main timeline for Phase None. Loads it; null when there is none */
+	static UGSTN_CombatTimeline* ResolveMoveTimeline(const UGSTN_MoveDefinition& InMove, FName Variant, FName Phase);
+
+	/**
+	 * Move mode: edit the timeline of (Variant, Phase) in this window. The model, the preview, the undo client and the tab contents are rebuilt on it;
+	 * the read-only state follows the variant. False, with a notification, when it has no timeline or another move's editor holds it
+	 */
+	bool SwitchTimeline(FName Variant, FName Phase);
+
+	/** Move mode: the move, the variant and the phase being edited (null / None outside move mode) */
+	UGSTN_MoveDefinition* GetMove() const;
+	FName GetCurrentVariant() const;
+	FName GetCurrentPhase() const;
+
+	/** Move mode, the buttons of the bar (public so a test drives them): each changes the move with an undo step and refreshes the bar */
+	FName DuplicateCurrentVariant();
+	bool MakeCurrentVariantActive();
+	bool SetCurrentVariantState(EGSTN_MoveVariantState State);
+	void CompareWith(FName Other);
+	bool OpenLogic();
+
+	/** The read-only state of the model, from the variant (move mode) or from the approved variants that use the timeline (asset mode) */
+	void RefreshReadOnly();
 
 	const TSharedPtr<FGSTN_TimelineEditorModel>& GetModel() const { return Model; }
 
@@ -98,6 +153,9 @@ public:
 	/** The standalone default layout, apart so a test can read its shape without opening a window */
 	static TSharedRef<FTabManager::FLayout> MakeDefaultLayout();
 
+	/** Move mode: the variant bar across the top, then the default layout with the Mossa tab next to Details */
+	static TSharedRef<FTabManager::FLayout> MakeMoveLayout();
+
 	/** Inline mode: after a compile of the Blueprint. Refreshes, or closes the window (next tick) with a message when the inline timeline is gone */
 	void HandleBlueprintCompiled(UBlueprint* Blueprint);
 
@@ -129,6 +187,7 @@ public:
 	virtual void UnregisterTabSpawners(const TSharedRef<FTabManager>& InTabManager) override;
 	virtual FName GetToolkitFName() const override;
 	virtual FText GetBaseToolkitName() const override;
+	virtual FText GetToolkitName() const override;
 	virtual FString GetWorldCentricTabPrefix() const override;
 	virtual FLinearColor GetWorldCentricTabColorScale() const override;
 	virtual void OnClose() override;
@@ -141,6 +200,27 @@ private:
 	TSharedRef<SDockTab> SpawnDetailsTab(const FSpawnTabArgs& Args);
 	TSharedRef<SDockTab> SpawnFrameDataTab(const FSpawnTabArgs& Args);
 	TSharedRef<SDockTab> SpawnHitboxesTab(const FSpawnTabArgs& Args);
+	TSharedRef<SDockTab> SpawnMoveBarTab(const FSpawnTabArgs& Args);
+	TSharedRef<SDockTab> SpawnMoveTab(const FSpawnTabArgs& Args);
+
+	/** The contents of the tabs that edit the timeline: built at spawn, built again by SwitchTimeline on the new model */
+	TSharedRef<SWidget> MakeViewportContent();
+	TSharedRef<SWidget> MakeTimelineContent();
+	TSharedRef<SWidget> MakeDetailsContent();
+	TSharedRef<SWidget> MakeFrameDataContent();
+	TSharedRef<SWidget> MakeHitboxesContent();
+	void RebuildTabContents();
+
+	/** Claims the context and builds the model, the preview and the undo client on it. False when another editor holds it */
+	bool AttachContext(const FGSTN_TimelineEditContext& InContext);
+
+	/** Lets go of the context: findings refresh, preview, undo client, model, lease. Safe to call twice */
+	void DetachContext();
+
+	/** Move mode: the state the bar reads and its actions */
+	void MakeMoveState();
+
+	static void Notify(const FText& Message, bool bSuccess);
 
 	/** The data changed: the findings describe the timeline as it was, and a refresh is scheduled for after the edits settle */
 	void HandleDataChanged();
@@ -182,4 +262,10 @@ private:
 
 	/** Held while the toolkit is open: the one editor of the target */
 	TSharedPtr<FGSTN_TimelineContextLease> Lease;
+
+	/** Move mode: the move asset, the bar's state, the bar and the move's details */
+	TWeakObjectPtr<UGSTN_MoveDefinition> Move;
+	TSharedPtr<FGSTN_MoveEditorState> MoveState;
+	TSharedPtr<SGSTN_MoveVariantBar> MoveBar;
+	TSharedPtr<IDetailsView> MoveDetails;
 };

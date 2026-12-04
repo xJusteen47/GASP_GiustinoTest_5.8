@@ -13,8 +13,15 @@
 #include "Framework/Docking/TabManager.h"
 #include "Framework/Notifications/NotificationManager.h"
 #include "GSTNCombatEditorModule.h"
+#include "FileHelpers.h"
 #include "IAssetTools.h"
 #include "IContentBrowserSingleton.h"
+#include "IDetailsView.h"
+#include "Kits/GSTN_MoveDefinition.h"
+#include "Moves/GSTN_MoveVariantOps.h"
+#include "PropertyEditorModule.h"
+#include "Timeline/Widgets/SGSTN_MoveVariantBar.h"
+#include "Widgets/Layout/SScrollBox.h"
 #include "Misc/MessageDialog.h"
 #include "Misc/PackageName.h"
 #include "Subsystems/AssetEditorSubsystem.h"
@@ -58,6 +65,9 @@ const FName FGSTN_TimelineEditorToolkit::TimelineTabId(TEXT("GSTNTimelineEditor_
 const FName FGSTN_TimelineEditorToolkit::DetailsTabId(TEXT("GSTNTimelineEditor_Details"));
 const FName FGSTN_TimelineEditorToolkit::FrameDataTabId(TEXT("GSTNTimelineEditor_FrameData"));
 const FName FGSTN_TimelineEditorToolkit::HitboxesTabId(TEXT("GSTNTimelineEditor_Hitboxes"));
+const FName FGSTN_TimelineEditorToolkit::MoveBarTabId(TEXT("GSTNTimelineEditor_MoveBar"));
+const FName FGSTN_TimelineEditorToolkit::MoveTabId(TEXT("GSTNTimelineEditor_Move"));
+const FName FGSTN_TimelineEditorToolkit::MoveLayoutName(TEXT("GSTN_MoveEditor_Layout_v1"));
 
 namespace
 {
@@ -131,18 +141,73 @@ void FGSTN_TimelineEditorToolkit::Release()
 		Blueprint->OnCompiled().RemoveAll(this);
 	}
 	ObservedBlueprint.Reset();
+	DetachContext();
+}
 
+void FGSTN_TimelineEditorToolkit::DetachContext()
+{
 	CancelFindingsRefresh();
 	if (Preview.IsValid())
 	{
 		Preview->OnSubjectChanged.Remove(SubjectChangedHandle);
 	}
 	SubjectChangedHandle.Reset();
+	if (Model.IsValid())
+	{
+		Model->OnDataChanged.RemoveAll(this);
+	}
 
-	// The client first: it points at the model. The lease last: the target is free for another editor only when this one is gone
+	// The client first: it points at the model. The preview before the model it follows. The lease last: the target is free for another editor
+	// only when this one is gone
 	UndoClient.Reset();
+	Preview.Reset();
 	Model.Reset();
 	Lease.Reset();
+}
+
+bool FGSTN_TimelineEditorToolkit::AttachContext(const FGSTN_TimelineEditContext& InContext)
+{
+	if (!InContext.IsValid())
+	{
+		return false;
+	}
+
+	// One editor per target. When another one holds it, that editor is asked to come to the front and this one is not opened
+	const TWeakPtr<FGSTN_TimelineEditorToolkit> WeakSelf = StaticCastSharedRef<FGSTN_TimelineEditorToolkit>(AsShared());
+	Lease = FGSTN_TimelineEditContextRegistry::Acquire(InContext, [WeakSelf]()
+	{
+		if (const TSharedPtr<FGSTN_TimelineEditorToolkit> Pinned = WeakSelf.Pin())
+		{
+			Pinned->FocusWindow();
+		}
+	});
+	if (!Lease.IsValid())
+	{
+		return false;
+	}
+
+	Context = InContext;
+
+	// An asset that was not created transactional (an old one, a script) would record nothing and undo would have nothing to restore
+	if (UObject* Owner = Context.GetOwner())
+	{
+		Owner->SetFlags(RF_Transactional);
+	}
+
+	Model = MakeShared<FGSTN_TimelineEditorModel>(Context);
+	// Scripts (screenshots, reviews) open an editor on a given frame: no Python reaches the toolkit's model
+	if (const IConsoleVariable* StartFrame = IConsoleManager::Get().FindConsoleVariable(TEXT("gstn.Combat.Timeline.OpenAtFrame")); StartFrame && StartFrame->GetInt() > 0)
+	{
+		Model->SetPlayhead(StartFrame->GetInt());
+	}
+	// The preview scene follows the model's playhead and montage; its subject is stored per asset in the user's config
+	Preview = FGSTN_PreviewController::Create(Model.ToSharedRef());
+	// A different mesh is a different bake input: the status and the findings follow the subject
+	SubjectChangedHandle = Preview->OnSubjectChanged.AddSP(this, &FGSTN_TimelineEditorToolkit::HandleSubjectChanged);
+	UndoClient = MakeUnique<FGSTN_TimelineUndoClient>(*Model);
+	// Findings about the timeline as it was when Validate ran are marked out of date by the next edit (the model, and its delegate, go with this toolkit)
+	Model->OnDataChanged.AddSP(this, &FGSTN_TimelineEditorToolkit::HandleDataChanged);
+	return true;
 }
 
 TSharedRef<FTabManager::FLayout> FGSTN_TimelineEditorToolkit::MakeDefaultLayout()
@@ -194,53 +259,97 @@ TSharedRef<FTabManager::FLayout> FGSTN_TimelineEditorToolkit::MakeDefaultLayout(
 		);
 }
 
-bool FGSTN_TimelineEditorToolkit::InitEditor(const EToolkitMode::Type Mode, const TSharedPtr<IToolkitHost>& InitToolkitHost, const FGSTN_TimelineEditContext& InContext)
+TSharedRef<FTabManager::FLayout> FGSTN_TimelineEditorToolkit::MakeMoveLayout()
 {
-	if (!InContext.IsValid())
+	// The default layout under a thin full-width bar of variants and phases; the move's details share the Details stack
+	return FTabManager::NewLayout(MoveLayoutName)
+		->AddArea
+		(
+			FTabManager::NewPrimaryArea()
+			->SetOrientation(Orient_Vertical)
+			->Split
+			(
+				FTabManager::NewStack()
+				->SetSizeCoefficient(0.13f)
+				->SetHideTabWell(true)
+				->AddTab(MoveBarTabId, ETabState::OpenedTab)
+			)
+			->Split
+			(
+				FTabManager::NewSplitter()
+				->SetOrientation(Orient_Horizontal)
+				->SetSizeCoefficient(0.87f)
+				->Split
+				(
+					FTabManager::NewSplitter()
+					->SetOrientation(Orient_Vertical)
+					->SetSizeCoefficient(0.68f)
+					->Split
+					(
+						FTabManager::NewStack()
+						->SetSizeCoefficient(0.45f)
+						->AddTab(ViewportTabId, ETabState::OpenedTab)
+					)
+					->Split
+					(
+						FTabManager::NewStack()
+						->SetSizeCoefficient(0.55f)
+						->AddTab(TimelineTabId, ETabState::OpenedTab)
+					)
+				)
+				->Split
+				(
+					FTabManager::NewSplitter()
+					->SetOrientation(Orient_Vertical)
+					->SetSizeCoefficient(0.32f)
+					->Split
+					(
+						FTabManager::NewStack()
+						->SetSizeCoefficient(0.65f)
+						->AddTab(DetailsTabId, ETabState::OpenedTab)
+						->AddTab(MoveTabId, ETabState::OpenedTab)
+						->SetForegroundTab(MoveTabId)
+					)
+					->Split
+					(
+						FTabManager::NewStack()
+						->SetSizeCoefficient(0.35f)
+						->AddTab(HitboxesTabId, ETabState::OpenedTab)
+						->AddTab(FrameDataTabId, ETabState::OpenedTab)
+						->SetForegroundTab(HitboxesTabId)
+					)
+				)
+			)
+		);
+}
+
+bool FGSTN_TimelineEditorToolkit::InitEditor(const EToolkitMode::Type Mode, const TSharedPtr<IToolkitHost>& InitToolkitHost, const FGSTN_TimelineEditContext& InContext,
+	UGSTN_MoveDefinition* InMove)
+{
+	if (!AttachContext(InContext))
 	{
 		return false;
 	}
-
-	// One editor per target. When another one holds it, that editor is asked to come to the front and this one is not opened
-	const TWeakPtr<FGSTN_TimelineEditorToolkit> WeakSelf = StaticCastSharedRef<FGSTN_TimelineEditorToolkit>(AsShared());
-	Lease = FGSTN_TimelineEditContextRegistry::Acquire(InContext, [WeakSelf]()
-	{
-		if (const TSharedPtr<FGSTN_TimelineEditorToolkit> Pinned = WeakSelf.Pin())
-		{
-			Pinned->FocusWindow();
-		}
-	});
-	if (!Lease.IsValid())
-	{
-		return false;
-	}
-
-	Context = InContext;
 	GetOpenToolkits().Add(StaticCastSharedRef<FGSTN_TimelineEditorToolkit>(AsShared()));
 
-	// An asset that was not created transactional (an old one, a script) would record nothing and undo would have nothing to restore
-	if (UObject* Owner = Context.GetOwner())
+	// Move mode: set before InitAssetEditor, which registers the tab spawners (the move's two tabs only exist with a move)
+	Move = InMove;
+	TArray<UObject*> ObjectsToEdit = { Context.GetTarget() };
+	if (InMove)
 	{
-		Owner->SetFlags(RF_Transactional);
+		InMove->SetFlags(RF_Transactional);
+		MakeMoveState();
+		const FGSTN_MoveVariant* Active = InMove->ResolveVariant();
+		MoveState->Variant = Active ? Active->Label : NAME_None;
+		// The move first: the window is the move's, and Save lists it first
+		ObjectsToEdit.Insert(InMove, 0);
 	}
-
-	Model = MakeShared<FGSTN_TimelineEditorModel>(Context);
-	// Scripts (screenshots, reviews) open an editor on a given frame: no Python reaches the toolkit's model
-	if (const IConsoleVariable* StartFrame = IConsoleManager::Get().FindConsoleVariable(TEXT("gstn.Combat.Timeline.OpenAtFrame")); StartFrame && StartFrame->GetInt() > 0)
-	{
-		Model->SetPlayhead(StartFrame->GetInt());
-	}
-	// The preview scene follows the model's playhead and montage; its subject is stored per asset in the user's config
-	Preview = FGSTN_PreviewController::Create(Model.ToSharedRef());
-	// A different mesh is a different bake input: the status and the findings follow the subject
-	SubjectChangedHandle = Preview->OnSubjectChanged.AddSP(this, &FGSTN_TimelineEditorToolkit::HandleSubjectChanged);
-	UndoClient = MakeUnique<FGSTN_TimelineUndoClient>(*Model);
-	// Findings about the timeline as it was when Validate ran are marked out of date by the next edit (the model, and its delegate, go with this toolkit)
-	Model->OnDataChanged.AddSP(this, &FGSTN_TimelineEditorToolkit::HandleDataChanged);
 
 	constexpr bool bCreateDefaultStandaloneMenu = true;
 	constexpr bool bCreateDefaultToolbar = true;
-	FAssetEditorToolkit::InitAssetEditor(Mode, InitToolkitHost, TimelineEditorAppIdentifier, MakeDefaultLayout(), bCreateDefaultStandaloneMenu, bCreateDefaultToolbar, Context.GetTarget());
+	FAssetEditorToolkit::InitAssetEditor(Mode, InitToolkitHost, TimelineEditorAppIdentifier, InMove ? MakeMoveLayout() : MakeDefaultLayout(), bCreateDefaultStandaloneMenu,
+		bCreateDefaultToolbar, ObjectsToEdit);
+	RefreshReadOnly();
 
 	// Inline mode: the compile of the Blueprint replaces the default object the data lives in
 	if (UBlueprint* Blueprint = Context.GetBlueprint())
@@ -501,6 +610,33 @@ void FGSTN_TimelineEditorToolkit::SaveAsset_Execute()
 		}
 	}
 	FAssetEditorToolkit::SaveAsset_Execute();
+
+	// Move mode: the timelines of the other variants and phases edited in this window (or made by Duplica variante) are no editing object any
+	// more, and would stay unsaved
+	if (const UGSTN_MoveDefinition* MoveAsset = Move.Get())
+	{
+		TArray<UPackage*> Dirty;
+		for (const FGSTN_MoveVariant& Variant : MoveAsset->Variants)
+		{
+			TArray<TSoftObjectPtr<UGSTN_CombatTimeline>> Timelines = { Variant.Timeline };
+			for (const TPair<FName, TSoftObjectPtr<UGSTN_CombatTimeline>>& Phase : Variant.Phases)
+			{
+				Timelines.Add(Phase.Value);
+			}
+			for (const TSoftObjectPtr<UGSTN_CombatTimeline>& Timeline : Timelines)
+			{
+				// Only what is in memory: a timeline nobody loaded has nothing unsaved
+				if (const UGSTN_CombatTimeline* Loaded = Timeline.Get(); Loaded && Loaded->GetOutermost()->IsDirty())
+				{
+					Dirty.AddUnique(Loaded->GetOutermost());
+				}
+			}
+		}
+		if (!Dirty.IsEmpty())
+		{
+			UEditorLoadingAndSavingUtils::SavePackages(Dirty, true);
+		}
+	}
 }
 
 void FGSTN_TimelineEditorToolkit::GoToFinding(const FGSTN_ValidationFinding& Finding)
@@ -559,6 +695,19 @@ void FGSTN_TimelineEditorToolkit::RegisterTabSpawners(const TSharedRef<FTabManag
 		.SetTooltipText(LOCTEXT("HitboxesTabTip", "The hitbox groups of the move and their hitboxes. A click focuses one in the viewport; a click in the viewport selects it here."))
 		.SetGroup(WorkspaceMenuCategory.ToSharedRef())
 		.SetIcon(FSlateIcon(FAppStyle::GetAppStyleSetName(), "LevelEditor.Tabs.Outliner"));
+	if (Move.IsValid())
+	{
+		InTabManager->RegisterTabSpawner(MoveBarTabId, FOnSpawnTab::CreateSP(this, &FGSTN_TimelineEditorToolkit::SpawnMoveBarTab))
+			.SetDisplayName(LOCTEXT("MoveBarTab", "Varianti"))
+			.SetTooltipText(LOCTEXT("MoveBarTabTip", "Le varianti della mossa (colore = stato, stella = attiva) e le fasi della variante: un clic apre quella timeline qui."))
+			.SetGroup(WorkspaceMenuCategory.ToSharedRef())
+			.SetIcon(FSlateIcon(FAppStyle::GetAppStyleSetName(), "Icons.Layers"));
+		InTabManager->RegisterTabSpawner(MoveTabId, FOnSpawnTab::CreateSP(this, &FGSTN_TimelineEditorToolkit::SpawnMoveTab))
+			.SetDisplayName(LOCTEXT("MoveTab", "Mossa"))
+			.SetTooltipText(LOCTEXT("MoveTabTip", "I dati della mossa: parametri, variabili, tag, costo, stance, mosse raggiungibili."))
+			.SetGroup(WorkspaceMenuCategory.ToSharedRef())
+			.SetIcon(FSlateIcon(FAppStyle::GetAppStyleSetName(), "LevelEditor.Tabs.Details"));
+	}
 }
 
 void FGSTN_TimelineEditorToolkit::UnregisterTabSpawners(const TSharedRef<FTabManager>& InTabManager)
@@ -569,6 +718,8 @@ void FGSTN_TimelineEditorToolkit::UnregisterTabSpawners(const TSharedRef<FTabMan
 	InTabManager->UnregisterTabSpawner(DetailsTabId);
 	InTabManager->UnregisterTabSpawner(FrameDataTabId);
 	InTabManager->UnregisterTabSpawner(HitboxesTabId);
+	InTabManager->UnregisterTabSpawner(MoveBarTabId);
+	InTabManager->UnregisterTabSpawner(MoveTabId);
 }
 
 FName FGSTN_TimelineEditorToolkit::GetToolkitFName() const
@@ -576,8 +727,22 @@ FName FGSTN_TimelineEditorToolkit::GetToolkitFName() const
 	return TEXT("GSTNTimelineEditor");
 }
 
+FText FGSTN_TimelineEditorToolkit::GetToolkitName() const
+{
+	if (const UGSTN_MoveDefinition* MoveAsset = Move.Get(); MoveAsset && MoveState.IsValid())
+	{
+		return FText::Format(LOCTEXT("MoveToolkitLabel", "{0} ({1}{2})"), FText::FromString(MoveAsset->GetName()), FText::FromName(MoveState->Variant),
+			MoveState->Phase.IsNone() ? FText::GetEmpty() : FText::Format(LOCTEXT("MoveToolkitPhase", ", {0}"), FText::FromName(MoveState->Phase)));
+	}
+	return FAssetEditorToolkit::GetToolkitName();
+}
+
 FText FGSTN_TimelineEditorToolkit::GetBaseToolkitName() const
 {
+	if (Move.IsValid())
+	{
+		return LOCTEXT("MoveToolkitName", "Combat Move Editor");
+	}
 	if (Context.IsInline())
 	{
 		return LOCTEXT("InlineToolkitName", "Inline Combat Timeline Editor");
@@ -601,12 +766,86 @@ void FGSTN_TimelineEditorToolkit::OnClose()
 	Release();
 }
 
+TSharedRef<SWidget> FGSTN_TimelineEditorToolkit::MakeViewportContent()
+{
+	return SNew(SGSTN_TimelineViewport).Controller(Preview);
+}
+
+TSharedRef<SWidget> FGSTN_TimelineEditorToolkit::MakeTimelineContent()
+{
+	return SNew(SVerticalBox)
+		+ SVerticalBox::Slot()
+		.AutoHeight()
+		[
+			SNew(SGSTN_InlineTimelineBar)
+			.Model(Model)
+			.OnExtract(FSimpleDelegate::CreateSP(this, &FGSTN_TimelineEditorToolkit::ExtractToAsset))
+		]
+		+ SVerticalBox::Slot()
+		.AutoHeight()
+		[
+			SNew(SGSTN_MontageLengthBar).Model(Model)
+		]
+		+ SVerticalBox::Slot()
+		.FillHeight(1.f)
+		[
+			SNew(SGSTN_TimelinePanel)
+			.Model(Model)
+			.Findings(Findings)
+			.ToolbarExtra()
+			[
+				SNew(SGSTN_TimelineToolbarExtra)
+				.Model(Model)
+				.Preview(Preview)
+				.OnValidate(FSimpleDelegate::CreateSPLambda(this, [this]() { ValidateNow(); }))
+				.OnBake(FSimpleDelegate::CreateSPLambda(this, [this]() { BakeSockets(); }))
+				.BakeStatus_Lambda([this]() { return BakeStatus.Status; })
+				.BakeReason_Lambda([this]() { return BakeStatus.Reason; })
+			]
+		];
+}
+
+TSharedRef<SWidget> FGSTN_TimelineEditorToolkit::MakeDetailsContent()
+{
+	return SNew(SGSTN_TimelineDetails).Model(Model);
+}
+
+TSharedRef<SWidget> FGSTN_TimelineEditorToolkit::MakeHitboxesContent()
+{
+	return SNew(SGSTN_HitboxOutliner).Model(Model);
+}
+
+TSharedRef<SWidget> FGSTN_TimelineEditorToolkit::MakeFrameDataContent()
+{
+	return SNew(SVerticalBox)
+		+ SVerticalBox::Slot()
+		.AutoHeight()
+		.Padding(FMargin(8.f, 8.f, 8.f, 4.f))
+		[
+			SNew(SGSTN_TimelineLengthFields).Model(Model)
+		]
+		+ SVerticalBox::Slot()
+		.AutoHeight()
+		.Padding(FMargin(8.f, 4.f))
+		[
+			SNew(SGSTN_FrameDataSummary).Model(Model)
+		]
+		+ SVerticalBox::Slot()
+		.FillHeight(1.f)
+		.Padding(FMargin(8.f, 4.f, 8.f, 8.f))
+		[
+			SNew(SGSTN_FindingsList)
+			.Store(Findings)
+			.OnFindingActivated(SGSTN_FindingsList::FOnFindingActivated::CreateSP(this, &FGSTN_TimelineEditorToolkit::GoToFinding))
+		];
+}
+
 TSharedRef<SDockTab> FGSTN_TimelineEditorToolkit::SpawnViewportTab(const FSpawnTabArgs& Args)
 {
 	return SNew(SDockTab)
 		.Label(LOCTEXT("ViewportTabLabel", "Viewport"))
 		[
-			SNew(SGSTN_TimelineViewport).Controller(Preview)
+			MakeViewportContent()
 		];
 }
 
@@ -615,36 +854,7 @@ TSharedRef<SDockTab> FGSTN_TimelineEditorToolkit::SpawnTimelineTab(const FSpawnT
 	return SNew(SDockTab)
 		.Label(LOCTEXT("TimelineTabLabel", "Timeline"))
 		[
-			SNew(SVerticalBox)
-			+ SVerticalBox::Slot()
-			.AutoHeight()
-			[
-				SNew(SGSTN_InlineTimelineBar)
-				.Model(Model)
-				.OnExtract(FSimpleDelegate::CreateSP(this, &FGSTN_TimelineEditorToolkit::ExtractToAsset))
-			]
-			+ SVerticalBox::Slot()
-			.AutoHeight()
-			[
-				SNew(SGSTN_MontageLengthBar).Model(Model)
-			]
-			+ SVerticalBox::Slot()
-			.FillHeight(1.f)
-			[
-				SNew(SGSTN_TimelinePanel)
-				.Model(Model)
-				.Findings(Findings)
-				.ToolbarExtra()
-				[
-					SNew(SGSTN_TimelineToolbarExtra)
-					.Model(Model)
-					.Preview(Preview)
-					.OnValidate(FSimpleDelegate::CreateSPLambda(this, [this]() { ValidateNow(); }))
-					.OnBake(FSimpleDelegate::CreateSPLambda(this, [this]() { BakeSockets(); }))
-					.BakeStatus_Lambda([this]() { return BakeStatus.Status; })
-					.BakeReason_Lambda([this]() { return BakeStatus.Reason; })
-				]
-			]
+			MakeTimelineContent()
 		];
 }
 
@@ -653,7 +863,7 @@ TSharedRef<SDockTab> FGSTN_TimelineEditorToolkit::SpawnDetailsTab(const FSpawnTa
 	return SNew(SDockTab)
 		.Label(LOCTEXT("DetailsTabLabel", "Details"))
 		[
-			SNew(SGSTN_TimelineDetails).Model(Model)
+			MakeDetailsContent()
 		];
 }
 
@@ -662,7 +872,7 @@ TSharedRef<SDockTab> FGSTN_TimelineEditorToolkit::SpawnHitboxesTab(const FSpawnT
 	return SNew(SDockTab)
 		.Label(LOCTEXT("HitboxesTabLabel", "Hitboxes"))
 		[
-			SNew(SGSTN_HitboxOutliner).Model(Model)
+			MakeHitboxesContent()
 		];
 }
 
@@ -671,28 +881,406 @@ TSharedRef<SDockTab> FGSTN_TimelineEditorToolkit::SpawnFrameDataTab(const FSpawn
 	return SNew(SDockTab)
 		.Label(LOCTEXT("FrameDataTabLabel", "Frame Data"))
 		[
-			SNew(SVerticalBox)
-			+ SVerticalBox::Slot()
-			.AutoHeight()
-			.Padding(FMargin(8.f, 8.f, 8.f, 4.f))
+			MakeFrameDataContent()
+		];
+}
+
+TSharedRef<SDockTab> FGSTN_TimelineEditorToolkit::SpawnMoveBarTab(const FSpawnTabArgs& Args)
+{
+	// Built once: the bar reads the move and the state every time it rebuilds, so a timeline switch never re-parents it
+	if (!MoveBar.IsValid())
+	{
+		SAssignNew(MoveBar, SGSTN_MoveVariantBar).State(MoveState);
+	}
+	return SNew(SDockTab)
+		.Label(LOCTEXT("MoveBarTabLabel", "Varianti"))
+		[
+			SNew(SScrollBox)
+			+ SScrollBox::Slot()
 			[
-				SNew(SGSTN_TimelineLengthFields).Model(Model)
-			]
-			+ SVerticalBox::Slot()
-			.AutoHeight()
-			.Padding(FMargin(8.f, 4.f))
-			[
-				SNew(SGSTN_FrameDataSummary).Model(Model)
-			]
-			+ SVerticalBox::Slot()
-			.FillHeight(1.f)
-			.Padding(FMargin(8.f, 4.f, 8.f, 8.f))
-			[
-				SNew(SGSTN_FindingsList)
-				.Store(Findings)
-				.OnFindingActivated(SGSTN_FindingsList::FOnFindingActivated::CreateSP(this, &FGSTN_TimelineEditorToolkit::GoToFinding))
+				MoveBar.ToSharedRef()
 			]
 		];
+}
+
+TSharedRef<SDockTab> FGSTN_TimelineEditorToolkit::SpawnMoveTab(const FSpawnTabArgs& Args)
+{
+	if (!MoveDetails.IsValid())
+	{
+		FPropertyEditorModule& PropertyEditor = FModuleManager::LoadModuleChecked<FPropertyEditorModule>(TEXT("PropertyEditor"));
+		FDetailsViewArgs DetailsArgs;
+		DetailsArgs.NameAreaSettings = FDetailsViewArgs::HideNameArea;
+		DetailsArgs.bHideSelectionTip = true;
+		MoveDetails = PropertyEditor.CreateDetailView(DetailsArgs);
+		MoveDetails->SetObject(Move.Get());
+	}
+	return SNew(SDockTab)
+		.Label(LOCTEXT("MoveTabLabel", "Mossa"))
+		[
+			MoveDetails.ToSharedRef()
+		];
+}
+
+void FGSTN_TimelineEditorToolkit::RebuildTabContents()
+{
+	if (!TabManager.IsValid())
+	{
+		return;
+	}
+	const TPair<FName, TFunction<TSharedRef<SWidget>()>> Tabs[] = {
+		{ ViewportTabId, [this]() { return MakeViewportContent(); } },
+		{ TimelineTabId, [this]() { return MakeTimelineContent(); } },
+		{ DetailsTabId, [this]() { return MakeDetailsContent(); } },
+		{ HitboxesTabId, [this]() { return MakeHitboxesContent(); } },
+		{ FrameDataTabId, [this]() { return MakeFrameDataContent(); } },
+	};
+	for (const TPair<FName, TFunction<TSharedRef<SWidget>()>>& Tab : Tabs)
+	{
+		if (const TSharedPtr<SDockTab> Live = TabManager->FindExistingLiveTab(FTabId(Tab.Key)))
+		{
+			Live->SetContent(Tab.Value());
+		}
+	}
+}
+
+// Move mode -----------------------------------------------------------------------------------------------------------------------
+
+void FGSTN_TimelineEditorToolkit::Notify(const FText& Message, bool bSuccess)
+{
+	UE_LOG(LogGSTNCombatEditor, Display, TEXT("Move editor: %s"), *Message.ToString());
+	if (!FSlateApplication::IsInitialized())
+	{
+		return;
+	}
+	FNotificationInfo Info(Message);
+	Info.ExpireDuration = bSuccess ? 4.f : 8.f;
+	Info.bUseSuccessFailIcons = true;
+	if (const TSharedPtr<SNotificationItem> Item = FSlateNotificationManager::Get().AddNotification(Info))
+	{
+		Item->SetCompletionState(bSuccess ? SNotificationItem::CS_Success : SNotificationItem::CS_Fail);
+	}
+}
+
+UGSTN_CombatTimeline* FGSTN_TimelineEditorToolkit::ResolveMoveTimeline(const UGSTN_MoveDefinition& InMove, FName Variant, FName Phase)
+{
+	const int32 Index = FGSTN_MoveVariantOps::FindVariantIndex(InMove, Variant);
+	if (!InMove.Variants.IsValidIndex(Index))
+	{
+		return nullptr;
+	}
+	const FGSTN_MoveVariant& Found = InMove.Variants[Index];
+	const TSoftObjectPtr<UGSTN_CombatTimeline>* Path = Phase.IsNone() ? &Found.Timeline : Found.Phases.Find(Phase);
+	return (Path && !Path->IsNull()) ? Path->LoadSynchronous() : nullptr;
+}
+
+TSharedPtr<FGSTN_TimelineEditorToolkit> FGSTN_TimelineEditorToolkit::FindOpenForMove(const UGSTN_MoveDefinition* InMove)
+{
+	TArray<TWeakPtr<FGSTN_TimelineEditorToolkit>>& Open = GetOpenToolkits();
+	Open.RemoveAll([](const TWeakPtr<FGSTN_TimelineEditorToolkit>& Toolkit) { return !Toolkit.IsValid(); });
+	for (const TWeakPtr<FGSTN_TimelineEditorToolkit>& Weak : Open)
+	{
+		const TSharedPtr<FGSTN_TimelineEditorToolkit> Toolkit = Weak.Pin();
+		if (Toolkit.IsValid() && Toolkit->Model.IsValid() && InMove && Toolkit->Move.Get() == InMove)
+		{
+			return Toolkit;
+		}
+	}
+	return nullptr;
+}
+
+bool FGSTN_TimelineEditorToolkit::OpenForMove(const EToolkitMode::Type Mode, const TSharedPtr<IToolkitHost>& InitToolkitHost, UGSTN_MoveDefinition* InMove)
+{
+	if (!InMove)
+	{
+		return false;
+	}
+	if (const TSharedPtr<FGSTN_TimelineEditorToolkit> Open = FindOpenForMove(InMove))
+	{
+		Open->FocusWindow();
+		return false;
+	}
+	const FGSTN_MoveVariant* Active = InMove->ResolveVariant();
+	UGSTN_CombatTimeline* Timeline = Active ? ResolveMoveTimeline(*InMove, Active->Label, NAME_None) : nullptr;
+	if (!Timeline)
+	{
+		return false;
+	}
+	const FGSTN_TimelineEditContext NewContext = FGSTN_TimelineEditContext::ForAsset(Timeline);
+	if (const TSharedPtr<FGSTN_TimelineEditorToolkit> Other = FindOpenFor(Timeline))
+	{
+		if (Other->Move.IsValid())
+		{
+			// Two moves sharing one timeline: the other move's editor has it
+			Other->FocusWindow();
+			Notify(FText::Format(LOCTEXT("TimelineHeldByMove", "{0} is open in the editor of {1}."), FText::FromString(Timeline->GetName()),
+				FText::FromString(Other->Move->GetName())), false);
+			return false;
+		}
+		// The same timeline alone: the move editor takes over (the edits are in memory and stay)
+		Other->CloseWindow(EAssetEditorCloseReason::AssetEditorHostClosed);
+	}
+	if (FGSTN_TimelineEditContextRegistry::IsOpen(NewContext))
+	{
+		return false;
+	}
+	const TSharedRef<FGSTN_TimelineEditorToolkit> Toolkit = MakeShared<FGSTN_TimelineEditorToolkit>();
+	if (Toolkit->InitEditor(Mode, InitToolkitHost, NewContext, InMove))
+	{
+		return true;
+	}
+	ensureMsgf(false, TEXT("The move editor refused %s"), *InMove->GetName());
+	static TArray<TSharedRef<FGSTN_TimelineEditorToolkit>> Refused;
+	Refused.Add(Toolkit);
+	return false;
+}
+
+UGSTN_MoveDefinition* FGSTN_TimelineEditorToolkit::GetMove() const
+{
+	return Move.Get();
+}
+
+FName FGSTN_TimelineEditorToolkit::GetCurrentVariant() const
+{
+	return MoveState.IsValid() ? MoveState->Variant : NAME_None;
+}
+
+FName FGSTN_TimelineEditorToolkit::GetCurrentPhase() const
+{
+	return MoveState.IsValid() ? MoveState->Phase : NAME_None;
+}
+
+void FGSTN_TimelineEditorToolkit::MakeMoveState()
+{
+	MoveState = MakeShared<FGSTN_MoveEditorState>();
+	MoveState->Move = Move;
+	const TWeakPtr<FGSTN_TimelineEditorToolkit> WeakSelf = StaticCastSharedRef<FGSTN_TimelineEditorToolkit>(AsShared());
+	MoveState->Select = [WeakSelf](FName Variant, FName Phase)
+	{
+		if (const TSharedPtr<FGSTN_TimelineEditorToolkit> Pinned = WeakSelf.Pin())
+		{
+			Pinned->SwitchTimeline(Variant, Phase);
+		}
+	};
+	MoveState->Duplicate = [WeakSelf]()
+	{
+		if (const TSharedPtr<FGSTN_TimelineEditorToolkit> Pinned = WeakSelf.Pin())
+		{
+			Pinned->DuplicateCurrentVariant();
+		}
+	};
+	MoveState->MakeActive = [WeakSelf]()
+	{
+		if (const TSharedPtr<FGSTN_TimelineEditorToolkit> Pinned = WeakSelf.Pin())
+		{
+			Pinned->MakeCurrentVariantActive();
+		}
+	};
+	MoveState->SetState = [WeakSelf](EGSTN_MoveVariantState State)
+	{
+		if (const TSharedPtr<FGSTN_TimelineEditorToolkit> Pinned = WeakSelf.Pin())
+		{
+			Pinned->SetCurrentVariantState(State);
+		}
+	};
+	MoveState->Compare = [WeakSelf](FName Other)
+	{
+		if (const TSharedPtr<FGSTN_TimelineEditorToolkit> Pinned = WeakSelf.Pin())
+		{
+			Pinned->CompareWith(Other);
+		}
+	};
+	MoveState->OpenLogic = [WeakSelf]()
+	{
+		if (const TSharedPtr<FGSTN_TimelineEditorToolkit> Pinned = WeakSelf.Pin())
+		{
+			Pinned->OpenLogic();
+		}
+	};
+}
+
+bool FGSTN_TimelineEditorToolkit::SwitchTimeline(FName Variant, FName Phase)
+{
+	UGSTN_MoveDefinition* MoveAsset = Move.Get();
+	if (!MoveAsset || !MoveState.IsValid())
+	{
+		return false;
+	}
+	UGSTN_CombatTimeline* Timeline = ResolveMoveTimeline(*MoveAsset, Variant, Phase);
+	if (!Timeline)
+	{
+		Notify(FText::Format(LOCTEXT("SwitchNoTimeline", "The variant {0} has no timeline for {1}."), FText::FromName(Variant),
+			Phase.IsNone() ? LOCTEXT("SwitchMain", "the main phase") : FText::FromName(Phase)), false);
+		return false;
+	}
+	if (Timeline != Context.GetTarget())
+	{
+		const FGSTN_TimelineEditContext NewContext = FGSTN_TimelineEditContext::ForAsset(Timeline);
+		if (const TSharedPtr<FGSTN_TimelineEditorToolkit> Other = FindOpenFor(Timeline); Other.IsValid() && Other.Get() != this)
+		{
+			if (Other->Move.IsValid())
+			{
+				Other->FocusWindow();
+				Notify(FText::Format(LOCTEXT("SwitchHeldByMove", "{0} is open in the editor of {1}."), FText::FromString(Timeline->GetName()),
+					FText::FromString(Other->Move->GetName())), false);
+				return false;
+			}
+			Other->CloseWindow(EAssetEditorCloseReason::AssetEditorHostClosed);
+		}
+		if (FGSTN_TimelineEditContextRegistry::IsOpen(NewContext))
+		{
+			Notify(FText::Format(LOCTEXT("SwitchHeld", "{0} is held by another editor."), FText::FromString(Timeline->GetName())), false);
+			return false;
+		}
+		UObject* OldTarget = Context.GetTarget();
+		DetachContext();
+		if (OldTarget)
+		{
+			RemoveEditingObject(OldTarget);
+		}
+		if (!AttachContext(NewContext))
+		{
+			return false;
+		}
+		AddEditingObject(Timeline);
+		RebuildTabContents();
+	}
+	MoveState->Variant = Variant;
+	MoveState->Phase = Phase;
+	RefreshReadOnly();
+	RefreshFindings();
+	if (MoveBar.IsValid())
+	{
+		MoveBar->Rebuild();
+	}
+	return true;
+}
+
+void FGSTN_TimelineEditorToolkit::RefreshReadOnly()
+{
+	if (!Model.IsValid())
+	{
+		return;
+	}
+	bool bReadOnly = false;
+	FText Reason;
+	if (const UGSTN_MoveDefinition* MoveAsset = Move.Get())
+	{
+		const int32 Index = FGSTN_MoveVariantOps::FindVariantIndex(*MoveAsset, MoveState.IsValid() ? MoveState->Variant : NAME_None);
+		if (MoveAsset->Variants.IsValidIndex(Index) && FGSTN_MoveVariantOps::IsReadOnly(MoveAsset->Variants[Index]))
+		{
+			bReadOnly = true;
+			Reason = FText::Format(LOCTEXT("ReadOnlyVariant", "La variante {0} è approvata: sola lettura. Duplica variante per lavorarci."), FText::FromName(MoveAsset->Variants[Index].Label));
+		}
+	}
+	else if (!Context.IsInline())
+	{
+		UGSTN_MoveDefinition* Owner = nullptr;
+		FName Label;
+		if (FGSTN_MoveVariantOps::IsTimelineApproved(Cast<UGSTN_CombatTimeline>(Context.GetTarget()), &Owner, &Label))
+		{
+			bReadOnly = true;
+			Reason = FText::Format(LOCTEXT("ReadOnlyTimeline", "Questa timeline è della variante approvata {1} di {0}: sola lettura. Apri la mossa e duplica la variante per lavorarci."),
+				FText::FromString(Owner ? Owner->GetName() : FString()), FText::FromName(Label));
+		}
+	}
+	const bool bWasReadOnly = Model->IsReadOnly();
+	Model->SetReadOnly(bReadOnly, Reason);
+	if (bReadOnly && !bWasReadOnly && !Move.IsValid())
+	{
+		Notify(Reason, false);
+	}
+}
+
+FName FGSTN_TimelineEditorToolkit::DuplicateCurrentVariant()
+{
+	UGSTN_MoveDefinition* MoveAsset = Move.Get();
+	if (!MoveAsset || !MoveState.IsValid())
+	{
+		return NAME_None;
+	}
+	FText Error;
+	const FName Label = FGSTN_MoveVariantOps::DuplicateVariant(*MoveAsset, MoveState->Variant, Error);
+	if (Label.IsNone())
+	{
+		Notify(Error, false);
+		return NAME_None;
+	}
+	Notify(FText::Format(LOCTEXT("Duplicated", "Variante {0} creata da {1} (Bozza): le sue timeline sono copie nuove."), FText::FromName(Label), FText::FromName(MoveState->Variant)), true);
+	// The new variant's phase of the same name, else its main timeline
+	const FName Phase = ResolveMoveTimeline(*MoveAsset, Label, MoveState->Phase) ? MoveState->Phase : NAME_None;
+	SwitchTimeline(Label, Phase);
+	return Label;
+}
+
+bool FGSTN_TimelineEditorToolkit::MakeCurrentVariantActive()
+{
+	UGSTN_MoveDefinition* MoveAsset = Move.Get();
+	if (!MoveAsset || !MoveState.IsValid())
+	{
+		return false;
+	}
+	const bool bChanged = FGSTN_MoveVariantOps::MakeActive(*MoveAsset, MoveState->Variant);
+	Notify(bChanged ? FText::Format(LOCTEXT("MadeActive", "{0} è la variante attiva: i kit giocano questa."), FText::FromName(MoveState->Variant))
+		: FText::Format(LOCTEXT("AlreadyActive", "{0} è già la variante attiva."), FText::FromName(MoveState->Variant)), bChanged);
+	if (MoveBar.IsValid())
+	{
+		MoveBar->Rebuild();
+	}
+	return bChanged;
+}
+
+bool FGSTN_TimelineEditorToolkit::SetCurrentVariantState(EGSTN_MoveVariantState State)
+{
+	UGSTN_MoveDefinition* MoveAsset = Move.Get();
+	if (!MoveAsset || !MoveState.IsValid())
+	{
+		return false;
+	}
+	FText Error;
+	const bool bChanged = FGSTN_MoveVariantOps::SetState(*MoveAsset, MoveState->Variant, State, Error);
+	if (!bChanged && !Error.IsEmpty())
+	{
+		Notify(Error, false);
+	}
+	else if (bChanged)
+	{
+		Notify(FText::Format(LOCTEXT("StateChanged", "{0}: {1}."), FText::FromName(MoveState->Variant), UEnum::GetDisplayValueAsText(State)), true);
+	}
+	RefreshReadOnly();
+	if (MoveBar.IsValid())
+	{
+		MoveBar->Rebuild();
+	}
+	return bChanged;
+}
+
+void FGSTN_TimelineEditorToolkit::CompareWith(FName Other)
+{
+	if (!MoveState.IsValid())
+	{
+		return;
+	}
+	MoveState->CompareWith = Other;
+	if (MoveBar.IsValid())
+	{
+		MoveBar->Rebuild();
+	}
+}
+
+bool FGSTN_TimelineEditorToolkit::OpenLogic()
+{
+	const UGSTN_MoveDefinition* MoveAsset = Move.Get();
+	if (!MoveAsset)
+	{
+		return false;
+	}
+	FText Message;
+	const bool bOpened = FGSTN_MoveVariantOps::OpenLogic(*MoveAsset, Message);
+	if (!bOpened)
+	{
+		Notify(Message, false);
+	}
+	return bOpened;
 }
 
 #undef LOCTEXT_NAMESPACE

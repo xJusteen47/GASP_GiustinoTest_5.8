@@ -31,6 +31,8 @@ struct FGSTN_MoveMapRow
 	FString Context;
 	/** The move asset the binding names (MD_..., with its active variant when the asset is loaded); empty for a binding that names a class */
 	FString Move;
+	/** The move asset itself, for the Mossa cell's link to the move editor (phase 3). Null for a binding that names a class */
+	FSoftObjectPath MovePath;
 	/** The class the binding starts: its own Ability, or for a move the move's Behaviour (GSTN_GA_TimelineMove for a data-only move) when loaded */
 	FString Ability;
 	FString Source;
