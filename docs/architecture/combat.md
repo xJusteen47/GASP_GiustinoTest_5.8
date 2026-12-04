@@ -660,6 +660,15 @@ FGSTN_LoadoutData (what a player owns and saves)
   the release is the angle tolerance at the confirm. `FullChargeDamageScale` (1 = off) scales the hits' damage by the charge
   (`FGSTN_CombatSyncCore::ChargeFrames`). Combat clock step in `GSTN_CombatTimelineLogic.cpp`, montage pause in the combat model's
   ability pre-tick. Content: `Tools/GAS/setup_aerial_charge_hold.py` (every airborne attack/strong binding of every kit).
+- **Air Momentum** (owner 2026-12-04, `FGSTN_TimelineTrack_AirMomentum`, `Timeline/GSTN_AirMomentumTrack.h`): while its window is open and the
+  character is airborne, the kit's air values are scaled: air control, acceleration toward the stick, brake, air top speed, inertia (neutral
+  deceleration: below 1 the drift carries), jump gravity and terminal fall speed; `EntryMomentumScale` / `EntryVerticalMomentumScale` multiply the
+  drift and the vertical speed once, on the first air frame of the window (the bits live in `FGSTN_RunStageState::AirEntryMask`, so a rollback
+  replays them). `When` tells the charge (standing on the Charge Hold frame with at least one stalled tick, the presentation's `bCharging`) from
+  the rest, so the charge and the attack/release get separate windows; overlapping windows multiply. Read from Mover's tick through
+  `UGSTN_CombatSimComponent::ReadRunningAirModifier` (`ApplyAirValues`, `ApplyAirMomentum`, `ApplyJumpGravity`). Accelerations, inertia, top speed
+  and entry need the air momentum model on (Inertia Style not Mover Legacy); control and gravity work with every kit with run stages and jump
+  stats. Authoring: `UGSTN_TimelineUtils::AddAirMomentumTrack` / `RemoveAirMomentumTracks`. Tests `GSTNCombat.Core.AirMomentumTrack.*`.
 - **Momentum slide** (owner 2026-11-13, `FGSTN_MomentumSlide`, timeline field `MomentumSlide`, off by default): a ground move started
   while running keeps sliding on its feet along the running direction (never along the facing), with the montage's root motion added,
   slowed by a Fixed deceleration or by the character's own braking (`Character`, scaled). The facing of the move's first frame against the

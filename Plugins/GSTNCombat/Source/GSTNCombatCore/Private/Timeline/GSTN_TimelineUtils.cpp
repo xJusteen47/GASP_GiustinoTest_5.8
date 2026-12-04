@@ -86,6 +86,23 @@ FGSTN_CombatTimelineData UGSTN_TimelineUtils::RemoveChargeHoldTrack(const FGSTN_
 	return Result;
 }
 
+FGSTN_CombatTimelineData UGSTN_TimelineUtils::AddAirMomentumTrack(const FGSTN_CombatTimelineData& Data, const FGSTN_TimelineTrack_AirMomentum& Track)
+{
+	FGSTN_CombatTimelineData Result = Data;
+	Result.Tracks.Add(TInstancedStruct<FGSTN_TimelineTrack>::Make<FGSTN_TimelineTrack_AirMomentum>(Track));
+	return Result;
+}
+
+FGSTN_CombatTimelineData UGSTN_TimelineUtils::RemoveAirMomentumTracks(const FGSTN_CombatTimelineData& Data)
+{
+	FGSTN_CombatTimelineData Result = Data;
+	Result.Tracks.RemoveAll([](const TInstancedStruct<FGSTN_TimelineTrack>& Track)
+	{
+		return Track.GetScriptStruct() == FGSTN_TimelineTrack_AirMomentum::StaticStruct();
+	});
+	return Result;
+}
+
 FGSTN_CombatTimelineData UGSTN_TimelineUtils::AddBodyCapsuleTrack(const FGSTN_CombatTimelineData& Data, int32 StartFrame, int32 EndFrame, float HalfHeight, float Radius,
 	FVector Offset, EGSTN_BodyCapsuleAnchor Anchor, float MaxShiftPerFrame)
 {

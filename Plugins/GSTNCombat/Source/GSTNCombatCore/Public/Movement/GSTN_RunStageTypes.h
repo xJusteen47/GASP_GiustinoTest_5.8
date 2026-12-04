@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "GameplayTagContainer.h"
+#include "Curves/CurveFloat.h"
 #include "Movement/GSTN_RunSkidTypes.h"
 #include "GSTN_RunStageTypes.generated.h"
 
@@ -149,31 +150,71 @@ struct GSTNCOMBATCORE_API FGSTN_RunStage
 };
 
 /**
- * Run start stamp (owner 2026-11-18, choice B, Toad reference): pushed hard from (almost) still, the character first stamps almost in
- * place, limbs already frantic, for Frames, then accelerates as usual. Simulation side only: the acceleration is cut to AccelFraction
- * meanwhile. The frantic clip is presentation (it reads IsStartStamp / the counter). Ends early when the stick goes back to rest, the
- * stage changes (boost) or the character leaves the ground. Frames at 60 Hz
+ * Run start curve (owner 2026-12-04: "the stamp is unintuitive and inflexible, give me a curve"; it replaced the run start stamp of 2026-11-18,
+ * choice B, Toad reference). Pushed hard from (almost) still, the stage acceleration is multiplied, frame by frame, by a curve the designer draws:
+ * X = frames since the push (60 per second, frame 0 = the frame of the push), Y = fraction of the stage acceleration (0 = in place, 1 = the stage's
+ * own, above 1 = a kick). The curve lasts until its last key (frames 0..floor(last key X)); after it the stage 1 acceleration ramp takes over
+ * (bStageRampAfter) or the stage's full acceleration. Ends early when the stick goes back to rest, the stage changes (boost) or the character leaves
+ * the ground. The frantic clip is presentation (it reads IsStartStamp / the counter while the curve runs).
+ *
+ * The old stamp is the special case of a flat curve: Frames frames at AccelFraction (MakeStampCurve). A profile saved before the curve existed
+ * keeps its LegacyFrames / LegacyAccelFraction and runs exactly as before until its curve gets keys (ConvertLegacyToCurve, the profile's
+ * "Convert Run Start Stamp To Curve" button, Tools/GAS/convert_run_start_curve.py). Simulation data: the curve is evaluated at whole frames,
+ * the same on every machine, and the state is only the frame counter (FGSTN_RunStageState::StampFrames). Field names are kept from the stamp
+ * (StartStamp, Frames, AccelFraction) so saved assets and setup scripts still load: the display names are the new ones.
  */
 USTRUCT(BlueprintType)
 struct GSTNCOMBATCORE_API FGSTN_RunStartStampTuning
 {
 	GENERATED_BODY()
 
-	/** Frames of the stamp. 0 = off (Toad: ~0.33 s = 21 frames) */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RunStages|Start Stamp", meta = (ClampMin = "0", ClampMax = "120"))
-	int32 Frames = 0;
+	/**
+	 * Acceleration multiplier of a run start, X = frames since the push (60 per second), Y = fraction of the stage acceleration (0..30).
+	 * No keys = the legacy stamp below (or no start shaping when its frames are 0)
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RunStages|Start Curve", meta = (DisplayName = "Run Start Acceleration Curve", XAxisName = "Frames (60/s)", YAxisName = "Acceleration fraction"))
+	FRuntimeFloatCurve AccelerationCurve;
 
-	/** Fraction of the stage acceleration during the stamp: small = almost in place */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RunStages|Start Stamp", meta = (ClampMin = "0", ClampMax = "1"))
-	float AccelFraction = 0.05f;
+	/**
+	 * After the curve, the stage 1 acceleration ramp (AccelRampFrames / RampStartFraction) starts where the curve ended, as it did after the
+	 * stamp. Off = the curve is the whole start: the stage's full acceleration right after it (draw the ramp into the curve)
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RunStages|Start Curve", meta = (DisplayName = "Stage Ramp After Curve"))
+	bool bStageRampAfter = true;
 
-	/** Stick magnitude (0..1) that starts the stamp: a light tilt walks without it (owner: walk = light tilt only) */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RunStages|Start Stamp", meta = (ClampMin = "0", ClampMax = "1"))
+	/** Stick magnitude (0..1) that starts the curve: a light tilt walks without it (owner: walk = light tilt only) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RunStages|Start Curve", meta = (ClampMin = "0", ClampMax = "1"))
 	float StickMin = 0.5f;
 
-	/** The stamp starts only under this ground speed (at the reference WalkSpeed): a re-push while running never stamps */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RunStages|Start Stamp", meta = (ClampMin = "0", ForceUnits = "cm/s"))
+	/** The curve starts only under this ground speed (at the reference WalkSpeed): a re-push while running never restarts it */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RunStages|Start Curve", meta = (ClampMin = "0", ForceUnits = "cm/s"))
 	float MaxStartSpeed = 60.f;
+
+	/** LEGACY stamp, read only while AccelerationCurve has no keys: frames of the flat start. 0 = off (Toad: ~0.33 s = 21 frames) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Legacy|Run Start Stamp", meta = (DisplayName = "Legacy Stamp Frames", ClampMin = "0", ClampMax = "120"))
+	int32 Frames = 0;
+
+	/** LEGACY stamp, read only while AccelerationCurve has no keys: fraction of the stage acceleration during the flat start */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Legacy|Run Start Stamp", meta = (DisplayName = "Legacy Stamp Accel Fraction", ClampMin = "0", ClampMax = "1"))
+	float AccelFraction = 0.05f;
+
+	/** The curve has keys (else the legacy stamp numbers drive the start) */
+	bool UsesCurve() const;
+
+	/** Frames the start lasts: frames 0..GetLength()-1 are shaped. 0 = no start shaping (no keys and no legacy frames) */
+	int32 GetLength() const;
+
+	/** The acceleration fraction of start frame FrameIndex (0-based, clamped into the curve), 1 when the start is off */
+	float GetAccelFraction(int32 FrameIndex) const;
+
+	/** The keys of the old stamp: Frames frames flat at Fraction (frames 0..Frames-1, constant interpolation). Empty for Frames <= 0 */
+	static void MakeStampCurve(int32 InFrames, float InFraction, FRichCurve& OutCurve);
+
+	/**
+	 * Writes the legacy stamp into AccelerationCurve (MakeStampCurve) and clears the legacy frames, when the curve has no keys and the stamp is on.
+	 * The result runs the same frames. False when there was nothing to convert
+	 */
+	bool ConvertLegacyToCurve();
 };
 
 /**
@@ -336,8 +377,8 @@ struct GSTNCOMBATCORE_API FGSTN_RunStagesTuning
 	/** BoostTargetStage as a 0-based index into Stages, clamped. The table must not be empty */
 	int32 GetBoostTargetIndex() const { return FMath::Clamp(BoostTargetStage - 1, 0, Stages.Num() - 1); }
 
-	/** The run start stamp (owner choice B, 2026-11-18) */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RunStages|Start Stamp", meta = (ShowOnlyInnerProperties))
+	/** The run start curve (owner 2026-12-04; it replaced the start stamp of 2026-11-18, kept as its legacy special case) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RunStages|Start Curve", meta = (ShowOnlyInnerProperties))
 	FGSTN_RunStartStampTuning StartStamp;
 
 	/** The boost dash: L3 skips the stamp and launches at once (owner 2026-11-19) */
@@ -441,8 +482,8 @@ struct GSTNCOMBATCORE_API FGSTN_RunStageState
 	uint8 RampStage = 0;
 
 	/**
-	 * Run start stamp: -1 = none this push (the stick at rest resets it), else frames since the stamp started. The stamp is live while
-	 * it is under StartStamp.Frames; past it, it stays counting until the stick rests, so one push stamps once
+	 * Run start curve (the old stamp): -1 = none this push (the stick at rest resets it), else frames since the start began. The curve is
+	 * live while it is under StartStamp.GetLength(); past it, it stays counting until the stick rests, so one push starts once
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Run Stages")
 	int32 StampFrames = -1;
@@ -479,6 +520,17 @@ struct GSTNCOMBATCORE_API FGSTN_RunStageState
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Run Stages")
 	FVector ExternalVelocity = FVector::ZeroVector;
+
+	/**
+	 * Air Momentum tracks (FGSTN_TimelineTrack_AirMomentum, owner 2026-12-04) whose entry momentum was applied: the start frame of the move they
+	 * belong to (the combat state's TimelineStartFrame, INDEX_NONE = none) and one bit per track index. A track's entry applies once, on the
+	 * first air frame its window is live and its bit is not set; a new move clears the bits
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Run Stages")
+	int32 AirEntryTimelineStart = INDEX_NONE;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Run Stages")
+	int32 AirEntryMask = 0;
 
 	bool operator==(const FGSTN_RunStageState& Other) const;
 	bool operator!=(const FGSTN_RunStageState& Other) const { return !(*this == Other); }
@@ -528,7 +580,7 @@ struct GSTNCOMBATCORE_API FGSTN_RunStageLogic
 	/** Air control multiplier of the current air time: the takeoff stage's scale (TakeoffCap), 1 (Fixed) */
 	static float GetAirControlScale(const FGSTN_RunStagesTuning& Tuning, const FGSTN_RunStageState& State);
 
-	/** The start stamp is live in State (the end of the last stepped frame) */
+	/** The run start curve (the old stamp) is live in State (the end of the last stepped frame) */
 	static bool IsStartStamp(const FGSTN_RunStagesTuning& Tuning, const FGSTN_RunStageState& State);
 
 	/** The boost dash burst is live in State */

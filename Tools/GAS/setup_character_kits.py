@@ -42,9 +42,11 @@ VOYAGER_STAGES = {
 }
 # entry_burst_*: the climb into stage 2 and 3 is almost a step, not a ramp (owner, readable stages S1; same values as
 # setup_run_stage_steps.py writes on the Default, seen with gstn.RunStage.Readable 1)
-# Run start stamp, option A of the advice thread (2026-11-24 22:45Z): short, from rest only (MaxStartSpeed), a little creep instead of
+# Run start, option A of the advice thread (2026-11-24 22:45Z): short, from rest only (MaxStartSpeed), a little creep instead of
 # Toad's 21 f almost in place. Jump, dodge and attacks are not held by it (it only scales the walking acceleration); L3 skips it.
-VOYAGER_STAMP = {'frames': 10, 'accel_fraction': 0.15}
+# Since 2026-12-04 the start is a curve (RunStages > Start Curve): the old 10-frame stamp at 0.15 is the flat curve below (frames 0..9),
+# stepped, then the stage 1 ramp as before. Keys: (frame at 60 Hz, fraction of the stage acceleration)
+VOYAGER_START_CURVE = [(0.0, 0.15), (9.0, 0.15)]
 STAGE_FIELDS = ('max_speed', 'acceleration', 'turning_strength', 'release_brake', 'frames_to_next_stage', 'next_stage_speed_fraction',
                 'accel_ramp_frames', 'ramp_start_fraction', 'entry_burst_frames', 'entry_accel_multiplier')
 L = unreal.GSTN_PropertyTextLibrary
@@ -54,8 +56,10 @@ EAL = unreal.EditorAssetLibrary
 def _dump(profile, lines, tag):
     rs = profile.get_editor_property('run_stages')
     stamp = rs.get_editor_property('start_stamp')
-    lines.append('  %s stamp frames=%d accel_fraction=%.3f max_start_speed=%.0f' % (
-        tag, stamp.get_editor_property('frames'), stamp.get_editor_property('accel_fraction'), stamp.get_editor_property('max_start_speed')))
+    keys = profile.get_run_start_curve_keys()
+    lines.append('  %s start curve=%s legacy stamp frames=%d accel_fraction=%.3f max_start_speed=%.0f' % (
+        tag, ' '.join('(%g, %.3f)' % (k.x, k.y) for k in keys) or 'none', stamp.get_editor_property('frames'),
+        stamp.get_editor_property('accel_fraction'), stamp.get_editor_property('max_start_speed')))
     for i, st in enumerate(rs.get_editor_property('stages')):
         lines.append('  %s stage %d %s' % (tag, i + 1, ' '.join('%s=%s' % (k, round(st.get_editor_property(k), 3)) for k in STAGE_FIELDS)))
     lines.append('  %s jump %s' % (tag, L.get_property_text(profile, 'JumpDesigner')[:160]))
@@ -84,10 +88,10 @@ def _apply_voyager(profile, lines):
             stages[i].set_editor_property(k, v)
     rs.set_editor_property('stages', stages)
     stamp = rs.get_editor_property('start_stamp')
-    for k, v in VOYAGER_STAMP.items():
-        stamp.set_editor_property(k, v)
+    stamp.set_editor_property('frames', 0)  # the legacy stamp off: the curve is the start
     rs.set_editor_property('start_stamp', stamp)
     profile.set_editor_property('run_stages', rs)
+    profile.set_run_start_curve([unreal.Vector2D(x, y) for x, y in VOYAGER_START_CURVE], True)
     EAL.save_loaded_asset(profile, False)
     _dump(profile, lines, 'after')
 
