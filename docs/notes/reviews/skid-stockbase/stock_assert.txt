@@ -1,2 +1,0 @@
-ASSERT: OK
-ASSERT: OK mv_skid *Run_Turn_*180* f140-f175: weight >= 0.8 on 100% (min 1.00)

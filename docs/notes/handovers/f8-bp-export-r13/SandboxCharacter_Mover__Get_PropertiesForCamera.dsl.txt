@@ -1,7 +1,0 @@
-(fn `Get_PropertiesForCamera`
-  (returns (ReturnValue :type "/Game/Blueprints/Data/S_CharacterPropertiesForCamera Structure"))
-  (bind ((`RotationMode_11_A4BE1D7943913AA41D3A5BB9A6A7B0A9` _rotationmode) (`Gait_5_13BB29FB446593C2412547A541C4C00B` _gait)) (break `/Game/Blueprints/Data/S_MoverCustomInputs` (`self.MoverCustomInputs_PostSim`)))
-  (`self.CharacterMover`
-    (:`then`
-      (return (make `/Game/Blueprints/Data/S_CharacterPropertiesForCamera` :`CameraMode` (select `bool` (`self.TwinStickMode`) :`false` (select `/Game/Blueprints/Data/E_RotationMode` _rotationmode :`NewEnumerator1` "NewEnumerator1" :`NewEnumerator2` "NewEnumerator2" :!type "/Game/Blueprints/Cameras/E_CameraMode Enum") :`true` "NewEnumerator3") :`Gait` _gait :`Stance` (select `bool` (`CharacterMoverComponent.IsCrouching` (`self.CharacterMover`)) :`true` "NewEnumerator1" :!type "/Game/Blueprints/Data/E_Stance Enum") :`MovementMode` (`self.Get_CurrentMovementMode`))))
-    (:`else`)))

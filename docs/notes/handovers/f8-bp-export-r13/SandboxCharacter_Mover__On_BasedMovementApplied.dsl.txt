@@ -1,4 +1,0 @@
-(fn `On_BasedMovementApplied`
-  (params (TransformDelta :type "Transform Structure (by ref)") (TimeStep :type "MoverTimeStep Structure (by ref)"))
-  (set `self.BasedMovementDelta` TransformDelta)
-  (return))

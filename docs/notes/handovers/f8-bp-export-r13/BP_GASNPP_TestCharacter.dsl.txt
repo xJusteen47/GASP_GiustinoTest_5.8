@@ -1,2 +1,0 @@
-(fn `UserConstructionScript`
-  (`parent.UserConstructionScript`))

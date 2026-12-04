@@ -1,3 +1,0 @@
-(fn `Get_Speed`
-  (returns (ReturnValue :type "Float (double-precision)"))
-  (return (`KismetMathLibrary.VSizeXY` (`MoverComponent.GetVelocity` (`self.CharacterMover`)))))

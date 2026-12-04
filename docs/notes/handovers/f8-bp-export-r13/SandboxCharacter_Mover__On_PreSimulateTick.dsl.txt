@@ -1,7 +1,0 @@
-(fn `On_PreSimulateTick`
-  (params (TimeStep :type "MoverTimeStep Structure (by ref)") (InputCmd :type "MoverInputCmdContext Structure (by ref)"))
-  (bind (_didsucceed _targetasrawbytes) (`MoverDataCollectionLibrary.K2_GetDataFromCollection` (break `MoverInputCmdContext` InputCmd)))
-  (if (`.WantsToCrouch_28_911DFFDE4A6B03A7346BE8A33869E3D6` (break `/Game/Blueprints/Data/S_MoverCustomInputs` _targetasrawbytes))
-    (`CharacterMoverComponent.Crouch` (`self.CharacterMover`))
-    (else
-      (`CharacterMoverComponent.UnCrouch` (`self.CharacterMover`)))))
