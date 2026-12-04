@@ -3,7 +3,7 @@
 	"Version": 1,
 	"VersionName": "0.1",
 	"FriendlyName": "GSTN Defence",
-	"Description": "Defence for the GSTN combat: a fixed-size shield bubble, the parry (one resolution, two sources: the shield's perfect shield and a move's parry window), optional tech, the downed state and get-up, and the DI and SDI rules, as data and pure integer-safe math (GSTNDefenceCore, no fork) the ability-system half (GSTNDefenceGAS: the shield attribute mirror, the shield effects, the loadout contribution; stock GAS, no Network Prediction) and the Network Prediction half (GSTNDefenceNP: the sync fragment, the bubble as an extra hurtbox, the Parry and Shield steps, the abilities; needs the GAS-NPP fork). Enabling it changes nothing until a kit or a rules asset carries a defence extension.",
+	"Description": "Defence for the GSTN combat: a fixed-size shield bubble, the parry (one resolution, two sources: the shield's perfect shield and a move's parry window), optional tech, the downed state and get-up, and the DI and SDI rules, as data and pure integer-safe math (GSTNDefenceCore, no fork) the ability-system half (GSTNDefenceGAS: the shield attribute mirror, the shield effects, the loadout contribution; stock GAS, no Network Prediction) and the Network Prediction half (GSTNDefenceNP: the sync fragment, the bubble as an extra hurtbox, the Parry and Shield steps, the abilities; needs the GAS-NPP fork). Enabling it changes nothing until a kit or a rules asset carries a defence extension. GSTNExtTestDefence (test only, never in Shipping; merged from GSTNExtensionTest, decision 2B 2026-12-04): a brace pipeline step added through the public API only.",
 	"Category": "Gameplay",
 	"CreatedBy": "xJusteen47",
 	"CreatedByURL": "",
@@ -30,6 +30,14 @@
 			"Name": "GSTNDefenceNP",
 			"Type": "Runtime",
 			"LoadingPhase": "Default"
+		},
+		{
+			"Name": "GSTNExtTestDefence",
+			"Type": "Runtime",
+			"LoadingPhase": "Default",
+			"TargetConfigurationDenyList": [
+				"Shipping"
+			]
 		}
 	],
 	"Plugins": [

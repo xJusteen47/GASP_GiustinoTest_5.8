@@ -195,7 +195,7 @@ ever stored in a sync state or a snapshot: only the link type index, the role in
 - **The parked mode on a pawn**: author `UGSTN_LinkedModeTransition` as a global transition of the pawn's Mover (or let
   `FGSTN_LinkAttach` add the mode and an entry transition to every mode at attach, as the harness pawns get them).
 - **A new exit**: subclass `UGSTN_LinkExitPlacer` (or tune `UGSTN_Placer_Ring` on the definition) and set it as the definition's `ExitPlacer`.
-- **Worked example from another plugin**: `Plugins/GSTNExtensionTest` (test only, M6 F14) adds a carry type from outside this plugin through the
+- **Worked example from another module**: `GSTNExtTestLink` (test only, M6 F14, its own plugin until decision 2B; [README](README_GSTNExtensionTest.md)) adds a carry type from outside this plugin's modules through the
   public API: a definition made by code and `AddDefinition`, its own type and role tags, a `UGSTN_LinkRule` subclass, and its break rules.
   Its tests (`GSTNExtTest.Link.*`) form it through this plugin's `LinkRequest` step, outcome applier and response kind, park the target
   through the existing tick extension and measure the same 1 + 22 bytes as any live link: nothing here or in the combat model's tick

@@ -3,7 +3,7 @@
 	"Version": 1,
 	"VersionName": "0.1",
 	"FriendlyName": "GSTN Link",
-	"Description": "Links between two combat entities for the GSTN combat: grabs, pummels and throws, and latches onto large enemies, as data-driven link types with roles, request rules, break rules, exit placers and mash, all pure and integer-safe (GSTNLinkCore, no fork), with the link type registry, request checks, the grab candidate provider of the interact probe and the anim layers by role (GSTNLinkGAS), and the link fragment, the parked movement mode, formation through the combat inbox and the link presentation (GSTNLinkNP, over the GAS-NPP fork). Enabling it changes nothing until a hit or a kit carries a link type.",
+	"Description": "Links between two combat entities for the GSTN combat: grabs, pummels and throws, and latches onto large enemies, as data-driven link types with roles, request rules, break rules, exit placers and mash, all pure and integer-safe (GSTNLinkCore, no fork), with the link type registry, request checks, the grab candidate provider of the interact probe and the anim layers by role (GSTNLinkGAS), and the link fragment, the parked movement mode, formation through the combat inbox and the link presentation (GSTNLinkNP, over the GAS-NPP fork). Enabling it changes nothing until a hit or a kit carries a link type. GSTNExtTestLink (test only, never in Shipping; merged from GSTNExtensionTest, decision 2B 2026-12-04): a carry link type added through the public API only.",
 	"Category": "Gameplay",
 	"CreatedBy": "xJusteen47",
 	"CreatedByURL": "",
@@ -30,6 +30,14 @@
 			"Name": "GSTNLinkNP",
 			"Type": "Runtime",
 			"LoadingPhase": "Default"
+		},
+		{
+			"Name": "GSTNExtTestLink",
+			"Type": "Runtime",
+			"LoadingPhase": "Default",
+			"TargetConfigurationDenyList": [
+				"Shipping"
+			]
 		}
 	],
 	"Plugins": [

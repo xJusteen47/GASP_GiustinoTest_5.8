@@ -3,7 +3,7 @@
 	"Version": 1,
 	"VersionName": "0.1",
 	"FriendlyName": "GSTN Spin and Drill",
-	"Description": "Spin and drill for the GSTN combat: a stick-rotation spin on the ground and in the air, the opposite-spin cancel, and the drill (dive along gravity, latch, bore, launch). Skeleton only (checkpoint D1): native tags in GSTNSpinDrillCore and empty NP, GAS, Presentation and Tests modules. Enabling it changes nothing until a kit binds its commands.",
+	"Description": "Spin and drill for the GSTN combat: a stick-rotation spin on the ground and in the air, the opposite-spin cancel, and the drill (dive along gravity, latch, bore, launch). Skeleton only (checkpoint D1): native tags in GSTNSpinDrillCore and empty NP, GAS, Presentation and Tests modules. Enabling it changes nothing until a kit binds its commands. GSTNSpinScrew (merged from its own plugin, decision 2B 2026-12-04): the floor screw, the bridge to GSTNHeld.",
 	"Category": "Gameplay",
 	"CreatedBy": "xJusteen47",
 	"CreatedByURL": "",
@@ -43,6 +43,11 @@
 			"TargetConfigurationDenyList": [
 				"Shipping"
 			]
+		},
+		{
+			"Name": "GSTNSpinScrew",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
 		}
 	],
 	"Plugins": [
@@ -72,6 +77,10 @@
 		},
 		{
 			"Name": "Mover",
+			"Enabled": true
+		},
+		{
+			"Name": "GSTNHeld",
 			"Enabled": true
 		}
 	]

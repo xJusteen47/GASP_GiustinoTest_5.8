@@ -1,5 +1,7 @@
 # GSTNCapture
 
+> **Merged (decision 2B, 2026-12-04).** This was the plugin `GSTNCapture`; its module `GSTNCapture` now lives in the plugin [GSTNAnimation](README.md), unchanged (same module name, so `/Script/GSTNCapture` asset references still resolve). Its module descriptor keeps the old limits: Editor target only, never in Shipping.
+
 Fast in-game review capture (owner 2026-11-24, decisions 1C + 2A). Tooling only: one Runtime module, denied in Shipping, nothing in the
 game depends on it. Driven from Python by `Tools/GASNPPTest/pie_capture_move.py` with `PIE_FASTCAP=1` (set by
 `Tools/AnimPipeline/gstn_anim_mcp/capture_move.py`, `fast=True` by default).

@@ -154,7 +154,7 @@ Every contribution depends only on the resolved assets, so every machine compile
   `GSTNDefence.NP.Steps.*`.
 - **A parry that is not a timeline window** (a passive item, a barrier): a value in `EGSTN_ParrySource` and its window stamps passed to
   `ResolveParry`; the `Parry` step's applier is unchanged.
-- **Worked example from another plugin**: `Plugins/GSTNExtensionTest` (test only, M6 F14) adds a brace step from outside this plugin
+- **Worked example from another module**: `GSTNExtTestDefence` (test only, M6 F14, its own plugin until decision 2B; [README](../GSTNLink/README_GSTNExtensionTest.md)) adds a brace step from outside this plugin's modules
   (`UGSTN_ExtTestStep_Brace`, before the Parry step). Its tests (`GSTNExtTest.Defence.*`) show it resolves in place, writes the outcome once
   and leaves the shield's parry and block unchanged: no change here, in `GSTNCombat` or in the combat model's tick (m6 spec 12 item 7).
 

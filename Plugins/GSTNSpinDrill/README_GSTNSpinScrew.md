@@ -1,10 +1,12 @@
 # GSTNSpinScrew
 
-A screw on the floor that the spin and the drill dive unscrew (spin-drill.md 13d, owner 2026-11-24). Bridge between
-[GSTNSpinDrill](../GSTNSpinDrill/README.md) (the `GSTN Spin Turnable` interface) and [GSTNHeld](../GSTNHeld/README.md) (the unscrewed
-screw is a held object): neither of them names the other.
+> **Merged (decision 2B, 2026-12-04).** This was the plugin `GSTNSpinScrew`; its module `GSTNSpinScrew` now lives in the plugin [GSTNSpinDrill](README.md), unchanged (same module name, so `/Script/GSTNSpinScrew` asset references still resolve). The plugin GSTNSpinDrill now lists GSTNHeld because of this module; the drill modules themselves still never name GSTNHeld. Decision 3A freezes new features here: moving the code is all this change does.
 
-Status: **experimental (0.1)**, `EnabledByDefault: false`, enabled in `GASP_Giustino2.uproject`.
+A screw on the floor that the spin and the drill dive unscrew (spin-drill.md 13d, owner 2026-11-24). Bridge between
+[GSTNSpinDrill](README.md) (the `GSTN Spin Turnable` interface) and [GSTNHeld](../GSTNHeld/README.md) (the unscrewed
+screw is a held object): no drill module names GSTNHeld and GSTNHeld names nothing of the drill; only this module knows both.
+
+Status: **experimental (0.1)**, a module of GSTNSpinDrill.
 
 ## Module
 

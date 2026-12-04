@@ -1,5 +1,7 @@
 # GSTNExtensionTest (test only)
 
+> **Merged (decision 2B, 2026-12-04).** This was the plugin `GSTNExtensionTest`. Its two modules are unchanged and now live in the plugins they extend: `GSTNExtTestLink` in [GSTNLink](README.md), `GSTNExtTestDefence` in [GSTNDefence](../GSTNDefence/README.md). Both are denied in Shipping. They are built with the project, so `GSTNExtTest.*` runs inside the `GSTN` suite: no local `.uproject` edit is needed any more. "From outside" now means from another module: a module still sees only the other modules' Public headers.
+
 A fake consumer plugin for M6 (plan F14, m6 spec 12 item 7 and section 14). It extends `GSTNLink` and `GSTNDefence` **from outside**, through
 their public API only, the way M7 (mounts), M8 or M10 (held bodies) will. Nothing in either plugin, in `GSTNCombat` or in the combat
 model's tick knows it. Off by default and never enabled in a shipped configuration; enable it next to both M6 plugins to run its tests.
@@ -12,8 +14,7 @@ model's tick knows it. Off by default and never enabled in a shipped configurati
 The two modules never list each other (the same grep gate as the M6 plugins). Both are `Runtime` modules: native gameplay tags must be defined in
 a module that client and server both load, the engine ensures on an `UncookedOnly` one.
 
-To run the tests, list the plugin enabled in the local `.uproject` next to `GSTNLink` and `GSTNDefence` (UBT builds only enabled plugins; never
-commit that line), build, then `Automation RunTests GSTNExtTest` (or `GSTN`). F14: `Saved/Logs/headless-f14-ext-probe.log` 7/0,
+To run the tests: build, then `Automation RunTests GSTNExtTest` (or `GSTN`). Before 2B the plugin had to be enabled by hand in a local `.uproject`. F14: `Saved/Logs/headless-f14-ext-probe.log` 7/0,
 `headless-f14-both-ext-2.log` 1185/0 (1178 + 7).
 
 ## Tests (`GSTNExtTest.*`)
