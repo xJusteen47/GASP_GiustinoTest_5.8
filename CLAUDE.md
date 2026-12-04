@@ -62,6 +62,7 @@ Headers carry doc comments explaining intent and invariants: read the class head
 ## Git
 
 `main` is the only trunk; daily integration `claude/integ-<date>`, thread branches `claude/*`. Commit messages: short imperative subject + body explaining why.
+Track multi-step work, follow-ups and open decisions in GitHub Issues of this repo where it fits (owner, 2026-12-04), not in new notes under `docs/`; the repo is public, so nothing private there.
 
 ## Working with owner feedback
 

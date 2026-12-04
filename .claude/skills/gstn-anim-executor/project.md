@@ -58,7 +58,7 @@ Antigravity cannot run git in its sandbox: the Claude session commits card and s
   `Tools/AnimPipeline/clipcheck/clips.json`; editor assets are exported first with `export_clips_ue.py` (headless,
   editor closed, read-only), then `python Tools/AnimPipeline/clipcheck/clip_check.py <clips.json> <out> <clip>`
   (pip `bpy numpy matplotlib`, cloud OK). Commit `<out>/<clip>/metrics.json` + `grid.png` under
-  `docs/notes/reviews/clip-check/`. README next to the script.
+  `Saved/Reviews/clip-check/`. README next to the script.
 - In-game video: `animpipe render <move> --standalone [--azs=...]`; labels `v`, `m`, `a`. Curves file `curve.txt`.
 - Reference dossiers: `docs/notes/reference-dossiers/`.
 - Per-control keys and per-key tangents do not exist in the card yet: refuse with `formato_scheda`.

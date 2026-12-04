@@ -1,9 +1,0 @@
-(fn `Get_PropertiesForAnimation`
-  (returns (ReturnValue :type "/Game/Blueprints/Data/S_CharacterPropertiesForAnimation Structure"))
-  (bind ((`RotationMode_11_A4BE1D7943913AA41D3A5BB9A6A7B0A9` _rotationmode) (`Gait_5_13BB29FB446593C2412547A541C4C00B` _gait) (`MovementDirection_2_19B243824010A37C0D54A7A28A5C6EFA` _movementdirection)) (break `/Game/Blueprints/Data/S_MoverCustomInputs` (`self.MoverCustomInputs_PostSim`)))
-  (`self.CharacterMover`
-    (:`then`
-      (`|ExecutionSequence`
-        (:`then_0`
-          (return (make `/Game/Blueprints/Data/S_CharacterPropertiesForAnimation` :`MovementMode` (`self.Get_CurrentMovementMode`) :`Stance` (select `bool` (`CharacterMoverComponent.IsCrouching` (`self.CharacterMover`)) :`true` "NewEnumerator1" :!type "/Game/Blueprints/Data/E_Stance Enum") :`RotationMode` _rotationmode :`Gait` _gait :`MovementDirection` _movementdirection :`ActorTransform` (`self.GetTransform`) :`Velocity` (`MoverComponent.GetVelocity` (`self.CharacterMover`)) :`InputAcceleration` (`.MoveInput` (break `CharacterDefaultInputs` (`self.MoverDefaultInputs_PostSim`))) :`OrientationIntent` (`MoverComponent.GetTargetOrientation` (`self.CharacterMover`)) :`AimingRotation` (`.ControlRotation` (break `CharacterDefaultInputs` (`self.MoverDefaultInputs_PostSim`))) :`GroundNormal` (`self.FloorNormal`) :`GroundLocation` (`self.FloorLocation`) :`BasedMovementDelta` (`self.BasedMovementDelta`))))))
-    (:`else`)))

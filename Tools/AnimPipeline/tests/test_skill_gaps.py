@@ -67,7 +67,7 @@ class TestCardGate(unittest.TestCase):
             g = r["gates"]["k7"]
             self.assertTrue(g["card_report"]["ok"])
             self.assertEqual(g["intent_hash"], capture_move.card_hash(card))
-            rep = json.loads((root / "docs/notes/reviews/dk/k7/gate_report.json").read_text(encoding="utf-8"))
+            rep = json.loads((root / "Saved/Reviews/dk/k7/gate_report.json").read_text(encoding="utf-8"))
             self.assertEqual(rep["verdict"], "PASS")
             self.assertEqual(manifest.load(root, VAR)["last_report"]["source"], "card")
             # one session, the kit of every run in runs.json
@@ -152,7 +152,7 @@ class TestAlignment(unittest.TestCase):
             r = capture_move.anim_capture_move(variant_runs=_card_runs(card), root=root, runner=Runner(root), **KW)
             self.assertTrue(r["ok"], r)
             self.assertEqual(r["pack"]["offsets"]["dropkick_sweet_whiff"], {"base": 0, "k7": 1})
-            self.assertTrue((root / "docs/notes/reviews/dk/k7/alignment.json").exists())
+            self.assertTrue((root / "Saved/Reviews/dk/k7/alignment.json").exists())
 
 
 class TestHitboxRunSeparate(unittest.TestCase):
@@ -172,7 +172,7 @@ class TestHitboxRunSeparate(unittest.TestCase):
             self.assertEqual(len(hb), 2)
             self.assertTrue(all("/hitbox/k7_hb_" in c[5].replace("\\", "/") for c in hb))
             from PIL import Image
-            g = Image.open(root / "docs/notes/reviews/dk/k7/grid_dropkick_sweet_whiff_az90.png")
+            g = Image.open(root / "Saved/Reviews/dk/k7/grid_dropkick_sweet_whiff_az90.png")
             self.assertEqual(g.size[1] // 256, 2, "grid rows = base + k7 only")
 
 

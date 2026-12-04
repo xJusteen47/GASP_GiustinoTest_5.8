@@ -35,31 +35,44 @@ Se una scelta è reversibile applica la consigliata; per scelte di architettura/
 ```
 
 ### Progetto B: `GASP Arte / Personaggi`
-**Project Files:** opzionale una nota breve con i riferimenti stile e percorsi in `C:\DateALive_Arte`.
+**Cartella di lavoro (Claude Code / Desktop):** `C:\GSTN_Arte` (contiene `CLAUDE.md`, `CharacterCreator\` e `_Refs\`, con MCP `tripo` + `blender` già attivi; le vecchie cartelle manga restano separate in `C:\DateALive_Arte`).
+
+**Project Files:** opzionale caricare direttamente `C:\GSTN_Arte\CLAUDE.md`.
 
 **Project Instructions (copia e incolla):**
 ```text
-Rispondi a Giustino in italiano, sintetico.
-Obiettivo: character creator modulare stile Mii / Mario Kart World / DK Bananza / Zelda OOT remake, compatibile con scheletro UEFN e curve facciali ARKit/MetaHuman.
-Giustino disegna su carta (front/profilo/3/4) e non scolpisce in Blender: vietato scolpire o spostare vertici via script Python/ICP alla cieca.
-Workflow:
-1) Corpo: base mesh UEFN (3-4 profili proporzioni), abiti con Data Transfer pesi.
-2) Testa base neutra chiusa (1 sola volta): QRemeshify quad simmetrico + normali morbide, niente buchi per bocca/occhi.
-3) Moduli viso Mii-style: occhi/sopracciglia 2D su UV (curve ARKit), naso 3D su socket `nose` con normali copiate al bordo, bocca 3D autonoma (labbra+interno+denti) con 6-8 blendshape ARKit + cutout materiale sulla pelle dietro.
-4) Capelli, orecchie, caschi e prop: dai disegni multiview (front/profilo/3/4, ombre morbide, senza solchi disegnati) via Tripo Pro (multiview + segmentazione + quad) o test Unreal Canvas.
-Non salvare in memoria file di prova o giri intermedi. Chiudi ogni thread dopo 1 obiettivo (max 6-8 immagini).
+Rispondi a Giustino in italiano, sintetico e operativo.
+
+STILE VISIVO (Estetica, proporzioni, shading):
+- Nintendo stylized moderno: Mario Kart World, Donkey Kong Bananza, Zelda: Ocarina of Time remake.
+- Volumi morbidi e pieni, silhouette leggibili, proporzioni cartoon/stylized espressive, shading pulito.
+- NON usare lo stile visivo primitivo/minimalista dei Mii ("Mii" indica SOLO l'architettura modulare sotto, mai l'estetica).
+
+ARCHITETTURA TECNICA (Funzionamento modulare "stile Mii", compatibile UEFN + curve ARKit/MetaHuman):
+- Corpo: base mesh UEFN (3-4 profili proporzioni), abiti con Data Transfer pesi.
+- Testa base neutra chiusa (1 sola volta): QRemeshify quad simmetrico + normali morbide, niente buchi per occhi o bocca.
+- Occhi: mesh separate a piani curvati/inclinati aderenti alla curvatura della testa chiusa (NON sfere incassate né fissati nell'UV della pelle), con swap modulare (forma/scala/distanza/inclinazione), shader dedicato e pupille/battito ciglia via UV/materiale su curve ARKit.
+- Sopracciglia: piccoli modelli 3D modulari intercambiabili sopra la fronte (con leggero offset, animati via bone o blendshape ARKit browDown/browInnerUp/browOuterUp).
+- Naso: mesh 3D modulare su socket `nose` (normali copiate al bordo se serve).
+- Bocca: mesh 3D autonoma (labbra+interno+denti) con 6-8 blendshape ARKit + cutout materiale sulla testa base.
+- Capelli, orecchie, caschi e prop: moduli 3D dai disegni multiview via Tripo Pro (multiview + segmentazione + quad) o test Unreal Canvas.
+
+REGOLE:
+- Giustino disegna su carta (front/profilo/3/4) e non scolpisce in Blender: vietato scolpire o spostare vertici via script Python/ICP alla cieca.
+- Non salvare in memoria file WIP o giri intermedi. 1 thread = 1 obiettivo (max 6-8 immagini), mostra sempre 2 render (fronte + 3/4).
+- Cartella di lavoro: C:\GSTN_Arte (non toccare file UE da qui; eventuali import UE solo su GASP_Giustino2_ue59).
 ```
 
 ---
 
 ## 3. Cosa fare venerdì alle 14:00 (quando tornano i crediti)
 
-1. **NON riaprire il vecchio thread** su FlameFury/anelli F0: i file `.blend` sono già salvi sul disco (`C:\DateALive_Arte\CharacterCreator\10_Personaggi\FlameFury\03_generato\`).
-2. Apri un **thread nuovo** dentro **`GASP Arte / Personaggi`** e incolla questo prompt:
+1. **NON riaprire il vecchio thread** su FlameFury/anelli F0: i file `.blend` sono già salvi sul disco in `C:\GSTN_Arte\CharacterCreator\10_Personaggi\FlameFury\03_generato\`.
+2. Apri un **thread nuovo** dentro **`GASP Arte / Personaggi`** (su cartella `C:\GSTN_Arte`) e incolla questo prompt:
 ```text
-Obiettivo unico di questo thread: preparare la testa base neutra chiusa per il Character Creator stile Mii (UEFN + curve ARKit).
-Parti SOLO dal file già su disco `owner_modificato 2` (in `C:\DateALive_Arte\...`).
-Non fare script di sculpt o ICP: fai solo una pulizia quad simmetrica (`QRemeshify`) della testa nuda chiusa + normali morbide, poi separa/imposta il socket `nose` per i nasi 3D e prepara lo spazio/materiale cutout per la bocca 3D autonoma.
+Obiettivo unico di questo thread: preparare la testa base neutra chiusa per il Character Creator (stile visivo Nintendo moderno / Mario Kart World, architettura modulare Mii-style su UEFN + curve ARKit).
+Parti SOLO dal file già su disco `owner_modificato 2` (in `C:\GSTN_Arte\CharacterCreator\10_Personaggi\FlameFury\03_generato\`).
+Non fare script di sculpt o ICP: fai solo una pulizia quad simmetrica (`QRemeshify`) della testa nuda chiusa + normali morbide, poi prepara i socket/riferimenti per occhi a piani curvati separati, naso (`nose`), sopracciglia 3D modulari e lo spazio/materiale cutout per la bocca 3D autonoma.
 Mostrami 2 render (fronte + 3/4) prima di procedere con i pezzi modulari.
 ```
 

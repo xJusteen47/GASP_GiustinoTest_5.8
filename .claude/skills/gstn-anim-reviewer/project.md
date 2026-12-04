@@ -47,7 +47,7 @@ variant that can reach the owner, on the pack of `anim_review_pack` (`final/revi
   livello principio|misurato, vista dietro|lato|camera, non_peggiorare, chiave, tipo, parte, controllo, intento,
   modifica, principio, verifica`), result `esito.json`, refusals `chiave_owner, ambigua, gate, formato_scheda,
   serve_owner, fuori_ruolo`.
-- Cycle folder: `docs/notes/reviews/<move>-c<N>/` with `inizio/`, `passo-NN/`, `fine/`, `ciclo.md`, `review.md`.
+- Cycle folder: `Saved/Reviews/<move>-c<N>/` with `inizio/`, `passo-NN/`, `fine/`, `ciclo.md`, `review.md`.
 - Card: `Tools/AnimPipeline/cards/<kit>/...json` (`_design`, `poses`, `anim_active`, `approved` = locked).
   `rules.md`, `kits/<kit>.md` in `.claude/skills/animpipe-move/`. Status: `python -m animpipe status <move>`.
 - Critic principle (Italian): `docs/notes/review/critico-estetico.md`. Dossier: `docs/notes/review/dossier-riferimento.md`,
@@ -60,7 +60,7 @@ variant that can reach the owner, on the pack of `anim_review_pack` (`final/revi
 - Frame tool: `skills-public/anim-reviewer/scripts/rv_frames.py` (current captures: 360 px squares per view).
 
 ## Clip in isolation (§2 gate; owner 11-19)
-- Results: `docs/notes/reviews/clip-check/<clip>/metrics.json` + `grid.png` (one image: side sticks with world ground
+- Results: `Saved/Reviews/clip-check/<clip>/metrics.json` + `grid.png` (one image: side sticks with world ground
   ticks, ball heights with plants shaded, planted-ball ground speed, body angular acceleration with pops). Tool and
   thresholds: `Tools/AnimPipeline/clipcheck/README.md`. GASP reference clips run through the same check as calibration:
   if a GASP clip fails, the threshold is wrong, not the clip.

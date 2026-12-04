@@ -156,14 +156,14 @@ class TestLifeImages(unittest.TestCase):
             h = _make_repo(root)
             r = capture_move.anim_capture_move(variant_runs=_runs(h), root=root, runner=FakeRunner(root), **TestCaptureMove.KW)
             self.assertTrue(r["ok"], r)
-            out = root / "docs/notes/reviews/dk6/ft1"
+            out = root / "Saved/Reviews/dk6/ft1"
             pack = json.loads((out / "pack.json").read_text())
             names = [Path(p).name for p in pack["images"]]
             self.assertEqual(names[:3], ["slowmo_dropkick_hit_az90.png", "velocity_ft_az90.png", "velocity_ft_az180.png"])
             self.assertEqual(len([n for n in names if n.startswith("grid_")]), 3)   # every grid kept
             self.assertEqual(pack["count"], 6)
             self.assertFalse(pack["over_budget"])
-            self.assertIn("docs/notes/reviews/dk6/ft1/ft_dropkick_hit_slow4x.mp4", pack["slowmo_mp4"])
+            self.assertIn("Saved/Reviews/dk6/ft1/ft_dropkick_hit_slow4x.mp4", pack["slowmo_mp4"])
             self.assertEqual(pack["errors"], [])
             self.assertTrue((out / "slowmo_dropkick_hit_az90.png").exists())
 

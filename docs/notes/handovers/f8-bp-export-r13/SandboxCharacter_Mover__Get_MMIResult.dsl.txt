@@ -1,3 +1,0 @@
-(fn `Get_MMIResult`
-  (returns (Result :type "PoseSearchBlueprintResult Structure"))
-  (return))

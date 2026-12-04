@@ -1,5 +1,0 @@
-(fn `Update_SlidingAudio`
-  (bind _slidingaudiocomponent (`self.SlidingAudioComponent`)
-    (:`then`
-      (`AudioParameterControllerInterface.SetFloatParameter` _slidingaudiocomponent "Speed" (`KismetMathLibrary.VSize` (`MoverComponent.GetVelocity` (`self.CharacterMover`)))))
-    (:`else`)))

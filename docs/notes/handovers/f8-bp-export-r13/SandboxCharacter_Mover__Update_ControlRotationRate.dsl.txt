@@ -1,5 +1,0 @@
-(fn `Update_ControlRotationRate`
-  (bind (_returnvalue_roll _returnvalue_pitch _returnvalue_yaw) (`KismetMathLibrary.BreakRotator` (`KismetMathLibrary.NormalizedDeltaRotator` (`self.GetControlRotation`) (`self.LastControlRotation`))))
-  ;[1 1 1] The Control Rotation Rate is used by BP_MovementMode_Walking in order to prevent under-rotation when spinning the camera quickly in the strafe and aim modes.
-  (set `self.ControlRotationRate` (/ _returnvalue_yaw (`GameplayStatics.GetWorldDeltaSeconds`)))
-  (set `self.LastControlRotation` (`self.GetControlRotation`)))

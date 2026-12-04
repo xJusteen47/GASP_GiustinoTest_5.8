@@ -1,22 +1,21 @@
 # Indice del progetto GASP_Giustino2
 
 Pagina di benvenuto per chi arriva sul progetto (persona o agente): cosa esiste già, dove sta, se funziona.
-Si legge in 5 minuti. Fotografia del 2026-11-23 su `main` (a5b20950); ricontrollata dal bibliotecario il 2026-11-27 su `main` ca2a8952 (PR #38-#59 entrate dal 24 al 27-11: sezioni 4, 5.6, 5.14, 5.16, 6 e Artefatti aggiornate; il resto della sezione 5 non è stato riletto riga per riga). Se un percorso qui non esiste più, l'indice è
+Si legge in 5 minuti. Fotografia del 2026-11-23 su `main` (a5b20950), ricontrollata il 2026-11-27; il 2026-12-04 (pulizia del repo) aggiornate le sezioni 5.18, 6 e 7 su `main` 861d4add. Le altre righe della sezione 5 non sono state rilette riga per riga. Se un percorso qui non esiste più, l'indice è
 vecchio: aggiornalo nello stesso commit che sposta il codice.
 
 **Regola per ogni brief e ogni thread:** _prima di scrivere codice consulta `docs/INDICE-PROGETTO.md` e dichiara cosa
 riusi._ Esempio vero: l'ergonomia di mira (AimPolicy, finestra di reverse, momentum) esisteva dal 16-11 e un thread
 successivo stava per riscriverla.
 
-Decisioni vive, versioni approvate, cose sospese: **[STATO-ATTUALE.md](STATO-ATTUALE.md)** (vince sugli altri documenti). Per agenti esterni: [BRIEFING-ANTIGRAVITY.md](BRIEFING-ANTIGRAVITY.md).
+Decisioni vive, versioni approvate, cose sospese: **[STATO-ATTUALE.md](STATO-ATTUALE.md)** (vince sugli altri documenti). Guardrail per agenti esterni (Antigravity): [AGENTS.md](../AGENTS.md).
 
 Pagine sorelle: [DOVE-METTO-MANO.md](DOVE-METTO-MANO.md) (15 casi "voglio cambiare X") ·
-[notes/audit-codice.md](notes/audit-codice.md) (doppioni, buchi di documentazione, cose da snellire) ·
-`handoffs/INDICE.md` nei project files (un rigo per thread, con costi: è un registro dei lavori, non questa mappa).
+`handoffs/INDICE.md` (un rigo per thread, con costi, generato da `Tools/CI/Build-Indice.py`; i thread fino al 02-12 sono congelati in `handoffs/storico-fino-2026-12-02-*`).
 
 ## Artefatti
 Elenco con lo strumento Artifact il 2026-11-27: **23 artefatti** dell'owner (prima ne erano indicizzati 11). ARCHIVIO = superato, resta online solo come storia;
-il segno ARCHIVIO è stato messo sugli artefatti il 23-11. Proposte di stato per i nuovi in `docs/notes/archivio-proposta.md` §E (non applicate).
+il segno ARCHIVIO è stato messo sugli artefatti il 23-11.
 | Titolo | Link | Aggiornato | Stato |
 |---|---|---|---|
 | Piano: tutto il gameplay nel rollback (Doc) | https://claude.ai/artifact/SfrTpktgxySeSCUc2gWkPp | 25-11 | NUOVO, vivo (decisione "niente misto" del 25-11) |
@@ -103,16 +102,15 @@ tutti i plugin, nessun plugin usa lui.
 
 ## 4. Legenda dello stato
 - **OK** = compilato e testato su UE 5.9. Ultima prova completa: `Automation RunTests GSTN` **1614/0** il 2026-11-21
-  (`docs/notes/handovers/anim-round-2-postmerge.md` riga 6) + harness rete 50/50 (`docs/architecture/testing.md`).
-- **SCRITTO** = in main ma mai compilato. Il buco del merge del 22-11 (PR #37) è chiuso: l'integrazione C4 del 24-11 ha compilato
-  i gruppi 0-6 (`docs/notes/handovers/c4-integrazione.md` riga 5) e il riordino 2b ha fatto build + **1937 test** + smoke
-  (`docs/notes/handovers/content-reorg-2b.md` riga 48). Le PR del 25-27/11 sono state compilate ognuna sul suo branch;
-  una build di `main` intero dopo il 27-11 non risulta da nessun handover (**da confermare**).
+  (handover `anim-round-2-postmerge`, nel ramo `claude/archivio-pre-pulizia-2026-12-04`) + harness rete 50/50 (`docs/architecture/testing.md`).
+- **SCRITTO** = in main ma mai compilato. Dal 03-12 ogni blocco dell'audit (M1-M4, UX-1/2) è stato compilato e testato sul suo branch prima del merge
+  (handover in `docs/notes/handovers/`, build + `REGRESS: OK 8 locked versions`).
 - **SPENTO** = plugin presente ma spento a runtime finché un asset o una cvar non lo accende.
 - **BRANCH** = esiste solo su un branch (sezione 6).
 - Test: numero di macro di test nel plugin (`grep -c IMPLEMENT_SIMPLE_AUTOMATION_TEST`), prefisso per lanciarli.
 
 ## 5. I sistemi, uno per uno
+"Ramo archivio" = `claude/archivio-pre-pulizia-2026-12-04`, dove restano gli handover fino al 02-12.
 Percorsi brevi: `Core/` = `Plugins/GSTNCombat/Source/GSTNCombatCore/Public/`, `NP/` = `Plugins/GSTNCombatNP/Source/GSTNCombatNP/Public/`,
 `GAS/` = `Plugins/GSTNCombatGAS/Source/GSTNCombatGAS/Public/`, `Prj/` = `Source/GASP_Giustino2/Public/`.
 
@@ -129,7 +127,7 @@ In gioco: corsa a stadi stile Mario, frenata (skid), salto regolabile, controllo
 - Regole pure: `Core/Movement/` (RunStage, RunSkid, AnalogWalk, AirMomentum, Dash, MomentumSlide, DodgeLanding), `Core/Jump/` (JumpDesigner, GravityPhases), `Core/Rules/` (GroundCrouch, AirCrouch).
 - Nel tick: `NP/Simulation/GSTN_CombatSim*.cpp`, spinte `NP/Movement/GSTN_LayeredMove_*.h`, `GSTN_AirTurn.h`. Abilità `NP/Abilities/GSTN_GA_PlatformJump.h`, `GSTN_GA_Dash.h`.
 - Parametri: `UGSTN_LocomotionProfile` (`GAS/Kits/GSTN_LocomotionProfile.h`) collegato al kit. Dal 2026-11-28 è una classe Blueprint: `BP_Locomotion_Default` generico, `BP_Locomotion_<Kit>` figli che ereditano campo per campo (`ProfileClass` nell'estensione del kit; i vecchi `DA_Locomotion_*` restano come ripiego). Le armi (di supporto) cambiano valori del profilo del kit mentre sono attive con `FGSTN_LocomotionWeaponExtension` (moltiplica, somma, sostituisci). Conversione sul PC dell'owner: `Tools/GAS/locomotion_profile_classes.py`. Mappa dettagliata file per file: `docs/notes/mappa-cartelle.md` sul branch `claude/project-thread-f4ovn9`.
-- S1 "stadi di corsa leggibili" (`gstn.RunStage.Readable`): SCRITTO (`docs/notes/handovers/run-stages-s1.md`: "NON compilato").
+- S1 "stadi di corsa leggibili" (`gstn.RunStage.Readable`): SCRITTO (handover `run-stages-s1` (ramo archivio): "NON compilato").
 - Muri (wall slide/climb): `Prj/WallMovement/` (modes, transizioni, librerie `*Utils`), test 117, doc `wall-movement.md`.
 - Attenzione: `Prj/GAS/GSTN_GA_Jump.h` è il **vecchio** salto ("TO BE REPLACED", riga 43); quello vero è `GSTN_GA_PlatformJump`.
 
@@ -162,7 +160,7 @@ In gioco: cosa sa fare un personaggio. Un kit lega comandi ad abilità; ogni abi
 ### 5.6 Presa, lanci, cavalcata, oggetti tenuti · OK (la presa "al collo" è BRANCH)
 In gioco: afferrare un nemico, colpirlo (pummel), lanciarlo; caricare un alleato in spalla; portare oggetti.
 - GSTNLink (125 test, `GSTNLink.*`): tipi di link `GSTNLinkCore/Public/GSTN_LinkTypeDefinition.h`, regole presa `GSTN_GrabRules.h`, lanci `GSTNLinkNP/Public/Moves/GSTN_LinkThrowMoves.h` + `Sim/GSTN_LinkThrow.h`, mash `Sim/GSTN_LinkMash.h`, chi è preso resta fermo `Movement/GSTN_LinkedMovementMode.h`, lanci dal kit `Input/GSTN_LinkSlots.h` (`ApplyKitThrows`).
-- Presa al collo e lanci N./F./Cr./Cr.F. (modalità Notation) sono in main (grab-link). Spin con il nemico in mano (`Moves/GSTN_LinkGrabSpinMoves.h`, `Data/GSTN_GrabSpinTrack.h`) e numeri di Ganondorf sul kit di playtest (`Tools/GAS/setup_grab_ganon_playtest.py`, fonti `docs/notes/grab-ganon-dati.md`): in main dal 27-11 (PR #53), compilato, test GSTNLink 133/133 (`docs/notes/handovers/grab-ganon.md`).
+- Presa al collo e lanci N./F./Cr./Cr.F. (modalità Notation) sono in main (grab-link). Spin con il nemico in mano (`Moves/GSTN_LinkGrabSpinMoves.h`, `Data/GSTN_GrabSpinTrack.h`) e numeri di Ganondorf sul kit di playtest (`Tools/GAS/setup_grab_ganon_playtest.py`, fonti `docs/notes/grab-ganon-dati.md`): in main dal 27-11 (PR #53), compilato, test GSTNLink 133/133 (handover `grab-ganon` (ramo archivio)).
 - Cavalcata: GSTNPiggyback. Oggetti tenuti e lanciati: GSTNHeld (+ GSTNProjectile). Trivella e spin: GSTNSpinDrill (interfaccia `GSTN Spin Turnable` per gli oggetti di livello girati dallo spin); vite a terra: GSTNSpinScrew. Doc `combat-m6-defence-links.md`, `combat-m7-piggyback.md`, `combat-m10-held-objects.md`.
 
 ### 5.7 Difesa e parti distruttibili · OK (SPENTI di default)
@@ -192,7 +190,7 @@ In gioco: tasti e stick diventano comandi, con buffer, priorità e blocchi.
 - `Plugins/GSTNPresentation`: evento (`Presentation.Event.*`) → Niagara/suono/scossa camera, tabella `UGSTN_PresentationTable`. Hitstop e colpi visivi: `NP/Presentation/GSTN_HitPresentation*.h`.
 - **Posizione presentata (punto unico, 2026-11-24, SCRITTO):** tutto ciò che è estetico e deve seguire il personaggio disegnato legge `UMoverComponent::GetPresentedTransform()` / `GetPresentedVelocity()` (radice e velocità interpolate dallo smoothing di Mover, senza scosse di hitstop o offset cosmetici della mesh; BlueprintPure). Lo usano il marker di profondità (`GSTNDepthMarkerMover`), le forme di debug (`gstn.Combat.Debug.FollowMesh`) e la capsula greybox. Mai dalla simulazione.
 - **Grafica disaccoppiata dalla simulazione (2026-11-28):** tutto ciò che si disegna sta allo stesso tempo, gli ultimi due tick fusi con `FFixedTickState::GetPresentationAlpha()` (un tick dietro la simulazione). Montaggi sincronizzati (`ComputePresentedTime` con `bInterpolated`), radice Mover, proiettili GSTN, piattaforme su binari. Audit e aperti: `docs/notes/render-decoupling-audit-2026-11-28.md`; patch del fork: `Plugins/GASNPP/PATCHES.md` §8.
-- Passi per superficie e vibrazione pad (`GSTN_SurfaceFeedbackComponent.h`, `gstn.Audio.*`, `gstn.Haptics.*`): SCRITTO (`docs/notes/handovers/surface-feedback-1.md`). Rendering: `gstn.Render.Profile 0-4` (`Private/Rendering/GSTN_RenderProfile.cpp`).
+- Passi per superficie e vibrazione pad (`GSTN_SurfaceFeedbackComponent.h`, `gstn.Audio.*`, `gstn.Haptics.*`): SCRITTO (handover `surface-feedback-1` (ramo archivio)). Rendering: `gstn.Render.Profile 0-4` (`Private/Rendering/GSTN_RenderProfile.cpp`).
 
 ### 5.13 Cosmetica e skin · OK la base, il resto è ricerca
 - Skin: `Core/Kits/GSTN_SkinDefinition.h`, campo `Skin` del loadout, applicata da `GAS/Cosmetics/GSTN_SkinComponent.h`; varianti d'animazione per `Anim.Trait.*` (GSTNAnimation). La schermata del carico non ha la riga skin.
@@ -218,43 +216,30 @@ In gioco: tasti e stick diventano comandi, con buffer, priorità e blocchi.
 | Domande sull'engine | `Tools/UE59/ask_unreal_assistant.py` | docstring |
 | Indipendenza dei plugin | `Tools/Canary/make_canary.py`, `Tools/Modules/check_modules.py` | `Plugins/README.md` |
 | MCP dell'editor | `unreal-mcp` (`.mcp.json`), toolset `Plugins/GSTNAnimToolsets` | skill `unreal-mcp` |
-| MCP animazione, cattura deterministica | `Tools/AnimPipeline/gstn_anim_mcp/`, `Tools/AnimPipeline/capdet/` (in main dal 24-11) | `docs/notes/handovers/c5-sessione.md` |
+| MCP animazione, cattura deterministica | `Tools/AnimPipeline/gstn_anim_mcp/`, `Tools/AnimPipeline/capdet/` (in main dal 24-11) | handover `c5-sessione` (ramo archivio) |
 | Indice dei thread e costi (GENERATI, mai a mano) | `Tools/CI/Build-Indice.py` → `handoffs/INDICE.md`, `handoffs/costi.csv` (nel repo) | testa dello script |
 
 ### 5.17 Test · OK fino al 21-11
 - ~1600 test automatici (`Automation RunTests GSTN`), quasi tutti nelle cartelle `Private/Tests` dei plugin, sempre dietro `WITH_DEV_AUTOMATION_TESTS`. Come lanciarli: `docs/architecture/testing.md` (attenzione: cita ancora UE 5.8 e "94 test").
 
+### 5.18 Audit M1-M4 e UX (dicembre) · OK
+Piani: `docs/notes/plans/piano-audit-architettura-m1-m5.md`, `docs/notes/plans/piano-ux-editor-stabilita.md`. In main:
+- M2: `NamedTimelines` su `UGSTN_GA_BaseCombat`, nodi `Play Named Timeline And Wait` / `Play Synced Montage And Wait`, sync slot `SetMoveInt/Bool`, `UGSTN_GA_TimelineMove`.
+- M3: menu GSTN Debug a 3 tab (`SGSTN_DebugOptionsPanel`), nemici BP (`UGSTN_EnemyArchetype`, `UGSTN_EnemyConfigComponent`, ponte StateTree), `L_Test_Hub` a zone.
+- M4: 8 plugin satellite accorpati nei 5 plugin dominio, build Shipping, `Content/GAS` svuotata, WIP in `Content/GSTN/_Sandbox/`.
+- UX-1/2: Details a tab di `UGSTN_LocomotionProfile`, Timeline Editor layout v3 con Details a tab, tracce Hurtbox senza campi d'attacco.
+
 ## 6. Non ancora in main
-Rifatto il 2026-11-27. Dal 23-11 sono **entrati in main** (PR #38-#59): M12 G0-G8, presa al collo (`grab-link`) e spin/numeri
-Ganondorf (`grab-ganon`), MCP animazione e cattura deterministica, riordino Content fase 2b, versioni approvate pubblicate in
-`Content/AnimPipeline/Published/`, capsula greybox, lanci orizzontali, kit dei personaggi, pannello locomotion, documento tag/verbi/rollback.
-Branch remoti: 201, di cui 64 uniti e 137 no; 36 non uniti hanno commit dal 23-11. Metodo: `git ls-remote` + SHA presente nella
-storia di `origin/main`; `git diff --stat origin/main...<branch> -- docs`.
-| Cosa | Branch (`origin/claude/...`) | Stato |
-|---|---|---|
-| Schivata dive+roll | `project-thread-g997re` (27-11) | codice, handover `dodge-dive-roll-1125.md` |
-| Carica degli aerial | `project-thread-uyhp3p` (27-11) | codice, handover `aerial-charge-1.md` (PR #54 secondo la coda del fisso) |
-| Mosse di riferimento Overlord (Ganon/Ike) e cubi di test | `project-thread-sznhpw` (27-11), `project-thread-k3aapg` (26-11) | codice + `docs/notes/overlord-ref-moves.md` |
-| Rollback: misura F0 del mondo | `project-thread-n7diie` (26-11) | strumento, handover `rollback-f1-f0-1.md` |
-| Valutazione skill "Sakurai" | `project-thread-jnj2tt` (26-11) | solo handover |
-| Oscillazione della corsa (capsula) e run start di prova | `project-thread-u1p2ha` (25-11) | fermo al passo 7, `docs/notes/run-start-drive-capsula.md` |
-| Zoom camera PSO2 solo nel pannello | `project-thread-dome4c` (25-11) | codice, handover `camera-zoom-pso2.md` |
-| Nausea in PIE | `project-thread-0gtkfd` (24-11) | solo handover |
-| Piano pulizia repo C1-C5, brief skill unica, consulti review | `project-thread-yt6kwu`, `project-thread-mdss5a`, `project-thread-39uwfb`, `project-thread-aeh8di` | documenti, i file risultano già in main per altra via |
-| Dropkick K7/K8 (review e piano r3, fermo per decisione dell'owner) | `project-thread-6blrlz`, `project-thread-qsgab4`, `project-thread-2u7rwj`, `project-thread-690lv0` | documenti e immagini |
-| Copia di sicurezza materiali greybox di `_ue59` | `backup-ue59-2026-11-26` | solo asset, non unire senza guardare |
-| Mappa input e piano P0-P5 | `project-thread-uvefj5` | il documento è già in main (`docs/notes/input-azioni-mappa.md`); il branch ha solo l'handover |
-| Ricerca 1v1 senza server dedicato | `ricerca-server-dedicato` | documento già in main (`docs/notes/server-dedicato-ricerca.md`) |
-| Ricerche skin, mesh, inventario animazioni, mappa cartelle | `skin-cosmetici-ricerca`, `project-thread-4pj7kf`, `project-thread-nfz4at`, `anim-inventario-2026-11-23`, `project-thread-f4ovn9` | documenti già in main tranne `docs/notes/mappa-cartelle.md` (solo `project-thread-f4ovn9`) |
-| Riordino Content fase 1 | `content-riorganizzazione` | superato: la fase 2b è in main (PR #43) |
-| Strumenti di moto per Sequencer, minion G9b, ferite parti | `project-thread-t93zat`, `desktop-g9b`, `parts-rest-laptop` | codice vecchio, da verificare se superato |
-| Turni DeepSeek e harness | `deepseek-turn4`, `harness-deepseek-fix` | storia (Antigravity/DeepSeek non coordinano più) |
-| Copie degli artefatti | `artifacts` | 3787 file di differenza: è una copia larga, non unire così |
-`feature/gas-npp-5.8` esiste ancora sul remoto (e79e401a) e **il tag `archivio/feature-gas-npp-5.8` citato da `CLAUDE.md` non c'è** (`git ls-remote --tags`, 27-11): non partire da lì.
+Aggiornato il 2026-12-04. L'elenco dei branch non uniti del 27-11 è nel ramo `claude/archivio-pre-pulizia-2026-12-04` (questa sezione);
+nessuno di quei branch è base di lavoro attuale. Per un elenco fresco: `git branch -r --no-merged origin/main`.
+`feature/gas-npp-5.8` esiste ancora sul remoto (e79e401a): non partire da lì.
 
 ## 7. Dove sono i documenti
-- `CLAUDE.md`: regole e tabella "Where things are". `Plugins/README.md`: indice dei plugin (in parte vecchio, vedi audit).
-- `docs/architecture/`: progetto di ogni sistema. `docs/notes/`: note di lavoro, piani, `handovers/` (una per thread), `memoria-progetto.md` (storia), `regole-progetto.md` (regole in vigore).
-- Guide pubblicate per l'owner: sezione [Artefatti](#artefatti) in cima; copie in `Artifacts/` (Designer, Combattimento, Progetto), copie nuove solo sul branch `claude/artifacts`.
-- Rapporto settimanale sulla documentazione (orfani, contraddizioni, archivio): `docs/notes/archivio-proposta.md`, rifatto ogni venerdì dal bibliotecario.
-- Documenti non citati da nessun indice: 130 (elenco in `archivio-proposta.md` §A); `docs/architecture/` andrebbe elencato qui intero.
+- `CLAUDE.md`: mappa codice e regole tecniche. `AGENTS.md`: guardrail per Antigravity. `Plugins/README.md`: indice dei plugin.
+- `docs/STATO-ATTUALE.md`: decisioni vive, cosa è approvato, cosa è in corso. `docs/notes/regole-progetto.md`: regole di lavoro.
+- `docs/architecture/`: progetto di ogni sistema (le specifiche). `docs/knowledge/`: riferimenti tecnici verificati (GASP 5.9).
+- `docs/notes/`: riferimenti vivi (notazione, versioni approvate, divergenze GASP, curve, ABP...), `plans/` (piani in corso), `handovers/` (solo il ciclo in corso).
+- Catture di review: `Saved/Reviews/<mossa>/<giro>/`, fuori da git (dal 2026-12-04).
+- Storia (handover fino al 02-12, review, note superate): branch `claude/archivio-pre-pulizia-2026-12-04`; un file si recupera con
+  `git checkout claude/archivio-pre-pulizia-2026-12-04 -- <percorso>`. Il motivo della pulizia: `docs/notes/plans/pulizia-repo-2026-12-04.md`.
+- Guide pubblicate per l'owner: sezione [Artefatti](#artefatti) in cima; copie in `Artifacts/`.

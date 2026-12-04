@@ -223,7 +223,7 @@ def _tool_defs() -> list[dict[str, Any]]:
                 "anim_run_intent is PASS for the same intent hash, a dry_run with that hash exists, the hitbox sync file is fresh, "
                 "the edit moves a hand/foot/head >= 2 cm or a limb >= 3 deg inside edit_window (else 'too small to read') and the "
                 "objective has < 2 attempts. Reuses cached captures (same clips/sequence/cvars/views/build). Writes "
-                "docs/notes/reviews/<move>/<round>/ (mp4 real + slow4x, one grid per view, base over variant). dry_run=true returns the "
+                "Saved/Reviews/<move>/<round>/ (mp4 real + slow4x, one grid per view, base over variant). dry_run=true returns the "
                 "plan + gate only. Example: {\"kit\": \"KIT_Test_PlaytestTBK6\", \"sequences\": [\"dropkick_hit\"], \"variant_runs\": "
                 "[{\"name\": \"base\", \"asset\": \"AS_OverlordDropkick_SettleK6\", \"clips\": [\"/Game/.../AS_OverlordDropkick_SettleK6\"]}, "
                 "{\"name\": \"ft\", \"asset\": \"AS_OverlordDropkick_SettleK6_ft\", \"intent_hash\": \"<from dry_run>\", \"clips\": [..]}], "
@@ -244,7 +244,7 @@ def _tool_defs() -> list[dict[str, Any]]:
                     "sequences": {"type": "array", "items": {"type": "string"}},
                     "variant_runs": {"type": "array", "items": {"type": "object"}, "description": "First = base, then variants: {name, asset, clips[/Game paths], cvars, intent_hash | card, kit?, assert?, hitbox_view?}."},
                     "views": {"type": "string", "default": "az90,az180,game"},
-                    "out": {"type": "string", "default": "", "description": "Default docs/notes/reviews/<move>/<round>."},
+                    "out": {"type": "string", "default": "", "description": "Default Saved/Reviews/<move>/<round>."},
                     "assert_spec": {"type": "object", "description": "{sequence: [{clip, window: [first, last]}]} in capture frames."},
                     "dry_run": {"type": "boolean", "default": False},
                     "move": {"type": "string"}, "round": {"type": "string", "default": "r1"}, "objective": {"type": "string"},
@@ -308,7 +308,7 @@ def _tool_defs() -> list[dict[str, Any]]:
                 "coverage, velocity sheets (stops, trails, speed strip) for EVERY variant clip, large key poses base vs variant, "
                 "declared holds with their reasons to judge on video, blind-critic brief. Writes <out>/final/review_pack.json; "
                 "complete=false lists the missing invariants and means no level-2 review. Example: {\"out\": "
-                "\"docs/notes/reviews/dk/r3\", \"runs\": {\"base\": \"Saved/.../base\", \"k8\": \"Saved/.../k8\"}, "
+                "\"Saved/Reviews/dk/r3\", \"runs\": {\"base\": \"Saved/.../base\", \"k8\": \"Saved/.../k8\"}, "
                 "\"sequences\": [\"dropkick_hit\"], \"window\": [100, 220], \"identity\": [\"legs together\", \"arms "
                 "crossed\"], \"anchor\": 140, \"faf\": 200, \"variant_clips\": [\"AS_X_Startup\", \"AS_X_Settle\"], "
                 "\"base_clips\": [\"AS_B_Startup\", \"AS_B_Settle\"]}."
