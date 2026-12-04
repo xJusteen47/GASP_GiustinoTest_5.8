@@ -6,6 +6,7 @@
 #include "GameplayEffect.h"
 #include "GSTN_KitModBaking.h"
 #include "GSTN_KitModDefinition.h"
+#include "Kits/GSTN_MoveDefinition.h"
 #include "Kits/GSTN_PrimaryKitDefinition.h"
 #include "Kits/GSTN_WeaponDefinition.h"
 #include "Loadout/GSTN_CompiledBindingTable.h"
@@ -55,11 +56,20 @@ namespace
 		return Tags;
 	}
 
-	/** Ability asset tags plus the command: what a move filter is matched against */
+	/** Ability asset tags plus the command, plus a move asset's MoveTags: what a move filter is matched against */
 	FGameplayTagContainer GetMoveTags(const FGSTN_BindingInput& Binding, const FSoftObjectPath& Ability)
 	{
 		FGameplayTagContainer Tags;
 		Tags.AddTag(Binding.Command);
+		// A move asset names itself (several moves share UGSTN_GA_TimelineMove, whose own tags say nothing about the move). Not when a slot
+		// customisation swapped the row to another class: the compiler drops the row's move then, and so does the filter
+		if (Binding.Move.IsValid() && Ability == Binding.Ability)
+		{
+			if (const UGSTN_MoveDefinition* Move = Cast<UGSTN_MoveDefinition>(Binding.Move.TryLoad()))
+			{
+				Tags.AppendTags(Move->MoveTags);
+			}
+		}
 		if (const UClass* Class = TSoftClassPtr<UGameplayAbility>(Ability).LoadSynchronous())
 		{
 			if (const UGameplayAbility* Default = Class->GetDefaultObject<UGameplayAbility>())

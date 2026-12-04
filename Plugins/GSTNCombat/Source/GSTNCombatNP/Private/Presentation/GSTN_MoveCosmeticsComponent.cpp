@@ -98,6 +98,18 @@ const UGSTN_GA_BaseCombat* UGSTN_MoveCosmeticsComponent::FindMove(const UGSTN_Co
 	return GetDefault<UGSTN_GA_BaseCombat>(Tables->TimelineRegistry[Entry]);
 }
 
+TConstArrayView<FGSTN_MoveCosmeticWindow> UGSTN_MoveCosmeticsComponent::ResolveWindows(const UGSTN_CombatTableSet* Tables, int32 Entry, const UGSTN_GA_BaseCombat* Move)
+{
+	if (const UGSTN_MoveDefinition* Definition = Tables ? Tables->GetMoveDefinition(Entry) : nullptr)
+	{
+		if (const FGSTN_MoveCosmeticsExt* Cosmetics = Definition->FindExtension<FGSTN_MoveCosmeticsExt>())
+		{
+			return Cosmetics->CosmeticWindows;
+		}
+	}
+	return Move ? TConstArrayView<FGSTN_MoveCosmeticWindow>(Move->CosmeticWindows) : TConstArrayView<FGSTN_MoveCosmeticWindow>();
+}
+
 void UGSTN_MoveCosmeticsComponent::PreloadTables(const UGSTN_CombatTableSet* Tables)
 {
 	if (!Tables || PreloadedTables.Get() == Tables)
@@ -105,14 +117,15 @@ void UGSTN_MoveCosmeticsComponent::PreloadTables(const UGSTN_CombatTableSet* Tab
 		return;
 	}
 	PreloadedTables = Tables;
-	for (const TSubclassOf<UGSTN_GA_BaseCombat>& Class : Tables->TimelineRegistry)
+	for (int32 Index = 0; Index < Tables->TimelineRegistry.Num(); ++Index)
 	{
+		const TSubclassOf<UGSTN_GA_BaseCombat>& Class = Tables->TimelineRegistry[Index];
 		const UGSTN_GA_BaseCombat* Move = *Class ? GetDefault<UGSTN_GA_BaseCombat>(Class) : nullptr;
 		if (!Move)
 		{
 			continue;
 		}
-		for (const FGSTN_MoveCosmeticWindow& Window : Move->CosmeticWindows)
+		for (const FGSTN_MoveCosmeticWindow& Window : ResolveWindows(Tables, Index, Move))
 		{
 			if (!Window.Effect.IsNull())
 			{
@@ -163,14 +176,13 @@ void UGSTN_MoveCosmeticsComponent::TickComponent(float DeltaTime, ELevelTick Tic
 	const int32 Entry = bRunLive ? Core.ActiveTimeline : INDEX_NONE;
 	const int32 TimelineFrame = bRunLive ? Frame - Core.TimelineStartFrame - Core.TimelinePausedFrames : INDEX_NONE;
 	const UGSTN_GA_BaseCombat* Move = bRunLive ? FindMove(Tables, Entry) : nullptr;
-	const TConstArrayView<FGSTN_MoveCosmeticWindow> Windows = Move ? TConstArrayView<FGSTN_MoveCosmeticWindow>(Move->CosmeticWindows)
-		: TConstArrayView<FGSTN_MoveCosmeticWindow>();
+	const TConstArrayView<FGSTN_MoveCosmeticWindow> Windows = ResolveWindows(Tables, Entry, Move);
 
 	FGSTN_MoveCosmeticTracker::FDelta Delta;
 	Tracker.Update(Move ? Entry : INDEX_NONE, Core.TimelineStartFrame, TimelineFrame, Windows, GetWorld()->GetTimeSeconds(), MemorySeconds, Delta);
 	for (const FGSTN_MoveCosmeticKey& Key : Delta.Began)
 	{
-		Begin(Key, Move);
+		Begin(Key, Move, Windows);
 	}
 	for (const FGSTN_MoveCosmeticTracker::FEnded& Ended : Delta.Ended)
 	{
@@ -185,16 +197,16 @@ void UGSTN_MoveCosmeticsComponent::TickComponent(float DeltaTime, ELevelTick Tic
 	}
 }
 
-void UGSTN_MoveCosmeticsComponent::Begin(const FGSTN_MoveCosmeticKey& Key, const UGSTN_GA_BaseCombat* Move)
+void UGSTN_MoveCosmeticsComponent::Begin(const FGSTN_MoveCosmeticKey& Key, const UGSTN_GA_BaseCombat* Move, TConstArrayView<FGSTN_MoveCosmeticWindow> Windows)
 {
-	if (!Move || !Move->CosmeticWindows.IsValidIndex(Key.Window))
+	if (!Move || !Windows.IsValidIndex(Key.Window))
 	{
 		return;
 	}
 	++NumBegan;
 	FPlaying& Entry = Playing.AddDefaulted_GetRef();
 	Entry.Key = Key;
-	Entry.Window = Move->CosmeticWindows[Key.Window];
+	Entry.Window = Windows[Key.Window];
 	Entry.Event.CosmeticTag = Entry.Window.CosmeticTag;
 	Entry.Event.Move = Move->GetClass();
 	Entry.Event.WindowIndex = Key.Window;

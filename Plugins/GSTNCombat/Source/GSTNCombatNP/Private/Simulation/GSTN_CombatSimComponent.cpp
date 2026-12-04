@@ -50,6 +50,7 @@
 #include "DrawDebugHelpers.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerState.h"
+#include "Kits/GSTN_MoveDefinition.h"
 #include "Kits/GSTN_WeaponDefinition.h"
 #include "Kits/GSTN_LocomotionProfile.h"
 #include "Movement/GSTN_AnalogWalkTypes.h"
@@ -1914,10 +1915,8 @@ void UGSTN_CombatSimComponent::SimulationTick(const FNetSimTimeStep& TimeStep, c
 		Event.Instigator = GetOwner();
 		Event.Tags.AddTag(OutSync.Core.ActiveSource == EGSTN_ActivationSource::Adopted ? GSTNCombatTags::Source_Adopted
 			: OutSync.Core.ActiveSource == EGSTN_ActivationSource::Forced ? GSTNCombatTags::Source_Forced : GSTNCombatTags::Source_Command);
-		if (const UGSTN_GA_BaseCombat* Default = FrameSet.TimelineRegistry.IsValidIndex(OutSync.Core.ActiveTimeline) ? FrameSet.TimelineRegistry[OutSync.Core.ActiveTimeline]->GetDefaultObject<UGSTN_GA_BaseCombat>() : nullptr)
-		{
-			Event.Tags.AppendTags(Default->GetAssetTags());
-		}
+		// The entry's tags: its class's asset tags plus its move's MoveTags
+		FrameSet.GetEntryTags(OutSync.Core.ActiveTimeline, Event.Tags);
 		EventOutbox.Add(MoveTemp(Event));
 	}
 	// Step 4, the weapon switch track (combat-m3 7.2): the swap frame of the running timeline was crossed by this frame's evaluation.
@@ -1990,6 +1989,18 @@ void UGSTN_CombatSimComponent::SimulationTick(const FNetSimTimeStep& TimeStep, c
 
 void UGSTN_CombatSimComponent::CollectTimelineTags(const FGSTN_CombatSyncCore& Core, int32 Frame, FGameplayTagContainer& OutTags) const
 {
+	// A move asset's owned tags (the "move in progress" tags of a data-only move, which has no class of its own to own them): for the whole run of
+	// the entry, recoil included, as the class's ActivationOwnedTags last for the whole ability. Projected from the state, so they roll back with it
+	if (Core.ActionState == EGSTN_ActionState::InTimeline)
+	{
+		if (const UGSTN_CombatTableSet* MoveSet = FindTableSet(Core.TableRevision))
+		{
+			if (const UGSTN_MoveDefinition* Move = MoveSet->GetMoveDefinition(Core.ActiveTimeline))
+			{
+				OutTags.AppendTags(Move->ActivationOwnedTags);
+			}
+		}
+	}
 	// The same timeline frame the hurt states read (GSTN_CombatSimSnapshot): a hitstop frame has not advanced the timeline, a recoil runs none
 	const UGSTN_CombatTableSet* Set = Core.ActionState == EGSTN_ActionState::InTimeline && Core.RecoilStartFrame == INDEX_NONE ? FindTableSet(Core.TableRevision) : nullptr;
 	const FGSTN_CombatTimelineData* Timeline = Set ? GetRegistryTimeline(*Set, Core.ActiveTimeline) : nullptr;

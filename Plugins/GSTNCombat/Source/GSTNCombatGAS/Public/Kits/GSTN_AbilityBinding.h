@@ -12,6 +12,7 @@
 
 class UGameplayAbility;
 class UGSTN_CombatTimeline;
+class UGSTN_MoveDefinition;
 
 /**
  * Binds a command to an ability, for the contexts its requirements describe (combat-m3 8). A command is the same input
@@ -42,7 +43,14 @@ struct GSTNCOMBATGAS_API FGSTN_AbilityBinding
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Binding")
 	FGSTN_InputSlotEntry SlotOverride;
 
-	/** The ability to activate. A binding without one does nothing; a child binding without one hides its parent's */
+	/**
+	 * The move to start (a move asset, MD_): its Behaviour class and the timeline of its active variant replace Ability and TimelineOverride.
+	 * A binding names either a move or an ability class: both roads stay. With both set, the move wins
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Binding")
+	TSoftObjectPtr<UGSTN_MoveDefinition> Move;
+
+	/** The ability to activate (when no Move is set). A binding without either does nothing; a child binding without one hides its parent's */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Binding")
 	TSoftClassPtr<UGameplayAbility> Ability;
 

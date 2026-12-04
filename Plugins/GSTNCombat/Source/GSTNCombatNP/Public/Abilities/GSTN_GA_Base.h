@@ -131,8 +131,10 @@ protected:
 	UFUNCTION(BlueprintImplementableEvent, Category = "Combat|Ability", meta = (DisplayName = "On Combat Frames Elapsed"))
 	void K2_OnCombatFramesElapsed();
 
-private:
+	/** The avatar's combat component of ActorInfo (the per-move GAS checks of UGSTN_GA_BaseCombat get an actor info, not this instance's) */
 	static UGSTN_CombatSimComponent* FindCombatComponent(const FGameplayAbilityActorInfo* ActorInfo);
+
+private:
 
 	/** Acceleration only (a lookup of the avatar's component), not state: valid or re-found, never rolled back */
 	mutable TWeakObjectPtr<UGSTN_CombatSimComponent> CachedCombat;

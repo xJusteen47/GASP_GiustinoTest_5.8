@@ -5,6 +5,7 @@
 #include "Abilities/GameplayAbility.h"
 #include "Input/GSTN_CommandBindings.h"
 #include "Kits/GSTN_AbilityBinding.h"
+#include "Kits/GSTN_MoveDefinition.h"
 #include "Kits/GSTN_PrimaryKitDefinition.h"
 #include "Kits/GSTN_WeaponDefinition.h"
 
@@ -22,8 +23,37 @@ namespace GSTNKitMoveMapPrivate
 
 	static FString AbilityName(const FGSTN_AbilityBinding& Binding)
 	{
-		FString Name = Binding.Ability.IsNull() ? FString() : Binding.Ability.GetAssetName();
+		FString Name;
+		if (!Binding.Move.IsNull())
+		{
+			// The move's class, when the move is in memory (the table never loads it: Read does, the pure Build may not)
+			if (const UGSTN_MoveDefinition* Move = Binding.Move.Get())
+			{
+				Name = Move->GetBehaviourPath().GetAssetName();
+			}
+		}
+		else if (!Binding.Ability.IsNull())
+		{
+			Name = Binding.Ability.GetAssetName();
+		}
 		Name.RemoveFromEnd(TEXT("_C"));
+		return Name;
+	}
+
+	static FString MoveName(const FGSTN_AbilityBinding& Binding)
+	{
+		if (Binding.Move.IsNull())
+		{
+			return FString();
+		}
+		FString Name = Binding.Move.GetAssetName();
+		if (const UGSTN_MoveDefinition* Move = Binding.Move.Get())
+		{
+			if (const FGSTN_MoveVariant* Variant = Move->ResolveVariant(); Variant && !Variant->Label.IsNone())
+			{
+				Name += FString::Printf(TEXT(" (%s)"), *Variant->Label.ToString());
+			}
+		}
 		return Name;
 	}
 
@@ -79,6 +109,7 @@ TArray<FGSTN_MoveMapRow> FGSTN_KitMoveMap::Build(const TArray<FGameplayTag>& Com
 			FGSTN_MoveMapRow& Row = Rows.AddDefaulted_GetRef();
 			Row.Command = Binding.Command;
 			Row.Context = ContextLabel(Binding.Requirements);
+			Row.Move = MoveName(Binding);
 			Row.Ability = AbilityName(Binding);
 			Row.Source = Source;
 			Bound.Add(Binding.Command);
@@ -90,7 +121,7 @@ TArray<FGSTN_MoveMapRow> FGSTN_KitMoveMap::Build(const TArray<FGameplayTag>& Com
 			{
 				Row.Status = EGSTN_MoveMapStatus::Shadowed;
 			}
-			else if (Binding.Ability.IsNull())
+			else if (Binding.Ability.IsNull() && Binding.Move.IsNull())
 			{
 				Row.Status = EGSTN_MoveMapStatus::NoAbility;
 			}
@@ -122,6 +153,11 @@ TArray<FGSTN_MoveMapRow> FGSTN_KitMoveMap::Read(const UGSTN_PrimaryKitDefinition
 {
 	TArray<FGameplayTag> Commands;
 	Kit.CommandSet.GetCommands(Kit.CommandSet.ResolveBaseSet(), Commands);
+	// The moves in memory, so the table shows their class and variant (editor only: the Details panel)
+	for (const FGSTN_AbilityBinding& Binding : Kit.KitBindings)
+	{
+		Binding.Move.LoadSynchronous();
+	}
 	TArray<FGSTN_AbilityBinding> WeaponBindings;
 	FString WeaponName;
 	if (const UGSTN_WeaponDefinition* Weapon = Kit.PrimaryWeapon.LoadSynchronous())
@@ -136,7 +172,7 @@ FText FGSTN_KitMoveMap::StatusText(EGSTN_MoveMapStatus Status)
 {
 	switch (Status)
 	{
-	case EGSTN_MoveMapStatus::NoAbility: return LOCTEXT("NoAbility", "senza abilità");
+	case EGSTN_MoveMapStatus::NoAbility: return LOCTEXT("NoAbility", "senza mossa né abilità");
 	case EGSTN_MoveMapStatus::Unbound: return LOCTEXT("Unbound", "slot vuoto");
 	case EGSTN_MoveMapStatus::Shadowed: return LOCTEXT("Shadowed", "coperta dal kit");
 	case EGSTN_MoveMapStatus::Conflict: return LOCTEXT("Conflict", "conflitto");

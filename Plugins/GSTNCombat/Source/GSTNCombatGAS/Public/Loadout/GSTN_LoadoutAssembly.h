@@ -51,8 +51,21 @@ struct GSTNCOMBATGAS_API FGSTN_ResolvedLoadout
  */
 struct GSTNCOMBATGAS_API FGSTN_LoadoutAssembly
 {
-	/** The binding as the compiler reads it: the soft ability and timeline become opaque paths, the slot override a plain spec */
+	/**
+	 * The binding as the compiler reads it: the soft ability and timeline become opaque paths, the slot override a plain spec. A binding with a
+	 * move (UGSTN_MoveDefinition) gets the move's Behaviour as its ability, the active variant's timeline as its override and the move's path
+	 * (loads the move)
+	 */
 	static FGSTN_BindingInput MakeBindingInput(const FGSTN_AbilityBinding& Binding);
+
+	/** The ability class a binding starts: its move's Behaviour (loads the move), else its Ability. Empty when it binds nothing */
+	static FSoftObjectPath GetBindingAbilityPath(const FGSTN_AbilityBinding& Binding);
+
+	/**
+	 * Adds to InOutInput.ExtraTimelines what the moves of its rows need in the registry without a row of their own: the phases of each bound
+	 * move's active variant, and the moves each reaches (ReachableMoves, StanceMoves) with their phases, recursively. Loads the moves
+	 */
+	static void AppendMoveTimelines(FGSTN_CompileInput& InOutInput);
 
 	/**
 	 * Whether the ability class at Path is a timeline ability: its default object carries the timeline ability tag. Loads the

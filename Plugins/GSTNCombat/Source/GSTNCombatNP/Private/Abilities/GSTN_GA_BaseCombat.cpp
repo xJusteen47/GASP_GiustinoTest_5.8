@@ -10,6 +10,8 @@
 #include "GSTN_CombatTags.h"
 #include "Simulation/GSTN_CombatSimComponent.h"
 #include "Simulation/GSTN_CombatTableSet.h"
+#include "Kits/GSTN_MoveDefinition.h"
+#include "AbilitySystemComponent.h"
 #include "Timeline/GSTN_CombatTimeline.h"
 #include "Timeline/GSTN_ChargeHold.h"
 #include "Timeline/GSTN_HitBounce.h"
@@ -209,6 +211,70 @@ void UGSTN_GA_BaseCombat::OnAvatarSet(const FGameplayAbilityActorInfo* ActorInfo
 {
 	Super::OnAvatarSet(ActorInfo, Spec);
 	PreloadTimelineContent();
+}
+
+int32 UGSTN_GA_BaseCombat::ResolveGasEntry(const FGameplayAbilityActorInfo* ActorInfo) const
+{
+	// The class default object has no actor (a cost shown in a UI, an audit): it answers for the class
+	if (!ActorInfo && !IsInstantiated())
+	{
+		return INDEX_NONE;
+	}
+	const UGSTN_CombatSimComponent* Combat = ActorInfo ? FindCombatComponent(ActorInfo) : GetCombatComponent();
+	int32 StateStart = INDEX_NONE;
+	int32 StateEntry = INDEX_NONE;
+	if (!Combat || !Combat->IsTimelineRunning(GetClass(), StateStart, &StateEntry))
+	{
+		return INDEX_NONE;
+	}
+	// This instance's own run (a commit at the end of the override window), or the start the combat tick wrote on this frame (the activation
+	// about to be checked). A stale run of the instance never answers: the state names the entry, the frame says whether it is this one
+	const bool bOwnRun = bStarted.Value && StartFrame.Value == StateStart;
+	return bOwnRun || StateStart == Combat->GetSimulationFrame() ? StateEntry : INDEX_NONE;
+}
+
+const UGSTN_MoveDefinition* UGSTN_GA_BaseCombat::GetEntryMoveDefinition(const FGameplayAbilityActorInfo* ActorInfo) const
+{
+	const int32 Entry = ResolveGasEntry(ActorInfo);
+	const UGSTN_CombatSimComponent* Combat = Entry != INDEX_NONE ? (ActorInfo ? FindCombatComponent(ActorInfo) : GetCombatComponent()) : nullptr;
+	const UGSTN_CombatTableSet* Set = Combat ? Combat->GetActiveTableSet() : nullptr;
+	// The entry is checked against the class, as GetRunningTimelineData does: a set of another revision may hold another move at that index
+	return Set && Set->TimelineRegistry.IsValidIndex(Entry) && Set->TimelineRegistry[Entry] == GetClass() ? Set->GetMoveDefinition(Entry) : nullptr;
+}
+
+UGameplayEffect* UGSTN_GA_BaseCombat::GetCostGameplayEffect() const
+{
+	const UGSTN_MoveDefinition* Move = GetEntryMoveDefinition();
+	return Move && Move->CostEffect ? Move->CostEffect->GetDefaultObject<UGameplayEffect>() : Super::GetCostGameplayEffect();
+}
+
+UGameplayEffect* UGSTN_GA_BaseCombat::GetCooldownGameplayEffect() const
+{
+	const UGSTN_MoveDefinition* Move = GetEntryMoveDefinition();
+	return Move && Move->CooldownEffect ? Move->CooldownEffect->GetDefaultObject<UGameplayEffect>() : Super::GetCooldownGameplayEffect();
+}
+
+bool UGSTN_GA_BaseCombat::CanActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayTagContainer* SourceTags,
+	const FGameplayTagContainer* TargetTags, FGameplayTagContainer* OptionalRelevantTags) const
+{
+	if (!Super::CanActivateAbility(Handle, ActorInfo, SourceTags, TargetTags, OptionalRelevantTags))
+	{
+		return false;
+	}
+	const UGSTN_MoveDefinition* Move = GetEntryMoveDefinition(ActorInfo);
+	const UAbilitySystemComponent* AbilitySystem = ActorInfo ? ActorInfo->AbilitySystemComponent.Get() : nullptr;
+	if (!Move || !AbilitySystem)
+	{
+		return true;
+	}
+	FGameplayTagContainer Owned;
+	AbilitySystem->GetOwnedGameplayTags(Owned);
+	if (!Move->AreActivationTagsMet(Owned, OptionalRelevantTags))
+	{
+		return false;
+	}
+	// Another ability's Block Abilities With Tag reaches the move by its own identity tags too (its spec only carries the shared class's)
+	return !AbilitySystem->AreAbilityTagsBlocked(Move->MoveTags);
 }
 
 bool UGSTN_GA_BaseCombat::IsStillTheRunningTimeline() const
