@@ -4,6 +4,8 @@
 
 #include "Bake/GSTN_BakeAll.h"
 #include "Details/GSTN_LocomotionProfileCustomization.h"
+#include "Details/GSTN_PrimaryKitDefinitionCustomization.h"
+#include "Kits/GSTN_PrimaryKitDefinition.h"
 #include "Kits/GSTN_LocomotionProfile.h"
 #include "Modules/ModuleManager.h"
 #include "Moves/GSTN_CombatMoveFactory.h"
@@ -49,6 +51,8 @@ void FGSTN_CombatEditorModule::StartupModule()
 	PropertyEditor.RegisterCustomPropertyTypeLayout(FGSTN_HitDataCustomization::GetStructName(), FOnGetPropertyTypeCustomizationInstance::CreateStatic(&FGSTN_HitDataCustomization::MakeInstance));
 	// UX-1: tabbed + compact stage layout for UGSTN_LocomotionProfile (BP_Locomotion_*, DA_Locomotion_*)
 	PropertyEditor.RegisterCustomClassLayout(UGSTN_LocomotionProfile::StaticClass()->GetFName(), FOnGetDetailCustomizationInstance::CreateStatic(&FGSTN_LocomotionProfileCustomization::MakeInstance));
+	// UX-4: the "Mappa Mosse" table at the top of a kit (UGSTN_PrimaryKitDefinition)
+	PropertyEditor.RegisterCustomClassLayout(UGSTN_PrimaryKitDefinition::StaticClass()->GetFName(), FOnGetDetailCustomizationInstance::CreateStatic(&FGSTN_PrimaryKitDefinitionCustomization::MakeInstance));
 
 	// Add to Kit or Weapon... on a move Blueprint (CP5). The Combat Move factory itself registers by reflection, like every UFactory
 	GSTNCombatMoveMenu::Register();
@@ -61,6 +65,7 @@ void FGSTN_CombatEditorModule::ShutdownModule()
 	GSTNCombatMoveMenu::Unregister();
 	if (FPropertyEditorModule* PropertyEditor = FModuleManager::GetModulePtr<FPropertyEditorModule>(TEXT("PropertyEditor")))
 	{
+		PropertyEditor->UnregisterCustomClassLayout(UGSTN_PrimaryKitDefinition::StaticClass()->GetFName());
 		PropertyEditor->UnregisterCustomClassLayout(UGSTN_LocomotionProfile::StaticClass()->GetFName());
 		PropertyEditor->UnregisterCustomPropertyTypeLayout(FGSTN_HitDataCustomization::GetStructName());
 		PropertyEditor->UnregisterCustomPropertyTypeLayout(FGSTN_TimelineDataCustomization::GetStructName());
