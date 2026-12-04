@@ -171,8 +171,8 @@ def _spawn_modded_kit(srv, kit, support, mods, where, yaw):
 # M11 L7b-L7d: the two starter backpacks on the ground in front of the starts (hold interact to take one, like a kit). They are kit pickups whose
 # payload is a backpack (GSTNBackpackPickups), as m11_verify_pie does. (backpack asset, (x, y))
 BACKPACK_PADS = [
-    ('/Game/GAS/Backpacks/DA_Backpack_JetPack.DA_Backpack_JetPack', (800.0, -1050.0)),
-    ('/Game/GAS/Backpacks/DA_Backpack_ShieldDome.DA_Backpack_ShieldDome', (800.0, 1050.0)),
+    ('/Game/GSTN/Equipment/Backpacks/DA_Backpack_JetPack.DA_Backpack_JetPack', (800.0, -1050.0)),
+    ('/Game/GSTN/Equipment/Backpacks/DA_Backpack_ShieldDome.DA_Backpack_ShieldDome', (800.0, 1050.0)),
     # Designer example (Tools/GAS/setup_designer_examples.py): the dome backpack with its move in a Blueprint of its own
     ('/Game/GSTN/_Examples/DA_Example_Backpack_Dome.DA_Example_Backpack_Dome', (800.0, 1400.0)),
 ]

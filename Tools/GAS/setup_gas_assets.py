@@ -40,7 +40,7 @@
 import os, shutil, re
 import unreal
 
-IMC_PATH = '/Game/GAS/Input/IMC_GAS_Abilities'
+IMC_PATH = '/Game/GSTN/Input/IMC_GAS_Abilities'
 SANDBOX_IMC = '/Game/Input/IMC_Sandbox'
 IA_JUMP = '/Game/Input/IA_Jump'
 TEST_CHAR = '/Game/GSTN/Core/BP_GASNPP_TestCharacter'
@@ -88,7 +88,7 @@ def setup_mapping_context():
     imc = unreal.load_asset(IMC_PATH)
     if not imc:
         imc = unreal.AssetToolsHelpers.get_asset_tools().create_asset(
-            'IMC_GAS_Abilities', '/Game/GAS/Input', unreal.InputMappingContext, unreal.InputMappingContext_Factory())
+            'IMC_GAS_Abilities', '/Game/GSTN/Input', unreal.InputMappingContext, unreal.InputMappingContext_Factory())
         log(f'created {IMC_PATH}')
 
     jump = unreal.load_asset(IA_JUMP)

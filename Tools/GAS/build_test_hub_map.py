@@ -434,6 +434,48 @@ def z7_only():
     z7_slopes()
 
 
+ZONE_GROUPS = (
+    ('01_Combat_Spawner', ('Z0_', 'Z1_', 'Z2_', 'Dummy_Z0', 'Dummy_Z1', 'Dummy_Z2', 'PlayerStart')),
+    ('02_Movement_Wall_Jump', ('Z5_', 'Z7_', 'Dummy_Z5', 'Dummy_Z7')),
+    ('03_Interazioni_Grab_Held', ('Z3_', 'Z4_', 'Dummy_Z3', 'Dummy_Z4')),
+    ('04_Camera_Anim', ('Z6_', 'Dummy_Z6')),
+    ('00_Lighting', ('Sun', 'Sky', 'Fog')),
+)
+
+
+def _zone_group_for(actor):
+    label = actor.get_actor_label()
+    for group, prefixes in ZONE_GROUPS:
+        if any(label.startswith(p) for p in prefixes):
+            return group
+    if isinstance(actor, unreal.PlayerStart):
+        return '01_Combat_Spawner'
+    return None
+
+
+def assign_hub_zones():
+    """Organizes hub actors into 4 functional Outliner folders + Editor Layers (M3c)."""
+    actor_sub = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+    layers_sub = unreal.get_editor_subsystem(unreal.LayersSubsystem) if hasattr(unreal, 'LayersSubsystem') else None
+    assigned = 0
+    for actor in actor_sub.get_all_level_actors():
+        if not (actor.actor_has_tag(TAG) or isinstance(actor, unreal.PlayerStart)):
+            continue
+        group = _zone_group_for(actor)
+        if not group:
+            continue
+        actor.modify()
+        actor.set_folder_path(f'Hub/{group}')
+        if layers_sub is not None:
+            try:
+                layers_sub.add_actor_to_layer(actor, unreal.Name(f'Hub_{group}'))
+            except Exception:
+                pass
+        assigned += 1
+    log(f'assign_hub_zones: organized {assigned} hub actors into Hub/* folders & layers')
+    return assigned
+
+
 def run():
     """Fills the open level (never saves it). Refuses a level that already has a path other than L_Test_Hub: an untitled level or the hub only"""
     _report.clear()
@@ -448,6 +490,7 @@ def run():
             step()
         except Exception as e:   # one broken zone must not hide the others
             log(f'ERROR in {step.__name__}: {e!r}')
+    assign_hub_zones()
     game_mode = unreal.load_class(None, GAME_MODE)
     if game_mode:
         world.get_world_settings().set_editor_property('default_game_mode', game_mode)

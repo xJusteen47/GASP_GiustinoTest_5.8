@@ -186,7 +186,7 @@ def run(force=False):
                                                       classes['GA_Example_Special'], 'Command.Special.Neutral'))
         saves.append(kit)
 
-    backpack, b_new = _copy('/Game/GAS/Backpacks/DA_Backpack_ShieldDome', 'DA_Example_Backpack_Dome')
+    backpack, b_new = _copy('/Game/GSTN/Equipment/Backpacks/DA_Backpack_ShieldDome', 'DA_Example_Backpack_Dome')
     if backpack and (b_new or force):
         backpack.set_editor_property('backpack_tags', _tags(BACKPACK_TAG))
         abilities = list(backpack.get_editor_property('abilities'))

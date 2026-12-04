@@ -14,20 +14,20 @@ Data: 2026-12-03 · Riferimenti: [STATO-ATTUALE.md](../../STATO-ATTUALE.md), [IN
 - **Sync Slots rollback-safe:** `SetMoveInt`/`GetMoveInt` (0..3) e `SetMoveBool`/`GetMoveBool` (0..7) con guardia `CanMutateSimState()`.
 - **`UGSTN_GA_TimelineMove`** concreta per mosse standard data-driven + estensione di `ValidateAbilityTimeline` a `NamedTimelines` + unit test verdi (5/5 NP, 1/1 Editor).
 
-## M3 — Nemici BP Custom, Menu Debug 3 Tab & Mappa Hub *(M3a/M3b FATTI su `claude/audit-m3-debug-enemy-2026-12-03`; M3c su `_ue59`)*
+## M3 — Nemici BP Custom, Menu Debug 3 Tab & Mappa Hub *(FATTO su `claude/audit-m3-debug-enemy-2026-12-03` e `claude/m3c-m4-content-2026-12-04`)*
 - **M3a — Menu GSTN Debug a 3 Tab (`SGSTN_DebugOptionsPanel`):**
   - Tab `Playtest` (controlli quotidiani: greybox, loco base, hitbox/hurtbox/hitlog, camera anchor, enemy spawn, speed graph, kit/skin), tab `Tuning` (cvar attive di gameplay), tab `All / Legacy` (tutte le cvar collassate di default; SearchBox cerca su tutto).
 - **M3b — Nemici BP Custom (`GSTNEnemy`):**
   - `UGSTN_EnemyArchetype` (`Loadout`, `Team`, `BrainTuning`, `Actions`, `StateTreeAsset`) + `UGSTN_EnemyConfigComponent` letto automaticamente da `AGSTN_EnemyAIController::OnPossess` (un solo controller generico).
   - Ponte `StateTree` → `UGSTN_AIInputSource`: 4 Task (`ApproachTarget`, `FaceTarget`, `OrbitOrRetreat`, `RequestCommand`) + 4 Condition (`TargetInRange`, `TargetInAngle`, `OwnerHasTags`, `IsActionable`), tutto su authority fuori dal rollback.
-- **M3c — Mappa Hub (`L_Test_Hub`, con editor su `_ue59`):**
-  - Suddividere `L_Test_Hub` in 4 zone / DataLayer (`Combat/Spawner`, `Movement/Wall/Jump`, `Interazioni/Grab/Held`, `Camera/Anim`) lasciando `DefaultLevel_Harness` alla sola CI.
+- **M3c — Mappa Hub (`L_Test_Hub`, su `_ue59`):**
+  - `build_test_hub_map.py` e `L_Test_Hub` organizzati in 4 macro-zone (`Hub/01_Combat_Spawner`, `02_Movement_Wall_Jump`, `03_Interazioni_Grab_Held`, `04_Camera_Anim` + `00_Lighting` su Outliner e Layer) lasciando `DefaultLevel_Harness` alla sola CI.
 
-## M4 — Pulizia `Content/` & Consolidamento Plugin
+## M4 — Pulizia `Content/` & Consolidamento Plugin *(FATTO su `claude/m4-plugins-shipping-2026-12-04` e `claude/m3c-m4-content-2026-12-04`)*
 - **M4.1 — Codice, plugin & Shipping build *(FATTO su `claude/m4-plugins-shipping-2026-12-04`)*:**
   - Accorpati 8 plugin satellite nei 5 plugin dominio (`GSTNCombat`, `GSTNInput`, `GSTNAnimation`, `GSTNKitMods`, `GSTNDepthMarker`) mantenendo invariati i nomi dei moduli C++, spostati `PlaytestCamera`/`SatinLook`/`TestKitArchetypes` fuori da `GASNPPTest/`, aggiunto `_Sandbox` a `DirectoriesToNeverCook` e validata la build **Shipping**.
-- **M4.2 — Riordino asset `Content/` *(richiede editor su `_ue59`)*:**
-  - Spostare varianti WIP (`DAirV7..V10R4`, `TBK5..K8`, `Ref/`, `Playtest/`) in `Content/GSTN/_Sandbox/` (esclusa dal cook), spostare residui di `Content/GAS/`, rinominare `KIT_Test_*` → `KIT_*` con Fix Up Redirectors.
+- **M4.2 — Riordino asset `Content/` *(FATTO su `claude/m3c-m4-content-2026-12-04`)*:**
+  - Spostati in `Content/GSTN/_Sandbox/Overlord/` le varianti WIP (`DAirV7`, `DAirV8`, `DAirV10*`, `TBK5..8`, `TBR2..4`) e svuotata `Content/GAS/` (`DA_Backpack_*` → `Equipment/Backpacks/`, `IMC_GAS_Abilities` → `Input/`) con Fix Up Redirectors; mantenuti `KIT_Test_Overlord`/`BirdKnight`/`FlameFury`/`Voyager` e `DAirV9` per retrocompatibilità con gli script di cattura e `MontageSampling`.
 
 ## M5 — Pipeline Personaggi Modulari stile Mii / Nintendo *(UEFN + curve ARKit/MetaHuman)*
 - **Corpo:** base mesh UEFN ufficiale esportata da UE 5.9 → 3–4 profili di proporzione pesati su UEFN (`Data Transfer` pesi sugli abiti in Blender, zero Tripo sulla pelle).
