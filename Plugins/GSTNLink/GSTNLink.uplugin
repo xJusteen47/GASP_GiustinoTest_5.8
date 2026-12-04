@@ -42,14 +42,6 @@
 			"Enabled": true
 		},
 		{
-			"Name": "GSTNCombatGAS",
-			"Enabled": true
-		},
-		{
-			"Name": "GSTNCombatNP",
-			"Enabled": true
-		},
-		{
 			"Name": "GameplayAbilities",
 			"Enabled": true
 		},

@@ -1178,8 +1178,6 @@ bool FGSTN_DrillNPSpinJumpGraceTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
-
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_DrillNPGroundSpinHoldTest, "GSTNSpinDrill.NP.Spin.GroundSpinHold", GSTNDrillNPTest::Flags)
 bool FGSTN_DrillNPGroundSpinHoldTest::RunTest(const FString& Parameters)
 {
@@ -1258,3 +1256,5 @@ bool FGSTN_DrillNPGroundSpinHoldTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("an air spin is not held on the ground"), Air.IsHoldingGroundSpin());
 	return true;
 }
+
+#endif // WITH_DEV_AUTOMATION_TESTS

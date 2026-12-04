@@ -59,14 +59,6 @@
 			"Enabled": true
 		},
 		{
-			"Name": "GSTNCombatGAS",
-			"Enabled": true
-		},
-		{
-			"Name": "GSTNCombatNP",
-			"Enabled": true
-		},
-		{
 			"Name": "GSTNLink",
 			"Enabled": true
 		},

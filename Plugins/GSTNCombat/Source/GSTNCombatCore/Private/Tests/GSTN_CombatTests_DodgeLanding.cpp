@@ -207,8 +207,6 @@ bool FGSTN_DodgeLandingDefaultsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-#endif
-
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_DodgeLandingBellyTest, "GSTNCombat.Core.DodgeLanding.BellyUntilStopped", GSTN_CORE_TEST_FLAGS)
 bool FGSTN_DodgeLandingBellyTest::RunTest(const FString& Parameters)
 {
@@ -237,3 +235,5 @@ bool FGSTN_DodgeLandingBellyTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("the whole lag fits the state's byte"), FGSTN_DodgeLandingLogic::ResolveLandingLag(Kit, 255, 100000.f, Rate) <= 255);
 	return true;
 }
+
+#endif

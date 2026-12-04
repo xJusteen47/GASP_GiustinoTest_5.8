@@ -145,10 +145,6 @@
 			"Enabled": true
 		},
 		{
-			"Name": "GSTNInputNP",
-			"Enabled": true
-		},
-		{
 			"Name": "GSTNSurface",
 			"Enabled": true
 		},
@@ -166,10 +162,6 @@
 		},
 		{
 			"Name": "GSTNCombat",
-			"Enabled": true
-		},
-		{
-			"Name": "GSTNCombatGAS",
 			"Enabled": true
 		},
 		{
@@ -195,38 +187,6 @@
 		{
 			"Name": "GSTNLoadoutMenu",
 			"Enabled": true
-		},
-		{
-			"Name": "GSTNCombatNP",
-			"Enabled": true
-		},
-		{
-			"Name": "GSTNCombatEditor",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
-		},
-		{
-			"Name": "GSTNKitModsEditor",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
-		},
-		{
-			"Name": "GSTNAnimToolsets",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
-		},
-		{
-			"Name": "GSTNCombatDebug",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
 		},
 		{
 			"Name": "GSTNCapture",
@@ -273,10 +233,6 @@
 		},
 		{
 			"Name": "GSTNDepthMarker",
-			"Enabled": true
-		},
-		{
-			"Name": "GSTNDepthMarkerMover",
 			"Enabled": true
 		},
 		{

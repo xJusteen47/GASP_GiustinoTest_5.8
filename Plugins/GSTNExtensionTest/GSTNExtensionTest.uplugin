@@ -33,10 +33,6 @@
 			"Enabled": true
 		},
 		{
-			"Name": "GSTNCombatNP",
-			"Enabled": true
-		},
-		{
 			"Name": "GSTNInteract",
 			"Enabled": true
 		},
