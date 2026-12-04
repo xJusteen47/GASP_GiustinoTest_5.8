@@ -31,7 +31,7 @@ Le 8 regole vivono solo in [notes/regole-progetto.md](notes/regole-progetto.md) 
 ### Decisioni architettura del 2026-12-04 (owner 1A 2B 3A 4A, dettagli: https://claude.ai/artifact/7bRKvWzujzBWkE7Bp5QRfn)
 - **1A Mossa come asset:** `UGSTN_MoveDefinition`, implementata in un thread nuovo; la fase 1 parte solo dopo il merge di UX-4 (tocca i binding del kit).
 - **2B Plugin piccoli:** i 6 plugin sotto 600 righe si accorpano nei plugin vicini.
-- **3A Vertical slice:** Overlord + un livello co-op + gorilla. Il resto è congelato: niente codice nuovo su SpinScrew, Backpack, PlatformParts, Cosmetics modulari (scadenza del congelamento da definire).
+- **3A Vertical slice:** Overlord + un livello co-op + gorilla. Il resto è congelato: niente codice nuovo su SpinScrew, Backpack, PlatformParts, Cosmetics modulari Congelamento da verificare **lunedì 7 dicembre 2026**, poi si estende se serve (owner, 04-12).
 - **4A** Smontare `UGSTN_CombatSimComponent`.
 
 ## 3. Versioni approvate e bloccate (`approved/*`: non sovrascrivere)
