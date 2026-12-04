@@ -93,6 +93,17 @@ protected:
 	virtual EDataValidationResult ValidateLoadedAsset_Implementation(const FAssetData& InAssetData, UObject* InAsset, FDataValidationContext& InContext) override;
 };
 
+/** A move asset (move-as-asset phase 2): its own checks and what the graph of its Behaviour asks of it (FGSTN_MoveGraphRules) */
+UCLASS()
+class UGSTN_MoveDefinitionValidator : public UGSTN_CombatValidatorBase
+{
+	GENERATED_BODY()
+
+protected:
+	virtual bool CanValidateAsset_Implementation(const FAssetData& InAssetData, UObject* InAsset, FDataValidationContext& InContext) const override;
+	virtual EDataValidationResult ValidateLoadedAsset_Implementation(const FAssetData& InAssetData, UObject* InAsset, FDataValidationContext& InContext) override;
+};
+
 /** A weapon: its own checks, and what it adds to the command table of each kit that can carry it (found through the Asset Registry) */
 UCLASS()
 class UGSTN_WeaponValidator : public UGSTN_CombatValidatorBase
