@@ -64,7 +64,7 @@ Open the Gameplay Debugger in PIE (apostrophe key), select a pawn, and the categ
 It collects on the authority (the listen host or the dedicated server) and the debugger replicates the lines, so a client sees the
 authority's view of the pawn. The hit ring is `UGSTN_CombatDebugHitRecorder` (world subsystem), fed by the `Combat.Event.HitLanded` and
 `Combat.Event.HitReceived` outbox events of `UGSTN_SimEventSubsystem` (published once, on the authority): it never reads the sync state.
-`gstn.Combat.Debug.HitRing 0` stops recording. The other spec items of 10.2 not shown yet: the buffered command and why the last one resolved,
+`gstn.Combat.Debug.HitRing 1` starts recording (off by default since UX-3, 2026-12-04). The other spec items of 10.2 not shown yet: the buffered command and why the last one resolved,
 the windows open now (cancel, override, hurt state) and the lock tags.
 
 ## BakeCheck (E16)

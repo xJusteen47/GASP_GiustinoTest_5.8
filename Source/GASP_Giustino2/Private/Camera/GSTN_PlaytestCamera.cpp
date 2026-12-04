@@ -46,6 +46,9 @@ namespace GSTNPlaytestCamera
 		TEXT("1 = the playtest view is the new GSTN free platform camera (plugin GSTNCamera, P1a; scripted run PASS, stick to be tried by hand), 0 = GASP's own camera. Playtest switch"));
 	static TAutoConsoleVariable<int32> CVarP1aLookFeed(TEXT("gstn.Camera.P1a.LookFeed"), 1,
 		TEXT("1 = GASP's look input (the control rotation change since the P1a camera's own write) steers its orbit, 0 = no look input (diagnostics)"));
+	static TAutoConsoleVariable<int32> CVarModifierOff(TEXT("gstn.Camera.Debug.ModifierOff"), 0,
+		TEXT("1 = the playtest camera modifier does nothing (no push back, no P1a view, no tilt/shift post process): isolates it as a cause of the ")
+		TEXT("Editor colour flicker (UX-3, suspect 3). 0 = normal"));
 	static constexpr float ProbeRadius = 12.f;
 	/** Shared camera anchor tuning, optional (C++ defaults when missing). Created by Tools/GASNPPTest/camera_anchor_setup.py */
 	static const TCHAR* AnchorSettingsPath = TEXT("/Game/GSTN/Data/Camera/DA_CameraAnchor_Default.DA_CameraAnchor_Default");
@@ -221,6 +224,10 @@ void UGSTN_PlaytestCameraModifier::ApplyTiltShift(const FGSTN_CameraTiltShiftSet
 bool UGSTN_PlaytestCameraModifier::ModifyCamera(float DeltaTime, FMinimalViewInfo& InOutPOV)
 {
 	Super::ModifyCamera(DeltaTime, InOutPOV);
+	if (GSTNPlaytestCamera::CVarModifierOff.GetValueOnGameThread() != 0)
+	{
+		return false;
+	}
 	const FMinimalViewInfo TraceIn = InOutPOV;
 	bool bSweepHit = false;
 	// P1a: the GSTN camera component of the viewed pawn replaces GASP's view (its distance is its own, so the push back is skipped)

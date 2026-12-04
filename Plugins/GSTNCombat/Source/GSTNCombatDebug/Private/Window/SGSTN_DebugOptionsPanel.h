@@ -43,6 +43,16 @@ public:
 	/** Which tab of the panel owns VariableName (Playtest = daily switches, Tuning = active gameplay tuning, AllLegacy = everything else) */
 	static EGSTN_DebugOptionsTab TabOf(const FString& VariableName);
 
+	/**
+	 * A debug draw / debug log switch (UX-3): an int or bool gstn variable with "Debug" in its name. Not the tuning overrides that only
+	 * carry Debug in the name (floats such as HitboxLinger or HitBounce*, strings such as KitAtStart) nor the mesh follow mode.
+	 * These must all be 0 by default (test GSTNCombat.Debug.OptionsWindow.DebugDrawsOffByDefault).
+	 */
+	static bool IsDebugDrawSwitch(const FString& VariableName, const IConsoleVariable* Variable);
+
+	/** Sets every debug draw switch to 0 (button "Turn off all debug draws"); returns how many were on */
+	static int32 TurnOffAllDebugDraws();
+
 private:
 	/** Builds the rows again from the console (a plugin loaded later registers its variables later) */
 	void Rebuild();
@@ -53,6 +63,7 @@ private:
 	TSharedRef<SWidget> MakeRow(const FString& Name, IConsoleVariable* Variable);
 
 	FReply OnRefresh();
+	FReply OnTurnOffAllDebugDraws();
 	FReply OnToggleGameplayDebugger();
 	bool HasPlayWorld() const;
 	void OnFilterChanged(const FText& Text);

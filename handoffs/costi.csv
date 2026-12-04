@@ -3,5 +3,6 @@ data,thread,branch,commit,esito,obiettivo,subagenti,usd,minuti_desktop,token_rev
 2026-12-03,audit-m3-debug-enemy,,ea94912b,OK,(Build + Automation Tests 2/2 Debug + 2/2 Enemy PASS),0.,4,,,ERRORE
 2026-12-04,m3c-m42-hub-content,,56d58a10,OK,(Build _ue59 + Reorg M3c/M4.2 + Test 37/37 PASS),0.,4,,,ERRORE
 2026-12-04,m4-plugins-shipping,,0cda7afe,OK,(Editor Build + Shipping Build + Test mirati PASS),0.,4,,,ERRORE
-2026-12-04,pulizia-repo-2026-12-04,,,PASS,"repo ripulito, canone e memorie consolidati",0,6,0,0,ok
+2026-12-04,pulizia-repo-2026-12-04,,9c31c4f9,PASS,"repo ripulito, canone e memorie consolidati",0,6,0,0,ok
 2026-12-04,ux1-ux2-locomotion-timeline,,4b9266db,OK,(Editor Build + Automation Tests 13/13 PASS),0.,4,,,ERRORE
+2026-12-04,ux3-stabilita,,,PASS,"UX-3 compilato e testato, prova in gioco e flicker all'owner",0,5,2,0,ok

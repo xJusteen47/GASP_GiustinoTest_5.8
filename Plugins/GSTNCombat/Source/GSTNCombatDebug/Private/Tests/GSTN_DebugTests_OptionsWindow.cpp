@@ -68,4 +68,38 @@ bool FGSTN_DebugOptionsTabsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// UX-3 (2026-12-04): nothing draws or logs debug by default; the window's button turns every debug draw off again
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_DebugDrawsOffByDefaultTest, "GSTNCombat.Debug.OptionsWindow.DebugDrawsOffByDefault",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FGSTN_DebugDrawsOffByDefaultTest::RunTest(const FString& Parameters)
+{
+	int32 Checked = 0;
+	for (const FString& Name : SGSTN_DebugOptionsPanel::CollectVariableNames())
+	{
+		const IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(*Name);
+		if (SGSTN_DebugOptionsPanel::IsDebugDrawSwitch(Name, Var))
+		{
+			++Checked;
+			TestEqual(FString::Printf(TEXT("%s is off by default"), *Name), Var->GetInt(), 0);
+		}
+	}
+	TestTrue(TEXT("sanity: the debug switches were found"), Checked > 10);
+	for (const TCHAR* Named : {TEXT("gstn.Launch.Debug.Arrow"), TEXT("gstn.Launch.Debug.Zoom"), TEXT("gstn.Launch.Debug.Effects"), TEXT("gstn.Combat.Debug.HitRing")})
+	{
+		if (const IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(Named))
+		{
+			TestEqual(FString::Printf(TEXT("%s is off by default"), Named), Var->GetInt(), 0);
+		}
+	}
+	TestFalse(TEXT("a float tuning override is not a draw switch"), SGSTN_DebugOptionsPanel::IsDebugDrawSwitch(TEXT("gstn.Combat.Debug.HitboxLinger"),
+		IConsoleManager::Get().FindConsoleVariable(TEXT("gstn.Combat.Debug.HitboxLinger"))));
+
+	IConsoleVariable* Probe = IConsoleManager::Get().RegisterConsoleVariable(TEXT("gstn.TestProbe.Debug.Draw"), 0, TEXT("test only"), ECVF_Default);
+	Probe->Set(1, ECVF_SetByConsole);
+	const int32 TurnedOff = SGSTN_DebugOptionsPanel::TurnOffAllDebugDraws();
+	TestTrue(TEXT("the button turns a draw that was on off"), TurnedOff >= 1 && Probe->GetInt() == 0);
+	IConsoleManager::Get().UnregisterConsoleObject(Probe, false);
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS
