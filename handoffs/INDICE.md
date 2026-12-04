@@ -6,13 +6,14 @@
 
 | Settimana | Thread con costo | USD |
 |---|---|---|
-| 2026-W49 | 7 | 31.0 |
+| 2026-W49 | 8 | 36.0 |
 
 ## Thread (dal più recente)
 
 | Data | Thread | Branch | Commit | Esito | Obiettivo | USD | Min desktop | Schema |
 |---|---|---|---|---|---|---|---|---|
-| 2026-12-04 | ux3-stabilita |  |  | PASS | UX-3 compilato e testato, prova in gioco e flicker all'owner | 5 | 2 | ok |
+| 2026-12-04 | ux4-mappa-mosse |  |  | PASS | UX-4 compilato e testato, da vedere nell'editor su un kit vero | 5 | 3 | ok |
+| 2026-12-04 | ux3-stabilita |  | 0904e1d2 | PASS | UX-3 compilato e testato, prova in gioco e flicker all'owner | 5 | 2 | ok |
 | 2026-12-04 | ux1-ux2-locomotion-timeline |  | 4b9266db | OK | (Editor Build + Automation Tests 13/13 PASS) | 4 |  | ERRORE |
 | 2026-12-04 | pulizia-repo-2026-12-04 |  | 9c31c4f9 | PASS | repo ripulito, canone e memorie consolidati | 6 | 0 | ok |
 | 2026-12-04 | m4-plugins-shipping |  | 0cda7afe | OK | (Editor Build + Shipping Build + Test mirati PASS) | 4 |  | ERRORE |
