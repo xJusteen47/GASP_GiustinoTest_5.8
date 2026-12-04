@@ -28,13 +28,13 @@ YELLOW = (1.0, 0.85, 0.05)
 
 # (mesh, location in spine_05 space, scale, colour)
 LOOKS = {
-    '/Game/GAS/Backpacks/DA_Backpack_JetPack': [
+    '/Game/GSTN/Equipment/Backpacks/DA_Backpack_JetPack': [
         (SPHERE, (-4.0, -40.0, -11.0), (0.50, 0.20, 0.20), ORANGE),
         (SPHERE, (-4.0, -40.0, 11.0), (0.50, 0.20, 0.20), ORANGE),
         (CUBE, (-30.0, -40.0, -11.0), (0.08, 0.12, 0.12), DARK),
         (CUBE, (-30.0, -40.0, 11.0), (0.08, 0.12, 0.12), DARK),
     ],
-    '/Game/GAS/Backpacks/DA_Backpack_ShieldDome': [
+    '/Game/GSTN/Equipment/Backpacks/DA_Backpack_ShieldDome': [
         (CUBE, (-8.0, -40.0, 0.0), (0.40, 0.16, 0.34), BLUE),
         (SPHERE, (14.0, -40.0, 0.0), (0.26, 0.26, 0.26), CYAN),
     ],

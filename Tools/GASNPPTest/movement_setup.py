@@ -10,7 +10,7 @@ import unreal
 
 INPUT_DIR = '/Game/GSTN/Input'
 TEST_IMC = INPUT_DIR + '/IMC_GASNPP_Test'
-ABILITY_IMC = '/Game/GAS/Input/IMC_GAS_Abilities'
+ABILITY_IMC = '/Game/GSTN/Input/IMC_GAS_Abilities'
 INPUT_CONFIG = INPUT_DIR + '/IC_GASNPP_Test'
 BOUNCE_PAD = '/Game/GSTN/Maps/Hub/BP_Test_BouncePad'
 

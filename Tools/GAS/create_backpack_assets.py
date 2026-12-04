@@ -9,7 +9,7 @@ TeamFilter, through UGSTN_BackpackContentLibrary.AddDomeStepToRules; a rules ass
 
 import unreal
 
-FOLDER = "/Game/GAS/Backpacks"
+FOLDER = "/Game/GSTN/Equipment/Backpacks"
 ASSETS = {
     "DA_Backpack_JetPack": "/Script/GSTNBackpackGAS.GSTN_BackpackDefinition_JetPack",
     "DA_Backpack_ShieldDome": "/Script/GSTNBackpackGAS.GSTN_BackpackDefinition_ShieldDome",
