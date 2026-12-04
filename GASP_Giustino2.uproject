@@ -149,10 +149,6 @@
 			"Enabled": true
 		},
 		{
-			"Name": "GSTNLevelObjects",
-			"Enabled": true
-		},
-		{
 			"Name": "GSTNAnimation",
 			"Enabled": true
 		},
@@ -181,19 +177,8 @@
 			"Enabled": true
 		},
 		{
-			"Name": "GSTNBackpackPickups",
-			"Enabled": true
-		},
-		{
 			"Name": "GSTNLoadoutMenu",
 			"Enabled": true
-		},
-		{
-			"Name": "GSTNCapture",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
 		},
 		{
 			"Name": "GSTNParts",
@@ -213,10 +198,6 @@
 		},
 		{
 			"Name": "GSTNSpinDrill",
-			"Enabled": true
-		},
-		{
-			"Name": "GSTNSpinScrew",
 			"Enabled": true
 		},
 		{
@@ -245,10 +226,6 @@
 		},
 		{
 			"Name": "GSTNPlatform",
-			"Enabled": true
-		},
-		{
-			"Name": "GSTNPlatformParts",
 			"Enabled": true
 		},
 		{
