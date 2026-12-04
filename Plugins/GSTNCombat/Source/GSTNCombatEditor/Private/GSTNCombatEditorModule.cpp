@@ -5,6 +5,7 @@
 #include "Bake/GSTN_BakeAll.h"
 #include "Details/GSTN_LocomotionProfileCustomization.h"
 #include "Details/GSTN_PrimaryKitDefinitionCustomization.h"
+#include "Graph/GSTN_MoveParamPins.h"
 #include "Kits/GSTN_PrimaryKitDefinition.h"
 #include "Kits/GSTN_LocomotionProfile.h"
 #include "Modules/ModuleManager.h"
@@ -56,12 +57,16 @@ void FGSTN_CombatEditorModule::StartupModule()
 
 	// Add to Kit or Weapon... on a move Blueprint (CP5). The Combat Move factory itself registers by reflection, like every UFactory
 	GSTNCombatMoveMenu::Register();
+
+	// The menu of declared parameters / variables on the move graph nodes, and the compile error for an undeclared one (move-as-asset phase 3)
+	FGSTN_MoveParamPins::Register();
 	UE_LOG(LogGSTNCombatEditor, Verbose, TEXT("GSTN Combat Editor module started"));
 }
 
 void FGSTN_CombatEditorModule::ShutdownModule()
 {
 	// Reverse order of startup
+	FGSTN_MoveParamPins::Unregister();
 	GSTNCombatMoveMenu::Unregister();
 	if (FPropertyEditorModule* PropertyEditor = FModuleManager::GetModulePtr<FPropertyEditorModule>(TEXT("PropertyEditor")))
 	{
