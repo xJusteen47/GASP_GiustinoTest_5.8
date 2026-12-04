@@ -16,5 +16,8 @@ Rispondi a Giustino (`xJusteen47`) in **italiano**, sintetico, con passi manuali
 - **Skill:** fonte unica `.claude/skills/`; `~/.gemini/config/skills/` solo junction (`Tools/CI/Sync-AgentSkills.ps1`).
 - **Review animazioni:** passa griglie `.jpg`, mai `.mp4` in blocco. Le catture vanno in `Saved/Reviews/<mossa>/<giro>/` (fuori da git), mai in `docs/`.
 
+## Tracciamento con le GitHub Issues (owner, 2026-12-04, dove pertinente)
+Lavoro a più passi, follow-up e decisioni aperte stanno in una issue del repo (`gh issue`), con una casella per passo, non in nuove note in `docs/`. La chat riporta solo esiti e link. Il repo è pubblico: niente dati privati, segreti o codice Epic nelle issue.
+
 ## Chiusura task
-Solo per task con modifiche/deliverable: `docs/notes/handovers/<task>.md` (<= 30 righe) con `ESITO:`, `SUBAGENTI:`, `COSTO:`, commit e push su `claude/*`. Mai editare a mano `handoffs/INDICE.md`, `handoffs/costi.csv` (li genera `Tools/CI/Build-Indice.py`) o `Tools/AnimPipeline/registro-clip.csv`.
+Solo per task con modifiche/deliverable: `docs/notes/handovers/<task>.md` (<= 30 righe) con `ESITO:`, `SUBAGENTI:`, `COSTO:`, commit e push su `claude/*`; l'handover resta breve (serve a `Build-Indice.py`) e rimanda all'issue. Mai editare a mano `handoffs/INDICE.md`, `handoffs/costi.csv` (li genera `Tools/CI/Build-Indice.py`) o `Tools/AnimPipeline/registro-clip.csv`.
