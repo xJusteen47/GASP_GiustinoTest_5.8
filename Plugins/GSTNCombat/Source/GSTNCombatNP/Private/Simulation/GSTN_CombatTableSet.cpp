@@ -167,6 +167,7 @@ void UGSTN_CombatTableSet::DeriveFromBindings(const UGSTN_InputSettings& InputSe
 	TimelineMoves.Reset();
 	TimelineContent.Reset();
 	BindingTimeline.Reset();
+	BindingMoveEntry.Reset();
 	BindingJumpRole.Reset();
 	BindingReaction.Reset();
 	TableJumpData = nullptr;
@@ -372,6 +373,42 @@ int32 UGSTN_CombatTableSet::FindMoveEntryForMove(const UGSTN_MoveDefinition* Mov
 		First = First == INDEX_NONE ? Index : First;
 	}
 	return First;
+}
+
+int32 UGSTN_CombatTableSet::FindPhaseEntry(const UClass* AbilityClass, const UGSTN_MoveDefinition* Move, FName Phase) const
+{
+	const FGSTN_MoveVariant* Variant = Move ? Move->ResolveVariant() : nullptr;
+	if (!Variant || !AbilityClass)
+	{
+		return INDEX_NONE;
+	}
+	const TSoftObjectPtr<UGSTN_CombatTimeline>* Timeline = Phase.IsNone() ? &Variant->Timeline : Variant->Phases.Find(Phase);
+	if (!Timeline || Timeline->IsNull())
+	{
+		return INDEX_NONE;
+	}
+	const FSoftObjectPath Wanted = Timeline->ToSoftObjectPath();
+	for (int32 Index = 0; Index < TimelineRegistry.Num(); ++Index)
+	{
+		const UGSTN_CombatTimeline* Override = TimelineOverrides.IsValidIndex(Index) ? TimelineOverrides[Index].Get() : nullptr;
+		if (TimelineRegistry[Index].Get() == AbilityClass && GetMoveDefinition(Index) == Move && Override && FSoftObjectPath(Override) == Wanted)
+		{
+			return Index;
+		}
+	}
+	return INDEX_NONE;
+}
+
+bool UGSTN_CombatTableSet::IsMoveBound(const UGSTN_MoveDefinition* Move) const
+{
+	for (int32 Binding = 0; Move && Binding < BindingMoveEntry.Num(); ++Binding)
+	{
+		if (GetMoveDefinition(BindingMoveEntry[Binding]) == Move)
+		{
+			return true;
+		}
+	}
+	return false;
 }
 
 int32 UGSTN_CombatTableSet::ResolveChainedEntry(int32 FromEntry, const UClass* Class) const
@@ -790,6 +827,8 @@ UGSTN_CombatTableSet* FGSTN_CombatTableConverter::Convert(UObject* Outer, const 
 		const FGSTN_CompiledEntry& Entry = Compiled.Entries[BindingEntry[BindingIndex]];
 		const FGSTN_CompiledBinding& Binding = Set->Table.Bindings[BindingIndex];
 		int32 Registry = RegistryRemap.IsValidIndex(Entry.TimelineIndex) ? RegistryRemap[Entry.TimelineIndex] : INDEX_NONE;
+		// The move of the binding, also for a host (remapped to a plain ability just below): its graph plays the move's phases
+		Set->BindingMoveEntry.Add(static_cast<int16>(Set->GetMoveDefinition(Registry) ? Registry : INDEX_NONE));
 		// A host keeps its registry slot (AppendPlayableTimelines reads it) but is bound as a plain ability: it plays no timeline on activation
 		if (Registry != INDEX_NONE && UGSTN_CombatTableSet::IsHostClass(Set->TimelineRegistry[Registry]))
 		{

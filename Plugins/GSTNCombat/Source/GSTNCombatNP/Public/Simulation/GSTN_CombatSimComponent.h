@@ -935,6 +935,14 @@ public:
 	 */
 	bool CancelRunningMoveWithTags(const FGameplayTagContainer& Tags, const UGameplayAbility* Ignore);
 
+	/**
+	 * The registry entry whose move asset starts AbilityClass on the frame being simulated (move-as-asset phase 2): the timeline the combat state
+	 * started for that class on this frame (a command, a forced start, Start Combat Move), else the move of the binding this frame's request names
+	 * when it binds that class (a host: it plays nothing on activation). INDEX_NONE when neither (a trigger, an adoption). Read in the ability's
+	 * activation, inside the simulation step
+	 */
+	int32 GetActivationMoveEntry(const UClass* AbilityClass) const;
+
 	/** The last hit this combatant received, as its confirmed event reported it on this machine. False before the first */
 	UFUNCTION(BlueprintPure, Category = "Combat|State")
 	bool GetLastHitReceived(FGSTN_CombatHitEventData& OutHit) const;

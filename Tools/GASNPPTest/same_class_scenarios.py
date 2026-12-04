@@ -362,6 +362,169 @@ def scenario_move_definition_kit(client=1):
     run.run(sorted(steps, key=lambda s: s[0]))
 
 
+P2_KIT = 'KIT_Test_Phase2'
+P2_MONTAGES = {name: unreal.load_asset(f'{_SHOVES}/M_relaxed_ragdoll_shove_stand_{suffix}__Montage').get_name()
+               for name, suffix in (('Carica', 'L_A'), ('Rilascio', 'R_A'), ('RilascioPieno', 'R_V'), ('Entra', 'B_A'), ('Loop', 'L_V'), ('Counter', 'F_V'))}
+CHARGE_CLASS = 'GSTN_GA_TestCharge'
+STANCE_CLASS = 'GSTN_GA_StanceBase'
+TAG_HITMOVE = 'Test.State.HitMove'
+
+
+def _phase_frames(frames, phase, cls=None):
+    """Frames whose slot plays the phase's montage while an entry runs (of class cls when given)"""
+    m = P2_MONTAGES[phase]
+    return [x for x, e in frames if e['mont'] == m and e['tl'] >= 0 and (cls is None or e['tlc'] == cls)]
+
+
+def scenario_move_phase2(client=1):
+    """Move-as-asset phase 2, the pass criterion: a stance and a charged move run over the network (KIT_Test_Phase2, Tools/GAS/setup_move_phase2_test.py).
+    Strong -> MD_Test_Charge on the C++ test charge graph (Play Phase, Get Move Param, move variables), Special -> MD_Test_Stance on UGSTN_GA_StanceBase
+    (counter: Attack -> MD_Test_StanceCounter). Judged on the authority and the owner, frame by frame:
+      A  Strong held past ChargeFrames (30), a reconcile forced mid-charge: phase Carica about 30 frames, then RilascioPieno, never Rilascio
+      B  Strong tapped (~12 frames): Carica, then Rilascio, never RilascioPieno
+      C  Special held: Entra then Loop; a reconcile forced inside the stance; Attack inside the stance plays the counter, not the kit's Attack (no
+         Test.State.HitMove: the stance claims the command before the bindings)
+      D  Special held then released: the stance ends on the release
+      E  Attack outside the stance is the kit's again (Test.State.HitMove)
+    Also: owner and authority agree frame by frame, the forced reconciles happened, no unexplained reconcile after the loadout change, CMP OK."""
+    run = g._Run('move_phase2', client, judge_reconciles=False)
+    key = run.key
+    strong, special, attack = g.button_mask('Strong'), g.button_mask('Special'), g.button_mask('Attack')
+    st = {}
+    A0, B0, C0, D0, E0 = 2.0, 4.6, 6.8, 9.4, 11.2
+    A1, B1, C1, D1, E1 = A0 + 2.0, B0 + 1.6, C0 + 2.0, D0 + 1.6, E0 + 1.0
+
+    def apply():
+        st['apply'] = g._apply_loadout(key, P2_KIT)
+        return 'loadout', st['apply']
+
+    def kit_everywhere():
+        kits = [str((g._loadout_view(i, key)[0] or {}).get('kit')) for i in (0, client)]
+        return st.get('apply') == 'OK' and all(P2_KIT in k for k in kits), f'apply {st.get("apply")}, kits (authority, owner) {kits}'
+
+    def mark():
+        st['mark'] = g.mark_log()
+        return 'log marked', True
+
+    def forced(label):
+        def f():
+            st[label] = g._total_rollbacks()
+            return 'force reconcile', g.force_reconcile(client, 20)
+        return f
+
+    def forced_happened(label):
+        def f():
+            gained = g._total_rollbacks() - st.get(label, 0)
+            return gained > 0, f'+{gained} rollbacks after the forced reconcile'
+        return f
+
+    def charge(side, label, t0, t1, want, never, lo, hi):
+        def f():
+            frames = _frames(run, side, t0, t1)
+            carica = _phase_frames(frames, 'Carica', CHARGE_CLASS)
+            release = _phase_frames(frames, want, CHARGE_CLASS)
+            other = _phase_frames(frames, never, CHARGE_CLASS)
+            ordered = bool(carica) and bool(release) and max(carica) < min(release)
+            ok = ordered and lo <= len(carica) <= hi and not other
+            return ok, f'{label}: Carica {len(carica)} frames (want {lo}..{hi}), then {want} {len(release)} frames, {never} {len(other)} (want 0), seen {_seen(frames)}'
+        return f
+
+    def stance(side, label):
+        def f():
+            frames = _frames(run, side, C0 - 0.1, C1)
+            enter = _phase_frames(frames, 'Entra', STANCE_CLASS)
+            loop = _phase_frames(frames, 'Loop', STANCE_CLASS)
+            counter = _phase_frames(frames, 'Counter')
+            hitmove = [x for x, e in frames if TAG_HITMOVE in e['tags']]
+            ok = bool(enter) and bool(loop) and max(enter) < min(loop) and bool(counter) and min(counter) > min(loop) and not hitmove
+            return ok, (f'{label}: Entra {len(enter)}, Loop {len(loop)}, counter {len(counter)} frames (after the loop {bool(counter) and bool(loop) and min(counter) > min(loop)}), '
+                        f'kit Attack (HitMove) on {len(hitmove)} frames (want 0), seen {_seen(frames)}')
+        return f
+
+    def released(side, label):
+        def f():
+            frames = _frames(run, side, D0 - 0.1, D1)
+            loop = _phase_frames(frames, 'Loop', STANCE_CLASS) + _phase_frames(frames, 'Entra', STANCE_CLASS)
+            # The owner's clock runs ahead of the authority's: judge by frames, the last stance frame must be well before the end of the window
+            last = max(loop) if loop else None
+            end = max(x for x, _ in frames) if frames else None
+            ok = bool(loop) and end is not None and end - last >= 30
+            return ok, f'{label}: stance frames {len(loop)}, last stance frame {last}, last frame of the window {end} (want the stance over >= 30 frames before)'
+        return f
+
+    def kit_attack(side, label):
+        def f():
+            frames = _frames(run, side, E0 - 0.1, E1)
+            hitmove = [x for x, e in frames if TAG_HITMOVE in e['tags']]
+            return bool(hitmove), f'{label}: kit Attack (HitMove) on {len(hitmove)} frames (want > 0: out of the stance Attack is the kit\'s)'
+        return f
+
+    def agree(t0, t1, label):
+        def f():
+            a, o = run.final_by_frame('srv', t0, t1), run.final_by_frame('cli', t0, t1)
+            common = sorted(set(a) & set(o))
+            fields = ('tl', 'tlc', 'tlf', 'mont', 'hs')
+            diff = [(x, {k: (a[x][k], o[x][k]) for k in fields if a[x][k] != o[x][k]}) for x in common if any(a[x][k] != o[x][k] for k in fields)]
+            return len(common) >= 30 and not diff, f'{label}: {len(common)} common frames, {len(diff)} different {diff[:3]}'
+        return f
+
+    def reconciles():
+        r = g.report_reconciles(st['mark']) if st.get('mark') is not None else None
+        if r is None:
+            return False, 'the log was not readable'
+        return r['unexplained_ours'] == 0, f"{r['unexplained_ours']} unexplained {r['unexplained_by_model']} {r['unexplained_lines']}, forced={r['forced']}"
+
+    def cmp_ok():
+        lines = g.report().splitlines()
+        parts = lines[-1].replace('CMP RESULT:', '').replace('OK', '').strip().split('/')
+        bad = [l for l in lines if l.startswith('CMP ') and not l.endswith(': OK') and 'RESULT' not in l]
+        return len(parts) == 2 and parts[0] == parts[1], f'{lines[-1]} {bad[:2]}'
+
+    steps = [
+        (0.3, apply),
+        (1.5, run.at('KIT_Test_Phase2 on the authority and the owner', kit_everywhere)),
+        (1.6, mark),
+        # A: full charge, a reconcile forced in the middle of it
+        (A0, lambda: ('A: Strong held', g.combat_hold(client, strong))),
+        (A0 + 0.25, forced('rb_A')),
+        (A0 + 0.45, run.at('A: the forced reconcile happened', forced_happened('rb_A'))),
+        (A0 + 1.0, lambda: ('A: release', g.combat_clear(client))),
+        # B: a tap
+        (B0, lambda: ('B: Strong held', g.combat_hold(client, strong))),
+        (B0 + 0.2, lambda: ('B: release', g.combat_clear(client))),
+        # C: stance, a reconcile forced inside it, the counter
+        (C0, lambda: ('C: Special held', g.combat_hold(client, special))),
+        (C0 + 0.45, forced('rb_C')),
+        (C0 + 0.65, run.at('C: the forced reconcile happened', forced_happened('rb_C'))),
+        (C0 + 0.9, lambda: ('C: Attack inside the stance', g.combat_tap(client, attack))),
+        (C0 + 1.3, lambda: ('C: release', g.combat_clear(client))),
+        # D: the stance ends on the release
+        (D0, lambda: ('D: Special held', g.combat_hold(client, special))),
+        (D0 + 0.6, lambda: ('D: release', g.combat_clear(client))),
+        # E: Attack is the kit's out of the stance
+        (E0, lambda: ('E: Attack', g.combat_tap(client, attack))),
+    ]
+    for side, label in SIDES:
+        steps += [
+            (E1, run.at(f'A {label}: full charge: Carica ~30 frames, then RilascioPieno', charge(side, label, A0 - 0.1, A1, 'RilascioPieno', 'Rilascio', 27, 36))),
+            (E1, run.at(f'B {label}: tap: short Carica, then Rilascio', charge(side, label, B0 - 0.1, B1, 'Rilascio', 'RilascioPieno', 4, 22))),
+            (E1, run.at(f'C {label}: stance Entra -> Loop, Attack plays the counter (not the kit\'s)', stance(side, label))),
+            (E1, run.at(f'D {label}: the stance ends on the release', released(side, label))),
+            (E1, run.at(f'E {label}: out of the stance Attack is the kit\'s', kit_attack(side, label))),
+        ]
+    steps += [
+        (E1 + 0.05, run.at('A: owner and authority agree frame by frame', agree(A0 - 0.1, A1, 'A'))),
+        (E1 + 0.05, run.at('B: owner and authority agree frame by frame', agree(B0 - 0.1, B1, 'B'))),
+        (E1 + 0.05, run.at('C: owner and authority agree frame by frame', agree(C0 - 0.1, C1, 'C'))),
+        (E1 + 0.05, run.at('D: owner and authority agree frame by frame', agree(D0 - 0.1, D1, 'D'))),
+        (E1 + 0.1, run.at('no unexplained reconciles after the loadout change', reconciles)),
+        (E1 + 2.5, run.at('CMP: every copy agrees with the authority at the end', cmp_ok)),
+        (E1 + 2.6, run.finish()),
+    ]
+    run.run(sorted(steps, key=lambda s: s[0]))
+
+
 # The one-PIE suite looks scenarios up on gasnpp_test
 g.scenario_same_class_chain = scenario_same_class_chain
 g.scenario_move_definition_kit = scenario_move_definition_kit
+g.scenario_move_phase2 = scenario_move_phase2

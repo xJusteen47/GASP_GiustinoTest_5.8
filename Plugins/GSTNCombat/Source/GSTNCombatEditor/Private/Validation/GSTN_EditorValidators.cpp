@@ -2,6 +2,9 @@
 
 #include "Validation/GSTN_EditorValidators.h"
 #include "Validation/GSTN_SimGraphRules.h"
+#include "Validation/GSTN_MoveGraphRules.h"
+#include "Kits/GSTN_MoveDefinition.h"
+#include "Abilities/GameplayAbility.h"
 
 #include "Abilities/GSTN_GA_BaseCombat.h"
 #include "AssetRegistry/AssetData.h"
@@ -257,6 +260,33 @@ EDataValidationResult UGSTN_KitValidator::ValidateLoadedAsset_Implementation(con
 
 	FGSTN_ValidationReport Report;
 	FGSTN_CombatValidators::CheckKit(*Kit, GetInputSettings(), Report);
+	// Move assets whose graphs start a move the kit also binds (phase 2)
+	FGSTN_MoveGraphRules::CheckKit(*Kit, Report);
+	return AddReportToContext(Report, InAssetData, InContext);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+bool UGSTN_MoveDefinitionValidator::CanValidateAsset_Implementation(const FAssetData& InAssetData, UObject* InAsset, FDataValidationContext& InContext) const
+{
+	return Cast<UGSTN_MoveDefinition>(InAsset) != nullptr;
+}
+
+EDataValidationResult UGSTN_MoveDefinitionValidator::ValidateLoadedAsset_Implementation(const FAssetData& InAssetData, UObject* InAsset, FDataValidationContext& InContext)
+{
+	const UGSTN_MoveDefinition* Move = Cast<UGSTN_MoveDefinition>(InAsset);
+	if (!Move)
+	{
+		return EDataValidationResult::NotValidated;
+	}
+	FGSTN_MoveGraphRefs Refs;
+	const UClass* Behaviour = TSoftClassPtr<UGameplayAbility>(Move->GetBehaviourPath()).LoadSynchronous();
+	if (const UBlueprint* Blueprint = FGSTN_MoveGraphRules::FindBehaviourBlueprint(Behaviour))
+	{
+		FGSTN_MoveGraphRules::Collect(*Blueprint, Refs);
+	}
+	FGSTN_ValidationReport Report;
+	FGSTN_MoveGraphRules::CheckMove(*Move, Refs, Report, InAsset);
 	return AddReportToContext(Report, InAssetData, InContext);
 }
 

@@ -33,6 +33,8 @@ class UGSTN_GA_BaseCombat;
  * Derive in C++ or Blueprint (call the parent's ActivateAbility first, so the context is captured before the ability reads it).
  * Everything an override reads must be deterministic and rollback safe (gas-npp.md): state in sync variables, none in members.
  */
+class UGSTN_MoveDefinition;
+
 UCLASS(Abstract, Blueprintable)
 class GSTNCOMBATNP_API UGSTN_GA_Base : public UNpGameplayAbility
 {
@@ -107,6 +109,16 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Ability|Combat", meta = (DisplayName = "Start Combat Move"))
 	bool StartCombatMove(TSubclassOf<UGSTN_GA_BaseCombat> Move);
 
+	/**
+	 * Start Combat Move by asset (move-as-asset phase 2): starts Move, a move asset, in this frame exactly as Start Combat Move does for a class
+	 * (source Forced, outside the input buffer: the move decides, not the player). VariantLabel None = the move's active variant; another label
+	 * must be the one the kit compiled (only the active variant enters the registry). Move must be reachable: in Reachable Moves (or a stance move)
+	 * of the move asset that started this ability, or bound to a command of the kit; otherwise refused with a log. A host move (a Behaviour that
+	 * plays nothing on activation) is refused as by class: bind it to a command instead
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Ability|Combat", meta = (DisplayName = "Start Combat Move (Move Asset)"))
+	bool StartCombatMoveAsset(UGSTN_MoveDefinition* Move, FName VariantLabel = NAME_None);
+
 	virtual void OnAvatarSet(const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilitySpec& Spec) override;
 
 	virtual bool CanActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
@@ -133,6 +145,9 @@ protected:
 
 	/** The avatar's combat component of ActorInfo (the per-move GAS checks of UGSTN_GA_BaseCombat get an actor info, not this instance's) */
 	static UGSTN_CombatSimComponent* FindCombatComponent(const FGameplayAbilityActorInfo* ActorInfo);
+
+	/** The start shared by Start Combat Move (class) and Start Combat Move (Move Asset): Entry's timeline replaces the running one, its ability activates now */
+	bool StartCombatMoveEntry(int32 Entry, const FString& Label);
 
 private:
 

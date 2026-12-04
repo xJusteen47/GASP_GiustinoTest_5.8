@@ -113,3 +113,23 @@ protected:
 	virtual FText GetNodeTitle() const override;
 	virtual FLinearColor GetNodeTitleColor() const override;
 };
+
+/**
+ * Play Phase And Wait (move-as-asset phase 2): plays phase PhaseName of the move asset that started this ability (its active variant), with the
+ * pins of Play Combat Timeline And Wait. The graph never names a timeline, so one class serves every move that names it as Behaviour (a charge
+ * graph for a charged air attack and a charged smash, each with its own phases). Phase None = the variant's main timeline. On Cancelled when the
+ * ability was not started by a move asset or its variant has no such phase (see the log)
+ */
+UCLASS(BlueprintType, meta = (DisplayName = "Play Phase And Wait"))
+class GSTNCOMBATNP_API UGSTN_PlayPhaseTask : public UGSTN_PlayNamedTimelineTask
+{
+	GENERATED_UCLASS_BODY()
+
+public:
+	/** Plays PhaseName of the move asset's active variant */
+	UFUNCTION(BlueprintCallable, Category = "Ability|Tasks|Combat", meta = (BlueprintInternalUseOnly = "TRUE"))
+	void ExecutePhase(FName PhaseName);
+
+protected:
+	virtual FText GetNodeTitle() const override;
+};

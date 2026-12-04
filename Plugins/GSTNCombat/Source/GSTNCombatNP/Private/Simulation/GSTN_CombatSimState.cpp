@@ -128,6 +128,30 @@ bool UGSTN_CombatSimComponent::CancelRunningMoveWithTags(const FGameplayTagConta
 	return true;
 }
 
+int32 UGSTN_CombatSimComponent::GetActivationMoveEntry(const UClass* AbilityClass) const
+{
+	const FGSTN_CombatSyncState* Sync = NetworkPredictionProxy.ReadSyncState<FGSTN_CombatSyncState>(ENetworkPredictionStateRead::Simulation);
+	if (!Sync || !AbilityClass)
+	{
+		return INDEX_NONE;
+	}
+	const UGSTN_CombatTableSet& Set = Tables();
+	const int32 Frame = Sync->Core.Input.History.GetLatestFrame();
+	int32 Start = INDEX_NONE;
+	int32 Entry = INDEX_NONE;
+	if (IsTimelineRunning(AbilityClass, Start, &Entry) && Start == Frame)
+	{
+		return Entry;
+	}
+	const FGSTN_InputSimState& Input = Sync->Core.Input;
+	const int32 Binding = static_cast<int32>(Input.RequestedBinding) - 1;
+	if (Input.RequestFrame == Frame && Set.Table.Bindings.IsValidIndex(Binding) && Set.Table.Bindings[Binding].Ability.Get() == AbilityClass)
+	{
+		return Set.GetBindingMoveEntry(Binding);
+	}
+	return INDEX_NONE;
+}
+
 bool UGSTN_CombatSimComponent::GetLastHitReceived(FGSTN_CombatHitEventData& OutHit) const
 {
 	if (bHasLastHitReceived)
