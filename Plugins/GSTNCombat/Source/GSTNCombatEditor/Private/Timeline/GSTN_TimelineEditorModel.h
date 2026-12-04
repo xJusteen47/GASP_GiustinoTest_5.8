@@ -290,6 +290,14 @@ public:
 	/** Runs Edit on the whole data inside one transaction. Not clamped. The selection is revalidated afterwards */
 	bool ApplyDataEdit(TFunctionRef<void(FGSTN_CombatTimelineData&)> Edit, const FText& Description);
 
+	/**
+	 * Read-only (the timeline of an approved move variant, move-as-asset phase 3): every edit is refused (returns false / INDEX_NONE / 0, nothing
+	 * recorded) and a notification says Reason, at most every two seconds. The playhead, the selection and the view still work
+	 */
+	void SetReadOnly(bool bInReadOnly, const FText& InReason = FText::GetEmpty());
+	bool IsReadOnly() const { return bReadOnly; }
+	const FText& GetReadOnlyReason() const { return ReadOnlyReason; }
+
 	// Keys (tracks that have a registered FGSTN_KeyedTrackAccess)
 
 	/**
@@ -357,6 +365,13 @@ public:
 private:
 	/** Opens the transaction of a mutation (or joins the drag's) and ends with the notification */
 	class FChangeScope;
+
+	/** The data to change, null (with the read-only notification) when the model is read-only */
+	FGSTN_CombatTimelineData* GetEditableData() const;
+
+	bool bReadOnly = false;
+	FText ReadOnlyReason;
+	mutable double LastRefusalSeconds = -1.0;
 
 	/** The notification every mutation ends with */
 	void NotifyDataChanged();

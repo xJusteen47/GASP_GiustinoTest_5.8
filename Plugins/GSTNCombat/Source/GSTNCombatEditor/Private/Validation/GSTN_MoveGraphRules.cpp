@@ -3,6 +3,9 @@
 #include "Validation/GSTN_MoveGraphRules.h"
 
 #include "Abilities/GameplayAbility.h"
+#include "Abilities/GSTN_GA_StanceBase.h"
+#include "Misc/PackageName.h"
+#include "Moves/GSTN_MoveVariantOps.h"
 #include "EdGraph/EdGraph.h"
 #include "EdGraph/EdGraphNode.h"
 #include "EdGraph/EdGraphPin.h"
@@ -185,6 +188,7 @@ void FGSTN_MoveGraphRules::CheckKit(const UGSTN_PrimaryKitDefinition& Kit, FGSTN
 	}
 	TArray<FSoftObjectPath> Bound;
 	TMap<FSoftObjectPath, TArray<FSoftObjectPath>> Started;
+	TArray<const UGSTN_MoveDefinition*> Moves;
 	for (const FGSTN_AbilityBinding& Binding : Bindings)
 	{
 		const UGSTN_MoveDefinition* Move = Binding.Move.LoadSynchronous();
@@ -192,6 +196,7 @@ void FGSTN_MoveGraphRules::CheckKit(const UGSTN_PrimaryKitDefinition& Kit, FGSTN
 		{
 			continue;
 		}
+		Moves.AddUnique(Move);
 		Bound.AddUnique(Binding.Move.ToSoftObjectPath());
 		const UClass* Behaviour = TSoftClassPtr<UGameplayAbility>(Move->GetBehaviourPath()).LoadSynchronous();
 		if (const UBlueprint* Blueprint = FindBehaviourBlueprint(Behaviour))
@@ -202,6 +207,70 @@ void FGSTN_MoveGraphRules::CheckKit(const UGSTN_PrimaryKitDefinition& Kit, FGSTN
 		}
 	}
 	CheckKitStarts(Bound, Started, Report, const_cast<UGSTN_PrimaryKitDefinition*>(&Kit));
+	CheckDraftMoves(Kit.GetOutermost()->GetName(), Moves, Report, const_cast<UGSTN_PrimaryKitDefinition*>(&Kit));
+}
+
+bool FGSTN_MoveGraphRules::IsTestPackage(const FString& PackageName)
+{
+	return PackageName.Contains(TEXT("/_Test/"));
+}
+
+void FGSTN_MoveGraphRules::CheckDraftMoves(const FString& KitPackageName, const TArray<const UGSTN_MoveDefinition*>& Moves, FGSTN_ValidationReport& Report, UObject* Asset)
+{
+	if (IsTestPackage(KitPackageName))
+	{
+		return;
+	}
+	for (const UGSTN_MoveDefinition* Move : Moves)
+	{
+		const FGSTN_MoveVariant* Active = Move ? Move->ResolveVariant() : nullptr;
+		if (Active && Active->State == EGSTN_MoveVariantState::Draft)
+		{
+			Report.Add(EGSTN_Severity::Warning, TEXT("Move.DraftInGameKit"), FText::Format(LOCTEXT("DraftInGameKit",
+				"{0} plays the variant {1} of {2}, which is still in Bozza: put it In review or approve it, or make an approved variant active."),
+				FText::FromString(FPackageName::GetShortName(KitPackageName)), FText::FromName(Active->Label), FText::FromString(Move->GetName())), Asset);
+		}
+	}
+}
+
+void FGSTN_MoveGraphRules::CheckKindAndApprovals(const UGSTN_MoveDefinition& Move, const UClass* Behaviour, FGSTN_ValidationReport& Report, UObject* Asset)
+{
+	const bool bOwnBehaviour = !Move.Behaviour.IsNull() && Move.Behaviour.ToSoftObjectPath() != UGSTN_MoveDefinition::GetDefaultBehaviourPath();
+	if (Move.Kind == EGSTN_MoveKind::Data && bOwnBehaviour)
+	{
+		Report.Add(EGSTN_Severity::Warning, TEXT("Move.KindDataWithBehaviour"), FText::Format(LOCTEXT("KindDataWithBehaviour",
+			"Kind is Data (solo dati) but the move names the Behaviour {0}, which runs it: set Kind to Con grafo (or A fasi, Stance), or clear the Behaviour."),
+			FText::FromString(Move.Behaviour.GetAssetName())), Asset);
+	}
+	if (Move.Kind == EGSTN_MoveKind::Stance && !(Behaviour && Behaviour->IsChildOf(UGSTN_GA_StanceBase::StaticClass())))
+	{
+		Report.Add(EGSTN_Severity::Error, TEXT("Move.StanceWithoutStanceBase"), FText::Format(LOCTEXT("StanceWithoutStanceBase",
+			"Kind is Stance but the Behaviour ({0}) is not a child of GSTN_GA_StanceBase: nothing enters the stance, loops it or answers its stance moves."),
+			Move.Behaviour.IsNull() ? LOCTEXT("NoBehaviour", "none") : FText::FromString(Move.Behaviour.GetAssetName())), Asset);
+	}
+	for (const FGSTN_MoveVariant& Variant : Move.Variants)
+	{
+		FString Hash;
+		switch (FGSTN_MoveVariantOps::CheckApproval(Variant, &Hash))
+		{
+		case EGSTN_ApprovalCheck::Mismatch:
+			Report.Add(EGSTN_Severity::Error, TEXT("Move.ApprovalHash"), FText::Format(LOCTEXT("ApprovalMismatch",
+				"The approved variant {0} changed after it was approved (hash {1}, now {2}): an approved variant is never edited. Undo the change, or duplicate the variant and work on the copy."),
+				FText::FromName(Variant.Label), FText::FromString(Variant.ApprovalHash), FText::FromString(Hash)), Asset);
+			break;
+		case EGSTN_ApprovalCheck::NoHash:
+			Report.Add(EGSTN_Severity::Error, TEXT("Move.ApprovalHash"), FText::Format(LOCTEXT("ApprovalNoHash",
+				"The variant {0} is marked Approvata with no approval hash (set by hand): approve it from the move editor (Stato > Approva), which stores the hash."),
+				FText::FromName(Variant.Label)), Asset);
+			break;
+		case EGSTN_ApprovalCheck::MissingTimeline:
+			Report.Add(EGSTN_Severity::Error, TEXT("Move.ApprovalHash"), FText::Format(LOCTEXT("ApprovalMissing",
+				"The approved variant {0} names a timeline that does not load: its approval cannot be checked."), FText::FromName(Variant.Label)), Asset);
+			break;
+		default:
+			break;
+		}
+	}
 }
 
 #undef LOCTEXT_NAMESPACE

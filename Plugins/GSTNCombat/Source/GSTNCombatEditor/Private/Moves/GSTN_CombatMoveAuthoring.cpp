@@ -3,6 +3,7 @@
 #include "Moves/GSTN_CombatMoveAuthoring.h"
 
 #include "Abilities/GSTN_GA_BaseCombat.h"
+#include "Abilities/GSTN_GA_StanceBase.h"
 #include "Animation/AnimMontage.h"
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "AssetToolsModule.h"
@@ -41,6 +42,106 @@ namespace GSTNMoveAuthoring
 	{
 		return Class ? Class->GetName() : FString(TEXT("(none)"));
 	}
+
+	/** A new TL_ asset Folder/Name (made unique) holding Data, dirty and announced to the asset registry */
+	UGSTN_CombatTimeline* NewTimelineAsset(const FString& Folder, const FString& Name, const FGSTN_CombatTimelineData& Data, TArray<FString>& Report)
+	{
+		FString PackageName;
+		FString AssetName;
+		FModuleManager::LoadModuleChecked<FAssetToolsModule>(TEXT("AssetTools")).Get().CreateUniqueAssetName(Folder / Name, FString(), PackageName, AssetName);
+		UPackage* Package = CreatePackage(*PackageName);
+		UGSTN_CombatTimeline* Timeline = NewObject<UGSTN_CombatTimeline>(Package, FName(*AssetName), RF_Public | RF_Standalone | RF_Transactional);
+		Timeline->Data = Data;
+		FAssetRegistryModule::AssetCreated(Timeline);
+		Timeline->MarkPackageDirty();
+		Report.Add(FString::Printf(TEXT("timeline %s"), *PackageName));
+		return Timeline;
+	}
+
+	/**
+	 * A new Behaviour Blueprint Folder/Name (made unique), child of Parent, compiled. A host (bHost) plays no timeline on activation: its graph plays
+	 * the phases. bEvents lays the move events in its graph. Null with OutError when it cannot be made or does not compile
+	 */
+	UClass* NewBehaviour(const FString& Folder, const FString& Name, UClass* Parent, bool bHost, bool bEvents, TArray<FString>& Report, FString& OutError)
+	{
+		if (!Parent || !FKismetEditorUtilities::CanCreateBlueprintOfClass(Parent))
+		{
+			OutError = FString::Printf(TEXT("cannot make a Blueprint of %s"), *ClassName(Parent));
+			return nullptr;
+		}
+		FString PackageName;
+		FString AssetName;
+		FModuleManager::LoadModuleChecked<FAssetToolsModule>(TEXT("AssetTools")).Get().CreateUniqueAssetName(Folder / Name, FString(), PackageName, AssetName);
+		UPackage* Package = CreatePackage(*PackageName);
+		UBlueprint* Blueprint = FKismetEditorUtilities::CreateBlueprint(Parent, Package, FName(*AssetName), BPTYPE_Normal, UGameplayAbilityBlueprint::StaticClass(),
+			UBlueprintGeneratedClass::StaticClass(), FName(TEXT("GSTNCombatMoveFactory")));
+		if (!Blueprint)
+		{
+			OutError = FString::Printf(TEXT("could not make the Blueprint %s"), *AssetName);
+			return nullptr;
+		}
+		Blueprint->SetFlags(RF_Public | RF_Standalone | RF_Transactional);
+		if (bEvents)
+		{
+			FString Error;
+			for (const TPair<const TCHAR*, int32>& Event : MoveEvents)
+			{
+				if (UGSTN_MoveGraphAuthoring::AddEventNode(Blueprint, Event.Key, 0, Event.Value, Error).IsEmpty())
+				{
+					Report.Add(FString::Printf(TEXT("event %s not added: %s"), Event.Key, *Error));
+				}
+			}
+		}
+		TArray<FString> Messages;
+		if (UGSTN_MoveGraphAuthoring::CompileAndReport(Blueprint, Messages) > 0)
+		{
+			OutError = FString::Printf(TEXT("%s does not compile: %s"), *AssetName, *FString::Join(Messages, TEXT(" | ")));
+			return nullptr;
+		}
+		UObject* Defaults = Blueprint->GeneratedClass ? Blueprint->GeneratedClass->GetDefaultObject() : nullptr;
+		if (bHost && Defaults)
+		{
+			// After the compile, so nothing regenerates the default object over it. By name: the flag is the ability's own setting
+			if (FBoolProperty* Host = FindFProperty<FBoolProperty>(Blueprint->GeneratedClass, TEXT("bPlayTimelineOnActivation")))
+			{
+				Defaults->Modify();
+				Host->SetPropertyValue_InContainer(Defaults, false);
+			}
+		}
+		FAssetRegistryModule::AssetCreated(Blueprint);
+		Blueprint->MarkPackageDirty();
+		Report.Add(FString::Printf(TEXT("class %s (child of %s%s)"), *PackageName, *ClassName(Parent), bHost ? TEXT(", host") : TEXT("")));
+		return Blueprint->GeneratedClass.Get();
+	}
+}
+
+EGSTN_MoveKind FGSTN_NewMoveAssetOptions::KindOf(EGSTN_MoveAssetTemplate Template)
+{
+	switch (Template)
+	{
+	case EGSTN_MoveAssetTemplate::WithGraph:
+		return EGSTN_MoveKind::WithGraph;
+	case EGSTN_MoveAssetTemplate::Phased:
+		return EGSTN_MoveKind::Phased;
+	case EGSTN_MoveAssetTemplate::Stance:
+		return EGSTN_MoveKind::Stance;
+	default:
+		return EGSTN_MoveKind::Data;
+	}
+}
+
+FGSTN_NewCombatMoveOptions FGSTN_NewMoveAssetOptions::ToTimelineOptions(EGSTN_CombatMoveTemplate TimelineTemplate) const
+{
+	FGSTN_NewCombatMoveOptions Out;
+	Out.Template = TimelineTemplate;
+	Out.TotalFrames = TotalFrames;
+	Out.ActiveStart = ActiveStart;
+	Out.ActiveEnd = ActiveEnd;
+	Out.FirstActionableFrame = FirstActionableFrame;
+	Out.Montage = Montage;
+	Out.MontagePlayRate = MontagePlayRate;
+	Out.KeyTag = KeyTag;
+	return Out;
 }
 
 FGSTN_NewCombatMoveOptions::FGSTN_NewCombatMoveOptions()
@@ -253,6 +354,173 @@ UBlueprint* UGSTN_CombatMoveAuthoring::CreateCombatMoveIn(UObject* Outer, FName 
 	}
 	OutReport = FString::Join(Report, TEXT("\n"));
 	return Blueprint;
+}
+
+FString UGSTN_CombatMoveAuthoring::MoveBaseName(const FString& MoveName)
+{
+	FString Base = MoveName;
+	Base.RemoveFromStart(TEXT("MD_"), ESearchCase::CaseSensitive);
+	return Base.IsEmpty() ? FString(TEXT("Move")) : Base;
+}
+
+UGSTN_MoveDefinition* UGSTN_CombatMoveAuthoring::CreateMoveAsset(const FString& FolderPath, const FString& AssetName, FGSTN_NewMoveAssetOptions Options,
+	FString& OutReport, FString& OutError)
+{
+	OutReport.Reset();
+	OutError.Reset();
+	const FString PackageName = FolderPath / AssetName;
+	if (AssetName.IsEmpty() || !FPackageName::IsValidLongPackageName(PackageName))
+	{
+		OutError = FString::Printf(TEXT("%s is not a valid asset path (a mounted root such as /Game/Moves, then a name)"), *PackageName);
+		return nullptr;
+	}
+	if (FPackageName::DoesPackageExist(PackageName) || FindPackage(nullptr, *PackageName))
+	{
+		OutError = FString::Printf(TEXT("%s already exists"), *PackageName);
+		return nullptr;
+	}
+	UPackage* Package = CreatePackage(*PackageName);
+	UGSTN_MoveDefinition* Move = CreateMoveAssetIn(Package, FName(*AssetName), RF_Public | RF_Standalone | RF_Transactional, MoveTemp(Options), OutReport, OutError);
+	if (Move)
+	{
+		FAssetRegistryModule::AssetCreated(Move);
+	}
+	return Move;
+}
+
+UGSTN_MoveDefinition* UGSTN_CombatMoveAuthoring::CreateMoveAssetIn(UObject* Outer, FName Name, EObjectFlags Flags, FGSTN_NewMoveAssetOptions Options,
+	FString& OutReport, FString& OutError)
+{
+	using namespace GSTNMoveAuthoring;
+	OutReport.Reset();
+	OutError.Reset();
+	if (!Outer || Name.IsNone())
+	{
+		OutError = TEXT("no package or no name for the move");
+		return nullptr;
+	}
+	const EGSTN_MoveKind Kind = FGSTN_NewMoveAssetOptions::KindOf(Options.Template);
+	const EGSTN_CombatMoveTemplate MainTemplate = Options.Template == EGSTN_MoveAssetTemplate::Strike || Options.Template == EGSTN_MoveAssetTemplate::WithGraph
+		? EGSTN_CombatMoveTemplate::Strike
+		: (Options.Template == EGSTN_MoveAssetTemplate::Action ? EGSTN_CombatMoveTemplate::Action : EGSTN_CombatMoveTemplate::Empty);
+	FGSTN_NewCombatMoveOptions MainOptions = Options.ToTimelineOptions(MainTemplate);
+	TArray<FString> Report = SanitizeOptions(MainOptions);
+	const FString Folder = FPackageName::GetLongPackagePath(Outer->GetOutermost()->GetName());
+	const FString Base = MoveBaseName(Name.ToString());
+	const FName Label(TEXT("v1"));
+
+	// The class first: a move that asks for one and cannot have it is not made
+	TSoftClassPtr<UGameplayAbility> Behaviour;
+	if (Kind != EGSTN_MoveKind::Data)
+	{
+		if (Options.ExistingBehaviour)
+		{
+			Behaviour = TSoftClassPtr<UGameplayAbility>(Options.ExistingBehaviour.Get());
+			Report.Add(FString::Printf(TEXT("reuses the class %s"), *ClassName(Options.ExistingBehaviour.Get())));
+		}
+		else
+		{
+			UClass* Parent = Kind == EGSTN_MoveKind::Stance ? UGSTN_GA_StanceBase::StaticClass() : UGSTN_GA_BaseCombat::StaticClass();
+			UClass* Made = NewBehaviour(Folder, TEXT("GA_") + Base, Parent, Kind == EGSTN_MoveKind::Phased, Kind != EGSTN_MoveKind::Stance, Report, OutError);
+			if (!Made)
+			{
+				return nullptr;
+			}
+			Behaviour = TSoftClassPtr<UGameplayAbility>(Made);
+		}
+	}
+
+	UGSTN_MoveDefinition* Move = NewObject<UGSTN_MoveDefinition>(Outer, Name, Flags);
+	Move->Kind = Kind;
+	Move->Behaviour = Behaviour;
+	FGSTN_MoveVariant& Variant = Move->Variants.AddDefaulted_GetRef();
+	Variant.Label = Label;
+	Variant.State = EGSTN_MoveVariantState::Draft;
+	Variant.Timeline = NewTimelineAsset(Folder, FString::Printf(TEXT("TL_%s_%s"), *Base, *Label.ToString()), MakeStarterTimeline(MainOptions), Report);
+
+	TArray<FName> Phases;
+	if (Kind == EGSTN_MoveKind::Phased)
+	{
+		for (const FName Phase : Options.PhaseNames)
+		{
+			if (!Phase.IsNone())
+			{
+				Phases.AddUnique(Phase);
+			}
+		}
+	}
+	else if (Kind == EGSTN_MoveKind::Stance)
+	{
+		Phases = { Move->StanceEnterPhase, Move->StanceLoopPhase };
+		// A stance needs a way out (the validator says so): a held guard, the designer picks another later
+		Move->bStanceExitOnRelease = true;
+	}
+	const FGSTN_CombatTimelineData PhaseData = MakeStarterTimeline(Options.ToTimelineOptions(EGSTN_CombatMoveTemplate::Empty));
+	for (const FName Phase : Phases)
+	{
+		Variant.Phases.Add(Phase, NewTimelineAsset(Folder, FString::Printf(TEXT("TL_%s_%s_%s"), *Base, *Phase.ToString(), *Label.ToString()), PhaseData, Report));
+	}
+	Move->ActiveVariant = Label;
+	Move->MarkPackageDirty();
+	Report.Add(FString::Printf(TEXT("%s: %s, Kind %s, variant v1 (Bozza), %d frames, %d phases"), *Name.ToString(), *UEnum::GetDisplayValueAsText(Options.Template).ToString(),
+		*UEnum::GetDisplayValueAsText(Kind).ToString(), MainOptions.TotalFrames, Phases.Num()));
+
+	if (Options.Hookup.WantsBinding())
+	{
+		FString BindReport;
+		AddMoveAssetToKit(Move, Options.Hookup, BindReport);
+		Report.Add(BindReport);
+	}
+	OutReport = FString::Join(Report, TEXT("\n"));
+	return Move;
+}
+
+bool UGSTN_CombatMoveAuthoring::AddMoveAssetToKit(UGSTN_MoveDefinition* Move, const FGSTN_MoveKitHookup& Hookup, FString& OutReport)
+{
+	OutReport.Reset();
+	if (!Move)
+	{
+		OutReport = TEXT("no move: nothing bound");
+		return false;
+	}
+	if (!Hookup.Command.IsValid())
+	{
+		OutReport = TEXT("no command: pick the command the move answers (Command.Attack.Neutral...), nothing bound");
+		return false;
+	}
+	UGSTN_PrimaryKitDefinition* Kit = Hookup.Kit.IsNull() ? nullptr : Hookup.Kit.LoadSynchronous();
+	UGSTN_WeaponDefinition* Weapon = Hookup.Weapon.IsNull() ? nullptr : Hookup.Weapon.LoadSynchronous();
+	FGSTN_AbilityBinding Binding;
+	Binding.Command = Hookup.Command;
+	Binding.Requirements = Hookup.Requirements;
+	Binding.Move = Move;
+	TArray<FString> Lines;
+	auto Bind = [&](UObject* Asset, TArray<FGSTN_AbilityBinding>& Bindings)
+	{
+		Asset->Modify();
+		const bool bReplaced = UpsertBinding(Bindings, Binding);
+		Asset->MarkPackageDirty();
+		Lines.Add(FString::Printf(TEXT("%s: %s %s -> %s (run Validate on it: the command must be in its command set)"), *Asset->GetName(),
+			bReplaced ? TEXT("replaced") : TEXT("added"), *Hookup.Command.ToString(), *Move->GetName()));
+	};
+	if (Kit)
+	{
+		Bind(Kit, Kit->KitBindings);
+	}
+	if (Weapon)
+	{
+		Bind(Weapon, Weapon->Bindings);
+	}
+	if (!Hookup.Kit.IsNull() && !Kit)
+	{
+		Lines.Add(FString::Printf(TEXT("kit %s does not load"), *Hookup.Kit.ToString()));
+	}
+	if (!Hookup.Weapon.IsNull() && !Weapon)
+	{
+		Lines.Add(FString::Printf(TEXT("weapon %s does not load"), *Hookup.Weapon.ToString()));
+	}
+	OutReport = Lines.IsEmpty() ? FString(TEXT("no kit and no weapon named: the move is not bound")) : FString::Join(Lines, TEXT("\n"));
+	return Kit || Weapon;
 }
 
 bool UGSTN_CombatMoveAuthoring::UpsertBinding(TArray<FGSTN_AbilityBinding>& Bindings, const FGSTN_AbilityBinding& Binding)

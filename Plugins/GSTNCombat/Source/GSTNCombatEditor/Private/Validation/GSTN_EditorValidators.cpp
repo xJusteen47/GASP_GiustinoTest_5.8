@@ -287,6 +287,8 @@ EDataValidationResult UGSTN_MoveDefinitionValidator::ValidateLoadedAsset_Impleme
 	}
 	FGSTN_ValidationReport Report;
 	FGSTN_MoveGraphRules::CheckMove(*Move, Refs, Report, InAsset);
+	// Phase 3: the Kind against the class, and the approvals of the variants
+	FGSTN_MoveGraphRules::CheckKindAndApprovals(*Move, Move->Behaviour.IsNull() ? nullptr : Move->Behaviour.LoadSynchronous(), Report, InAsset);
 	return AddReportToContext(Report, InAssetData, InContext);
 }
 

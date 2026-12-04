@@ -1,6 +1,9 @@
 // Editor tooling of GSTN Combat (editor only; the runtime never depends on it).
 
 #include "Timeline/GSTN_TimelineEditorModel.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Framework/Notifications/NotificationManager.h"
+#include "Widgets/Notifications/SNotificationList.h"
 
 #include "Animation/AnimMontage.h"
 #include "HAL/PlatformApplicationMisc.h"
@@ -240,6 +243,30 @@ const FGSTN_TimelineTrack* FGSTN_TimelineEditorModel::GetTrack(int32 TrackIndex)
 	return (Data != nullptr && Data->Tracks.IsValidIndex(TrackIndex)) ? Data->Tracks[TrackIndex].GetPtr<FGSTN_TimelineTrack>() : nullptr;
 }
 
+void FGSTN_TimelineEditorModel::SetReadOnly(bool bInReadOnly, const FText& InReason)
+{
+	bReadOnly = bInReadOnly;
+	ReadOnlyReason = InReason;
+}
+
+FGSTN_CombatTimelineData* FGSTN_TimelineEditorModel::GetEditableData() const
+{
+	if (!bReadOnly)
+	{
+		return Context.Get();
+	}
+	// Once per gesture, not once per mouse move of a refused drag
+	const double Now = FPlatformTime::Seconds();
+	if (FSlateApplication::IsInitialized() && (LastRefusalSeconds < 0.0 || Now - LastRefusalSeconds > 2.0))
+	{
+		LastRefusalSeconds = Now;
+		FNotificationInfo Info(ReadOnlyReason.IsEmpty() ? NSLOCTEXT("GSTNTimelineModel", "ReadOnly", "This timeline is read-only.") : ReadOnlyReason);
+		Info.ExpireDuration = 5.f;
+		FSlateNotificationManager::Get().AddNotification(Info);
+	}
+	return nullptr;
+}
+
 void FGSTN_TimelineEditorModel::NotifyDataChanged()
 {
 	// Interactive while a drag runs: listeners that rebuild expensive things wait for the final event of EndDrag
@@ -426,7 +453,7 @@ void FGSTN_TimelineEditorModel::RemapSelectionKeys(int32 TrackIndex, const TArra
 
 int32 FGSTN_TimelineEditorModel::AddTrack(const UScriptStruct* TrackStruct, int32 StartFrame, int32 LengthFrames)
 {
-	FGSTN_CombatTimelineData* Data = Context.Get();
+	FGSTN_CombatTimelineData* Data = GetEditableData();
 	const UScriptStruct* Base = FGSTN_TimelineTrack::StaticStruct();
 	if (Data == nullptr || TrackStruct == nullptr || TrackStruct == Base || !TrackStruct->IsChildOf(Base))
 	{
@@ -456,7 +483,7 @@ int32 FGSTN_TimelineEditorModel::AddTrack(const UScriptStruct* TrackStruct, int3
 
 int32 FGSTN_TimelineEditorModel::RemoveTracks(TConstArrayView<int32> TrackIndices)
 {
-	FGSTN_CombatTimelineData* Data = Context.Get();
+	FGSTN_CombatTimelineData* Data = GetEditableData();
 	if (Data == nullptr)
 	{
 		return 0;
@@ -504,7 +531,7 @@ int32 FGSTN_TimelineEditorModel::RemoveTracks(TConstArrayView<int32> TrackIndice
 
 bool FGSTN_TimelineEditorModel::MoveWindow(int32 TrackIndex, int32 DeltaFrames)
 {
-	FGSTN_CombatTimelineData* Data = Context.Get();
+	FGSTN_CombatTimelineData* Data = GetEditableData();
 	FGSTN_TimelineTrack* Track = MutableTrack(Data, TrackIndex);
 	if (Track == nullptr)
 	{
@@ -529,7 +556,7 @@ bool FGSTN_TimelineEditorModel::MoveWindow(int32 TrackIndex, int32 DeltaFrames)
 
 bool FGSTN_TimelineEditorModel::ResizeWindow(int32 TrackIndex, EGSTN_WindowEdge Edge, int32 Frame)
 {
-	FGSTN_CombatTimelineData* Data = Context.Get();
+	FGSTN_CombatTimelineData* Data = GetEditableData();
 	FGSTN_TimelineTrack* Track = MutableTrack(Data, TrackIndex);
 	if (Track == nullptr || IsPointTrack(*Track))
 	{
@@ -555,7 +582,7 @@ bool FGSTN_TimelineEditorModel::ResizeWindow(int32 TrackIndex, EGSTN_WindowEdge 
 
 bool FGSTN_TimelineEditorModel::SetTotalFramesInternal(int32 Frames, const FText& Description)
 {
-	FGSTN_CombatTimelineData* Data = Context.Get();
+	FGSTN_CombatTimelineData* Data = GetEditableData();
 	const int32 NewTotal = FMath::Max(Frames, 0);
 	if (Data == nullptr || Data->TotalFrames == NewTotal)
 	{
@@ -577,7 +604,7 @@ bool FGSTN_TimelineEditorModel::SetTotalFrames(int32 Frames)
 
 bool FGSTN_TimelineEditorModel::SetFirstActionableFrame(int32 Frame)
 {
-	FGSTN_CombatTimelineData* Data = Context.Get();
+	FGSTN_CombatTimelineData* Data = GetEditableData();
 	if (Data == nullptr)
 	{
 		return false;
@@ -595,7 +622,7 @@ bool FGSTN_TimelineEditorModel::SetFirstActionableFrame(int32 Frame)
 
 bool FGSTN_TimelineEditorModel::SetTailStartFrame(int32 Frame)
 {
-	FGSTN_CombatTimelineData* Data = Context.Get();
+	FGSTN_CombatTimelineData* Data = GetEditableData();
 	if (Data == nullptr || !Data->Tail.bHasTail)
 	{
 		return false;
@@ -648,7 +675,7 @@ bool FGSTN_TimelineEditorModel::FitTotalFramesToMontage()
 
 bool FGSTN_TimelineEditorModel::ApplyTrackEdit(int32 TrackIndex, TFunctionRef<void(FGSTN_TimelineTrack&)> Edit, const FText& Description)
 {
-	FGSTN_TimelineTrack* Track = MutableTrack(Context.Get(), TrackIndex);
+	FGSTN_TimelineTrack* Track = MutableTrack(GetEditableData(), TrackIndex);
 	if (Track == nullptr)
 	{
 		return false;
@@ -660,7 +687,7 @@ bool FGSTN_TimelineEditorModel::ApplyTrackEdit(int32 TrackIndex, TFunctionRef<vo
 
 bool FGSTN_TimelineEditorModel::ApplyDataEdit(TFunctionRef<void(FGSTN_CombatTimelineData&)> Edit, const FText& Description)
 {
-	FGSTN_CombatTimelineData* Data = Context.Get();
+	FGSTN_CombatTimelineData* Data = GetEditableData();
 	if (Data == nullptr)
 	{
 		return false;
@@ -676,7 +703,7 @@ bool FGSTN_TimelineEditorModel::ApplyDataEdit(TFunctionRef<void(FGSTN_CombatTime
 
 int32 FGSTN_TimelineEditorModel::AddKey(int32 TrackIndex, int32 Frame, int32 Lane)
 {
-	FGSTN_CombatTimelineData* Data = Context.Get();
+	FGSTN_CombatTimelineData* Data = GetEditableData();
 	const IGSTN_KeyedTrackAccess* Access = Data ? FindAccess(*Data, TrackIndex) : nullptr;
 	FGSTN_TimelineTrack* Track = MutableTrack(Data, TrackIndex);
 	if (Access == nullptr || Track == nullptr || Frame < 0 || Frame >= FrameLimit(*Data))
@@ -702,7 +729,7 @@ int32 FGSTN_TimelineEditorModel::AddKey(int32 TrackIndex, int32 Frame, int32 Lan
 
 int32 FGSTN_TimelineEditorModel::MoveKeys(TConstArrayView<FGSTN_Selection> Keys, int32 DeltaFrames)
 {
-	FGSTN_CombatTimelineData* Data = Context.Get();
+	FGSTN_CombatTimelineData* Data = GetEditableData();
 	if (Data == nullptr)
 	{
 		return 0;
@@ -736,7 +763,7 @@ int32 FGSTN_TimelineEditorModel::MoveKeys(TConstArrayView<FGSTN_Selection> Keys,
 
 int32 FGSTN_TimelineEditorModel::DuplicateKeys(TConstArrayView<FGSTN_Selection> Keys, int32 DeltaFrames)
 {
-	FGSTN_CombatTimelineData* Data = Context.Get();
+	FGSTN_CombatTimelineData* Data = GetEditableData();
 	if (Data == nullptr)
 	{
 		return 0;
@@ -807,7 +834,7 @@ int32 FGSTN_TimelineEditorModel::DuplicateKeys(TConstArrayView<FGSTN_Selection> 
 
 int32 FGSTN_TimelineEditorModel::RemoveKeys(TConstArrayView<FGSTN_Selection> Keys)
 {
-	FGSTN_CombatTimelineData* Data = Context.Get();
+	FGSTN_CombatTimelineData* Data = GetEditableData();
 	if (Data == nullptr)
 	{
 		return 0;
@@ -854,7 +881,7 @@ int32 FGSTN_TimelineEditorModel::RemoveKeys(TConstArrayView<FGSTN_Selection> Key
 
 bool FGSTN_TimelineEditorModel::SetKeyTransform(int32 TrackIndex, int32 KeyIndex, const FTransform& NewTransform)
 {
-	FGSTN_CombatTimelineData* Data = Context.Get();
+	FGSTN_CombatTimelineData* Data = GetEditableData();
 	const IGSTN_KeyedTrackAccess* Access = Data ? FindAccess(*Data, TrackIndex) : nullptr;
 	FGSTN_TimelineTrack* Track = MutableTrack(Data, TrackIndex);
 	FTransform Current;
@@ -916,7 +943,7 @@ bool FGSTN_TimelineEditorModel::CopyKeys(TConstArrayView<FGSTN_Selection> Keys) 
 
 int32 FGSTN_TimelineEditorModel::PasteKeysFromText(int32 TrackIndex, int32 Frame, const FString& Text)
 {
-	FGSTN_CombatTimelineData* Data = Context.Get();
+	FGSTN_CombatTimelineData* Data = GetEditableData();
 	const IGSTN_KeyedTrackAccess* Access = Data ? FindAccess(*Data, TrackIndex) : nullptr;
 	FGSTN_TimelineTrack* Track = MutableTrack(Data, TrackIndex);
 	if (Access == nullptr || Track == nullptr)
