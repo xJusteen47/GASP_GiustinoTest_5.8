@@ -3,7 +3,7 @@
 	"Version": 1,
 	"VersionName": "0.1",
 	"FriendlyName": "GSTN Animation",
-	"Description": "Feature animation decoupled from the main anim graph: linked anim layers that take over the pose when their feature asks (override layer seam), and anim sets (layer class + presentation montage overrides) chosen per feature tag (Anim.Set.*) from prioritized sources, with skin variants picked by cosmetic tags (Anim.Trait.*). Presentation only: simulation, timelines and hitboxes always read the reference montage. No GAS, Network Prediction or Mover.",
+	"Description": "Feature animation decoupled from the main anim graph (GSTNAnimationCore, GSTNAnimationEditor) plus AI MCP editor toolsets for Animation Blueprints and Chooser Tables (GSTNAnimToolsets, Editor-only).",
 	"Category": "Animation",
 	"CreatedBy": "xJusteen47",
 	"CreatedByURL": "",
@@ -25,12 +25,27 @@
 			"Name": "GSTNAnimationEditor",
 			"Type": "Editor",
 			"LoadingPhase": "Default"
+		},
+		{
+			"Name": "GSTNAnimToolsets",
+			"Type": "Editor",
+			"LoadingPhase": "PostEngineInit",
+			"TargetAllowList": [
+				"Editor"
+			]
 		}
 	],
 	"Plugins": [
 		{
 			"Name": "Chooser",
 			"Enabled": true
+		},
+		{
+			"Name": "ToolsetRegistry",
+			"Enabled": true,
+			"TargetAllowList": [
+				"Editor"
+			]
 		}
 	]
 }

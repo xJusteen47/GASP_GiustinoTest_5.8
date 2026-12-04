@@ -34,10 +34,6 @@
 		{
 			"Name": "GSTNCombat",
 			"Enabled": true
-		},
-		{
-			"Name": "GSTNCombatNP",
-			"Enabled": true
 		}
 	]
 }

@@ -7,6 +7,8 @@
 //
 // Test-only edges (Build.cs, editor builds only): GSTNExperience and GSTNModeVerbsCore. The runtime never uses them.
 
+#if WITH_DEV_AUTOMATION_TESTS
+
 #include "Events/GSTN_SimEvent.h"
 #include "GSTN_ExperienceDefinition.h"
 #include "GSTN_ExperienceGateComponent.h"
@@ -27,8 +29,6 @@
 #include "Rules/GSTN_CombatRules.h"
 #include "UObject/Package.h"
 #include "UObject/StrongObjectPtr.h"
-
-#if WITH_DEV_AUTOMATION_TESTS
 
 namespace
 {

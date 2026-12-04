@@ -1,4 +1,4 @@
-﻿{
+{
 	"FileVersion": 3,
 	"Version": 1,
 	"VersionName": "0.1",
@@ -33,10 +33,6 @@
 		},
 		{
 			"Name": "GSTNCombat",
-			"Enabled": true
-		},
-		{
-			"Name": "GSTNCombatNP",
 			"Enabled": true
 		}
 	]

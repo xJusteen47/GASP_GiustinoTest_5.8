@@ -3,7 +3,7 @@
 	"Version": 1,
 	"VersionName": "0.1",
 	"FriendlyName": "GSTN Combat",
-	"Description": "Fighting-game style combat content built on GSTNInput: the standard button and command tags, lock tags, the default command set and the combat settings (priority tiers, exclusive buttons). Pure logic (GSTNCombatCore): no GAS fork, Network Prediction or Mover. The simulation of combat for the Network Prediction fork lives in the separate GSTNCombatNP plugin.",
+	"Description": "Fighting-game style combat built on GSTNInput: pure core (GSTNCombatCore), GAS integration (GSTNCombatGAS), Network Prediction simulation adapter (GSTNCombatNP), editor tooling (GSTNCombatEditor), and PIE debug tooling (GSTNCombatDebug).",
 	"Category": "Gameplay",
 	"CreatedBy": "xJusteen47",
 	"CreatedByURL": "",
@@ -19,9 +19,42 @@
 			"Name": "GSTNCombatCore",
 			"Type": "Runtime",
 			"LoadingPhase": "Default"
+		},
+		{
+			"Name": "GSTNCombatGAS",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		},
+		{
+			"Name": "GSTNCombatNP",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		},
+		{
+			"Name": "GSTNCombatEditor",
+			"Type": "Editor",
+			"LoadingPhase": "PostEngineInit",
+			"TargetAllowList": [
+				"Editor"
+			]
+		},
+		{
+			"Name": "GSTNCombatDebug",
+			"Type": "Runtime",
+			"LoadingPhase": "Default",
+			"TargetAllowList": [
+				"Editor"
+			],
+			"TargetConfigurationDenyList": [
+				"Shipping"
+			]
 		}
 	],
 	"Plugins": [
+		{
+			"Name": "GSTNCore",
+			"Enabled": true
+		},
 		{
 			"Name": "GSTNInput",
 			"Enabled": true
@@ -31,8 +64,54 @@
 			"Enabled": true
 		},
 		{
-			"Name": "GSTNCore",
+			"Name": "GSTNAnimation",
 			"Enabled": true
+		},
+		{
+			"Name": "GSTNPresentation",
+			"Enabled": true
+		},
+		{
+			"Name": "GameplayAbilities",
+			"Enabled": true
+		},
+		{
+			"Name": "ModularGameplay",
+			"Enabled": true
+		},
+		{
+			"Name": "AbilitySystemSimulation",
+			"Enabled": true
+		},
+		{
+			"Name": "NetworkPrediction",
+			"Enabled": true
+		},
+		{
+			"Name": "EnhancedInput",
+			"Enabled": true
+		},
+		{
+			"Name": "Mover",
+			"Enabled": true
+		},
+		{
+			"Name": "Niagara",
+			"Enabled": true
+		},
+		{
+			"Name": "DataValidation",
+			"Enabled": true,
+			"TargetAllowList": [
+				"Editor"
+			]
+		},
+		{
+			"Name": "GameplayTagsEditor",
+			"Enabled": true,
+			"TargetAllowList": [
+				"Editor"
+			]
 		}
 	]
 }

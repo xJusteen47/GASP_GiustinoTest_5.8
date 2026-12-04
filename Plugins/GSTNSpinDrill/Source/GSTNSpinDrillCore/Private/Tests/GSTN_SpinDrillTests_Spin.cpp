@@ -195,8 +195,6 @@ bool FGSTN_SpinDrillHopTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
-
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_SpinDrillStickTuningTest, "GSTNSpinDrill.Core.Spin.StickTuning", GSTNSpinDrillSpinTest::Flags)
 bool FGSTN_SpinDrillStickTuningTest::RunTest(const FString& Parameters)
 {
@@ -224,3 +222,5 @@ bool FGSTN_SpinDrillStickTuningTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("a slot without a rotation is left alone"), FGSTN_SpinSlots::ApplyStickTuning(Drill, 720.f, 45), 0);
 	return true;
 }
+
+#endif // WITH_DEV_AUTOMATION_TESTS

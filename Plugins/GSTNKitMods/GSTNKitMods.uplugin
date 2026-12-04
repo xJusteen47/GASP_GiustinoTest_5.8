@@ -3,7 +3,7 @@
 	"Version": 1,
 	"VersionName": "0.1",
 	"FriendlyName": "GSTN Kit Mods",
-	"Description": "Kit mods (M11 G4, combat-loadout-mods.md §8): mod definitions, the kit's mod slots and limits, the player's mod choices as a loadout extension, and the pure baking of derived timelines (time, reach, hitbox size, damage, knockback, hitstop, stagger, added tags) at loadout compile. Nothing runs in the simulation: the rollback tick only reads the baked data.",
+	"Description": "Kit mods: mod definitions, kit mod slots and limits, player mod choices, pure baking at loadout compile (GSTNKitModsCore, GSTNKitModsGAS), and editor validation/preview tooling (GSTNKitModsEditor).",
 	"Category": "Gameplay",
 	"CreatedBy": "xJusteen47",
 	"CreatedByURL": "",
@@ -25,6 +25,14 @@
 			"Name": "GSTNKitModsGAS",
 			"Type": "Runtime",
 			"LoadingPhase": "Default"
+		},
+		{
+			"Name": "GSTNKitModsEditor",
+			"Type": "Editor",
+			"LoadingPhase": "PostEngineInit",
+			"TargetAllowList": [
+				"Editor"
+			]
 		}
 	],
 	"Plugins": [
@@ -41,12 +49,15 @@
 			"Enabled": true
 		},
 		{
-			"Name": "GSTNCombatGAS",
+			"Name": "GameplayAbilities",
 			"Enabled": true
 		},
 		{
-			"Name": "GameplayAbilities",
-			"Enabled": true
+			"Name": "DataValidation",
+			"Enabled": true,
+			"TargetAllowList": [
+				"Editor"
+			]
 		}
 	]
 }

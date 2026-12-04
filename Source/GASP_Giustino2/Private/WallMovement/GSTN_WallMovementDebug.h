@@ -171,6 +171,23 @@ namespace GSTNWallDebug
 
 #else
 
+class UMoverComponent;
+
+namespace GSTNWallDebug
+{
+	enum class EInputOverride : uint8 { None, World, Stick };
+	enum EMetricEvent : uint8 { Ev_None = 0, Ev_Grab = 1 << 0, Ev_Exit = 1 << 1, Ev_WallLost = 1 << 2, Ev_ModeSwitch = 1 << 3 };
+
+	inline bool IsDrawOn() { return false; }
+	inline EInputOverride GetInputOverride(FVector&) { return EInputOverride::None; }
+	inline bool OverrideMoveInput(const FRotator&, const FVector&, FVector&) { return false; }
+	inline void NoteEdgeKind(EGSTN_WallEdgeKind) {}
+	inline void NoteEvent(uint8) {}
+	inline void FinishTick(FName, double, const FVector&, const FVector&, float, const FVector&, const FString&) {}
+	inline FString MetricsSource(const UMoverComponent*) { return FString(); }
+	inline FString Vec(const FVector&) { return FString(); }
+}
+
 #define GSTN_WALL_LOG(Level, Format, ...)
 #define GSTN_WALL_QUERY_SCOPE()
 

@@ -24,15 +24,11 @@
 	],
 	"Plugins": [
 		{
-			"Name": "GSTNInputNP",
+			"Name": "GSTNInput",
 			"Enabled": true
 		},
 		{
 			"Name": "GSTNCombat",
-			"Enabled": true
-		},
-		{
-			"Name": "GSTNCombatGAS",
 			"Enabled": true
 		},
 		{

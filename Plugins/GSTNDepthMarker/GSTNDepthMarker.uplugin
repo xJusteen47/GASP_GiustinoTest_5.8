@@ -3,7 +3,7 @@
 	"Version": 1,
 	"VersionName": "0.1",
 	"FriendlyName": "GSTN Depth Marker",
-	"Description": "Presentation-only depth cue: a marker on the surface under a character joined to it by a dashed line, and a hollow ring on the last platform's plane when the character is off-stage. Computed locally on every machine from the presented transform, never simulated or replicated, never created on a dedicated server. Standalone: no GAS, Network Prediction, Mover or other GSTN plugin.",
+	"Description": "Presentation-only depth cue (GSTNDepthMarkerCore, GSTNDepthMarkerRuntime) and Mover presentation adapter (GSTNDepthMarkerMover). Computed locally from presented transform.",
 	"Category": "Gameplay",
 	"CreatedBy": "xJusteen47",
 	"CreatedByURL": "",
@@ -25,6 +25,17 @@
 			"Name": "GSTNDepthMarkerRuntime",
 			"Type": "Runtime",
 			"LoadingPhase": "Default"
+		},
+		{
+			"Name": "GSTNDepthMarkerMover",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		}
+	],
+	"Plugins": [
+		{
+			"Name": "Mover",
+			"Enabled": true
 		}
 	]
 }

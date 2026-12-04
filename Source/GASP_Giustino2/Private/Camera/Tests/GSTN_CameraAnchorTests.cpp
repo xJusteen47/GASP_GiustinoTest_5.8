@@ -6,7 +6,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Camera/GSTN_CameraAnchor.h"
-#include "GASNPPTest/GSTN_PlaytestCamera.h"
+#include "Camera/GSTN_PlaytestCamera.h"
 #include "Camera/GSTN_CameraAnchorLibrary.h"
 #include "Misc/AutomationTest.h"
 

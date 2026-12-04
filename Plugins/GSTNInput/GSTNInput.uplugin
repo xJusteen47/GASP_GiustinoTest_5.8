@@ -3,7 +3,7 @@
 	"Version": 1,
 	"VersionName": "0.1",
 	"FriendlyName": "GSTN Input",
-	"Description": "Fighting-game style input for any project: buffered commands, motions, chords, charges, priorities and command to GameplayAbility bindings. Pure logic (GSTNInputCore): needs only Gameplay Tags, Developer Settings and Enhanced Input. The simulation adapter for the Network Prediction fork lives in the separate GSTNInputNP plugin. GSTNInputDebug is the development tooling (input display), left out of Shipping.",
+	"Description": "Fighting-game style input: pure core (GSTNInputCore), Network Prediction simulation adapter (GSTNInputNP), and development/PIE input display tooling (GSTNInputDebug, GSTNInputNPDebug, excluded from Shipping).",
 	"Category": "Gameplay",
 	"CreatedBy": "xJusteen47",
 	"CreatedByURL": "",
@@ -21,7 +21,20 @@
 			"LoadingPhase": "Default"
 		},
 		{
+			"Name": "GSTNInputNP",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		},
+		{
 			"Name": "GSTNInputDebug",
+			"Type": "Runtime",
+			"LoadingPhase": "Default",
+			"TargetConfigurationDenyList": [
+				"Shipping"
+			]
+		},
+		{
+			"Name": "GSTNInputNPDebug",
 			"Type": "Runtime",
 			"LoadingPhase": "Default",
 			"TargetConfigurationDenyList": [
@@ -36,6 +49,22 @@
 		},
 		{
 			"Name": "GSTNCore",
+			"Enabled": true
+		},
+		{
+			"Name": "GameplayAbilities",
+			"Enabled": true
+		},
+		{
+			"Name": "AbilitySystemSimulation",
+			"Enabled": true
+		},
+		{
+			"Name": "NetworkPrediction",
+			"Enabled": true
+		},
+		{
+			"Name": "Mover",
 			"Enabled": true
 		}
 	]

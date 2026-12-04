@@ -833,8 +833,6 @@ bool FGSTN_TableMissingMoveFallbackTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
-
 // Owner 2026-11-25: the dodge is entered with its button, with crouch + stick + jump (Odyssey long jump), or both, as an option. The compiler
 // mirrors every dodge row under Command.Defence.Dodge.CrouchJump with the crouch-jump slot and drops the button rows when only the new method is on
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_TableDodgeInputMethodTest, "GSTNCombat.Core.Table.DodgeInputMethod", GSTN_CORE_TEST_FLAGS)
@@ -907,3 +905,5 @@ bool FGSTN_TableDodgeInputMethodTest::RunTest(const FString& Parameters)
 	FGSTN_ActiveGameRules::Set(Previous);
 	return true;
 }
+
+#endif // WITH_DEV_AUTOMATION_TESTS
