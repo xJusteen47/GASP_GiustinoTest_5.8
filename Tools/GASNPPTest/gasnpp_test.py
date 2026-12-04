@@ -1295,7 +1295,9 @@ class _Run:
                 self.sim.append({'t': editor_sample['t'] - (newest - e['t']) / 1000.0, side: {'ms': e['t'], 'tags': set(e['tags']), 'loc': tuple(e['loc']), 'yaw': e.get('yaw'),
                                                                                               'vel': tuple(e['vel']), 'mode': e['mode'],
                                                                                               'rs': bool(e.get('rs')), 'fr': e.get('fr'), 'seq': self._seq,
-                                                                                              'stage': e.get('stage', -1), 'runfr': e.get('runfr', -1), 'skid': e.get('skid', -1)}})
+                                                                                              'stage': e.get('stage', -1), 'runfr': e.get('runfr', -1), 'skid': e.get('skid', -1),
+                                                                                              'mont': e.get('mont', ''), 'tl': e.get('tl', -1), 'tlf': e.get('tlf', -1), 'tlc': e.get('tlc', ''),
+                                                                                              'hs': bool(e.get('hs'))}})
 
     def run(self, steps):
         """Restarts the clock and runs the timeline; the last step must be finish()."""
