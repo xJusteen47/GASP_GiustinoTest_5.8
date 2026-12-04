@@ -63,7 +63,7 @@ namespace
 		}
 		for (const FGSTN_AbilityBinding& Binding : Set.Bindings)
 		{
-			AddAbilityPath(Resolved.Abilities, Binding.Ability.ToSoftObjectPath());
+			AddAbilityPath(Resolved.Abilities, FGSTN_LoadoutAssembly::GetBindingAbilityPath(Binding));
 		}
 		Resolved.Abilities.Sort([](const FSoftObjectPath& A, const FSoftObjectPath& B) { return A.ToString() < B.ToString(); });
 		return Resolved;

@@ -467,10 +467,8 @@ void UGSTN_CombatSimComponent::AppendMoveTags(int32 Timeline, int32 Binding, FGa
 			OutTags.AddTag(Set.Table.Commands[CommandIndex].Tag);
 		}
 	}
-	if (Set.TimelineRegistry.IsValidIndex(Timeline) && Set.TimelineRegistry[Timeline])
-	{
-		OutTags.AppendTags(Set.TimelineRegistry[Timeline]->GetDefaultObject<UGSTN_GA_BaseCombat>()->GetAssetTags());
-	}
+	// The entry's tags (its class's plus its move's), so a hit of a data-only move carries the move's identity
+	Set.GetEntryTags(Timeline, OutTags);
 }
 
 bool UGSTN_CombatSimComponent::ServerRespawn()

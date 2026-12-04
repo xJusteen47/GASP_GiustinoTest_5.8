@@ -59,6 +59,12 @@ struct FGSTN_CompiledBinding
 
 	/** The binding's own slot, for a binding whose priority offset or buffer differs from the command's. Null = the command's */
 	const FGSTN_InputSlotSpec* Slot = nullptr;
+
+	/**
+	 * Tags the CommandExecuted event carries on top of the ability's asset tags: the identity tags of the move asset the binding names (set by
+	 * the combat table converter; this module never learns what a move is). Empty for a binding that names a class
+	 */
+	FGameplayTagContainer EventTags;
 };
 
 /**

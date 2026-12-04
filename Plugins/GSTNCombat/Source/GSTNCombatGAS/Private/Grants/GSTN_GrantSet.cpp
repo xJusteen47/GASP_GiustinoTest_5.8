@@ -26,7 +26,7 @@ void UGSTN_GrantSet::Validate(TArray<FText>& OutErrors, TArray<FText>& OutWarnin
 	}
 	for (const FGSTN_AbilityBinding& Binding : Bindings)
 	{
-		if (!Binding.Command.IsValid() || Binding.Ability.IsNull())
+		if (!Binding.Command.IsValid() || (Binding.Ability.IsNull() && Binding.Move.IsNull()))
 		{
 			OutWarnings.Add(FText::FromString(TEXT("A binding without a command or an ability does nothing")));
 		}

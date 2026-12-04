@@ -25,6 +25,18 @@ enum class EGSTN_EntrySource : uint8
 };
 
 /**
+ * One distinct (ability, timeline override, move) triple a timeline ability can be started with. Move is the move asset (UGSTN_MoveDefinition,
+ * an opaque path here) the entry came from, empty for a binding that names a class: two moves on one class with the same timeline are still
+ * two entries, each with its own cost, cooldown and tags
+ */
+struct GSTNCOMBATCORE_API FGSTN_TimelineRegistryEntry
+{
+	FSoftObjectPath Ability;
+	FSoftObjectPath TimelineOverride;
+	FSoftObjectPath Move;
+};
+
+/**
  * A binding as the compiler reads it: plain values with the ability as an opaque soft path. The compiler never loads or
  * inspects an ability class, so this module needs no ability-system type; the layer that owns the kit and weapon assets turns
  * its binding type into this one (GSTNCombatGAS, FGSTN_LoadoutAssembly).
@@ -43,6 +55,13 @@ struct GSTNCOMBATCORE_API FGSTN_BindingInput
 
 	/** Opaque key of the shared timeline the binding replaces the ability's own with (timeline abilities only) */
 	FSoftObjectPath TimelineOverride;
+
+	/**
+	 * Opaque key of the move asset the binding names (empty for a binding that names a class). The layer that owns the assets has resolved
+	 * it already: Ability is the move's Behaviour and TimelineOverride its active variant's timeline. The compiler only carries it into the
+	 * registry, so the entry knows its move
+	 */
+	FSoftObjectPath Move;
 
 	/** Added to the slot's priority offset for this binding only */
 	int32 PriorityOffset = 0;
@@ -129,6 +148,12 @@ struct GSTNCOMBATCORE_API FGSTN_CompileInput
 	 * Must be a pure function of the path: it decides the registry, which every machine rebuilds identically.
 	 */
 	TFunction<bool(const FSoftObjectPath&)> IsTimelineAbility;
+
+	/**
+	 * Registry entries no row binds: the phases of the bound moves, their reachable moves and stance moves (the layer that owns the move
+	 * assets lists them). They join the registry like the rows' entries (sorted, de-duplicated) and their abilities are granted
+	 */
+	TArray<FGSTN_TimelineRegistryEntry> ExtraTimelines;
 };
 
 /** One row of the compiled table: a command bound to an ability in a context. The combat sync state carries the index of a row, never a tag */
@@ -158,20 +183,13 @@ struct GSTNCOMBATCORE_API FGSTN_CompiledEntry
 	FGSTN_CommandPriority Priority;
 };
 
-/** One distinct (ability, timeline override) pair a timeline ability can be started with */
-struct GSTNCOMBATCORE_API FGSTN_TimelineRegistryEntry
-{
-	FSoftObjectPath Ability;
-	FSoftObjectPath TimelineOverride;
-};
-
 /**
  * The compiled command table of one loadout (combat-m3 9): what every command starts in every context, plus the registry of
  * timeline abilities. It is rebuilt on every machine from the replicated loadout, so everything in it is a function of the
  * inputs and nothing else; the sync state refers to rows and registry slots by index.
  *
  * Order: kit rows, then weapon 0..N, then super slots; inside each source by command tag name (rows of one command keep the
- * order the data lists them in). The registry is sorted by (ability path, override path) with duplicates removed.
+ * order the data lists them in). The registry is sorted by (ability path, override path, move path) with duplicates removed.
  */
 struct GSTNCOMBATCORE_API FGSTN_CompiledBindingTable
 {
@@ -203,8 +221,8 @@ struct GSTNCOMBATCORE_API FGSTN_CompiledBindingTable
 	/** The slot of the row with the binding's priority offset and buffer applied */
 	FGSTN_InputSlotSpec MakeEffectiveSlot(const FGSTN_CompiledEntry& Entry) const;
 
-	/** Registry index of the pair, INDEX_NONE if absent */
-	int32 FindRegistryIndex(const FSoftObjectPath& Ability, const FSoftObjectPath& TimelineOverride) const;
+	/** Registry index of the triple (Move empty = a class's entry), INDEX_NONE if absent */
+	int32 FindRegistryIndex(const FSoftObjectPath& Ability, const FSoftObjectPath& TimelineOverride, const FSoftObjectPath& Move = FSoftObjectPath()) const;
 
 	/**
 	 * The table as bytes, for comparing two compiles and for a content signature. Tags are written as names in name order,

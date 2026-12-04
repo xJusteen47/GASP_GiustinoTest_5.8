@@ -17,6 +17,8 @@ namespace GSTNCombatAssetTypes
 	inline FPrimaryAssetType Super() { return FPrimaryAssetType(TEXT("GSTN_Super")); }
 	inline FPrimaryAssetType SuperInputScheme() { return FPrimaryAssetType(TEXT("GSTN_SuperInputScheme")); }
 	inline FPrimaryAssetType Skin() { return FPrimaryAssetType(TEXT("GSTN_Skin")); }
+	/** A move as an asset (UGSTN_MoveDefinition, prefix MD_) */
+	inline FPrimaryAssetType Move() { return FPrimaryAssetType(TEXT("GSTN_Move")); }
 
 	/** Most supers a kit can have (SuperSlotCount is 0 to this) */
 	constexpr int32 MaxSuperSlots = 8;

@@ -65,6 +65,9 @@ class GSTNCOMBATNP_API UGSTN_MoveCosmeticsComponent : public UActorComponent
 	GENERATED_BODY()
 
 public:
+	/** The windows of registry entry Entry: its move asset's (FGSTN_MoveCosmeticsExt) when it has them, else its class's */
+	static TConstArrayView<FGSTN_MoveCosmeticWindow> ResolveWindows(const UGSTN_CombatTableSet* Tables, int32 Entry, const UGSTN_GA_BaseCombat* Move);
+
 	UGSTN_MoveCosmeticsComponent();
 
 	/** Master switch */
@@ -128,7 +131,7 @@ private:
 	/** Loads the effects and sounds of every move of a table set once (presentation: a synchronous load the first time a loadout is seen) */
 	void PreloadTables(const UGSTN_CombatTableSet* Tables);
 
-	void Begin(const FGSTN_MoveCosmeticKey& Key, const UGSTN_GA_BaseCombat* Move);
+	void Begin(const FGSTN_MoveCosmeticKey& Key, const UGSTN_GA_BaseCombat* Move, TConstArrayView<FGSTN_MoveCosmeticWindow> Windows);
 	void End(const FGSTN_MoveCosmeticTracker::FEnded& Ended);
 	void SetHitstopPause(bool bHitstop);
 	USkeletalMeshComponent* ResolveMesh();

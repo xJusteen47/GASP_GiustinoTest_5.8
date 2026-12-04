@@ -86,9 +86,10 @@ void FGSTN_PrimaryKitDefinitionCustomization::CustomizeDetails(IDetailLayoutBuil
 	const FSlateColor Header = FSlateColor::UseSubduedForeground();
 	AddCell(*Grid, 0, 0, LOCTEXT("ColCommand", "Comando"), Header, true);
 	AddCell(*Grid, 1, 0, LOCTEXT("ColContext", "Ground/Air"), Header, true);
-	AddCell(*Grid, 2, 0, LOCTEXT("ColAbility", "Ability"), Header, true);
-	AddCell(*Grid, 3, 0, LOCTEXT("ColSource", "Sorgente"), Header, true);
-	AddCell(*Grid, 4, 0, LOCTEXT("ColStatus", "Note"), Header, true);
+	AddCell(*Grid, 2, 0, LOCTEXT("ColMove", "Mossa"), Header, true);
+	AddCell(*Grid, 3, 0, LOCTEXT("ColAbility", "Ability"), Header, true);
+	AddCell(*Grid, 4, 0, LOCTEXT("ColSource", "Sorgente"), Header, true);
+	AddCell(*Grid, 5, 0, LOCTEXT("ColStatus", "Note"), Header, true);
 	int32 Problems = 0;
 	for (int32 Index = 0; Index < Rows.Num(); ++Index)
 	{
@@ -97,9 +98,10 @@ void FGSTN_PrimaryKitDefinitionCustomization::CustomizeDetails(IDetailLayoutBuil
 		const int32 Line = Index + 1;
 		AddCell(*Grid, 0, Line, FText::FromString(Row.Command.ToString().Replace(TEXT("Command."), TEXT(""))), Color);
 		AddCell(*Grid, 1, Line, FText::FromString(Row.Context), Color);
-		AddCell(*Grid, 2, Line, FText::FromString(Row.Ability.IsEmpty() ? FString(TEXT("-")) : Row.Ability), Color);
-		AddCell(*Grid, 3, Line, FText::FromString(Row.Source), Color);
-		AddCell(*Grid, 4, Line, FGSTN_KitMoveMap::StatusText(Row.Status), Color);
+		AddCell(*Grid, 2, Line, FText::FromString(Row.Move.IsEmpty() ? FString(TEXT("-")) : Row.Move), Color);
+		AddCell(*Grid, 3, Line, FText::FromString(Row.Ability.IsEmpty() ? FString(TEXT("-")) : Row.Ability), Color);
+		AddCell(*Grid, 4, Line, FText::FromString(Row.Source), Color);
+		AddCell(*Grid, 5, Line, FGSTN_KitMoveMap::StatusText(Row.Status), Color);
 		Problems += Row.Status == EGSTN_MoveMapStatus::Conflict || Row.Status == EGSTN_MoveMapStatus::NoAbility ? 1 : 0;
 	}
 
