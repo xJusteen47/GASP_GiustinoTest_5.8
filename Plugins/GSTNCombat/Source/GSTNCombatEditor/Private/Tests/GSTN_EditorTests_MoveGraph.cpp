@@ -1,105 +1,85 @@
-// Move-as-asset phase 2: the rules of a move asset against what the graph of its Behaviour asks of it (FGSTN_MoveGraphRules), pure: the graph's
-// references are written by hand, so no Blueprint is compiled.
+// The tests of the move graph authoring library (CP3 of the Blueprint seams): a script builds a working move graph without a hand on the editor.
+// The Blueprint is made here, in a temporary package, from the real ability class and compiled for real; no project content is loaded.
 
-#include "Input/GSTN_CombatCommandTags.h"
-#include "Kits/GSTN_MoveDefinition.h"
+#include "Abilities/GSTN_GA_BaseCombat.h"
+#include "Engine/Blueprint.h"
+#include "Engine/BlueprintGeneratedClass.h"
+#include "Graph/GSTN_MoveGraphAuthoring.h"
+#include "Kismet2/KismetEditorUtilities.h"
 #include "Misc/AutomationTest.h"
-#include "Timeline/GSTN_CombatTimeline.h"
 #include "UObject/StrongObjectPtr.h"
-#include "Validation/GSTN_MoveGraphRules.h"
-#include "Validation/GSTN_ValidationReport.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
-namespace GSTNMoveGraphTest
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_MoveGraphAuthoringTest, "GSTNCombat.Editor.MoveGraph.BuildsAndCompiles",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+bool FGSTN_MoveGraphAuthoringTest::RunTest(const FString& Parameters)
 {
-	// Any three valid tags stand for parameters (native tags cannot be declared in an editor module): the rules compare tags, not their roots
-	FGameplayTag ParamTag(int32 Index)
+	using Lib = UGSTN_MoveGraphAuthoring;
+	const FString Name = FString::Printf(TEXT("GSTNMoveGraphTest_%s"), *FGuid::NewGuid().ToString(EGuidFormats::Digits));
+	TStrongObjectPtr<UPackage> Package(CreatePackage(*(FString(TEXT("/Temp/")) + Name)));
+	TStrongObjectPtr<UBlueprint> Blueprint(FKismetEditorUtilities::CreateBlueprint(UGSTN_GA_BaseCombat::StaticClass(), Package.Get(), FName(*Name),
+		BPTYPE_Normal, UBlueprint::StaticClass(), UBlueprintGeneratedClass::StaticClass(), FName(TEXT("GSTNMoveGraphTest"))));
+	if (!TestTrue(TEXT("the ability Blueprint was made"), Blueprint.IsValid()))
 	{
-		const FGameplayTag Tags[] = { GSTNCommandTags::Attack_Neutral, GSTNCommandTags::Strong_Neutral, GSTNCommandTags::Special_Neutral };
-		return Tags[Index];
+		return false;
 	}
+	UBlueprint* BP = Blueprint.Get();
 
-	int32 Count(const FGSTN_ValidationReport& Report, FName Code, EGSTN_Severity Severity)
+	FString Error;
+	TestFalse(TEXT("an unknown type is refused"), Lib::SetMemberVariable(BP, TEXT("Bad"), TEXT("quaternion"), FString(), FString(), FString(), Error));
+	TestTrue(TEXT("the sync state variable"), Lib::SetMemberVariable(BP, TEXT("State"), TEXT("struct:/Script/AbilitySystemSimulation.SyncInteger"),
+		FString(), TEXT("Example"), TEXT("0 idle, 1 armed"), Error));
+	TestTrue(TEXT("a tag setting"), Lib::SetMemberVariable(BP, TEXT("WindowTag"), TEXT("struct:/Script/GameplayTags.GameplayTag"),
+		TEXT("(TagName=\"\")"), TEXT("Example"), FString(), Error));
+	TArray<FString> Messages;
+	TestEqual(TEXT("the empty Blueprint compiles"), Lib::CompileAndReport(BP, Messages), 0);
+
+	// On Move Key -> Branch(KeyTag matches WindowTag) -> Set State (Make Sync Integer 1) -> Open Move Tag Window(WindowTag, 12)
+	const FString OnKey = Lib::AddEventNode(BP, TEXT("K2_OnMoveKey"), 0, 0, Error);
+	const FString Matches = Lib::AddCallNode(BP, TEXT("/Script/GameplayTags.BlueprintGameplayTagLibrary"), TEXT("MatchesTag"), 300, 150, Error);
+	const FString Tag = Lib::AddVariableNode(BP, TEXT("WindowTag"), false, 0, 250, Error);
+	const FString Branch = Lib::AddBranchNode(BP, 600, 0, Error);
+	const FString Make = Lib::AddStructNode(BP, TEXT("/Script/AbilitySystemSimulation.SyncInteger"), true, 700, 200, Error);
+	const FString Set = Lib::AddVariableNode(BP, TEXT("State"), true, 900, 0, Error);
+	const FString Open = Lib::AddCallNode(BP, FString(), TEXT("OpenMoveTagWindow"), 1200, 0, Error);
+	if (!TestTrue(TEXT("every node was made: ") + Error, !OnKey.IsEmpty() && !Matches.IsEmpty() && !Tag.IsEmpty() && !Branch.IsEmpty() && !Make.IsEmpty()
+		&& !Set.IsEmpty() && !Open.IsEmpty()))
 	{
-		int32 N = 0;
-		for (const FGSTN_ValidationFinding& Finding : Report.Findings)
-		{
-			N += Finding.Code == Code && Finding.Severity == Severity ? 1 : 0;
-		}
-		return N;
+		return false;
 	}
-
-	UGSTN_MoveDefinition* MakeMove(const TCHAR* Name, UGSTN_CombatTimeline* Main)
+	TestTrue(TEXT("a pin that does not exist is reported"), !Lib::ConnectPins(BP, OnKey, TEXT("NoSuchPin"), Branch, TEXT("execute"), Error) && Error.Contains(TEXT("NoSuchPin")));
+	const TPair<bool, const TCHAR*> Links[] = {
+		{ Lib::ConnectPins(BP, OnKey, TEXT("then"), Branch, TEXT("execute"), Error), TEXT("event -> branch") },
+		{ Lib::ConnectPins(BP, OnKey, TEXT("KeyTag"), Matches, TEXT("TagOne"), Error), TEXT("key tag -> matches") },
+		{ Lib::ConnectPins(BP, Tag, NAME_None, Matches, TEXT("TagTwo"), Error), TEXT("setting -> matches") },
+		{ Lib::ConnectPins(BP, Matches, TEXT("ReturnValue"), Branch, TEXT("Condition"), Error), TEXT("matches -> condition") },
+		{ Lib::ConnectPins(BP, Branch, TEXT("then"), Set, TEXT("execute"), Error), TEXT("branch -> set") },
+		{ Lib::ConnectPins(BP, Make, NAME_None, Set, TEXT("State"), Error), TEXT("make -> set value") },
+		{ Lib::ConnectPins(BP, Set, TEXT("then"), Open, TEXT("execute"), Error), TEXT("set -> open window") },
+		{ Lib::ConnectPins(BP, Tag, NAME_None, Open, TEXT("Tag"), Error), TEXT("setting -> window tag") },
+	};
+	for (const TPair<bool, const TCHAR*>& Link : Links)
 	{
-		UGSTN_MoveDefinition* Move = NewObject<UGSTN_MoveDefinition>(GetTransientPackage(), MakeUniqueObjectName(GetTransientPackage(), UGSTN_MoveDefinition::StaticClass(), Name), RF_Transient);
-		FGSTN_MoveVariant& Variant = Move->Variants.AddDefaulted_GetRef();
-		Variant.Label = TEXT("v1");
-		Variant.Timeline = Main;
-		return Move;
+		TestTrue(Link.Value, Link.Key);
 	}
-}
+	TestTrue(TEXT("pin defaults: ") + Error, Lib::SetPinDefault(BP, Make, TEXT("Value"), TEXT("1"), Error)
+		&& Lib::SetPinDefault(BP, Open, TEXT("Frames"), TEXT("12"), Error) && Lib::SetPinDefault(BP, Matches, TEXT("bExactMatch"), TEXT("true"), Error));
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_MoveGraphRulesTest, "GSTNCombat.Editor.MoveAsset.GraphRules", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
-bool FGSTN_MoveGraphRulesTest::RunTest(const FString& Parameters)
-{
-	using namespace GSTNMoveGraphTest;
-	const FGameplayTag ParamDeclared = ParamTag(0);
-	const FGameplayTag ParamOverride = ParamTag(1);
-	const FGameplayTag ParamMissing = ParamTag(2);
-	TStrongObjectPtr<UGSTN_CombatTimeline> Main(NewObject<UGSTN_CombatTimeline>(GetTransientPackage()));
-	TStrongObjectPtr<UGSTN_CombatTimeline> Charge(NewObject<UGSTN_CombatTimeline>(GetTransientPackage()));
-	TStrongObjectPtr<UGSTN_MoveDefinition> Move(MakeMove(TEXT("MD_EdGraph"), Main.Get()));
-	TStrongObjectPtr<UGSTN_MoveDefinition> Reached(MakeMove(TEXT("MD_EdGraphReached"), Main.Get()));
-	TStrongObjectPtr<UGSTN_MoveDefinition> Stray(MakeMove(TEXT("MD_EdGraphStray"), Main.Get()));
-	Move->Kind = EGSTN_MoveKind::Phased;
-	Move->Variants[0].Phases.Add(TEXT("Carica"), Charge.Get());
-	Move->Variants[0].ParameterOverrides.Add(ParamOverride, 2.f);
-	Move->Parameters.Add(ParamDeclared, 30.f);
-	FGSTN_MoveVariableDecl& Variable = Move->Variables.AddDefaulted_GetRef();
-	Variable.Name = TEXT("Charged");
-	Move->ReachableMoves.Add(Reached.Get());
+	TestEqual(TEXT("the graph compiles: ") + FString::Join(Messages, TEXT(" | ")), Lib::CompileAndReport(BP, Messages), 0);
+	TArray<FString> Findings;
+	TestEqual(TEXT("no simulation rule error"), Lib::CheckSimulationRules(BP, Findings), 0);
+	TestEqual(TEXT("no finding at all (a sync write, no latent node): ") + FString::Join(Findings, TEXT(" | ")), Findings.Num(), 0);
+	const TArray<FString> Lines = Lib::DescribeEventGraph(BP);
+	TestTrue(TEXT("the description lists the links"), Lines.ContainsByPredicate([](const FString& Line) { return Line.Contains(TEXT("-> ")); }));
 
-	// What the graph asks and the move has: nothing to say
-	FGSTN_MoveGraphRefs Good;
-	Good.Phases = { TEXT("Carica") };
-	Good.Params = { ParamDeclared, ParamOverride };
-	Good.Variables = { TEXT("Charged") };
-	Good.StartedMoves = { FSoftObjectPath(Reached.Get()) };
-	FGSTN_ValidationReport Clean;
-	FGSTN_MoveGraphRules::CheckMove(*Move, Good, Clean);
-	TestEqual(TEXT("a graph that asks for what the move has: no finding"), Clean.Findings.Num(), 0);
+	TestTrue(TEXT("a rerun can start from an empty graph"), Lib::ClearEventGraph(BP) >= 7);
+	TestTrue(TEXT("and the variables stay"), Lib::SetMemberVariable(BP, TEXT("State"), TEXT("struct:/Script/AbilitySystemSimulation.SyncInteger"),
+		FString(), FString(), FString(), Error));
 
-	// What it lacks
-	FGSTN_MoveGraphRefs Bad;
-	Bad.Phases = { TEXT("RilascioPieno") };
-	Bad.Params = { ParamMissing };
-	Bad.Variables = { TEXT("Released") };
-	Bad.StartedMoves = { FSoftObjectPath(Stray.Get()) };
-	FGSTN_ValidationReport Report;
-	FGSTN_MoveGraphRules::CheckMove(*Move, Bad, Report);
-	TestEqual(TEXT("a phase the active variant lacks is an error"), Count(Report, TEXT("Move.PhaseMissing"), EGSTN_Severity::Error), 1);
-	TestEqual(TEXT("an undeclared parameter is a warning"), Count(Report, TEXT("Move.ParamUndeclared"), EGSTN_Severity::Warning), 1);
-	TestEqual(TEXT("an undeclared variable is an error"), Count(Report, TEXT("Move.VariableUndeclared"), EGSTN_Severity::Error), 1);
-	TestEqual(TEXT("a started move not in Reachable Moves is an error"), Count(Report, TEXT("Move.NotReachable"), EGSTN_Severity::Error), 1);
-
-	// The asset's own rules come through the same report: a stance with no way out
-	Move->Kind = EGSTN_MoveKind::Stance;
-	Move->StanceEnterPhase = NAME_None;
-	Move->StanceLoopPhase = TEXT("Carica");
-	FGSTN_ValidationReport Stance;
-	FGSTN_MoveGraphRules::CheckMove(*Move, FGSTN_MoveGraphRefs(), Stance);
-	TestEqual(TEXT("a stance with no way out is reported"), Count(Stance, TEXT("Move.Asset"), EGSTN_Severity::Error), 1);
-
-	// A kit whose move starts a move the kit also binds: a warning (usually a cancel window)
-	TMap<FSoftObjectPath, TArray<FSoftObjectPath>> Started;
-	Started.Add(FSoftObjectPath(Move.Get()), { FSoftObjectPath(Reached.Get()) });
-	FGSTN_ValidationReport Kit;
-	FGSTN_MoveGraphRules::CheckKitStarts({ FSoftObjectPath(Move.Get()) }, Started, Kit);
-	TestEqual(TEXT("a start of a move the kit does not bind: nothing"), Kit.Findings.Num(), 0);
-	FGSTN_MoveGraphRules::CheckKitStarts({ FSoftObjectPath(Move.Get()), FSoftObjectPath(Reached.Get()) }, Started, Kit);
-	TestEqual(TEXT("a start of a move the kit binds: a warning"), Count(Kit, TEXT("Move.StartOfBoundMove"), EGSTN_Severity::Warning), 1);
+	Package->ClearDirtyFlag();
+	BP->ClearFlags(RF_Standalone | RF_Public);
 	return true;
 }
 
-#endif
+#endif // WITH_DEV_AUTOMATION_TESTS
