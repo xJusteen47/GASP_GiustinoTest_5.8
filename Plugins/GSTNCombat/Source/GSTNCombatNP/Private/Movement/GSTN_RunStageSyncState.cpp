@@ -22,6 +22,7 @@
 #include "Simulation/GSTN_CombatSimComponent.h"
 #include "Simulation/GSTN_CombatVictim.h"
 #include "Stats/GSTN_StatsScaling.h"
+#include "Timeline/GSTN_AirMomentumTrack.h"
 #include "UObject/UnrealType.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(GSTN_RunStageSyncState)
@@ -51,9 +52,9 @@ bool FGSTN_RunStageSyncState::NetSerialize(FArchive& Ar, UPackageMap* Map, bool&
 void FGSTN_RunStageSyncState::ToString(FAnsiStringBuilderBase& Out) const
 {
 	Super::ToString(Out);
-	Out.Appendf("RunStage: %d  InStage: %d  SinceStart: %d  SinceRelease: %d  Carried: %.1f (%d/%d frames, source %d)  Air: %d takeoff %.1f stage %d  Stamp: %d  Dash: %d (top %.1f)  Reverse: %d  Entry: %d (stage from frame %d)\n", Run.Stage + 1, Run.FramesInStage,
+	Out.Appendf("RunStage: %d  InStage: %d  SinceStart: %d  SinceRelease: %d  Carried: %.1f (%d/%d frames, source %d)  Air: %d takeoff %.1f stage %d  Stamp: %d  Dash: %d (top %.1f)  Reverse: %d  Entry: %d (stage from frame %d)  AirEntry: %d mask %x\n", Run.Stage + 1, Run.FramesInStage,
 		Run.FramesSinceMoveStart, Run.FramesSinceStickRelease, Run.CarriedSpeed, Run.FramesSinceCarry, Run.CarryWindow, static_cast<int32>(Run.CarrySource),
-		Run.bAirborne ? 1 : 0, Run.TakeoffSpeed, Run.TakeoffStage + 1, Run.StampFrames, Run.DashFrames, Run.DashTopSpeed, Run.ReverseFrames, Run.EntryFrames, Run.StageEnteredFrame);
+		Run.bAirborne ? 1 : 0, Run.TakeoffSpeed, Run.TakeoffStage + 1, Run.StampFrames, Run.DashFrames, Run.DashTopSpeed, Run.ReverseFrames, Run.EntryFrames, Run.StageEnteredFrame, Run.AirEntryTimelineStart, static_cast<uint32>(Run.AirEntryMask));
 }
 
 bool FGSTN_RunStageSyncState::ShouldReconcile(const FMoverDataStructBase& AuthorityState) const
@@ -65,7 +66,8 @@ bool FGSTN_RunStageSyncState::ShouldReconcile(const FMoverDataStructBase& Author
 		|| Run.CarrySource != Authority.CarrySource || !FMath::IsNearlyEqual(Run.CarriedSpeed, Authority.CarriedSpeed, 0.5f)
 		|| Run.CarryWindow != Authority.CarryWindow || Run.bAirborne != Authority.bAirborne || Run.TakeoffStage != Authority.TakeoffStage
 		|| !FMath::IsNearlyEqual(Run.TakeoffSpeed, Authority.TakeoffSpeed, 0.5f)
-		|| Run.StampFrames != Authority.StampFrames || Run.DashFrames != Authority.DashFrames || !FMath::IsNearlyEqual(Run.DashTopSpeed, Authority.DashTopSpeed, 0.5f) || Run.ReverseFrames != Authority.ReverseFrames || Run.EntryFrames != Authority.EntryFrames || !Run.ExternalVelocity.Equals(Authority.ExternalVelocity, 0.5);
+		|| Run.StampFrames != Authority.StampFrames || Run.DashFrames != Authority.DashFrames || !FMath::IsNearlyEqual(Run.DashTopSpeed, Authority.DashTopSpeed, 0.5f) || Run.ReverseFrames != Authority.ReverseFrames || Run.EntryFrames != Authority.EntryFrames || !Run.ExternalVelocity.Equals(Authority.ExternalVelocity, 0.5)
+		|| Run.AirEntryTimelineStart != Authority.AirEntryTimelineStart || Run.AirEntryMask != Authority.AirEntryMask;
 }
 
 void FGSTN_RunStageSyncState::Interpolate(const FMoverDataStructBase& From, const FMoverDataStructBase& To, float Pct)
@@ -250,6 +252,8 @@ int32 FGSTN_RunStageMover::ApplyAirValues(UMoverComponent& MoverComp, const FGST
 	// A move that asks for its own air control (the ground dodge's long jump, owner 2026-11-17) replaces stat, authored value and stage scale
 	const UGSTN_CombatSimComponent* Combat = FindCombat(MoverComp);
 	const float MoveControl = Combat ? Combat->GetRunningMoveAirControl() : -1.f;
+	// The running move's Air Momentum tracks (owner 2026-12-04) scale whatever control the frame has, in the air only
+	const float TrackControl = bAirborne && Combat ? Combat->ReadRunningAirModifier().AirControl : 1.f;
 	int32 Written = 0;
 	for (const TPair<FName, TObjectPtr<UBaseMovementMode>>& Entry : MoverComp.MovementModes)
 	{
@@ -260,7 +264,7 @@ int32 FGSTN_RunStageMover::ApplyAirValues(UMoverComponent& MoverComp, const FGST
 		}
 		const UFallingMode* BaseFalling = Cast<UFallingMode>(Mode->GetArchetype());
 		const float Authored = BaseFalling ? BaseFalling->AirControlPercentage : 1.f;
-		const float Control = MoveControl >= 0.f ? FMath::Min(MoveControl, 1.f) : FMath::Clamp((StatControl >= 0.f ? StatControl : Authored) * Scale, 0.f, 1.f);
+		const float Control = FMath::Clamp((MoveControl >= 0.f ? FMath::Min(MoveControl, 1.f) : FMath::Clamp((StatControl >= 0.f ? StatControl : Authored) * Scale, 0.f, 1.f)) * TrackControl, 0.f, 1.f);
 		if (UFallingMode* Falling = Cast<UFallingMode>(Mode))
 		{
 			Falling->AirControlPercentage = Control;
@@ -356,6 +360,16 @@ void FGSTN_RunStageMover::PostMovement(UMoverComponent& MoverComp, const FMoverT
 		if (Combat->ConsumeAirMomentumExternal(TimeStep.BaseSimTimeMs, ModelExternal, ModelProposed))
 		{
 			External = FGSTN_AirMomentumLogic::ClampExternalToMoved(ModelExternal, ModelProposed, Input.GroundVelocity, Momentum.ExternalMinSpeed);
+			// The model ran this substep with the running move's live Air Momentum tracks, so their entries were applied (ApplyAirMomentum):
+			// remember them, so the next substeps and frames of the same move do not apply them again
+			int32 TimelineStart = INDEX_NONE;
+			const FGSTN_AirMoveModifier Modifier = Combat->ReadRunningAirModifier(&TimelineStart);
+			if (TimelineStart != INDEX_NONE && Modifier.LiveMask != 0)
+			{
+				const uint32 Previous = Entry.Run.AirEntryTimelineStart == TimelineStart ? static_cast<uint32>(Entry.Run.AirEntryMask) : 0u;
+				Entry.Run.AirEntryTimelineStart = TimelineStart;
+				Entry.Run.AirEntryMask = static_cast<int32>(Previous | Modifier.LiveMask);
+			}
 		}
 		else if (HasExternalPushMove(OutputSyncState))
 		{
@@ -363,6 +377,14 @@ void FGSTN_RunStageMover::PostMovement(UMoverComponent& MoverComp, const FMoverT
 		}
 	}
 	Entry.Run.ExternalVelocity = External;
+	// Entry bits of a move that is no longer running mean nothing: cleared (outside a move the network form carries one bit for them)
+	int32 RunningStart = INDEX_NONE;
+	Combat->ReadRunningAirModifier(&RunningStart);
+	if (RunningStart != Entry.Run.AirEntryTimelineStart)
+	{
+		Entry.Run.AirEntryTimelineStart = INDEX_NONE;
+		Entry.Run.AirEntryMask = 0;
+	}
 }
 
 bool FGSTN_RunStageMover::HasExternalPushMove(const FMoverSyncState& SyncState)
@@ -406,9 +428,22 @@ bool FGSTN_RunStageMover::ApplyAirMomentum(const UMoverComponent& MoverComp, con
 	{
 		return false;
 	}
-	const FGSTN_AirMomentumTuning& Momentum = Tuning->RunStages.Air.Momentum;
 	const FVector Up = MoverComp.GetUpDirection().GetSafeNormal().IsNearlyZero() ? FVector::UpVector : MoverComp.GetUpDirection().GetSafeNormal();
 	const FGSTN_RunStageState* Run = Find(StartState.SyncState);
+
+	// The running move's Air Momentum tracks (owner 2026-12-04): scaled accelerations, brake and inertia, a scaled cap, and the entry momentum of
+	// the tracks live for the first time in this move (their bits are not in the run state of the start of the substep yet)
+	const UGSTN_CombatSimComponent* Combat = FindCombat(MoverComp);
+	int32 TimelineStart = INDEX_NONE;
+	const FGSTN_CombatTimelineData* MoveData = nullptr;
+	const FGSTN_AirMoveModifier Modifier = Combat ? Combat->ReadRunningAirModifier(&TimelineStart, &MoveData) : FGSTN_AirMoveModifier();
+	const FGSTN_AirMomentumTuning Momentum = FGSTN_AirMomentumTrackLogic::ApplyToTuning(Tuning->RunStages.Air.Momentum, Modifier);
+	uint32 NewEntries = 0;
+	if (MoveData && Modifier.LiveMask != 0)
+	{
+		const uint32 Applied = Run && Run->AirEntryTimelineStart == TimelineStart ? static_cast<uint32>(Run->AirEntryMask) : 0u;
+		NewEntries = Modifier.LiveMask & ~Applied;
+	}
 
 	// No steering under a movement lock (stats factor 0: hitstun, a reaction), like the stats' contract on the ground
 	float Factor = 1.f;
@@ -440,7 +475,7 @@ bool FGSTN_RunStageMover::ApplyAirMomentum(const UMoverComponent& MoverComp, con
 	}
 	// The values PreMovement assigned for this substep: the air top speed (TakeoffCap or the stats' MaxSpeed) and the air control (stat x
 	// takeoff stage scale, or the running move's own)
-	Input.TopSpeed = Shared->MaxSpeed;
+	Input.TopSpeed = Shared->MaxSpeed * Modifier.TopSpeed;
 	Input.Control = Falling->AirControlPercentage;
 	if (Input.bDriftDI)
 	{
@@ -461,8 +496,18 @@ bool FGSTN_RunStageMover::ApplyAirMomentum(const UMoverComponent& MoverComp, con
 		}
 	}
 
+	// Entry momentum: the drift (not the external push) and the vertical speed, once, before this substep's step
+	double VerticalScale = 1.0;
+	if (NewEntries != 0)
+	{
+		float EntryVertical = 1.f;
+		const float EntryScale = FGSTN_AirMomentumTrackLogic::GetEntryScale(*MoveData, NewEntries, &EntryVertical);
+		Input.Velocity = FGSTN_AirMomentumTrackLogic::ApplyEntryScale(Input.Velocity, Input.External, EntryScale);
+		VerticalScale = EntryVertical;
+	}
+
 	const FGSTN_AirMomentumOutput Out = FGSTN_AirMomentumLogic::Step(Momentum, Input);
-	const double Vertical = InOutMove.LinearVelocity.Dot(Up);
+	const double Vertical = InOutMove.LinearVelocity.Dot(Up) * VerticalScale;
 	InOutMove.LinearVelocity = Out.Velocity + Up * Vertical;
 	OutExternal = Out.External;
 	OutProposedHorizontal = Out.Velocity;

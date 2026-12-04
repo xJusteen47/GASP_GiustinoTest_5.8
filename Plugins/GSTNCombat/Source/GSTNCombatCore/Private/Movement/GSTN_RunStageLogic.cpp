@@ -57,6 +57,64 @@ namespace
 	}
 }
 
+bool FGSTN_RunStartStampTuning::UsesCurve() const
+{
+	const FRichCurve* Curve = AccelerationCurve.GetRichCurveConst();
+	return Curve && Curve->GetNumKeys() > 0;
+}
+
+int32 FGSTN_RunStartStampTuning::GetLength() const
+{
+	if (UsesCurve())
+	{
+		// Frames 0..floor(last key): a key on frame 20 shapes 21 frames. Capped like the counter (MaxCounter)
+		const float LastTime = AccelerationCurve.GetRichCurveConst()->GetLastKey().Time;
+		return FMath::Clamp(FMath::FloorToInt32(FMath::Max(LastTime, 0.f)) + 1, 1, MaxCounter);
+	}
+	return FMath::Max(Frames, 0);
+}
+
+float FGSTN_RunStartStampTuning::GetAccelFraction(int32 FrameIndex) const
+{
+	if (UsesCurve())
+	{
+		// Whole frames only: the same value on every machine for the same frame
+		const int32 Clamped = FMath::Clamp(FrameIndex, 0, GetLength() - 1);
+		return FMath::Clamp(AccelerationCurve.GetRichCurveConst()->Eval(static_cast<float>(Clamped), 1.f), 0.f, 30.f);
+	}
+	return Frames > 0 ? FMath::Clamp(AccelFraction, 0.f, 1.f) : 1.f;
+}
+
+void FGSTN_RunStartStampTuning::MakeStampCurve(int32 InFrames, float InFraction, FRichCurve& OutCurve)
+{
+	OutCurve.Reset();
+	if (InFrames <= 0)
+	{
+		return;
+	}
+	const float Fraction = FMath::Clamp(InFraction, 0.f, 1.f);
+	// Constant keys: the flat stamp, frames 0..InFrames-1, nothing interpolated in between
+	const FKeyHandle First = OutCurve.AddKey(0.f, Fraction);
+	OutCurve.SetKeyInterpMode(First, RCIM_Constant);
+	if (InFrames > 1)
+	{
+		const FKeyHandle Last = OutCurve.AddKey(static_cast<float>(InFrames - 1), Fraction);
+		OutCurve.SetKeyInterpMode(Last, RCIM_Constant);
+	}
+}
+
+bool FGSTN_RunStartStampTuning::ConvertLegacyToCurve()
+{
+	if (UsesCurve() || Frames <= 0)
+	{
+		return false;
+	}
+	AccelerationCurve.ExternalCurve = nullptr;
+	MakeStampCurve(Frames, AccelFraction, AccelerationCurve.EditorCurveData);
+	Frames = 0;
+	return true;
+}
+
 FGSTN_RunStagesTuning FGSTN_RunStagesTuning::MakeDefault()
 {
 	FGSTN_RunStagesTuning Tuning;
@@ -99,7 +157,8 @@ bool FGSTN_RunStageState::operator==(const FGSTN_RunStageState& Other) const
 		&& FramesSinceStickRelease == Other.FramesSinceStickRelease && CarriedSpeed == Other.CarriedSpeed && FramesSinceCarry == Other.FramesSinceCarry
 		&& CarrySource == Other.CarrySource && PrevSpeed == Other.PrevSpeed && LastFrame == Other.LastFrame && CarryWindow == Other.CarryWindow
 		&& bAirborne == Other.bAirborne && TakeoffSpeed == Other.TakeoffSpeed && TakeoffStage == Other.TakeoffStage
-		&& RampFrames == Other.RampFrames && RampStage == Other.RampStage && StampFrames == Other.StampFrames && DashFrames == Other.DashFrames && DashTopSpeed == Other.DashTopSpeed && ReverseFrames == Other.ReverseFrames && ExternalVelocity == Other.ExternalVelocity;
+		&& RampFrames == Other.RampFrames && RampStage == Other.RampStage && StampFrames == Other.StampFrames && DashFrames == Other.DashFrames && DashTopSpeed == Other.DashTopSpeed && ReverseFrames == Other.ReverseFrames && ExternalVelocity == Other.ExternalVelocity
+		&& AirEntryTimelineStart == Other.AirEntryTimelineStart && AirEntryMask == Other.AirEntryMask;
 }
 
 void FGSTN_RunStageState::SerializeCompact(FArchive& Ar)
@@ -134,6 +193,19 @@ void FGSTN_RunStageState::SerializeCompact(FArchive& Ar)
 		float Component = static_cast<float>(ExternalVelocity[Axis]);
 		SerializeSpeed(Ar, Component);
 		ExternalVelocity[Axis] = Component;
+	}
+	// The Air Momentum entries of the running move (one bit while there is none, the common case)
+	uint8 EntryBit = AirEntryTimelineStart != INDEX_NONE ? 1 : 0;
+	Ar.SerializeBits(&EntryBit, 1);
+	if (EntryBit != 0)
+	{
+		Ar << AirEntryTimelineStart;
+		Ar << AirEntryMask;
+	}
+	else
+	{
+		AirEntryTimelineStart = INDEX_NONE;
+		AirEntryMask = 0;
 	}
 }
 
@@ -178,21 +250,22 @@ static void StepRunStages(const FGSTN_RunStagesTuning& Tuning, const FGSTN_RunFr
 		State.RampFrames = Advance(State.RampFrames);
 	}
 
-	// Run start stamp (owner choice B): counted like the ramp, before the early returns. Starts once per push, from (almost) still, on stage 1,
-	// when the stick is pushed hard enough; the stage changing (boost) or the stick resting ends it
+	// Run start curve (the old stamp, owner choice B): counted like the ramp, before the early returns. Starts once per push, from (almost)
+	// still, on stage 1, when the stick is pushed hard enough; the stage changing (boost) or the stick resting ends it
 	{
-		const FGSTN_RunStartStampTuning& Stamp = Tuning.StartStamp;
-		if (Stamp.Frames <= 0 || RampStick < Tuning.RampStickThreshold)
+		const FGSTN_RunStartStampTuning& Start = Tuning.StartStamp;
+		const int32 StartLength = Start.GetLength();
+		if (StartLength <= 0 || RampStick < Tuning.RampStickThreshold)
 		{
 			State.StampFrames = -1;
 		}
 		else if (State.StampFrames >= 0)
 		{
-			State.StampFrames = Advance((State.Stage == 0) ? State.StampFrames : FMath::Max(State.StampFrames, Stamp.Frames));
+			State.StampFrames = Advance((State.Stage == 0) ? State.StampFrames : FMath::Max(State.StampFrames, StartLength));
 		}
-		else if (State.Stage == 0 && RampStick >= Stamp.StickMin && PrevSpeed < Stamp.MaxStartSpeed)
+		else if (State.Stage == 0 && RampStick >= Start.StickMin && PrevSpeed < Start.MaxStartSpeed)
 		{
-			// Frame 0 of the stamp is this frame: GetAccelerationRamp already cut its acceleration (stick at rest at its start, see there)
+			// Frame 0 of the curve is this frame: GetAccelerationRamp already shaped its acceleration (stick at rest at its start, see there)
 			State.StampFrames = 0;
 		}
 	}
@@ -415,8 +488,9 @@ float FGSTN_RunStageLogic::GetAirControlScale(const FGSTN_RunStagesTuning& Tunin
 
 bool FGSTN_RunStageLogic::IsStartStamp(const FGSTN_RunStagesTuning& Tuning, const FGSTN_RunStageState& State)
 {
-	return Tuning.IsEnabled() && Tuning.StartStamp.Frames > 0 && State.Stage == 0 && !State.bAirborne
-		&& State.StampFrames >= 0 && State.StampFrames < Tuning.StartStamp.Frames;
+	const int32 StartLength = Tuning.StartStamp.GetLength();
+	return Tuning.IsEnabled() && StartLength > 0 && State.Stage == 0 && !State.bAirborne
+		&& State.StampFrames >= 0 && State.StampFrames < StartLength;
 }
 
 bool FGSTN_RunStageLogic::IsReversing(const FGSTN_RunStagesTuning& Tuning, const FGSTN_RunStageState& State)
@@ -479,20 +553,23 @@ float FGSTN_RunStageLogic::GetAccelerationRamp(const FGSTN_RunStagesTuning& Tuni
 	}
 	if (IsReversing(Tuning, State))
 	{
-		// No ramp and no stamp cut: the stage drop of the tight turn would otherwise restart the ramp from its start fraction
+		// No ramp and no start curve: the stage drop of the tight turn would otherwise restart the ramp from its start fraction
 		return FMath::Clamp(Tuning.Reversal.AccelerationMultiplier, 1.f, 10.f);
 	}
-	const FGSTN_RunStartStampTuning& Stamp = Tuning.StartStamp;
-	if (Stamp.Frames > 0 && State.Stage == 0 && !State.bAirborne)
+	const FGSTN_RunStartStampTuning& Start = Tuning.StartStamp;
+	const int32 StartLength = Start.GetLength();
+	if (StartLength > 0 && State.Stage == 0 && !State.bAirborne)
 	{
-		// The stamp's frames 1..Frames-1 (the counter of the start state is 0..Frames-2), and frame 0: the stick was at rest at the start of
-		// the frame and the character still, so a push on this frame may start a stamp. A light tilt then loses one frame of acceleration
-		// only (the stamp does not start, the next frame ramps as usual); a full push gets no one-frame jump before the stamp
-		const bool bStampNext = State.StampFrames >= 0 && State.StampFrames + 1 < Stamp.Frames;
-		const bool bMaybeFirst = State.RampFrames < 0 && State.StampFrames < 0 && State.PrevSpeed < Stamp.MaxStartSpeed;
-		if (bStampNext || bMaybeFirst)
+		// The curve's frames 1..Length-1 (the counter of the start state is 0..Length-2), and frame 0: the stick was at rest at the start of
+		// the frame and the character still, so a push on this frame may start the curve. A light tilt then gets the curve's frame 0 only
+		// (the curve does not start, the next frame ramps as usual); a full push gets no one-frame jump before the curve
+		if (State.StampFrames >= 0 && State.StampFrames + 1 < StartLength)
 		{
-			return FMath::Clamp(Stamp.AccelFraction, 0.f, 1.f);
+			return Start.GetAccelFraction(State.StampFrames + 1);
+		}
+		if (State.RampFrames < 0 && State.StampFrames < 0 && State.PrevSpeed < Start.MaxStartSpeed)
+		{
+			return Start.GetAccelFraction(0);
 		}
 	}
 	const FGSTN_RunStage& Stage = Tuning.GetStage(State.Stage);
@@ -507,13 +584,18 @@ float FGSTN_RunStageLogic::GetAccelerationRamp(const FGSTN_RunStagesTuning& Tuni
 	}
 	// At rest, or a stage the ramp has not caught up with yet (the stage changed at the end of the last frame): the ramp's first frame
 	int32 Frames = (State.RampFrames < 0 || State.RampStage != State.Stage) ? 0 : State.RampFrames + 1;
-	if (Stamp.Frames > 0 && State.Stage == 0 && State.StampFrames >= 0 && State.StampFrames <= State.RampFrames)
+	if (StartLength > 0 && State.Stage == 0 && State.StampFrames >= 0 && State.StampFrames <= State.RampFrames)
 	{
-		// Only for the ramp the stamp belongs to (both started on the push, the stamp on the same frame or later). A ramp restarted later
-		// (the tight turn's drop back to stage 1) is younger than the stamp counter and must not wait Stamp.Frames again (skid-reversal-1:
+		// Only for the ramp the start curve belongs to (both started on the push, the curve on the same frame or later). A ramp restarted
+		// later (the tight turn's drop back to stage 1) is younger than the curve counter and must not wait the curve again (skid-reversal-1:
 		// it held the reversal at the ramp's start fraction for 21 frames)
-		// After a stamp the stage 1 ramp starts where the stamp ended, not at the push: no acceleration step out of the stamp
-		Frames = FMath::Max(0, Frames - Stamp.Frames);
+		if (!Start.bStageRampAfter)
+		{
+			// The curve was the whole start: the stage's full acceleration after it
+			return 1.f;
+		}
+		// After the curve the stage 1 ramp starts where the curve ended, not at the push: no acceleration step out of the curve
+		Frames = FMath::Max(0, Frames - StartLength);
 	}
 	const float Alpha = FMath::Clamp(static_cast<float>(Frames) / static_cast<float>(Stage.AccelRampFrames), 0.f, 1.f);
 	return FMath::Lerp(FMath::Clamp(Stage.RampStartFraction, 0.f, 1.f), 1.f, Alpha);

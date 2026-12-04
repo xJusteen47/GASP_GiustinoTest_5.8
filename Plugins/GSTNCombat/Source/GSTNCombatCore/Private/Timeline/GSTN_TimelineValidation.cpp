@@ -2,6 +2,7 @@
 #include "Hits/GSTN_HitReachUtils.h"
 #include "Animation/AnimMontage.h"
 #include "Rules/GSTN_CombatRulesValidation.h"
+#include "Timeline/GSTN_AirMomentumTrack.h"
 
 namespace
 {
@@ -323,6 +324,16 @@ void FGSTN_TimelineValidation::Validate(const FGSTN_CombatTimelineData& Data, co
 			{
 				Add(OutMessages, false, FString::Printf(TEXT("Track %d (HurtboxModifier): an Armor window with no ArmorThreshold staggers on every hit, so it does nothing."), Index));
 			}
+		}
+	}
+
+	// Air Momentum tracks (owner 2026-12-04): a charge filter needs a Charge Hold, the entry bit needs an index under 32. Warnings: the move still plays
+	{
+		TArray<FString> AirMessages;
+		FGSTN_AirMomentumTrackLogic::Validate(Data, TEXT("Air Momentum"), AirMessages);
+		for (FString& Text : AirMessages)
+		{
+			Add(OutMessages, false, MoveTemp(Text));
 		}
 	}
 
