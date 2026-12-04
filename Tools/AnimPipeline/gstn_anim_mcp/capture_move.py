@@ -10,7 +10,7 @@ The gate costs seconds; an editor capture costs a session. It refuses to capture
   (e) the objective has fewer than 2 capture attempts (the 3rd is refused).
 Then it builds PIE_CAPTURE_RUNS (base + variant, per-run cvars), the pie_capture_timed.ps1 command line, reuses cached
 captures (base: same clip sha + sequence + cvars + views + build; variant: same intent hash) and writes the review pack
-(docs/notes/reviews/<move>/<round>/: mp4 real + slow4x and ONE grid per view, base row over variant row, same frames).
+(Saved/Reviews/<move>/<round>/, outside git since 2026-12-04: mp4 real + slow4x and ONE grid per view, base row over variant row, same frames).
 The PIE capture itself runs only through `runner` (pwsh): offline tests inject a fake one.
 
 skill-gaps (2026-11-23, after the dropkick K7 test): poses authored from a CARD (animpipe author/build/check, no anim_run_intent) pass
@@ -513,7 +513,7 @@ def anim_capture_move(kit: str, sequences: list[str], variant_runs: list[dict[st
     if len(set(names)) != len(names) or not all(names) or any(not r.get("asset") for r in variant_runs):
         return {"ok": False, "error": "every run needs a unique name and an asset"}
     move = move or _name(kit)
-    out_rel = out or f"docs/notes/reviews/{move}/{round}"
+    out_rel = out or f"Saved/Reviews/{move}/{round}"
     raw_rel = raw_dir or f"Saved/AnimPipeline/captures/{move}/{round}"
     # hitbox runs are the owner's check: only on the round that goes to the owner (1A, 2026-11-24)
     skipped_hitbox = [r["name"] for r in variant_runs if r.get("hitbox_view") and not final_round]

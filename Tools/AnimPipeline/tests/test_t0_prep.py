@@ -188,7 +188,7 @@ class TestCaptureMove(unittest.TestCase):
             r = capture_move.anim_capture_move(variant_runs=_runs(h), root=root, dry_run=True, **self.KW)
             self.assertTrue(r["ok"] and r["dry_run"], r)
             p = r["plan"]
-            self.assertEqual(p["out_dir"], "docs/notes/reviews/dk6/ft1")
+            self.assertEqual(p["out_dir"], "Saved/Reviews/dk6/ft1")
             self.assertEqual([x["name"] for x in p["runs_json"]], ["base", "ft"])
             self.assertEqual(p["runs_json"][0]["sequences"], ["dropkick_hit"])
             self.assertEqual(p["views"], "az90,az180,game")
@@ -211,7 +211,7 @@ class TestCaptureMove(unittest.TestCase):
             self.assertEqual(sum(1 for c, _ in fr.calls if c[0] == "pwsh"), 1, "ONE editor session for base and variant")
             env = fr.calls[0][1]
             self.assertEqual(env["PIE_CAPTURE_VIEWS"], "az90,az180,game")
-            out = root / "docs/notes/reviews/dk6/ft1"
+            out = root / "Saved/Reviews/dk6/ft1"
             for v in ("az90", "az180", "game"):
                 self.assertTrue((out / f"grid_dropkick_hit_{v}.png").exists())
             self.assertLessEqual(r["pack"]["frames"].__len__(), 8)
@@ -425,7 +425,7 @@ class TestSilhouette(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             root = Path(t)
             _write_joints(root, "AS_tuck", _tuck())
-            r = silhouette.anim_silhouette_check("AS_tuck", "0-11", "az90,az180", root=root, out="docs/notes/reviews/x/r1")
+            r = silhouette.anim_silhouette_check("AS_tuck", "0-11", "az90,az180", root=root, out="Saved/Reviews/x/r1")
             side, behind = r["views"]["az90"], r["views"]["az180"]
             self.assertEqual(side["flagged_frames"], [])
             self.assertEqual(len(behind["flagged_frames"]), 12)
@@ -434,7 +434,7 @@ class TestSilhouette(unittest.TestCase):
             self.assertIn("max protrusion", r["findings"][0])
             self.assertTrue(r["summary"][0].startswith("FINDING az180"))
             # the JSON lands in the review folder (committable), with the per-frame metric
-            self.assertEqual(Path(r["details"]), root / "docs/notes/reviews/x/r1/silhouette.json")
+            self.assertEqual(Path(r["details"]), root / "Saved/Reviews/x/r1/silhouette.json")
             fr = json.loads(Path(r["details"]).read_text(encoding="utf-8"))["views"]["az180"]["frames"][0]
             self.assertEqual(fr["reason"], "blob")
             self.assertLess(fr["max_protrusion_cm"], 12.0)

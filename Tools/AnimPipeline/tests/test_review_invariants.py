@@ -90,7 +90,7 @@ def _frames(cap: Path, seq: str, views, frames, skip=()):
 
 
 class TestFinalPack(unittest.TestCase):
-    OUT = "docs/notes/reviews/dk/r9"
+    OUT = "Saved/Reviews/dk/r9"
 
     def _setup(self, root: Path, skip=(), views=frp.REQUIRED_VIEWS):
         for n, d in (("base", 0.0), ("k9", 5.0)):

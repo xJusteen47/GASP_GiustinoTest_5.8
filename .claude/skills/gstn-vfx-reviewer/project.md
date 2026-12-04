@@ -18,7 +18,7 @@ Metodo generico: `skills-public/vfx-reviewer/SKILL.md` (i § qui sotto si riferi
 - Riferimenti dell'owner: `handoffs/archivio/2026-11/ref-astrobot-vfx/NOTE.md` (+ clip DK Bananza sul branch `claude/ref-astrobot-vfx`).
 - Critico: `docs/notes/review/critico-estetico.md`. Dossier: `docs/notes/review/dossier-riferimento.md`, dossier in
   `docs/notes/reference-dossiers/`, griglie in project files `handoffs/<riferimento>/`.
-- Cartella della review: `docs/notes/reviews/<effetto>-r<N>/`. Frame: `skills-public/anim-reviewer/scripts/rv_frames.py`.
+- Cartella della review: `Saved/Reviews/<effetto>-r<N>/`. Frame: `skills-public/anim-reviewer/scripts/rv_frames.py`.
 
 ## Cattura (§2)
 - Livello di prova **L_Test_Hub**: un punto chiaro e uno scuro o saturo (owner 11-18). Sim a 62.5 Hz; frame contati da 1.

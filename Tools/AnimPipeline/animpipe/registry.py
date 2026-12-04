@@ -6,7 +6,7 @@ controlli" section stays hand-written, because an exemption is the owner's own w
 Why: before 3A the state lived in four places that diverged (anim-approvate.md rows, approved/* tags, claude/approved-*
 branches, handovers), and jab v12 / ftilt v3.1 existed only as a local copy on the desktop.
 
-    publish <move> <ver> --from=<a.uasset,b.uasset> --review=<docs/notes/reviews/<variant>>
+    publish <move> <ver> --from=<a.uasset,b.uasset> --review=<Saved/Reviews/<variant>>
         refused unless the review folder proves BOTH: assert.txt with only "ASSERT: OK" lines (rule 10: the capture shows the
         expected clip) and a level-2 PASS (final/review_pack.json complete + final/verdict.json {"level": 2, "verdict":
         "PASS", "blind_critic": "PASS", "clips": [...]} naming every published asset). Copies the files byte for byte to
@@ -215,7 +215,7 @@ def publish(move, ver, files, review=None, by="thread", date=None):
     legacy = row["stato"] == "approvata"
     if not legacy:
         if not review:
-            raise RegistryError("--review=<docs/notes/reviews/<variant>>: publish needs ASSERT: OK and the level-2 PASS")
+            raise RegistryError("--review=<Saved/Reviews/<variant>>: publish needs ASSERT: OK and the level-2 PASS")
         why = review_evidence(review, src)
         if why:
             raise RegistryError("publish refused: " + " | ".join(why))

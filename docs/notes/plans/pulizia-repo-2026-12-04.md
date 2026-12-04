@@ -1,6 +1,6 @@
 # Pulizia repo, documenti e memorie (proposta, 2026-12-04)
 
-Branch `claude/pulizia-repo-2026-12-04` (da `main` 861d4add + i 2 commit della guida Arte). **Niente è stato ancora cancellato.**
+Branch `claude/pulizia-repo-2026-12-04` (da `main` 861d4add + i 2 commit della guida Arte). **Approvata dall'owner: 1A 2A 3A 4A (2026-12-04 13:51 UTC).** Esecuzione in fondo.
 Prima di UX-3/UX-4, su richiesta dell'owner: il repo è diventato illeggibile per gli agenti per la quantità di file vecchi, doppi e contraddittori.
 
 ## Inventario (misurato oggi)
@@ -39,7 +39,7 @@ vecchia diversa da `.claude/skills/gstn-vfx-reviewer/SKILL.md`; `docs/notes/READ
 - Handover: solo quelli dal 03-12 in poi (ciclo audit M1-M4 e UX). Prima di togliere gli altri si congela `handoffs/INDICE.md` + `costi.csv`
   in `handoffs/storico-fino-2026-12-02.*`, così la riga di sintesi e il costo di ogni thread restano.
 
-## Cosa va via dal tree (recuperabile dal tag `archivio/pre-pulizia-2026-12-04`)
+## Cosa va via dal tree (recuperabile dal branch `claude/archivio-pre-pulizia-2026-12-04`)
 
 1. `docs/notes/reviews/**` intero. Le catture nuove vanno in `Saved/Reviews/<mossa>/<giro>/` (fuori da git): aggiorno `capture_move.py`, `mcp_server.py`,
    `registry.py` e le 4 skill che citano il percorso. Le versioni approvate restano protette da tag `approved/*`, `Published/` e `approved-dumps/`.
@@ -70,3 +70,19 @@ entra nei file sopra. Le tre copie nei project files (`regole-progetto`, `STATO-
 
 - Riscrivere la storia git per togliere i 3+ GB di media: irreversibile, cambia tutti gli hash e rompe branch e worktree aperti.
 - Branch remoti: si possono cancellare quelli già uniti in `main` (i commit restano in `main`); serve il via libera perché la cancellazione è verso GitHub.
+
+## Esecuzione (2026-12-04)
+
+- Recupero: la guardia git accetta solo tag `approved/*`, quindi al posto del tag c'è il branch `claude/archivio-pre-pulizia-2026-12-04` (= `main` 861d4add).
+- `handoffs/INDICE.md` e `costi.csv` rigenerati e congelati in `handoffs/storico-fino-2026-12-02-INDICE.md` / `-costi.csv`.
+- Rimozione: elenco in `Tools/Reorg/pulizia-2026-12-04-rimozioni.txt` (6.540 file), eseguita da `Tools/Reorg/Pulizia-Docs-2026-12-04.ps1`
+  (lo lancia l'owner: le regole di Claude Code vietano `git rm`).
+- Restano perché ancora citati da codice, README dei plugin, `docs/architecture/` o skill: spike report e doc-deltas M3-M8, `corsa-mario-piano`,
+  `speed-up`, `audit_setup_agentico`, `run-start-drive-capsula`, `additive-lean-1`, `input-azioni-mappa`, `content-riorganizzazione`, `skin-lyra-confronto`,
+  `tempi-import-cattura-2026-11-23`, `grab-link-verifica-editor`, `server-dedicato-ricerca`, `perf-step-audit-2026-11-28`, `render-decoupling-audit-2026-11-28`,
+  `m3-plan`; le cartelle `assistant/`, `research/`, `runstart-accel/`, `anim-layer/`, `camera-platforming/`, `pulizia-2026-11-24/`; in `review/` i file usati
+  dalle skill (critico estetico, dossier, strumenti UE 5.9, consulto e brief skill unica); in `reviews/` solo `ref-astrobot-vfx/` e i due FBX letti dagli
+  script (`dash-ganon/r3`, `run-start-frantic/r3`).
+- Tolto in più: `anim-process.md` (marcato SUPERSEDED, sostituito dalle skill).
+- Catture: default di `anim_capture_move` e dei test in `Saved/Reviews/`; test AnimPipeline 346 ok, gli stessi 7 rossi di prima.
+- Memorie: 8 file per argomento nella memoria `Unreal-Projects`; i 31 + 20 file vecchi spostati in `_archive/2026-12-04/` delle due cartelle.
