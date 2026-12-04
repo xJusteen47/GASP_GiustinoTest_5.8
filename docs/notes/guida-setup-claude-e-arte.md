@@ -51,7 +51,7 @@ STILE VISIVO (Estetica, proporzioni, shading):
 ARCHITETTURA TECNICA (Funzionamento modulare "stile Mii", compatibile UEFN + curve ARKit/MetaHuman):
 - Corpo: base mesh UEFN (3-4 profili proporzioni), abiti con Data Transfer pesi.
 - Testa base neutra chiusa (1 sola volta): QRemeshify quad simmetrico + normali morbide, niente buchi per occhi o bocca.
-- Occhi: 2D su UV/materiale (curve ARKit).
+- Occhi: mesh separate a piani curvati/inclinati aderenti alla curvatura della testa chiusa (NON sfere incassate né fissati nell'UV della pelle), con swap modulare (forma/scala/distanza/inclinazione), shader dedicato e pupille/battito ciglia via UV/materiale su curve ARKit.
 - Sopracciglia: piccoli modelli 3D modulari intercambiabili sopra la fronte (con leggero offset, animati via bone o blendshape ARKit browDown/browInnerUp/browOuterUp).
 - Naso: mesh 3D modulare su socket `nose` (normali copiate al bordo se serve).
 - Bocca: mesh 3D autonoma (labbra+interno+denti) con 6-8 blendshape ARKit + cutout materiale sulla testa base.
@@ -72,7 +72,7 @@ REGOLE:
 ```text
 Obiettivo unico di questo thread: preparare la testa base neutra chiusa per il Character Creator (stile visivo Nintendo moderno / Mario Kart World, architettura modulare Mii-style su UEFN + curve ARKit).
 Parti SOLO dal file già su disco `owner_modificato 2` (in `C:\GSTN_Arte\CharacterCreator\10_Personaggi\FlameFury\03_generato\`).
-Non fare script di sculpt o ICP: fai solo una pulizia quad simmetrica (`QRemeshify`) della testa nuda chiusa + normali morbide, poi prepara il socket `nose`, l'alloggio/offset per le sopracciglia 3D modulari e lo spazio/materiale cutout per la bocca 3D autonoma.
+Non fare script di sculpt o ICP: fai solo una pulizia quad simmetrica (`QRemeshify`) della testa nuda chiusa + normali morbide, poi prepara i socket/riferimenti per occhi a piani curvati separati, naso (`nose`), sopracciglia 3D modulari e lo spazio/materiale cutout per la bocca 3D autonoma.
 Mostrami 2 render (fronte + 3/4) prima di procedere con i pezzi modulari.
 ```
 
