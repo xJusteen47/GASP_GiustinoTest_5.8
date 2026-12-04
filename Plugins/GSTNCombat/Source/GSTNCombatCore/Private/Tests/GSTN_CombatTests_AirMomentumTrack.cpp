@@ -79,7 +79,7 @@ bool FGSTN_AirMomentumTrackResolveTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("charge gravity"), Charging.Gravity, 0.25f, 1e-5f);
 	TestEqual(TEXT("charge fall cap"), Charging.MaxFallSpeed, 0.5f, 1e-5f);
 	TestEqual(TEXT("charge control"), Charging.AirControl, 2.f, 1e-5f);
-	TestEqual(TEXT("charge track live"), Charging.LiveMask, FGSTN_AirMomentumTrackLogic::TrackBit(2));
+	TestEqual(TEXT("charge track live"), static_cast<int32>(Charging.LiveMask), static_cast<int32>(FGSTN_AirMomentumTrackLogic::TrackBit(2)));
 	float Vertical = 1.f;
 	TestEqual(TEXT("charge entry: drift frozen"), FGSTN_AirMomentumTrackLogic::GetEntryScale(Data, Charging.LiveMask, &Vertical), 0.f, 1e-5f);
 	TestEqual(TEXT("charge entry: vertical frozen"), Vertical, 0.f, 1e-5f);
@@ -87,7 +87,7 @@ bool FGSTN_AirMomentumTrackResolveTest::RunTest(const FString& Parameters)
 	const FGSTN_AirMoveModifier Released = FGSTN_AirMomentumTrackLogic::Resolve(Data, HoldFrame + 1, 4);
 	TestEqual(TEXT("release: gravity back to the kit's"), Released.Gravity, 1.f, 1e-5f);
 	TestEqual(TEXT("release acceleration"), Released.Acceleration, 1.5f, 1e-5f);
-	TestEqual(TEXT("release track live"), Released.LiveMask, FGSTN_AirMomentumTrackLogic::TrackBit(3));
+	TestEqual(TEXT("release track live"), static_cast<int32>(Released.LiveMask), static_cast<int32>(FGSTN_AirMomentumTrackLogic::TrackBit(3)));
 	TestEqual(TEXT("release entry: half the drift"), FGSTN_AirMomentumTrackLogic::GetEntryScale(Data, Released.LiveMask), 0.5f, 1e-5f);
 	TestTrue(TEXT("after the window: neutral"), FGSTN_AirMomentumTrackLogic::Resolve(Data, 20, 4).IsNeutral());
 
@@ -98,7 +98,7 @@ bool FGSTN_AirMomentumTrackResolveTest::RunTest(const FString& Parameters)
 	Both.Tracks.Add(TInstancedStruct<FGSTN_TimelineTrack>::Make<FGSTN_TimelineTrack_AirMomentum>(Extra));
 	const FGSTN_AirMoveModifier Overlap = FGSTN_AirMomentumTrackLogic::Resolve(Both, 9, 4);
 	TestEqual(TEXT("overlap multiplies"), Overlap.Acceleration, 3.f, 1e-5f);
-	TestEqual(TEXT("both bits"), Overlap.LiveMask, FGSTN_AirMomentumTrackLogic::TrackBit(3) | FGSTN_AirMomentumTrackLogic::TrackBit(4));
+	TestEqual(TEXT("both bits"), static_cast<int32>(Overlap.LiveMask), static_cast<int32>(FGSTN_AirMomentumTrackLogic::TrackBit(3) | FGSTN_AirMomentumTrackLogic::TrackBit(4)));
 	return true;
 }
 
