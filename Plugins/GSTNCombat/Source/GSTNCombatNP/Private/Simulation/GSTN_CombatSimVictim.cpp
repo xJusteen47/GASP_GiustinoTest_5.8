@@ -467,10 +467,8 @@ void UGSTN_CombatSimComponent::AppendMoveTags(int32 Timeline, int32 Binding, FGa
 			OutTags.AddTag(Set.Table.Commands[CommandIndex].Tag);
 		}
 	}
-	if (Set.TimelineRegistry.IsValidIndex(Timeline) && Set.TimelineRegistry[Timeline])
-	{
-		OutTags.AppendTags(Set.TimelineRegistry[Timeline]->GetDefaultObject<UGSTN_GA_BaseCombat>()->GetAssetTags());
-	}
+	// The entry's tags (its class's plus its move's), so a hit of a data-only move carries the move's identity
+	Set.GetEntryTags(Timeline, OutTags);
 }
 
 bool UGSTN_CombatSimComponent::ServerRespawn()
@@ -802,6 +800,35 @@ float UGSTN_CombatSimComponent::GetRunningMoveAirControl() const
 		}
 	}
 	return -1.f;
+}
+
+FGSTN_AirMoveModifier UGSTN_CombatSimComponent::ReadRunningAirModifier(int32* OutTimelineStart, const FGSTN_CombatTimelineData** OutData) const
+{
+	if (OutTimelineStart)
+	{
+		*OutTimelineStart = INDEX_NONE;
+	}
+	if (OutData)
+	{
+		*OutData = nullptr;
+	}
+	int32 Frame = INDEX_NONE;
+	const FGSTN_CombatTimelineData* Data = ReadEvaluatedTimeline(Frame);
+	// The simulated state of the frame being simulated, as ReadEvaluatedTimeline reads it
+	const FGSTN_CombatSyncState* Sync = NetworkPredictionProxy.ReadSyncState<FGSTN_CombatSyncState>(ENetworkPredictionStateRead::Simulation);
+	if (!Data || !Sync || Frame == INDEX_NONE)
+	{
+		return FGSTN_AirMoveModifier();
+	}
+	if (OutTimelineStart)
+	{
+		*OutTimelineStart = Sync->Core.TimelineStartFrame;
+	}
+	if (OutData)
+	{
+		*OutData = Data;
+	}
+	return FGSTN_AirMomentumTrackLogic::Resolve(*Data, Frame, static_cast<int32>(Sync->Core.ChargeFrames));
 }
 
 bool UGSTN_CombatSimComponent::IsTumbleAirRecoveryOn() const

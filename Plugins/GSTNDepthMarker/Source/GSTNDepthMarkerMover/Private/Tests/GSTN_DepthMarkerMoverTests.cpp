@@ -187,4 +187,41 @@ GSTN_DMM_TEST(IgnoresCosmeticMeshOffsets)
 	return true;
 }
 
+GSTN_DMM_TEST(HeldOffsetFades)
+{
+	const FVector Offset(-10, 0, 4);
+	TestTrue(TEXT("held in full during the hold"), UGSTN_DepthSubjectAdapter_Mover::HeldPresentedOffset(Offset, 12, 12, 12).Equals(Offset));
+	TestTrue(TEXT("half way through the blend"), UGSTN_DepthSubjectAdapter_Mover::HeldPresentedOffset(Offset, 18, 12, 12).Equals(Offset * 0.5, 1e-4));
+	TestTrue(TEXT("gone after the blend"), UGSTN_DepthSubjectAdapter_Mover::HeldPresentedOffset(Offset, 24, 12, 12).IsNearlyZero());
+	TestTrue(TEXT("no blend: snap after the hold"), UGSTN_DepthSubjectAdapter_Mover::HeldPresentedOffset(Offset, 13, 12, 0).IsNearlyZero());
+	return true;
+}
+
+// UX-3: a frame without a smoothed state (state change, rollback, hitstop) must not drop the marker to the simulated root
+GSTN_DMM_TEST(NoSnapToSimulatedOnMissingSmoothing)
+{
+	FRig Rig;
+	const UGSTN_DepthSubjectAdapter_Mover* Adapter = GetDefault<UGSTN_DepthSubjectAdapter_Mover>();
+	Rig.Capsule->SetWorldLocation(FVector(500, 0, 90));
+	Rig.Smooth(FVector(490, 0, 90), FVector(600, 0, 0));
+	FGSTN_DepthSubjectState State;
+	Adapter->ReadState(Rig.Actor, State);
+	TestTrue(TEXT("smoothed: under the smoothed root"), State.Feet.Equals(FVector(490, 0, 0), 0.01));
+
+	// Two frames later nothing was smoothed; the root moved on and the mesh carries a cosmetic drop
+	GFrameCounter += 2;
+	TestFalse(TEXT("sanity: no smoothed state"), Rig.Mover->HasSmoothedPresentation());
+	Rig.Capsule->SetWorldLocation(FVector(510, 0, 90));
+	Rig.Visual->AddWorldOffset(FVector(0, 0, -25));
+	Adapter->ReadState(Rig.Actor, State);
+	TestTrue(TEXT("held: the last smoothing offset on the moving root, no snap, no cosmetic drop"), State.Feet.Equals(FVector(500, 0, 0), 0.01));
+
+	// Long after the hold and the blend: back to the normal fallback
+	GFrameCounter += uint64(Adapter->PresentedHoldFrames + Adapter->PresentedBlendFrames + 1);
+	Rig.PresentAt(FVector(510, 0, 90));
+	Adapter->ReadState(Rig.Actor, State);
+	TestTrue(TEXT("after the blend: the visual read back"), State.Feet.Equals(FVector(510, 0, 0), 0.01));
+	return true;
+}
+
 #endif

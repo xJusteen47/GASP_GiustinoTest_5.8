@@ -6,7 +6,7 @@
 
 namespace
 {
-	TAutoConsoleVariable<int32> CVarCombatDebugHitRing(TEXT("gstn.Combat.Debug.HitRing"), 1,
+	TAutoConsoleVariable<int32> CVarCombatDebugHitRing(TEXT("gstn.Combat.Debug.HitRing"), 0,
 		TEXT("Record the last 8 hits dealt and received per pawn for the combat Gameplay Debugger category (authority only). 0 = off, 1 = on."), ECVF_Default);
 }
 

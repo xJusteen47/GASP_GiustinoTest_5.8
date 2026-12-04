@@ -40,11 +40,42 @@ FTransform UGSTN_DepthSubjectAdapter_Mover::GetPresentedRoot(const UMoverCompone
 	{
 		FTransform Smoothed = Mover.GetPresentedTransform();
 		Smoothed.SetScale3D(Simulated.GetScale3D());
+		FPresentedCache& Cache = PresentedCache.FindOrAdd(&Mover);
+		Cache.Offset = Smoothed.GetLocation() - Simulated.GetLocation();
+		Cache.Frame = GFrameCounter;
 		return Smoothed;
+	}
+	// No smoothed state this frame (UX-3, 2026-12-04): a state change, rollback or hitstop frame used to drop the marker to the simulated root
+	// or to the mesh with its cosmetic offsets for a frame. Keep the last smoothing offset on the moving simulated root, then fade it out.
+	if (const FPresentedCache* Cache = PresentedCache.Find(&Mover))
+	{
+		const uint64 Since = GFrameCounter >= Cache->Frame ? GFrameCounter - Cache->Frame : 0;
+		if (Since <= uint64(PresentedHoldFrames + PresentedBlendFrames))
+		{
+			FTransform Held = Simulated;
+			Held.AddToTranslation(HeldPresentedOffset(Cache->Offset, Since, PresentedHoldFrames, PresentedBlendFrames));
+			return Held;
+		}
+		PresentedCache.Remove(&Mover);
 	}
 	FTransform Presented = PresentedRootFromVisual(Visual->GetComponentTransform(), Mover.GetBaseVisualComponentTransform());
 	Presented.SetScale3D(Simulated.GetScale3D());
 	return Presented;
+}
+
+FVector UGSTN_DepthSubjectAdapter_Mover::HeldPresentedOffset(const FVector& LastOffset, uint64 FramesSinceSmoothed, int32 HoldFrames, int32 BlendFrames)
+{
+	const uint64 Hold = uint64(FMath::Max(HoldFrames, 0));
+	if (FramesSinceSmoothed <= Hold)
+	{
+		return LastOffset;
+	}
+	if (BlendFrames <= 0)
+	{
+		return FVector::ZeroVector;
+	}
+	const double Alpha = FMath::Clamp(double(FramesSinceSmoothed - Hold) / double(BlendFrames), 0.0, 1.0);
+	return LastOffset * (1.0 - Alpha);
 }
 
 bool UGSTN_DepthSubjectAdapter_Mover::ReadState(const AActor* Actor, FGSTN_DepthSubjectState& OutState) const

@@ -12,6 +12,7 @@
 #include "Input/GSTN_InputSettings.h"
 #include "Loadout/GSTN_EntrySourceMask.h"
 #include "GSTN_CombatTags.h"
+#include "Kits/GSTN_MoveDefinition.h"
 #include "Misc/Crc.h"
 #include "Serialization/MemoryWriter.h"
 #include "Timeline/GSTN_CombatTimeline.h"
@@ -52,10 +53,16 @@ FGSTN_CombatTableConvertInput::FGSTN_CombatTableConvertInput(TFunction<UClass*(c
 		UObject* Object = Path.ResolveObject();
 		return Cast<UGSTN_CombatTimeline>(Object ? Object : Path.TryLoad());
 	})
+	, LoadMove([](const FSoftObjectPath& Path) -> UGSTN_MoveDefinition*
+	{
+		UObject* Object = Path.ResolveObject();
+		return Cast<UGSTN_MoveDefinition>(Object ? Object : Path.TryLoad());
+	})
 {
 }
 
-int32 UGSTN_CombatTableSet::AddTimelineClass(TSubclassOf<UGSTN_GA_BaseCombat> TimelineClass, int32 Tier, int32 DefaultOverrideFrames, bool bShareExisting, UGSTN_CombatTimeline* Override, FName NamedKey)
+int32 UGSTN_CombatTableSet::AddTimelineClass(TSubclassOf<UGSTN_GA_BaseCombat> TimelineClass, int32 Tier, int32 DefaultOverrideFrames, bool bShareExisting, UGSTN_CombatTimeline* Override, FName NamedKey,
+	UGSTN_MoveDefinition* Move)
 {
 	if (!TimelineClass)
 	{
@@ -66,7 +73,8 @@ int32 UGSTN_CombatTableSet::AddTimelineClass(TSubclassOf<UGSTN_GA_BaseCombat> Ti
 		for (int32 Existing = 0; Existing < TimelineRegistry.Num(); ++Existing)
 		{
 			const FName ExistingNamedKey = TimelineNamedKeys.IsValidIndex(Existing) ? TimelineNamedKeys[Existing] : NAME_None;
-			if (TimelineRegistry[Existing] == TimelineClass && TimelineOverrides[Existing] == Override && ExistingNamedKey == NamedKey)
+			const UGSTN_MoveDefinition* ExistingMove = TimelineMoves.IsValidIndex(Existing) ? TimelineMoves[Existing].Get() : nullptr;
+			if (TimelineRegistry[Existing] == TimelineClass && TimelineOverrides[Existing] == Override && ExistingNamedKey == NamedKey && ExistingMove == Move)
 			{
 				return Existing;
 			}
@@ -75,6 +83,7 @@ int32 UGSTN_CombatTableSet::AddTimelineClass(TSubclassOf<UGSTN_GA_BaseCombat> Ti
 	const int32 Index = TimelineRegistry.Add(TimelineClass);
 	TimelineOverrides.Add(Override);
 	TimelineNamedKeys.Add(NamedKey);
+	TimelineMoves.Add(Move);
 	TimelineTier.Add(Tier);
 	TimelineDefaultOverride.Add(DefaultOverrideFrames);
 
@@ -113,6 +122,30 @@ uint8 UGSTN_CombatTableSet::MakeReactionFlags(const UClass* AbilityClass)
 	return MakeReactionFlags(AbilityClass && AbilityClass->IsChildOf(UGameplayAbility::StaticClass()) ? AbilityClass->GetDefaultObject<UGameplayAbility>() : nullptr);
 }
 
+const UGSTN_MoveDefinition* UGSTN_CombatTableSet::GetMoveDefinition(int32 Index) const
+{
+	return TimelineMoves.IsValidIndex(Index) ? TimelineMoves[Index].Get() : nullptr;
+}
+
+void UGSTN_CombatTableSet::GetEntryTags(int32 Index, FGameplayTagContainer& OutTags) const
+{
+	if (TimelineRegistry.IsValidIndex(Index) && TimelineRegistry[Index])
+	{
+		OutTags.AppendTags(TimelineRegistry[Index]->GetDefaultObject<UGSTN_GA_BaseCombat>()->GetAssetTags());
+	}
+	if (const UGSTN_MoveDefinition* Move = GetMoveDefinition(Index))
+	{
+		OutTags.AppendTags(Move->MoveTags);
+	}
+}
+
+uint8 UGSTN_CombatTableSet::MakeReactionFlags(const UGameplayAbility* Default, const UGSTN_MoveDefinition* Move)
+{
+	uint8 Flags = MakeReactionFlags(Default);
+	Flags |= Move && Move->MoveTags.HasTagExact(GSTNCombatTags::Ability_IgnoreHitstunOnActivation.GetTag()) ? ReactionIgnoresHitstun : 0;
+	return Flags;
+}
+
 uint8 UGSTN_CombatTableSet::MakeReactionFlags(const UGameplayAbility* Default)
 {
 	if (!Default)
@@ -131,6 +164,7 @@ void UGSTN_CombatTableSet::DeriveFromBindings(const UGSTN_InputSettings& InputSe
 	TimelineRegistry.Reset();
 	TimelineOverrides.Reset();
 	TimelineNamedKeys.Reset();
+	TimelineMoves.Reset();
 	TimelineContent.Reset();
 	BindingTimeline.Reset();
 	BindingJumpRole.Reset();
@@ -297,15 +331,76 @@ int32 UGSTN_CombatTableSet::FindMoveEntry(const UClass* AbilityClass) const
 	{
 		return INDEX_NONE;
 	}
+	int32 FirstWithMove = INDEX_NONE;
 	for (int32 Index = 0; Index < TimelineRegistry.Num(); ++Index)
 	{
 		const bool bIsNamed = TimelineNamedKeys.IsValidIndex(Index) && !TimelineNamedKeys[Index].IsNone();
-		if (TimelineRegistry[Index].Get() == AbilityClass && !bIsNamed)
+		if (TimelineRegistry[Index].Get() != AbilityClass || bIsNamed)
+		{
+			continue;
+		}
+		// A move asset's entry is that move's, not the class's: a kit of class bindings never has one, so its answer is what it always was
+		if (!GetMoveDefinition(Index))
 		{
 			return Index;
 		}
+		FirstWithMove = FirstWithMove == INDEX_NONE ? Index : FirstWithMove;
 	}
-	return INDEX_NONE;
+	return FirstWithMove;
+}
+
+int32 UGSTN_CombatTableSet::FindMoveEntryForMove(const UGSTN_MoveDefinition* Move, FName VariantLabel) const
+{
+	if (!Move)
+	{
+		return INDEX_NONE;
+	}
+	const FGSTN_MoveVariant* Variant = Move->ResolveVariant(VariantLabel);
+	const FSoftObjectPath Wanted = Variant ? Variant->Timeline.ToSoftObjectPath() : FSoftObjectPath();
+	int32 First = INDEX_NONE;
+	for (int32 Index = 0; Index < TimelineRegistry.Num(); ++Index)
+	{
+		if (GetMoveDefinition(Index) != Move)
+		{
+			continue;
+		}
+		const UGSTN_CombatTimeline* Override = TimelineOverrides.IsValidIndex(Index) ? TimelineOverrides[Index].Get() : nullptr;
+		if (Override && FSoftObjectPath(Override) == Wanted)
+		{
+			return Index;
+		}
+		First = First == INDEX_NONE ? Index : First;
+	}
+	return First;
+}
+
+int32 UGSTN_CombatTableSet::ResolveChainedEntry(int32 FromEntry, const UClass* Class) const
+{
+	if (!Class)
+	{
+		return INDEX_NONE;
+	}
+	if (const UGSTN_MoveDefinition* From = GetMoveDefinition(FromEntry))
+	{
+		const UGSTN_MoveDefinition* Chosen = nullptr;
+		int32 Count = 0;
+		for (const TSoftObjectPtr<UGSTN_MoveDefinition>& Reachable : From->ReachableMoves)
+		{
+			// Loaded with the set (the compile loaded every reachable move), so Get is enough and nothing loads here
+			const UGSTN_MoveDefinition* Candidate = Reachable.Get();
+			if (Candidate && Candidate->GetBehaviourPath() == FSoftObjectPath(Class))
+			{
+				Chosen = Count == 0 ? Candidate : Chosen;
+				++Count;
+			}
+		}
+		const int32 Entry = Count == 1 ? FindMoveEntryForMove(Chosen) : INDEX_NONE;
+		if (Entry != INDEX_NONE)
+		{
+			return Entry;
+		}
+	}
+	return FindMoveEntry(Class);
 }
 
 void UGSTN_CombatTableSet::CollectAdoptionCandidates(int32 RunningEntry, TFunctionRef<bool(const UClass*)> IsAwaiting, TArray<int32, TInlineAllocator<8>>& OutAwaiting) const
@@ -393,13 +488,14 @@ void UGSTN_CombatTableSet::AppendFollowUps()
 
 int32 UGSTN_CombatTableSet::FindLandingContinueEntry(int32 Index, int32 TrackIndex) const
 {
-	return FindMoveEntry(ResolveLandingContinueClass(GetTimelineData(Index), TrackIndex));
+	return ResolveChainedEntry(Index, ResolveLandingContinueClass(GetTimelineData(Index), TrackIndex));
 }
 
 int32 UGSTN_CombatTableSet::FindFollowUpEntry(int32 Index) const
 {
-	const UClass* FollowUp = ResolveFollowUpClass(GetTimelineData(Index));
-	return FollowUp ? TimelineRegistry.IndexOfByPredicate([FollowUp](const TSubclassOf<UGSTN_GA_BaseCombat>& Class) { return Class.Get() == FollowUp; }) : INDEX_NONE;
+	// Per entry (move-as-asset phase 1): the running move's own reachable move first, then the class's entry. The first registry index of the class
+	// it was before is the same answer for a kit of class bindings, whose class entries are not named phases
+	return ResolveChainedEntry(Index, ResolveFollowUpClass(GetTimelineData(Index)));
 }
 
 uint32 UGSTN_CombatTableSet::ComputeChecksum() const
@@ -493,6 +589,16 @@ uint32 UGSTN_CombatTableSet::ComputeChecksum() const
 
 	uint32 ExtensionCrc = ReservedExtension.IsEmpty() ? 0 : FCrc::MemCrc32(ReservedExtension.GetData(), ReservedExtension.Num());
 	Ar << ExtensionCrc;
+
+	// The move of each entry, only when one has a move: a set of class bindings keeps the checksum it had
+	if (TimelineMoves.ContainsByPredicate([](const TObjectPtr<UGSTN_MoveDefinition>& Move) { return Move != nullptr; }))
+	{
+		for (int32 Index = 0; Index < TimelineRegistry.Num(); ++Index)
+		{
+			const UGSTN_MoveDefinition* Move = GetMoveDefinition(Index);
+			WriteString(Ar, Move ? Move->GetPathName() : FString());
+		}
+	}
 	return FCrc::MemCrc32(Bytes.GetData(), Bytes.Num());
 }
 
@@ -657,7 +763,18 @@ UGSTN_CombatTableSet* FGSTN_CombatTableConverter::Convert(UObject* Outer, const 
 						Index, *RegistryEntry.Ability.ToString(), *RegistryEntry.TimelineOverride.ToString()));
 				}
 			}
-			RegistryRemap[Index] = Set->AddTimelineClass(Class, 0, 0, false, Override);
+			// The move asset of the entry: what is per move on a shared class (cost, cooldown, tags) is read from it
+			UGSTN_MoveDefinition* Move = nullptr;
+			if (RegistryEntry.Move.IsValid())
+			{
+				Move = Input.LoadMove ? Input.LoadMove(RegistryEntry.Move) : nullptr;
+				if (!Move)
+				{
+					Error(FString::Printf(TEXT("Timeline registry entry %d (%s): move %s does not load, the entry runs without its move's cost, cooldown and tags"),
+						Index, *RegistryEntry.Ability.ToString(), *RegistryEntry.Move.ToString()));
+				}
+			}
+			RegistryRemap[Index] = Set->AddTimelineClass(Class, 0, 0, false, Override, NAME_None, Move);
 		}
 		else
 		{
@@ -696,7 +813,13 @@ UGSTN_CombatTableSet* FGSTN_CombatTableConverter::Convert(UObject* Outer, const 
 		}
 		const UGSTN_GA_PlatformJump* JumpDefault = AbilityClass->IsChildOf(UGSTN_GA_PlatformJump::StaticClass()) ? AbilityClass->GetDefaultObject<UGSTN_GA_PlatformJump>() : nullptr;
 		Set->BindingJumpRole.Add(JumpDefault ? static_cast<uint8>(JumpDefault->Role) + 1 : 0);
-		Set->BindingReaction.Add(UGSTN_CombatTableSet::MakeReactionFlags(Binding.Ability.Get()));
+		// The move of the binding's entry adds its own identity tags (the reaction flags, the CommandExecuted event)
+		const UGSTN_MoveDefinition* BindingMove = Set->GetMoveDefinition(Registry != INDEX_NONE ? Registry : RegistryRemap.IsValidIndex(Entry.TimelineIndex) ? RegistryRemap[Entry.TimelineIndex] : INDEX_NONE);
+		Set->BindingReaction.Add(UGSTN_CombatTableSet::MakeReactionFlags(AbilityClass->GetDefaultObject<UGameplayAbility>(), BindingMove));
+		if (BindingMove)
+		{
+			Set->Table.Bindings[BindingIndex].EventTags = BindingMove->MoveTags;
+		}
 		if (JumpDefault && JumpDefault->Role == EGSTN_PlatformJumpRole::Jump && !Set->TableJumpData)
 		{
 			Set->TableJumpData = JumpDefault;

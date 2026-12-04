@@ -16,6 +16,7 @@ NAME = 'DA_Locomotion_Default'
 # stage index -> (AccelRampFrames, RampStartFraction). Toad: ~0.33 s in place, then ~0.6 s of growing speed, no step.
 RAMPS = {0: (62, 0.15), 1: (30, 0.25)}
 STAMP_FRAMES = 0   # was 21 (0.33 s almost in place); set it back here or in the asset to restore the stamp
+# Since 2026-12-04 the stamp is the legacy form of the run start curve (RunStages > Start Curve): "stamp off" also empties the curve
 # Env overrides (run start v4r8, Luigi timing): RAMP_STAGES="0:15:0.15[,1:30:0.25]" replaces RAMPS (stage:frames:start_fraction);
 # RAMP_KEEP_STAMP=1 leaves the start stamp as the owner set it. The 'before' dump in the report is the restore value.
 if os.environ.get('RAMP_STAGES'):
@@ -24,10 +25,12 @@ KEEP_STAMP = os.environ.get('RAMP_KEEP_STAMP') == '1'
 FIELDS = ('max_speed', 'acceleration', 'frames_to_next_stage', 'next_stage_speed_fraction', 'accel_ramp_frames', 'ramp_start_fraction')
 
 
-def _dump(stages, lines, tag):
+def _dump(stages, lines, tag, profile=None):
     stamp = stages.get_editor_property('start_stamp')
-    lines.append('  %s stamp frames=%d accel_fraction=%.3f max_start_speed=%.0f' % (
-        tag, stamp.get_editor_property('frames'), stamp.get_editor_property('accel_fraction'), stamp.get_editor_property('max_start_speed')))
+    keys = profile.get_run_start_curve_keys() if profile else []
+    lines.append('  %s start curve=%s legacy stamp frames=%d accel_fraction=%.3f max_start_speed=%.0f' % (
+        tag, ' '.join('(%g, %.3f)' % (k.x, k.y) for k in keys) or 'none', stamp.get_editor_property('frames'),
+        stamp.get_editor_property('accel_fraction'), stamp.get_editor_property('max_start_speed')))
     for i, st in enumerate(stages.get_editor_property('stages')):
         lines.append('  %s stage %d %s' % (tag, i + 1, ' '.join('%s=%s' % (k, round(st.get_editor_property(k), 3)) for k in FIELDS)))
 
@@ -44,11 +47,12 @@ def run():
             continue
         rs = asset.get_editor_property('run_stages')
         lines.append(str(data.package_name))
-        _dump(rs, lines, 'before')
+        _dump(rs, lines, 'before', asset)
         if dump_only:
             continue
         stages, changed = list(rs.get_editor_property('stages')), False
         stamp = rs.get_editor_property('start_stamp')
+        clear_curve = not KEEP_STAMP and STAMP_FRAMES == 0 and len(asset.get_run_start_curve_keys()) > 0
         if not KEEP_STAMP and stamp.get_editor_property('frames') != STAMP_FRAMES:
             stamp.set_editor_property('frames', STAMP_FRAMES)
             rs.set_editor_property('start_stamp', stamp)
@@ -61,11 +65,13 @@ def run():
             stages[i].set_editor_property('accel_ramp_frames', frames)
             stages[i].set_editor_property('ramp_start_fraction', start)
             changed = True
-        if changed:
+        if changed or clear_curve:
             rs.set_editor_property('stages', stages)
             asset.set_editor_property('run_stages', rs)
+            if clear_curve:
+                asset.set_run_start_curve([], False)
             unreal.EditorAssetLibrary.save_loaded_asset(asset, False)
-            _dump(rs, lines, 'after')
+            _dump(asset.get_editor_property('run_stages'), lines, 'after', asset)
             done += 1
         else:
             lines.append('  ramps already on, left alone')

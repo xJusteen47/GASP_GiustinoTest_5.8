@@ -219,6 +219,7 @@ FGSTN_InputTickResult FGSTN_InputSimulator::Tick(const FGSTN_InputTickArgs& Args
 			{
 				Event.Tags.AppendTags(Ability->GetAssetTags());
 			}
+			Event.Tags.AppendTags(Table.Bindings[BindingIndex].EventTags);
 			Args.Outbox->Add(MoveTemp(Event));
 		}
 	}

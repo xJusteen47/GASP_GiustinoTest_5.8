@@ -74,9 +74,13 @@ void UGSTN_AbilityBindingUtils::Validate(TConstArrayView<FGSTN_AbilityBinding> B
 			OutErrors.Add(FText::FromString(FString::Printf(TEXT("%s has a buffer of %d frames (-1 means the slot's)."), *Where, Binding.BufferFramesOverride)));
 		}
 
-		if (Binding.Ability.IsNull())
+		if (Binding.Ability.IsNull() && Binding.Move.IsNull())
 		{
-			OutWarnings.Add(FText::FromString(FString::Printf(TEXT("%s (%s) binds no ability, so it only hides what a parent binds."), *Where, *Command)));
+			OutWarnings.Add(FText::FromString(FString::Printf(TEXT("%s (%s) binds no move and no ability, so it only hides what a parent binds."), *Where, *Command)));
+		}
+		else if (!Binding.Ability.IsNull() && !Binding.Move.IsNull())
+		{
+			OutWarnings.Add(FText::FromString(FString::Printf(TEXT("%s (%s) names both a move and an ability: the move wins (its Behaviour is the ability)."), *Where, *Command)));
 		}
 
 		if (Context.CommandSet)

@@ -258,16 +258,19 @@ float FGSTN_JumpLogic::ApexHangScale(const FGSTN_JumpState& State, const FGSTN_J
 	return FMath::Abs(UpSpeed) < Hang.SpeedThreshold ? Hang.GravityMultiplier : 1.f;
 }
 
-float FGSTN_JumpLogic::LimitedGravityScale(const FGSTN_JumpState& State, const FGSTN_JumpParams& Params, double DownSpeed, double GravityMagnitude, double DeltaSeconds)
+float FGSTN_JumpLogic::LimitedGravityScale(const FGSTN_JumpState& State, const FGSTN_JumpParams& Params, double DownSpeed, double GravityMagnitude, double DeltaSeconds,
+	float MoveGravityScale, float MoveFallSpeedScale)
 {
-	const float Scale = GravityScale(State, Params) * ApexHangScale(State, Params, -DownSpeed);
+	const float Scale = GravityScale(State, Params) * ApexHangScale(State, Params, -DownSpeed) * FMath::Max(MoveGravityScale, 0.f);
 	const bool bGlide = State.bGliding && !State.bFastFalling && Params.CanGlide();
-	const float Cap = State.bFastFalling ? Params.FastFallSpeed : (bGlide && Params.GlideMaxFallSpeed > 0.f ? Params.GlideMaxFallSpeed : Params.MaxFallSpeed);
+	const float BaseCap = State.bFastFalling ? Params.FastFallSpeed : (bGlide && Params.GlideMaxFallSpeed > 0.f ? Params.GlideMaxFallSpeed : Params.MaxFallSpeed);
 	const double Step = GravityMagnitude * Scale * DeltaSeconds;
-	if (Cap <= 0.f || Step <= 0.0)
+	if (BaseCap <= 0.f || Step <= 0.0)
 	{
 		return Scale;
 	}
+	// The move's scale lowers the cap (0 = no fall speed gained at all); it never makes a cap out of "no limit"
+	const double Cap = static_cast<double>(BaseCap) * FMath::Max(MoveFallSpeedScale, 0.f);
 	const double Headroom = Cap - DownSpeed;
 	if (Headroom <= 0.0)
 	{

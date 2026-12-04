@@ -12,6 +12,7 @@
 #include "GSTN_GA_BaseCombat.generated.h"
 
 class UGSTN_CombatTimeline;
+class UGSTN_MoveDefinition;
 class UGSTN_PlayCombatTimelineTask;
 
 /**
@@ -138,6 +139,26 @@ public:
 
 	/** The timeline registry entry this activation started with, INDEX_NONE before it started */
 	int32 GetRunningTimelineEntry() const { return RunningEntry.Value; }
+
+	/**
+	 * Move-as-asset phase 1: the registry entry GAS questions about this class are asked for. The entry of this instance's own running
+	 * activation (its commit, its cooldown), else the entry the combat tick started for this class on the frame being simulated (the
+	 * activation the ability system is about to check: the combat model ticks first). INDEX_NONE otherwise (an adoption, a trigger, the CDO)
+	 */
+	int32 ResolveGasEntry(const FGameplayAbilityActorInfo* ActorInfo = nullptr) const;
+
+	/** The move asset of ResolveGasEntry, null for an entry of a class: cost, cooldown and tags are then the class's, as before */
+	const UGSTN_MoveDefinition* GetEntryMoveDefinition(const FGameplayAbilityActorInfo* ActorInfo = nullptr) const;
+
+	/** The cost of the move that starts or runs (its move's CostEffect), else the class's: one class serves moves with different costs */
+	virtual UGameplayEffect* GetCostGameplayEffect() const override;
+
+	/** The cooldown of the move that starts or runs (its move's CooldownEffect), else the class's; the cooldown tags follow it */
+	virtual UGameplayEffect* GetCooldownGameplayEffect() const override;
+
+	/** On top of the class's checks: the starting move's required and blocked tags, and whether its MoveTags are blocked (BlockAbilitiesWithTag) */
+	virtual bool CanActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayTagContainer* SourceTags = nullptr,
+		const FGameplayTagContainer* TargetTags = nullptr, FGameplayTagContainer* OptionalRelevantTags = nullptr) const override;
 
 	/** Loads the soft references the simulation needs (the timeline asset, the montage) and keeps them in this instance. Call outside the simulation; the avatar being set does */
 	void PreloadTimelineContent();

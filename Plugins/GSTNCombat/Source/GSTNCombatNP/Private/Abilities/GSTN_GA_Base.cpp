@@ -194,13 +194,18 @@ void UGSTN_GA_Base::ActivateAbility(const FGameplayAbilitySpecHandle Handle, con
 			ActivationSource.Value = static_cast<uint8>(Context.IsValid() ? Context.Source : EGSTN_ActivationSource::Other);
 		}
 
+		FGameplayTagContainer MoveCancelTags = CancelAbilitiesWithTag;
 		if (FGSTN_GARules::ShouldInterrupt(InterruptPolicy, Combat->IsInTimeline(), bCommandActivation) && !InterruptTags.IsEmpty())
 		{
 			if (UAbilitySystemComponent* AbilitySystem = ActorInfo ? ActorInfo->AbilitySystemComponent.Get() : nullptr)
 			{
 				AbilitySystem->CancelAbilities(&InterruptTags, nullptr, this);
 			}
+			MoveCancelTags.AppendTags(InterruptTags);
 		}
+		// The ability system matched the specs' tags (Cancel Abilities With Tag at activation, the interrupt above). A move asset that runs on a
+		// shared class carries its identity in its MoveTags, not in its spec: the running move is matched by them too
+		Combat->CancelRunningMoveWithTags(MoveCancelTags, this);
 	}
 
 	Super::ActivateAbility(Handle, ActorInfo, ActivationInfo, TriggerEventData);

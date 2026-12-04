@@ -36,6 +36,7 @@
 #include "MoveLibrary/MovementUtilsTypes.h"
 #include "Input/GSTN_InputConfigSource.h"
 #include "Sources/GSTN_InputSource.h"
+#include "Timeline/GSTN_AirMomentumTrack.h"
 #include "GSTN_CombatSimComponent.generated.h"
 
 enum class EGSTN_SupportWeaponStats : uint8;
@@ -648,6 +649,14 @@ public:
 	float GetRunningMoveAirControl() const;
 
 	/**
+	 * The running move's Air Momentum tracks (FGSTN_TimelineTrack_AirMomentum, owner 2026-12-04) live on the frame being simulated: their combined
+	 * scales (neutral outside a move or without tracks), from the timeline frame the combat tick evaluated and the synced charge counter, so the
+	 * same on every machine. OutTimelineStart: the move's start frame (INDEX_NONE outside a move), the key of the entry bits in the run state.
+	 * OutData: the running timeline (for the entry scales), null outside a move. Read from Mover's tick (the combat model ticked before it)
+	 */
+	FGSTN_AirMoveModifier ReadRunningAirModifier(int32* OutTimelineStart = nullptr, const FGSTN_CombatTimelineData** OutData = nullptr) const;
+
+	/**
 	 * The external air channel the air momentum model computed in the substep that started at StepBaseTimeMs (FGSTN_RunStageMover::
 	 * ApplyAirMomentum, from Mover's ProcessGeneratedMovement), handed to the same substep's PostMovement, which stores it in the run state.
 	 * False when the model did not run in that substep. Not state: written and read inside one substep, so every simulation and
@@ -912,9 +921,19 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Combat|State")
 	int32 GetFramesSinceLanded() const;
 
-	/** The asset tags of the running move's ability (what a move is called to a designer: Move.Attack.Jab...). Empty outside a move */
+	/**
+	 * The identity tags of the running move (what a move is called to a designer: Move.Attack.Jab...): its ability's asset tags plus, for a move
+	 * asset, its MoveTags. Empty outside a move
+	 */
 	UFUNCTION(BlueprintPure, Category = "Combat|State")
 	FGameplayTagContainer GetCurrentMoveTags() const;
+
+	/**
+	 * Cancels the running move when it is a move asset whose MoveTags match any of Tags (its spec only carries the shared class's tags, which the
+	 * ability system already matched). Ignore is never cancelled (the ability that asks). Called inside the ability system's simulation step, on
+	 * the state of the frame. True when it cancelled
+	 */
+	bool CancelRunningMoveWithTags(const FGameplayTagContainer& Tags, const UGameplayAbility* Ignore);
 
 	/** The last hit this combatant received, as its confirmed event reported it on this machine. False before the first */
 	UFUNCTION(BlueprintPure, Category = "Combat|State")

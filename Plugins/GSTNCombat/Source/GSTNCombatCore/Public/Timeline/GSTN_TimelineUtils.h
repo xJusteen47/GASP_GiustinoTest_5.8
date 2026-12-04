@@ -8,6 +8,7 @@
 #include "Timeline/GSTN_BodyCapsule.h"
 #include "Timeline/GSTN_Pushbox.h"
 #include "Timeline/GSTN_Landing.h"
+#include "Timeline/GSTN_AirMomentumTrack.h"
 #include "GSTN_TimelineUtils.generated.h"
 
 /**
@@ -71,6 +72,17 @@ public:
 	/** Authoring helper: a copy of Data without its Charge Hold track */
 	UFUNCTION(BlueprintCallable, Category = "Combat|Timeline|Authoring")
 	static FGSTN_CombatTimelineData RemoveChargeHoldTrack(const FGSTN_CombatTimelineData& Data);
+
+	/**
+	 * Authoring helper: a copy of Data with one more Air Momentum track (FGSTN_TimelineTrack_AirMomentum, owner 2026-12-04: air control, inertia,
+	 * momentum carry and gravity of an aerial, the charge and the release apart). Setup scripts call RemoveAirMomentumTracks first, so they can run again
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Combat|Timeline|Authoring")
+	static FGSTN_CombatTimelineData AddAirMomentumTrack(const FGSTN_CombatTimelineData& Data, const FGSTN_TimelineTrack_AirMomentum& Track);
+
+	/** Authoring helper: a copy of Data without any Air Momentum track */
+	UFUNCTION(BlueprintCallable, Category = "Combat|Timeline|Authoring")
+	static FGSTN_CombatTimelineData RemoveAirMomentumTracks(const FGSTN_CombatTimelineData& Data);
 
 	/**
 	 * Authoring helper: a copy of Data with one more Body Capsule track (FGSTN_TimelineTrack_BodyCapsule) on [StartFrame, EndFrame). Setup scripts

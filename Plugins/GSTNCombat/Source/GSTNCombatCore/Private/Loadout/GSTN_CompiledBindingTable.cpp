@@ -52,6 +52,8 @@ namespace
 		FGSTN_CompiledEntry Entry;
 		FGSTN_InputSlotSpec Slot;
 		FSoftObjectPath TimelineOverride;
+		/** The move asset the row's binding named (empty for a class) */
+		FSoftObjectPath Move;
 	};
 
 	/**
@@ -212,9 +214,12 @@ FGSTN_InputSlotSpec FGSTN_CompiledBindingTable::MakeEffectiveSlot(const FGSTN_Co
 	return Spec;
 }
 
-int32 FGSTN_CompiledBindingTable::FindRegistryIndex(const FSoftObjectPath& Ability, const FSoftObjectPath& TimelineOverride) const
+int32 FGSTN_CompiledBindingTable::FindRegistryIndex(const FSoftObjectPath& Ability, const FSoftObjectPath& TimelineOverride, const FSoftObjectPath& Move) const
 {
-	return Registry.IndexOfByPredicate([&](const FGSTN_TimelineRegistryEntry& Entry) { return Entry.Ability == Ability && Entry.TimelineOverride == TimelineOverride; });
+	return Registry.IndexOfByPredicate([&](const FGSTN_TimelineRegistryEntry& Entry)
+	{
+		return Entry.Ability == Ability && Entry.TimelineOverride == TimelineOverride && Entry.Move == Move;
+	});
 }
 
 void FGSTN_CompiledBindingTable::WriteBytes(TArray<uint8>& OutBytes) const
@@ -272,6 +277,16 @@ void FGSTN_CompiledBindingTable::WriteBytes(TArray<uint8>& OutBytes) const
 		{
 			Sink.Tag(Query.Command);
 			Sink.Int(Query.SlotIndex);
+		}
+	}
+
+	// The move of each registry entry, only when one has a move: a table of class bindings keeps the bytes (and the checksum) it had
+	if (Registry.ContainsByPredicate([](const FGSTN_TimelineRegistryEntry& Entry) { return !Entry.Move.IsNull(); }))
+	{
+		Sink.Str(TEXT("Moves"));
+		for (const FGSTN_TimelineRegistryEntry& Entry : Registry)
+		{
+			Sink.Path(Entry.Move);
 		}
 	}
 }
@@ -343,6 +358,7 @@ FGSTN_CompiledBindingTable FGSTN_BindingTableCompiler::Compile(const FGSTN_Compi
 			FPendingEntry& Pending = Out.AddDefaulted_GetRef();
 			Pending.Slot = *Slot;
 			Pending.TimelineOverride = Binding.TimelineOverride;
+			Pending.Move = Binding.Move;
 			Pending.Entry.Source = Source;
 			Pending.Entry.SourceIndex = static_cast<uint8>(SourceIndex);
 			Pending.Entry.Command = Binding.Command;
@@ -385,6 +401,8 @@ FGSTN_CompiledBindingTable FGSTN_BindingTableCompiler::Compile(const FGSTN_Compi
 			if (Pending.Entry.Command == Customisation.Command)
 			{
 				Pending.Entry.Ability = Alternative;
+				// The alternative is a class: the row's move (and its cost, cooldown and tags) is not what runs any more
+				Pending.Move.Reset();
 				++Replaced;
 			}
 		}
@@ -509,7 +527,14 @@ FGSTN_CompiledBindingTable FGSTN_BindingTableCompiler::Compile(const FGSTN_Compi
 	{
 		if (IsTimeline(Pending.Entry.Ability, Pending.TimelineOverride))
 		{
-			Candidates.Add({ Pending.Entry.Ability, Pending.TimelineOverride });
+			Candidates.Add({ Pending.Entry.Ability, Pending.TimelineOverride, Pending.Move });
+		}
+	}
+	for (const FGSTN_TimelineRegistryEntry& Extra : Input.ExtraTimelines)
+	{
+		if (!Extra.Ability.IsNull() && IsTimeline(Extra.Ability, Extra.TimelineOverride))
+		{
+			Candidates.Add(Extra);
 		}
 	}
 	if (Input.IsTimelineAbility)
@@ -534,11 +559,17 @@ FGSTN_CompiledBindingTable FGSTN_BindingTableCompiler::Compile(const FGSTN_Compi
 	Candidates.Sort([](const FGSTN_TimelineRegistryEntry& A, const FGSTN_TimelineRegistryEntry& B)
 	{
 		const int32 ByAbility = ComparePaths(A.Ability, B.Ability);
-		return ByAbility != 0 ? ByAbility < 0 : ComparePaths(A.TimelineOverride, B.TimelineOverride) < 0;
+		if (ByAbility != 0)
+		{
+			return ByAbility < 0;
+		}
+		const int32 ByOverride = ComparePaths(A.TimelineOverride, B.TimelineOverride);
+		return ByOverride != 0 ? ByOverride < 0 : ComparePaths(A.Move, B.Move) < 0;
 	});
 	for (const FGSTN_TimelineRegistryEntry& Candidate : Candidates)
 	{
-		if (Table.Registry.IsEmpty() || !(Table.Registry.Last().Ability == Candidate.Ability && Table.Registry.Last().TimelineOverride == Candidate.TimelineOverride))
+		const FGSTN_TimelineRegistryEntry* Last = Table.Registry.IsEmpty() ? nullptr : &Table.Registry.Last();
+		if (!Last || !(Last->Ability == Candidate.Ability && Last->TimelineOverride == Candidate.TimelineOverride && Last->Move == Candidate.Move))
 		{
 			Table.Registry.Add(Candidate);
 		}
@@ -568,7 +599,7 @@ FGSTN_CompiledBindingTable FGSTN_BindingTableCompiler::Compile(const FGSTN_Compi
 		Entry.SlotIndex = *Existing;
 		if (IsTimeline(Entry.Ability, Pending.TimelineOverride))
 		{
-			const int32 RegistryIndex = Table.FindRegistryIndex(Entry.Ability, Pending.TimelineOverride);
+			const int32 RegistryIndex = Table.FindRegistryIndex(Entry.Ability, Pending.TimelineOverride, Pending.Move);
 			Entry.TimelineIndex = RegistryIndex == INDEX_NONE ? static_cast<int16>(INDEX_NONE) : static_cast<int16>(RegistryIndex);
 		}
 		Entry.Priority = Table.MakeEffectiveSlot(Entry).GetPriority(Settings);
@@ -626,6 +657,14 @@ FGSTN_CompiledBindingTable FGSTN_BindingTableCompiler::Compile(const FGSTN_Compi
 		if (!Ability.IsNull())
 		{
 			Granted.Add(Ability);
+		}
+	}
+	// A move's phases and the moves it reaches run on their own Behaviour, which no row may bind
+	for (const FGSTN_TimelineRegistryEntry& Extra : Input.ExtraTimelines)
+	{
+		if (!Extra.Ability.IsNull())
+		{
+			Granted.Add(Extra.Ability);
 		}
 	}
 	Table.GrantedAbilities = Granted.Array();

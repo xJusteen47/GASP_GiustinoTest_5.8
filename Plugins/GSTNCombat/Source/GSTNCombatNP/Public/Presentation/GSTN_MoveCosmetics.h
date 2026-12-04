@@ -5,6 +5,7 @@
 
 #include "CoreMinimal.h"
 #include "GameplayTagContainer.h"
+#include "Kits/GSTN_MoveDefinition.h"
 #include "GSTN_MoveCosmetics.generated.h"
 
 class UNiagaraSystem;
@@ -83,6 +84,19 @@ struct GSTNCOMBATNP_API FGSTN_MoveCosmeticWindow
 		}
 		return EndFrame < 0 || Frame <= FMath::Max(EndFrame, StartFrame) + FMath::Max(TailFrames, 0);
 	}
+};
+
+/**
+ * The cosmetic windows of a move asset (UGSTN_MoveDefinition::Extensions): a move that runs on a shared class has its own trails and whooshes.
+ * When a move asset has this extension its windows replace the class's (UGSTN_GA_BaseCombat::CosmeticWindows) for that move
+ */
+USTRUCT(BlueprintType, meta = (DisplayName = "Move Cosmetic Windows"))
+struct GSTNCOMBATNP_API FGSTN_MoveCosmeticsExt : public FGSTN_MoveDefinitionExtension
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cosmetics")
+	TArray<FGSTN_MoveCosmeticWindow> CosmeticWindows;
 };
 
 /** One window of one run of a move: the registry entry, the simulation frame the run started on and the window index */

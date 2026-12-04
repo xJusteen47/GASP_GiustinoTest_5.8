@@ -100,4 +100,30 @@ bool FGSTN_FallingModeAirNudgeTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_FallingModeLongHitstopTest, "GSTNCombat.NP.FallingMode.LandingAfterLongHitstop",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FGSTN_FallingModeLongHitstopTest::RunTest(const FString& Parameters)
+{
+	// UX-3 regression (2026-12-04): an aerial frozen by a long hitstop (here 3 s, every frame at exactly zero vertical speed, hitbox on or off)
+	// near the floor never takes the start-of-fall snap, on any frame of the freeze, and the fall after it is left alone
+	const FVector Up(0.0, 0.0, 1.0);
+	const EGSTN_FallStartSnap Policy = GetDefault<UGSTN_FallingMode>()->FallStartSnap;
+	const float Nudge = GetDefault<UGSTN_FallingMode>()->StartNudgeSpeed;
+	TestFalse(TEXT("the step off a ledge still snaps (first air frame)"), UGSTN_FallingMode::ShouldBlockSnap(Policy, true, false));
+	bool bAllBlocked = true;
+	bool bAllNudged = true;
+	for (int32 Frame = 1; Frame <= 180; ++Frame)
+	{
+		const bool bHitbox = Frame % 2 == 0;
+		bAllBlocked &= UGSTN_FallingMode::ShouldBlockSnap(Policy, false, bHitbox);
+		const FVector Start = UGSTN_FallingMode::NudgeStartVelocity(FVector(35.0, 0.0, 0.0), Up, Nudge);
+		bAllNudged &= Start.Z < 0.0 && Start.Z > -0.1 && FMath::IsNearlyEqual(Start.X, 35.0);
+	}
+	TestTrue(TEXT("every frozen frame blocks the snap"), bAllBlocked);
+	TestTrue(TEXT("every frozen frame starts with a tiny downward speed, horizontal kept"), bAllNudged);
+	const FVector Resumed(35.0, 0.0, -420.0);
+	TestTrue(TEXT("the fall after the freeze is unchanged"), UGSTN_FallingMode::NudgeStartVelocity(Resumed, Up, Nudge).Equals(Resumed, 0.0));
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS
