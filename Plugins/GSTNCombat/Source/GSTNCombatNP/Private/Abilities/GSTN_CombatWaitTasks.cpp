@@ -1,6 +1,7 @@
 // Combat abilities (GAS-NPP fork).
 
 #include "Abilities/GSTN_CombatWaitTasks.h"
+#include "Abilities/GSTN_GA_BaseCombat.h"
 
 #include "Abilities/GSTN_GA_Base.h"
 #include "Abilities/NpAbilitySystemComponent.h"
@@ -347,6 +348,12 @@ bool UGSTN_WaitCommandTask::IsCommandClaimed(const UNpAbilitySystemComponent& Ab
 				if (!Ability || !Ability->IsActive())
 				{
 					continue;
+				}
+				// A stance claims its own commands the same way (UGSTN_GA_StanceBase: its stance moves and its exit command)
+				const UGSTN_GA_BaseCombat* Combat = Cast<UGSTN_GA_BaseCombat>(Ability);
+				if (Combat && Combat->ClaimsCommand(CommandIndex))
+				{
+					return true;
 				}
 				for (const UBasePredictionTask* Task : Ability->PredictionTasksInstances)
 				{

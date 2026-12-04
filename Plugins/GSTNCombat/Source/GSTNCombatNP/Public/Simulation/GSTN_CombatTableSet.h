@@ -108,6 +108,15 @@ public:
 	/** Per binding: registry index, INDEX_NONE for a plain ability */
 	TArray<int16> BindingTimeline;
 
+	/**
+	 * Per binding: the registry entry of the binding's move asset, INDEX_NONE for a binding of a class. Kept for a host too, whose BindingTimeline
+	 * is INDEX_NONE (it plays nothing on activation): the host's graph plays the phases of the move that started it (UGSTN_GA_BaseCombat::PlayPhase)
+	 */
+	TArray<int16> BindingMoveEntry;
+
+	/** The move entry of a binding (BindingMoveEntry), INDEX_NONE when none */
+	int32 GetBindingMoveEntry(int32 BindingIndex) const { return BindingMoveEntry.IsValidIndex(BindingIndex) ? BindingMoveEntry[BindingIndex] : INDEX_NONE; }
+
 	/** Per binding: EGSTN_PlatformJumpRole + 1 for a UGSTN_GA_PlatformJump binding, 0 for any other */
 	TArray<uint8> BindingJumpRole;
 
@@ -291,6 +300,16 @@ public:
 	 * otherwise FindMoveEntry(Class). Per entry, so two moves on one class may chain into different moves. INDEX_NONE when none
 	 */
 	int32 ResolveChainedEntry(int32 FromEntry, const UClass* Class) const;
+
+	/**
+	 * The entry a graph of AbilityClass plays phase Phase of Move with (Play Phase): the entry of that class and move whose timeline is the phase's
+	 * in the move's active variant (the one the kit compiled). Phase None = the variant's main timeline. INDEX_NONE when the variant has no such
+	 * phase or it is not registered for this class
+	 */
+	int32 FindPhaseEntry(const UClass* AbilityClass, const UGSTN_MoveDefinition* Move, FName Phase) const;
+
+	/** Whether Move's main entry is bound to a command of this table (Start Combat Move toward it is usually a cancel to write as a window) */
+	bool IsMoveBound(const UGSTN_MoveDefinition* Move) const;
 
 	/**
 	 * Step 3 of the combat tick, the adoption candidates (FGSTN_CombatTimelineLogic::Adopt): ONE registry entry per ability class whose instance

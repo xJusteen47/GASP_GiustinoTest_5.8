@@ -55,6 +55,29 @@ bool UGSTN_MoveDefinition::AreActivationTagsMet(const FGameplayTagContainer& Own
 	return true;
 }
 
+bool UGSTN_MoveDefinition::FindVariable(FName Name, EGSTN_MoveVariableType& OutType, int32& OutSlot) const
+{
+	int32 Ints = 0;
+	int32 Bools = 0;
+	for (const FGSTN_MoveVariableDecl& Variable : Variables)
+	{
+		int32& Count = Variable.Type == EGSTN_MoveVariableType::Bool ? Bools : Ints;
+		if (Variable.Name == Name && !Name.IsNone())
+		{
+			OutType = Variable.Type;
+			OutSlot = Count;
+			return Count < (Variable.Type == EGSTN_MoveVariableType::Bool ? MaxBoolVariables : MaxIntVariables);
+		}
+		++Count;
+	}
+	return false;
+}
+
+bool UGSTN_MoveDefinition::HasStanceExit() const
+{
+	return StanceMaxFrames > 0 || StanceExitCommand.IsValid() || bStanceExitOnRelease || !StanceMoves.IsEmpty();
+}
+
 float UGSTN_MoveDefinition::GetParameter(const FGameplayTag& Parameter, FName VariantLabel, float Fallback) const
 {
 	if (const FGSTN_MoveVariant* Variant = ResolveVariant(VariantLabel))
@@ -110,6 +133,40 @@ void UGSTN_MoveDefinition::Validate(TArray<FText>& OutErrors, TArray<FText>& Out
 	if (Kind == EGSTN_MoveKind::Stance && StanceMoves.IsEmpty())
 	{
 		OutWarnings.Add(LOCTEXT("StanceNoMoves", "A stance with no stance move answers no command of its own."));
+	}
+	if (Kind == EGSTN_MoveKind::Stance && !HasStanceExit())
+	{
+		OutErrors.Add(LOCTEXT("StanceNoExit", "The stance has no way out: set Stance Max Frames, a Stance Exit Command, Exit On Release, or a stance move."));
+	}
+	if (Kind == EGSTN_MoveKind::Stance)
+	{
+		const FGSTN_MoveVariant* Active = ResolveVariant();
+		for (const FName Phase : { StanceEnterPhase, StanceLoopPhase })
+		{
+			if (Active && !Phase.IsNone() && !Active->Phases.Contains(Phase))
+			{
+				OutErrors.Add(FText::Format(LOCTEXT("StancePhase", "The stance plays phase {0}, which the active variant does not have."), FText::FromName(Phase)));
+			}
+		}
+	}
+	// The declared variables live in the ability's rollback slots: a fixed number of each type, every name once
+	int32 Ints = 0;
+	int32 Bools = 0;
+	TSet<FName> Names;
+	for (const FGSTN_MoveVariableDecl& Variable : Variables)
+	{
+		(Variable.Type == EGSTN_MoveVariableType::Bool ? Bools : Ints) += 1;
+		bool bAlready = false;
+		Names.Add(Variable.Name, &bAlready);
+		if (Variable.Name.IsNone() || bAlready)
+		{
+			OutErrors.Add(FText::Format(LOCTEXT("VarName", "Variable {0}: every variable needs its own name."), FText::FromName(Variable.Name)));
+		}
+	}
+	if (Ints > MaxIntVariables || Bools > MaxBoolVariables)
+	{
+		OutErrors.Add(FText::Format(LOCTEXT("VarCap", "{0} Int and {1} Bool variables: a move keeps at most {2} Int and {3} Bool (they live in the ability's rollback slots)."),
+			FText::AsNumber(Ints), FText::AsNumber(Bools), FText::AsNumber(MaxIntVariables), FText::AsNumber(MaxBoolVariables)));
 	}
 	if (Kind == EGSTN_MoveKind::Data && !Behaviour.IsNull())
 	{

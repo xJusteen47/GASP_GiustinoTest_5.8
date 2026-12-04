@@ -187,6 +187,29 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Move|Stance")
 	TArray<FGSTN_AbilityBinding> StanceMoves;
 
+	/** The stance's entry phase (played once on entering), then StanceLoopPhase over and over (UGSTN_GA_StanceBase) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Move|Stance")
+	FName StanceEnterPhase = TEXT("Entra");
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Move|Stance")
+	FName StanceLoopPhase = TEXT("Loop");
+
+	/** The stance ends after this many combat frames (hitstop frames do not count). 0 = no time limit */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Move|Stance", meta = (ClampMin = "0", ForceUnits = "Frames"))
+	int32 StanceMaxFrames = 0;
+
+	/** A command that ends the stance (claimed before the kit's bindings, like the stance moves). None = no exit command */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Move|Stance", meta = (Categories = "Command"))
+	FGameplayTag StanceExitCommand;
+
+	/** The stance ends when the button that started it is released (a held guard) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Move|Stance")
+	bool bStanceExitOnRelease = false;
+
+	/** The stance ends when the character is hit (owner 2026-12-04, answer C: yes by default, each stance may say no) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Move|Stance")
+	bool bStanceExitWhenHit = true;
+
 	/**
 	 * Moves this move's graph may start (Start Combat Move) or chain into (a follow-up, a landing continuation): they enter the registry when
 	 * a kit loads this move. A follow-up whose class several moves share is resolved through this list
@@ -212,6 +235,19 @@ public:
 	 * tag that fails goes to OutRelevantTags (as UGameplayAbility::DoesAbilitySatisfyTagRequirements does). Pure
 	 */
 	bool AreActivationTagsMet(const FGameplayTagContainer& OwnedTags, FGameplayTagContainer* OutRelevantTags = nullptr) const;
+
+	/** Declared variables a move keeps at most: they live in the ability's rollback slots (UGSTN_GA_BaseCombat MoveIntSlot0..3, MoveBoolMask) */
+	static constexpr int32 MaxIntVariables = 4;
+	static constexpr int32 MaxBoolVariables = 8;
+
+	/**
+	 * Where variable Name lives: its type and its slot (the n-th Int variable is Int slot n, the n-th Bool is bit n of the bool mask), in the order
+	 * of Variables. False when it is not declared or beyond the slots. Pure
+	 */
+	bool FindVariable(FName Name, EGSTN_MoveVariableType& OutType, int32& OutSlot) const;
+
+	/** True when the move can leave its stance by itself (a time limit, an exit command, the release of its button or a stance move) */
+	bool HasStanceExit() const;
 
 	/** The value of a parameter for a variant (its override, else the move's); Fallback when neither has it */
 	float GetParameter(const FGameplayTag& Parameter, FName VariantLabel = NAME_None, float Fallback = 0.f) const;

@@ -168,4 +168,39 @@ FLinearColor UGSTN_PlayNamedTimelineTask::GetNodeTitleColor() const
 	return FLinearColor(0.15f, 0.42f, 0.70f, 1.f);
 }
 
+// ---------------------------------------------------------------------------------------------------------------------------------------------
+// Play Phase And Wait
+
+UGSTN_PlayPhaseTask::UGSTN_PlayPhaseTask(const FObjectInitializer& ObjectInitializer)
+	: Super(ObjectInitializer)
+{
+	StartTaskFunctionName = GET_FUNCTION_NAME_CHECKED(UGSTN_PlayPhaseTask, ExecutePhase);
+}
+
+void UGSTN_PlayPhaseTask::ExecutePhase(FName PhaseName)
+{
+	if (!GetOwningAbility() || IsInRollback())
+	{
+		return;
+	}
+	UGSTN_GA_BaseCombat* Ability = Cast<UGSTN_GA_BaseCombat>(GetOwningAbility());
+	if (!Ability)
+	{
+		UE_LOG(LogGSTNPlayTimelineTask, Warning, TEXT("%s: Play Phase And Wait needs a combat ability (a child of GSTN_GA_BaseCombat)"), *GetNameSafe(GetOwningAbility()));
+		OnCancelled.Broadcast();
+		return;
+	}
+	const int32 TaskIndex = Ability->PredictionTasksInstances.IndexOfByKey(this);
+	if (Ability->PlayPhase(PhaseName, TaskIndex) != EGSTN_TimelineStartRefusal::None)
+	{
+		DeactivateTask(true);
+		OnCancelled.Broadcast();
+	}
+}
+
+FText UGSTN_PlayPhaseTask::GetNodeTitle() const
+{
+	return LOCTEXT("PlayPhaseAndWait", "Play Phase And Wait");
+}
+
 #undef LOCTEXT_NAMESPACE

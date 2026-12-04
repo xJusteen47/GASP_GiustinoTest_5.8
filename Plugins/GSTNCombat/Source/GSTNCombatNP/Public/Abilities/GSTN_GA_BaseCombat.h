@@ -122,6 +122,38 @@ public:
 	 */
 	EGSTN_TimelineStartRefusal PlayNamedTimeline(FName PhaseName, int32 TaskIndex = INDEX_NONE);
 
+	/**
+	 * Play Phase (move-as-asset phase 2): starts phase PhaseName of the move asset that started this activation (GetMoveDefinition), in its active
+	 * variant, with the same rules and pins as PlayTimeline. The graph never names a timeline: one class serves every move that names it as
+	 * Behaviour. PhaseName None = the variant's main timeline. Refused (NotRegistered) without a move asset or for a phase the variant lacks
+	 */
+	EGSTN_TimelineStartRefusal PlayPhase(FName PhaseName, int32 TaskIndex = INDEX_NONE);
+
+	/** The move asset this activation runs for: the binding's move, or the move Start Combat Move named. Null for an activation of a class */
+	UFUNCTION(BlueprintPure, Category = "Combat|Move", meta = (DisplayName = "Get Move Definition"))
+	UGSTN_MoveDefinition* GetMoveDefinition() const;
+
+	/** The registry entry of GetMoveDefinition (sync variable), INDEX_NONE without one */
+	int32 GetActivationMoveEntry() const { return ActivationMoveEntry.Value; }
+
+	/** A parameter of the move asset by tag, with its active variant's override; DefaultValue without a move or a value */
+	UFUNCTION(BlueprintPure, Category = "Combat|Move", meta = (DisplayName = "Get Move Param"))
+	float GetMoveParam(UPARAM(meta = (Categories = "Move.Param")) FGameplayTag Param, float DefaultValue = 0.f) const;
+
+	/**
+	 * A variable the move asset declares (Variables), by name: rollback-safe, it lives in this ability's move slots (the n-th Int variable is Get
+	 * Move Int slot n, the n-th Bool is Move Bool bit n), set to its default on activation. A Bool reads 0 or 1. 0 for a name the move does not declare
+	 */
+	UFUNCTION(BlueprintPure, Category = "Combat|Move State", meta = (DisplayName = "Get Move Variable"))
+	int32 GetMoveVariable(FName Name) const;
+
+	/** Writes a declared variable (a Bool takes Value != 0). Refused (false) for an undeclared name, outside the simulation step or while a frame is restored */
+	UFUNCTION(BlueprintCallable, Category = "Combat|Move State", meta = (DisplayName = "Set Move Variable"))
+	bool SetMoveVariable(FName Name, int32 Value);
+
+	/** Whether this ability, active, keeps the bindings of the command at CommandIndex from starting (a stance's own commands). The Wait Command claim asks it too */
+	virtual bool ClaimsCommand(int32 InCommandIndex) const { return false; }
+
 	/** True while a timeline of this ability runs (its own on activation, or one played by the node) */
 	UFUNCTION(BlueprintPure, Category = "Combat|Timeline")
 	bool IsPlayingTimeline() const { return bStarted.Value; }
@@ -425,6 +457,10 @@ private:
 	/** Timeline registry entry the combat state started this activation with (sync var), INDEX_NONE before the start */
 	UPROPERTY(Transient)
 	FSyncInteger RunningEntry;
+
+	/** Registry entry of the move asset this activation runs for (sync var), INDEX_NONE for an activation of a class. Set on activation */
+	UPROPERTY(Transient)
+	FSyncInteger ActivationMoveEntry;
 
 	/**
 	 * How the timeline's montage leaves when this ability ends with it still on the slot: the blend-out in seconds (-1 = the montage player's

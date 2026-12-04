@@ -7,6 +7,8 @@
 #include "Bindings/GSTN_CommandBindingSet.h"
 #include "GameFramework/Actor.h"
 #include "Grants/GSTN_GrantLoadout.h"
+#include "Kits/GSTN_MoveDefinition.h"
+#include "Timeline/GSTN_CombatTimeline.h"
 #include "Simulation/GSTN_CombatActionTypes.h"
 #include "Simulation/GSTN_CombatSimComponent.h"
 #include "Simulation/GSTN_CombatTableSet.h"
@@ -102,14 +104,68 @@ bool UGSTN_GA_Base::StartCombatMove(TSubclassOf<UGSTN_GA_BaseCombat> Move)
 	{
 		return false;
 	}
+	const int32 Entry = Set->FindMoveEntry(Move);
+	if (Entry == INDEX_NONE)
+	{
+		UE_LOG(LogGSTNGABase, Warning, TEXT("%s: Start Combat Move %s refused: the move is not in the registry (bind it, or add it to Adoptable Timelines)"),
+			*GetName(), *GetNameSafe(Move.Get()));
+		return false;
+	}
+	return StartCombatMoveEntry(Entry, GetNameSafe(Move.Get()));
+}
+
+bool UGSTN_GA_Base::StartCombatMoveAsset(UGSTN_MoveDefinition* Move, FName VariantLabel)
+{
+	UGSTN_CombatSimComponent* Combat = GetCombatComponent();
+	const UGSTN_CombatTableSet* Set = Combat ? Combat->GetActiveTableSet() : nullptr;
+	if (!Move || !Set || !IsActive())
+	{
+		return false;
+	}
+	// Reachable: a move the starting move asset names (Reachable Moves, a stance move), or one the kit binds. Both entered the registry with the kit
+	const UGSTN_GA_BaseCombat* Self = Cast<UGSTN_GA_BaseCombat>(this);
+	const UGSTN_MoveDefinition* From = Self ? Self->GetMoveDefinition() : nullptr;
+	const bool bReached = From && (From->ReachableMoves.Contains(Move) || From->StanceMoves.ContainsByPredicate([Move](const FGSTN_AbilityBinding& Row) { return Row.Move.Get() == Move; }));
+	if (!bReached && !Set->IsMoveBound(Move))
+	{
+		UE_LOG(LogGSTNGABase, Warning, TEXT("%s: Start Combat Move %s refused: the move is neither in Reachable Moves of %s nor bound by the kit"),
+			*GetName(), *GetNameSafe(Move), From ? *From->GetName() : TEXT("this ability (no move asset started it)"));
+		return false;
+	}
+	const FGSTN_MoveVariant* Variant = Move->ResolveVariant(VariantLabel);
+	if (!VariantLabel.IsNone() && (!Variant || Variant->Label != VariantLabel))
+	{
+		UE_LOG(LogGSTNGABase, Warning, TEXT("%s: Start Combat Move %s refused: no variant %s"), *GetName(), *Move->GetName(), *VariantLabel.ToString());
+		return false;
+	}
+	const int32 Entry = Set->FindMoveEntryForMove(Move, VariantLabel);
+	const UGSTN_CombatTimeline* Override = Set->TimelineOverrides.IsValidIndex(Entry) ? Set->TimelineOverrides[Entry].Get() : nullptr;
+	if (Entry == INDEX_NONE || (!VariantLabel.IsNone() && !(Override && FSoftObjectPath(Override) == Variant->Timeline.ToSoftObjectPath())))
+	{
+		UE_LOG(LogGSTNGABase, Warning, TEXT("%s: Start Combat Move %s refused: %s"), *GetName(), *Move->GetName(), Entry == INDEX_NONE
+			? TEXT("the move is not in the registry (name it in Reachable Moves of the move that starts it, or bind it)")
+			: TEXT("only the active variant is compiled into the kit: make it the move's Active Variant"));
+		return false;
+	}
+	return StartCombatMoveEntry(Entry, Move->GetName());
+}
+
+bool UGSTN_GA_Base::StartCombatMoveEntry(int32 Entry, const FString& Label)
+{
+	UGSTN_CombatSimComponent* Combat = GetCombatComponent();
+	UAbilitySystemComponent* AbilitySystem = GetAbilitySystemComponentFromActorInfo();
+	const UGSTN_CombatTableSet* Set = Combat ? Combat->GetActiveTableSet() : nullptr;
+	if (!Set || !AbilitySystem || !Set->TimelineRegistry.IsValidIndex(Entry))
+	{
+		return false;
+	}
+	const TSubclassOf<UGSTN_GA_BaseCombat> Move = Set->TimelineRegistry[Entry];
 	// Everything that can refuse is checked before the state is written: a refusal must leave the running move as it was
 	const FGameplayAbilitySpec* Spec = AbilitySystem->FindAbilitySpecFromClass(Move);
-	const int32 Entry = Set->FindMoveEntry(Move);
-	if (!Spec || Entry == INDEX_NONE || UGSTN_CombatTableSet::IsHostClass(Move))
+	if (!Spec || UGSTN_CombatTableSet::IsHostClass(Move))
 	{
-		UE_LOG(LogGSTNGABase, Warning, TEXT("%s: Start Combat Move %s refused: %s"), *GetName(), *GetNameSafe(Move.Get()),
-			!Spec ? TEXT("the ability is not granted") : Entry == INDEX_NONE ? TEXT("the move is not in the registry (bind it, or add it to Adoptable Timelines)")
-			: TEXT("a host plays no timeline of its own: activate it instead"));
+		UE_LOG(LogGSTNGABase, Warning, TEXT("%s: Start Combat Move %s refused: %s"), *GetName(), *Label,
+			!Spec ? TEXT("the ability is not granted") : TEXT("a host plays no timeline of its own: activate it instead"));
 		return false;
 	}
 	const FGameplayAbilitySpecHandle Handle = Spec->Handle;
@@ -130,7 +186,7 @@ bool UGSTN_GA_Base::StartCombatMove(TSubclassOf<UGSTN_GA_BaseCombat> Move)
 	if (!bActivated)
 	{
 		// The state names a timeline whose ability is not active: the combat tick of the next frame ends it (step 2)
-		UE_LOG(LogGSTNGABase, Warning, TEXT("%s: Start Combat Move %s: the ability refused to activate (tags, cost, cooldown)"), *GetName(), *GetNameSafe(Move.Get()));
+		UE_LOG(LogGSTNGABase, Warning, TEXT("%s: Start Combat Move %s: the ability refused to activate (tags, cost, cooldown)"), *GetName(), *Label);
 		return false;
 	}
 	if (bCommitDue)

@@ -37,6 +37,7 @@ UGSTN_GA_BaseCombat::UGSTN_GA_BaseCombat(const FObjectInitializer& ObjectInitial
 	StartClock.Value = INDEX_NONE;
 	StartFrame.Value = INDEX_NONE;
 	RunningEntry.Value = INDEX_NONE;
+	ActivationMoveEntry.Value = INDEX_NONE;
 	bAwaitingAdoption.Value = false;
 	AwaitSinceFrame.Value = INDEX_NONE;
 	bRecoilPlayed.Value = false;
@@ -221,16 +222,29 @@ int32 UGSTN_GA_BaseCombat::ResolveGasEntry(const FGameplayAbilityActorInfo* Acto
 		return INDEX_NONE;
 	}
 	const UGSTN_CombatSimComponent* Combat = ActorInfo ? FindCombatComponent(ActorInfo) : GetCombatComponent();
-	int32 StateStart = INDEX_NONE;
-	int32 StateEntry = INDEX_NONE;
-	if (!Combat || !Combat->IsTimelineRunning(GetClass(), StateStart, &StateEntry))
+	if (!Combat)
 	{
 		return INDEX_NONE;
 	}
-	// This instance's own run (a commit at the end of the override window), or the start the combat tick wrote on this frame (the activation
-	// about to be checked). A stale run of the instance never answers: the state names the entry, the frame says whether it is this one
-	const bool bOwnRun = bStarted.Value && StartFrame.Value == StateStart;
-	return bOwnRun || StateStart == Combat->GetSimulationFrame() ? StateEntry : INDEX_NONE;
+	// The activation about to be checked: the start the combat tick wrote on this frame, or the binding this frame's request names (a host)
+	const int32 Starting = Combat->GetActivationMoveEntry(GetClass());
+	if (Starting != INDEX_NONE)
+	{
+		return Starting;
+	}
+	// This instance's own run (a commit at the end of the override window): the running entry while the state names it, else the move of the
+	// activation (a host between its phases, whose graph commits itself). A stale run never answers: the start frame says whether it is this one
+	if (IsActive())
+	{
+		int32 StateStart = INDEX_NONE;
+		int32 StateEntry = INDEX_NONE;
+		if (bStarted.Value && Combat->IsTimelineRunning(GetClass(), StateStart, &StateEntry) && StartFrame.Value == StateStart)
+		{
+			return StateEntry;
+		}
+		return ActivationMoveEntry.Value;
+	}
+	return INDEX_NONE;
 }
 
 const UGSTN_MoveDefinition* UGSTN_GA_BaseCombat::GetEntryMoveDefinition(const FGameplayAbilityActorInfo* ActorInfo) const
@@ -311,6 +325,34 @@ void UGSTN_GA_BaseCombat::ActivateAbility(const FGameplayAbilitySpecHandle Handl
 	MoveIntSlot2.Value = 0;
 	MoveIntSlot3.Value = 0;
 	MoveBoolMask.Value = 0;
+
+	// The move asset of this activation (phase 2): read before the graph runs (inside Super::ActivateAbility), so Play Phase, Get Move Param and the
+	// variables see it from the first node. Its declared variables start from their defaults
+	ActivationMoveEntry.Value = INDEX_NONE;
+	if (const UGSTN_CombatSimComponent* MoveCombat = FindCombatComponent(ActorInfo))
+	{
+		ActivationMoveEntry.Value = MoveCombat->GetActivationMoveEntry(GetClass());
+	}
+	if (const UGSTN_MoveDefinition* Move = GetMoveDefinition())
+	{
+		for (const FGSTN_MoveVariableDecl& Variable : Move->Variables)
+		{
+			EGSTN_MoveVariableType Type = EGSTN_MoveVariableType::Int;
+			int32 Slot = INDEX_NONE;
+			if (!Move->FindVariable(Variable.Name, Type, Slot))
+			{
+				continue;
+			}
+			if (Type == EGSTN_MoveVariableType::Int)
+			{
+				MoveIntSlot(Slot).Value = Variable.DefaultValue;
+			}
+			else if (Variable.DefaultValue != 0)
+			{
+				MoveBoolMask.Value |= static_cast<uint8>(1u << Slot);
+			}
+		}
+	}
 
 	// Captures the activation context and applies the interrupt policy
 	Super::ActivateAbility(Handle, ActorInfo, ActivationInfo, TriggerEventData);
@@ -1157,6 +1199,61 @@ EGSTN_TimelineStartRefusal UGSTN_GA_BaseCombat::PlayTimeline(const UGSTN_CombatT
 	const UGSTN_CombatTableSet* Set = Combat ? Combat->GetActiveTableSet() : nullptr;
 	const int32 Entry = Set ? Set->FindPlayEntry(GetClass(), PlayedTimeline) : INDEX_NONE;
 	return StartPlayEntry(Entry, TaskIndex, GetNameSafe(PlayedTimeline), TEXT("add it to Playable Timelines"));
+}
+
+EGSTN_TimelineStartRefusal UGSTN_GA_BaseCombat::PlayPhase(FName PhaseName, int32 TaskIndex)
+{
+	const UGSTN_CombatSimComponent* Combat = GetCombatComponent();
+	const UGSTN_CombatTableSet* Set = Combat ? Combat->GetActiveTableSet() : nullptr;
+	const UGSTN_MoveDefinition* Move = GetMoveDefinition();
+	const int32 Entry = Set && Move ? Set->FindPhaseEntry(GetClass(), Move, PhaseName) : INDEX_NONE;
+	return StartPlayEntry(Entry, TaskIndex, FString::Printf(TEXT("phase %s of %s"), *PhaseName.ToString(), *GetNameSafe(Move)),
+		Move ? TEXT("add the phase to the active variant of the move asset") : TEXT("Play Phase needs a move asset: bind the ability through a Move Definition"));
+}
+
+UGSTN_MoveDefinition* UGSTN_GA_BaseCombat::GetMoveDefinition() const
+{
+	if (ActivationMoveEntry.Value == INDEX_NONE || !IsInstantiated())
+	{
+		return nullptr;
+	}
+	const UGSTN_CombatSimComponent* Combat = GetCombatComponent();
+	const UGSTN_CombatTableSet* Set = Combat ? Combat->GetActiveTableSet() : nullptr;
+	// Checked against the class, as GetRunningTimelineData does: a set of another revision may hold another move at that index
+	return Set && Set->TimelineRegistry.IsValidIndex(ActivationMoveEntry.Value) && Set->TimelineRegistry[ActivationMoveEntry.Value] == GetClass()
+		? const_cast<UGSTN_MoveDefinition*>(Set->GetMoveDefinition(ActivationMoveEntry.Value)) : nullptr;
+}
+
+float UGSTN_GA_BaseCombat::GetMoveParam(FGameplayTag Param, float DefaultValue) const
+{
+	const UGSTN_MoveDefinition* Move = GetMoveDefinition();
+	return Move ? Move->GetParameter(Param, NAME_None, DefaultValue) : DefaultValue;
+}
+
+int32 UGSTN_GA_BaseCombat::GetMoveVariable(FName Name) const
+{
+	const UGSTN_MoveDefinition* Move = GetMoveDefinition();
+	EGSTN_MoveVariableType Type = EGSTN_MoveVariableType::Int;
+	int32 Slot = INDEX_NONE;
+	if (!Move || !Move->FindVariable(Name, Type, Slot))
+	{
+		return 0;
+	}
+	return Type == EGSTN_MoveVariableType::Int ? GetMoveInt(Slot) : (GetMoveBool(Slot) ? 1 : 0);
+}
+
+bool UGSTN_GA_BaseCombat::SetMoveVariable(FName Name, int32 Value)
+{
+	const UGSTN_MoveDefinition* Move = GetMoveDefinition();
+	EGSTN_MoveVariableType Type = EGSTN_MoveVariableType::Int;
+	int32 Slot = INDEX_NONE;
+	if (!Move || !Move->FindVariable(Name, Type, Slot))
+	{
+		UE_LOG(LogGSTNBaseCombat, Warning, TEXT("%s: Set Move Variable %s refused: %s"), *GetName(), *Name.ToString(),
+			Move ? TEXT("the move asset does not declare it (Variables)") : TEXT("no move asset started this ability"));
+		return false;
+	}
+	return Type == EGSTN_MoveVariableType::Int ? SetMoveInt(Slot, Value) : SetMoveBool(Slot, Value != 0);
 }
 
 EGSTN_TimelineStartRefusal UGSTN_GA_BaseCombat::PlayNamedTimeline(FName PhaseName, int32 TaskIndex)
