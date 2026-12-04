@@ -81,7 +81,7 @@ with their scrollbar or with the wheel over the name column.
 
 Double-click a `UGSTN_CombatTimeline` asset in the Content Browser (a Data Asset of that class, as before): the asset definition
 `UGSTN_AssetDefinition_CombatTimeline` (`UAssetDefinitionDefault`) opens `FGSTN_TimelineEditorToolkit`, a standalone asset editor with
-five tabs in the layout `GSTN_TimelineEditor_Layout_v2`: **Viewport** (the 3D preview, E6, below), **Timeline** (the
+five tabs in the layout `GSTN_TimelineEditor_Layout_v3`: **Viewport** (the 3D preview, E6, below), **Timeline** (the
 panel of E4 under a warning bar), **Hitboxes** (the hitbox outliner), **Details** and **Frame Data**. Save is the editor's own Save; the layout is saved and restored by
 the editor. A second toolkit on an open asset is refused and the open one comes to the front (the context registry of E2). Every
 opener goes through `FGSTN_TimelineEditorToolkit::OpenFor`, which checks before it builds a toolkit: a refused toolkit destroyed
