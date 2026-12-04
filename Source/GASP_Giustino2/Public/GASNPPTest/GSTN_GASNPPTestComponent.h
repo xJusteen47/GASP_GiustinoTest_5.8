@@ -401,6 +401,15 @@ private:
 		int32 RunStage = -1;
 		int32 RunFrames = -1;
 		int32 SkidPhase = -1;
+		/**
+		 * Combat (same_class_chain): the synced montage on the slot at this tick (None = none), the timeline registry entry the combat state runs
+		 * (-1 = none) and that entry's ability class, the timeline frame it evaluated (-1 = none) and whether the frame is a hitstop frame
+		 */
+		FName Montage;
+		int32 TimelineEntry = -1;
+		FName TimelineClass;
+		int32 TimelineFrame = -1;
+		bool bHitstop = false;
 	};
 	TArray<FSimHistoryEntry> SimHistory;
 

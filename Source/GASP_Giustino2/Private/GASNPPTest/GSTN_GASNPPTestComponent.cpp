@@ -53,6 +53,7 @@
 #include "HAL/ThreadSafeBool.h"
 #include "Hits/GSTN_HitExtensions.h"
 #include "Simulation/GSTN_CombatSimComponent.h"
+#include "Simulation/GSTN_CombatTableSet.h"
 #include "World/GSTN_StepSnapshot.h"
 #include "Pickups/GSTN_KitPickup.h"
 
@@ -562,6 +563,30 @@ void UGSTN_GASNPPTestComponent::HandlePreSimulationTick(const FMoverTimeStep& Ti
 					Entry.Tags.Add(Tag.ToString());
 				}
 			}
+		}
+		// The ability system ticked this frame before Mover: the montage a timeline started on this frame is on the slot already
+		if (AbilitySystem)
+		{
+			float MontageTime = 0.f;
+			if (const UAnimMontage* Playing = AbilitySystem->GetPlayingSyncedMontage(MontageTime))
+			{
+				Entry.Montage = Playing->GetFName();
+			}
+		}
+		if (const UGSTN_CombatSimComponent* Combat = GetOwner()->FindComponentByClass<UGSTN_CombatSimComponent>())
+		{
+			const FGSTN_CombatSyncState* CombatSync = Combat->GetSyncState();
+			if (CombatSync && CombatSync->Core.ActionState == EGSTN_ActionState::InTimeline)
+			{
+				Entry.TimelineEntry = CombatSync->Core.ActiveTimeline;
+				Entry.TimelineFrame = Combat->GetEvaluatedTimelineFrame();
+				const UGSTN_CombatTableSet* Tables = Combat->GetActiveTableSet();
+				if (Tables && Tables->TimelineRegistry.IsValidIndex(Entry.TimelineEntry) && Tables->TimelineRegistry[Entry.TimelineEntry])
+				{
+					Entry.TimelineClass = Tables->TimelineRegistry[Entry.TimelineEntry]->GetFName();
+				}
+			}
+			Entry.bHitstop = CombatSync && CombatSync->Core.IsInHitstop(TimeStep.ServerFrame);
 		}
 		if (SimHistory.Num() > 4000)
 		{
@@ -1402,6 +1427,11 @@ FString UGSTN_GASNPPTestComponent::DrainSimHistory()
 		Json->SetNumberField(TEXT("stage"), Entry.RunStage);
 		Json->SetNumberField(TEXT("runfr"), Entry.RunFrames);
 		Json->SetNumberField(TEXT("skid"), Entry.SkidPhase);
+		Json->SetStringField(TEXT("mont"), Entry.Montage.IsNone() ? FString() : Entry.Montage.ToString());
+		Json->SetNumberField(TEXT("tl"), Entry.TimelineEntry);
+		Json->SetNumberField(TEXT("tlf"), Entry.TimelineFrame);
+		Json->SetStringField(TEXT("tlc"), Entry.TimelineClass.IsNone() ? FString() : Entry.TimelineClass.ToString());
+		Json->SetBoolField(TEXT("hs"), Entry.bHitstop);
 		TArray<TSharedPtr<FJsonValue>> Tags;
 		for (const FString& Tag : Entry.Tags)
 		{
