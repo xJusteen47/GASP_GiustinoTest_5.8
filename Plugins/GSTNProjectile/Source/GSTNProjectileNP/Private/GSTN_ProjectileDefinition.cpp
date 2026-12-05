@@ -50,7 +50,7 @@ FGSTN_ProjectileShot::FResult FGSTN_ProjectileShot::Fire(const FGSTN_ProjectileS
 	const UGSTN_CombatWorldSubsystem* Combat = UGSTN_CombatWorldSubsystem::Get(World);
 	const FGSTN_SnapshotEntry* OwnerEntry = Combat && Params.OwnerEntityId != INDEX_NONE ? Combat->GetSnapshot().Find(Params.OwnerEntityId) : nullptr;
 	const FTransform OwnerTransform = OwnerEntry ? OwnerEntry->Transform : Avatar->GetActorTransform();
-	Params.Origin = OwnerTransform.TransformPosition(Spec.MuzzleOffset);
+	Params.Origin = Adjust.OriginOverride.IsSet() ? Adjust.OriginOverride.GetValue() : OwnerTransform.TransformPosition(Spec.MuzzleOffset);
 
 	FVector Direction = OwnerTransform.GetUnitAxis(EAxis::X);
 	const EGSTN_ProjectileAim ShotAim = Spec.Aim;

@@ -8,6 +8,7 @@
 #include "LayeredMove.h"
 #include "GSTN_LinkThrownFlight.generated.h"
 
+class AActor;
 class UAbilitySystemComponent;
 
 /**
@@ -36,6 +37,12 @@ struct GSTNLINKNP_API FGSTN_LinkThrownFlight
 
 	/** Applies UGSTN_GE_LinkThrownFlight to AbilitySystem (the exit request, on the exit's frame); false when nothing applied */
 	static bool Apply(UAbilitySystemComponent* AbilitySystem, const FVector& Velocity, float Gravity);
+
+	/**
+	 * Whether Body's Mover is in its falling mode now (the thrown flight, or a fall). Host bookkeeping of a thrower plugin (GSTNHeld ends the
+	 * thrown body's hitbox when it lands); never read by the simulation. False without a Mover
+	 */
+	static bool IsFalling(const AActor* Body);
 };
 
 /**

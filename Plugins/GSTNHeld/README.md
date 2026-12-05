@@ -119,11 +119,17 @@ Slice 2 adds to the core: `FGSTN_HeldBreakRules`, `FGSTN_HeldThrowInput`, `EGSTN
    data of the two fighters only). Then RT is `Command.Held.ThrowEnemy` (slot 111, above the grab's kit throws at 100, same ability as the
    object throw, same tap/hold aim). The shot is `ThrownEnemies.Throw` (speed scaled by the load, `FullLoadSpeedScale`), source
    `Combat.Source.Thrown.Enemy` (a child of `Combat.Source.Thrown`), credited to the thrower, with the enemy seeded as already hit (MaxHits + 1).
-   On the host `NoteEnemyThrown` posts a LinkCommand Break (reason Throw) to both sides: the enemy leaves the parked grab where it is with the
+   On the host `NoteEnemyThrown` posts a LinkCommand Break (reason Throw) to both sides: the enemy leaves the parked grab where it rides with the
    shot's velocity (Teleport exit) and `RegrabLockFrames` of grab immunity. B stays the grab's own release (the put-down). A non-liftable enemy
    keeps the grab's kit throws on RT (M11). Log `HeldEnemyThrow holder= enemy= serial= speed= posted=`. Harness `held_throw_enemy`.
-   Limits: minions cannot be grabbed yet (no G9 for them); the body flies on its own movement while the hitbox is the analytic shot, so the two
-   can drift apart (same start, same velocity, gravity -980 on both); no carry load while lifting an enemy; no thrown state on the body.
+   Limits: minions cannot be grabbed yet (no G9 for them); the body flies on its own movement while the hitbox is the analytic shot (same start,
+   same velocity, gravity -980 on both); no carry load while lifting an enemy; no thrown state on the body. **Owner 2026-12-05** (RT showed "a
+   black ball", not the player): the shot is not drawn (`FGSTN_ProjectileParams::bHideVisual`, host projectile and ghost), it starts at the
+   body's parked placement instead of the hand (`UGSTN_GA_FireProjectile::GetShotOrigin`), and the host removes it when the body lands, is gone or
+   never takes off (`FGSTN_EnemyLiftRules::ShouldEndBodyShot`, log `HeldEnemyThrow end body= frame= after= flew=`). The body and the shot leave from
+   the enemy's parked placement in the combat snapshot (`UGSTN_HeldSubsystem::FindThrowExit`: the grabber's baked socket, where its hurtboxes ride),
+   not from its capsule, which stays on the ground where the grab began: before, the lifted body fell off the hands and skidded along the floor
+   while the ball flew (PIE Client and listen, 2026-12-05). Log `exit= lifted= capsule= shot=`. Check: `Tools/GASNPPTest/rt_throw_pie.py`.
 15. **Slice 10 (owner's request 2026-11-11: a throw animation that does not release at once)**. *Wind-up*: `FGSTN_HeldThrowWindup` = `ReleaseFrames`
    (combat frames from RT's release, or the activation without a button, to the object leaving the hand), a `Montage` played on the predicted
    slot from that start (`PlaySyncedMontage`, placeholder `AM_M_relaxed_ragdoll_shove_stand_F_A`, GASP has no throw), `MontagePlayRate`,

@@ -632,4 +632,19 @@ struct GSTNHELDCORE_API FGSTN_EnemyLiftRules
 	static void KitThrowBlockers(const FGSTN_EnemyThrowTuning& Tuning, FGameplayTagContainer& OutBlockAll, FGameplayTagContainer& OutBlockStickOnly);
 
 	static float SpeedScale(const FGSTN_EnemyThrowTuning& Tuning, float LoadRatio) { return FMath::Lerp(1.f, Tuning.FullLoadSpeedScale, FMath::Clamp(LoadRatio, 0.f, 1.f)); }
+
+	/**
+	 * Frames a thrown body may take to leave the parked grab and start falling (the break reaches its inbox, the exit runs) before its hitbox
+	 * is ended as a throw that did not fly
+	 */
+	static constexpr int32 BodyShotTakeoffFrames = 20;
+
+	/**
+	 * Owner 2026-12-05 (RT threw "a black ball", not the player): the thrown enemy's hitbox lives only while its body flies. True when the shot
+	 * must end now: the body is gone, it was seen falling and no longer is (it landed), or it never started falling within BodyShotTakeoffFrames
+	 */
+	static bool ShouldEndBodyShot(bool bBodyValid, bool bSeenFalling, bool bFallingNow, int32 FramesSinceThrow)
+	{
+		return !bBodyValid || (bSeenFalling && !bFallingNow) || (!bSeenFalling && !bFallingNow && FramesSinceThrow > BodyShotTakeoffFrames);
+	}
 };

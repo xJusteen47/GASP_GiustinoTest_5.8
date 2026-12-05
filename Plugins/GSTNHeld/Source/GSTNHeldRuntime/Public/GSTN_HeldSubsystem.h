@@ -85,9 +85,17 @@ public:
 	static AActor* FindLiftedEnemy(const AActor* Holder, float* OutLoadRatio = nullptr, FString* OutWhyNot = nullptr);
 
 	/**
+	 * Any machine: where a lifted enemy's thrown body (and the throw's hitbox) leaves the grab: its parked placement in this machine's combat
+	 * snapshot (the grabber's baked socket, the transform its hurtboxes ride on), not its capsule, which stays parked on the ground where the
+	 * grab began (owner 2026-12-05: the body fell off the hands to the floor and skidded, so RT read as "a black ball" being thrown). False
+	 * when the snapshot does not place Enemy (not parked, or no entry): the caller keeps the capsule
+	 */
+	static bool FindThrowExit(const AActor* Enemy, FVector& OutLocation);
+
+	/**
 	 * Host only (M10 G9): the throw ability fired Holder's lifted enemy as Shot (its hitbox, credited to Holder). The grab ends on both sides
 	 * (LinkCommand Break, reason Throw, each stamped with its side's latest frame, as the watchdog posts them) and the enemy leaves the parked
-	 * grab where it is with the shot's velocity, its regrab lock set; the shot already counts it as hit, so it never hits the body it stands for
+	 * grab where it rides (FindThrowExit, the shot's start) with the shot's velocity, its regrab lock set; the shot already counts it as hit, so it never hits the body it stands for
 	 */
 	void NoteEnemyThrown(AActor* Holder, AGSTN_Projectile& Shot);
 
@@ -135,6 +143,21 @@ private:
 	void UpdateAimedBodyView();
 	TWeakObjectPtr<AActor> AimHiddenBody;
 	TArray<TWeakObjectPtr<UPrimitiveComponent>> AimHiddenComponents;
+
+	/**
+	 * Host only (owner 2026-12-05): the hitbox of a thrown enemy lives while its body flies. NoteEnemyThrown records the pair; each fixed frame
+	 * the shot is removed when the body has landed, is gone, or never took off (FGSTN_EnemyLiftRules::ShouldEndBodyShot), so no hitbox flies on
+	 * alone where there is no body
+	 */
+	struct FThrownBodyShot
+	{
+		TWeakObjectPtr<AGSTN_Projectile> Shot;
+		TWeakObjectPtr<AActor> Body;
+		int32 ThrowFrame = INDEX_NONE;
+		bool bSeenFalling = false;
+	};
+	TArray<FThrownBodyShot> ThrownBodyShots;
+	void StepThrownBodyShots(int32 Frame);
 
 	/** gstn.Held.Debug 1 (M10 G12, not in Shipping): draws this world's objects, holders and flights for one fixed frame */
 	void DrawDebugFrame(int32 Frame) const;

@@ -130,6 +130,12 @@ protected:
 	virtual float GetShotLaunchPitchDeg() const { return LaunchPitchDeg; }
 
 	/**
+	 * Extension hook: where this shot starts instead of the muzzle (FGSTN_ProjectileShotAdjust::OriginOverride), read at the fire frame on every
+	 * machine that builds it. False (the default) = the muzzle
+	 */
+	virtual bool GetShotOrigin(FVector& OutOrigin) const { return false; }
+
+	/**
 	 * Extension hook, predicting client only: the ghost just drawn for this shot (also when a re-simulated fire finds the one already drawn).
 	 * Presentation only: a thrown object follows it (M10 G8)
 	 */

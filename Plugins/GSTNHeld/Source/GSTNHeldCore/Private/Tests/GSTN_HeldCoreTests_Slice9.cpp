@@ -87,4 +87,20 @@ bool FGSTN_HeldAimingEnemyTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_HeldEnemyBodyShotTest, "GSTNHeld.Core.EnemyBodyShot",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FGSTN_HeldEnemyBodyShotTest::RunTest(const FString& Parameters)
+{
+	const int32 Takeoff = FGSTN_EnemyLiftRules::BodyShotTakeoffFrames;
+	TestTrue(TEXT("body gone: the shot ends"), FGSTN_EnemyLiftRules::ShouldEndBodyShot(false, true, true, 5));
+	TestFalse(TEXT("still parked on the throw frame: the shot flies"), FGSTN_EnemyLiftRules::ShouldEndBodyShot(true, false, false, 0));
+	TestFalse(TEXT("still parked within the takeoff: the shot flies"), FGSTN_EnemyLiftRules::ShouldEndBodyShot(true, false, false, Takeoff));
+	TestTrue(TEXT("never took off: the shot ends"), FGSTN_EnemyLiftRules::ShouldEndBodyShot(true, false, false, Takeoff + 1));
+	TestFalse(TEXT("flying: the shot flies"), FGSTN_EnemyLiftRules::ShouldEndBodyShot(true, true, true, 40));
+	TestFalse(TEXT("first falling frame after the takeoff window: the shot flies"), FGSTN_EnemyLiftRules::ShouldEndBodyShot(true, false, true, Takeoff + 5));
+	TestTrue(TEXT("landed: the shot ends"), FGSTN_EnemyLiftRules::ShouldEndBodyShot(true, true, false, 41));
+	return true;
+}
+
 #endif
