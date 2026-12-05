@@ -2,7 +2,9 @@
 
 #include "GSTNCombatEditorModule.h"
 
+#include "Abilities/GSTN_GA_BaseCombat.h"
 #include "Bake/GSTN_BakeAll.h"
+#include "Details/GSTN_LegacyTimelineFields.h"
 #include "Details/GSTN_LocomotionProfileCustomization.h"
 #include "Details/GSTN_PrimaryKitDefinitionCustomization.h"
 #include "Graph/GSTN_MoveParamPins.h"
@@ -54,6 +56,9 @@ void FGSTN_CombatEditorModule::StartupModule()
 	PropertyEditor.RegisterCustomClassLayout(UGSTN_LocomotionProfile::StaticClass()->GetFName(), FOnGetDetailCustomizationInstance::CreateStatic(&FGSTN_LocomotionProfileCustomization::MakeInstance));
 	// UX-4: the "Mappa Mosse" table at the top of a kit (UGSTN_PrimaryKitDefinition)
 	PropertyEditor.RegisterCustomClassLayout(UGSTN_PrimaryKitDefinition::StaticClass()->GetFName(), FOnGetDetailCustomizationInstance::CreateStatic(&FGSTN_PrimaryKitDefinitionCustomization::MakeInstance));
+	// Move-as-asset phase 5: the legacy timeline fields of an ability and a binding, hidden where they are empty (a move asset holds the timelines)
+	PropertyEditor.RegisterCustomClassLayout(UGSTN_GA_BaseCombat::StaticClass()->GetFName(), FOnGetDetailCustomizationInstance::CreateStatic(&FGSTN_BaseCombatCustomization::MakeInstance));
+	PropertyEditor.RegisterCustomPropertyTypeLayout(FGSTN_AbilityBindingCustomization::GetStructName(), FOnGetPropertyTypeCustomizationInstance::CreateStatic(&FGSTN_AbilityBindingCustomization::MakeInstance));
 
 	// Add to Kit or Weapon... on a move Blueprint (CP5). The Combat Move factory itself registers by reflection, like every UFactory
 	GSTNCombatMoveMenu::Register();
@@ -70,6 +75,8 @@ void FGSTN_CombatEditorModule::ShutdownModule()
 	GSTNCombatMoveMenu::Unregister();
 	if (FPropertyEditorModule* PropertyEditor = FModuleManager::GetModulePtr<FPropertyEditorModule>(TEXT("PropertyEditor")))
 	{
+		PropertyEditor->UnregisterCustomPropertyTypeLayout(FGSTN_AbilityBindingCustomization::GetStructName());
+		PropertyEditor->UnregisterCustomClassLayout(UGSTN_GA_BaseCombat::StaticClass()->GetFName());
 		PropertyEditor->UnregisterCustomClassLayout(UGSTN_PrimaryKitDefinition::StaticClass()->GetFName());
 		PropertyEditor->UnregisterCustomClassLayout(UGSTN_LocomotionProfile::StaticClass()->GetFName());
 		PropertyEditor->UnregisterCustomPropertyTypeLayout(FGSTN_HitDataCustomization::GetStructName());
