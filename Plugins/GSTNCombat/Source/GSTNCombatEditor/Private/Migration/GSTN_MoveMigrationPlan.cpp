@@ -179,6 +179,40 @@ namespace GSTNMovePlan
 					return nullptr;
 				}
 			}
+			// A starting timeline for another clip: its frames stretched by To/From (the two clips' lengths in frames). Rough on purpose: the windows,
+			// the hitbox keys and the main frame numbers follow, the baked sockets are dropped (another clip); the result is a Draft to retune
+			const TArray<TSharedPtr<FJsonValue>>* Retime = nullptr;
+			if (Entry.TryGetArrayField(TEXT("retimeFrames"), Retime) && Retime->Num() == 2)
+			{
+				const double Scale = (*Retime)[1]->AsNumber() / FMath::Max((*Retime)[0]->AsNumber(), 1.0);
+				auto S = [Scale](int32 Frame) { return Frame < 0 ? Frame : FMath::RoundToInt32(Frame * Scale); };
+				Data.TotalFrames = S(Data.TotalFrames);
+				Data.FirstActionableFrame = S(Data.FirstActionableFrame);
+				Data.TakeoffFromFrame = S(Data.TakeoffFromFrame);
+				Data.TakeoffUntilFrame = S(Data.TakeoffUntilFrame);
+				Data.TurnUntilFrame = S(Data.TurnUntilFrame);
+				for (TInstancedStruct<FGSTN_TimelineTrack>& Instance : Data.Tracks)
+				{
+					if (FGSTN_TimelineTrack* Track = Instance.GetMutablePtr<FGSTN_TimelineTrack>())
+					{
+						Track->StartFrame = S(Track->StartFrame);
+						Track->EndFrame = FMath::Max(Track->StartFrame + 1, S(Track->EndFrame));
+					}
+					if (FGSTN_TimelineTrack_Hitbox* Hits = Instance.GetMutablePtr<FGSTN_TimelineTrack_Hitbox>())
+					{
+						for (FGSTN_HitboxSpec& Spec : Hits->Hitboxes)
+						{
+							for (FGSTN_HitboxKey& Key : Spec.Keys)
+							{
+								Key.Frame = S(Key.Frame);
+							}
+						}
+					}
+				}
+				Data.BakedSockets.Reset();
+				Data.BakeInfo = FGSTN_BakeInfo();
+				Run.Log(FString::Printf(TEXT("%s: frames x%.3f (%s), baked sockets dropped"), *NewName, Scale, *CopyOf));
+			}
 			return ExtractTimeline(Run, Folder, NewName, Data, FPackageName::ObjectPathToObjectName(CopyOf) + (Montage.IsEmpty() ? FString() : TEXT(" on ") + FPackageName::ObjectPathToObjectName(Montage)));
 		}
 		const UGSTN_GA_BaseCombat* Source = Defaults(From);
