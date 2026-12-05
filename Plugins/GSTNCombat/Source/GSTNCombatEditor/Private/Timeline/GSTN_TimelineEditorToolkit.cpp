@@ -734,7 +734,21 @@ FText FGSTN_TimelineEditorToolkit::GetToolkitName() const
 		return FText::Format(LOCTEXT("MoveToolkitLabel", "{0} ({1}{2})"), FText::FromString(MoveAsset->GetName()), FText::FromName(MoveState->Variant),
 			MoveState->Phase.IsNone() ? FText::GetEmpty() : FText::Format(LOCTEXT("MoveToolkitPhase", ", {0}"), FText::FromName(MoveState->Phase)));
 	}
-	return FAssetEditorToolkit::GetToolkitName();
+	// The base asks GetEditingObject(), which asserts unless the toolkit edits exactly one object: a move editor edits two (the move and a timeline)
+	const TArray<UObject*>& Editing = GetEditingObjects();
+	return Editing.Num() == 1 ? FAssetEditorToolkit::GetToolkitName() : GetLabelForObject(Editing[0]);
+}
+
+FText FGSTN_TimelineEditorToolkit::GetToolkitToolTipText() const
+{
+	// The tooltip of the editor's tab. The base's GetEditingObject() asserts with two editing objects (the move and its timeline): hovering
+	// the tab of a move editor crashed the editor. The move names the window
+	if (const UGSTN_MoveDefinition* MoveAsset = Move.Get())
+	{
+		return GetToolTipTextForObject(MoveAsset);
+	}
+	const TArray<UObject*>& Editing = GetEditingObjects();
+	return Editing.Num() == 1 ? FAssetEditorToolkit::GetToolkitToolTipText() : GetToolTipTextForObject(Editing[0]);
 }
 
 FText FGSTN_TimelineEditorToolkit::GetBaseToolkitName() const
