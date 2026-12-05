@@ -149,9 +149,8 @@ def scenario_same_class_chain(client=1):
         return r['unexplained_ours'] == 0, f"{r['unexplained_ours']} unexplained {r['unexplained_by_model']} {r['unexplained_lines']}, forced={r['forced']}"
 
     def cmp_ok():
-        last = g.report().splitlines()[-1]
-        parts = last.replace('CMP RESULT:', '').replace('OK', '').strip().split('/')
-        return len(parts) == 2 and parts[0] == parts[1], last
+        # The players' pawns: a level with pawns of its own (L_Test_Hub's dummies) is not this scenario's
+        return g.cmp_players()
 
     A0, B0 = 2.0, 4.6
     A1, B1 = B0 - 0.2, B0 + 2.0
@@ -325,10 +324,8 @@ def scenario_move_definition_kit(client=1):
         return r['unexplained_ours'] == 0, f"{r['unexplained_ours']} unexplained {r['unexplained_by_model']} {r['unexplained_lines']}, forced={r['forced']}"
 
     def cmp_ok():
-        lines = g.report().splitlines()
-        parts = lines[-1].replace('CMP RESULT:', '').replace('OK', '').strip().split('/')
-        bad = [l for l in lines if l.startswith('CMP ') and not l.endswith(': OK') and 'RESULT' not in l]
-        return len(parts) == 2 and parts[0] == parts[1], f'{lines[-1]} {bad[:2]}'
+        # The players' pawns: a level with pawns of its own (L_Test_Hub's dummies) is not this scenario's
+        return g.cmp_players()
 
     steps = [
         (0.3, apply(KIT, 'apply_old')),
@@ -475,10 +472,8 @@ def scenario_move_phase2(client=1):
         return r['unexplained_ours'] == 0, f"{r['unexplained_ours']} unexplained {r['unexplained_by_model']} {r['unexplained_lines']}, forced={r['forced']}"
 
     def cmp_ok():
-        lines = g.report().splitlines()
-        parts = lines[-1].replace('CMP RESULT:', '').replace('OK', '').strip().split('/')
-        bad = [l for l in lines if l.startswith('CMP ') and not l.endswith(': OK') and 'RESULT' not in l]
-        return len(parts) == 2 and parts[0] == parts[1], f'{lines[-1]} {bad[:2]}'
+        # The players' pawns: a level with pawns of its own (L_Test_Hub's dummies) is not this scenario's
+        return g.cmp_players()
 
     steps = [
         (0.3, apply),

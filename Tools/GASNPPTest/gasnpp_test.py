@@ -12,6 +12,7 @@
 # World index: 0 = host (listen) or dedicated server; 1.. = clients. In listen, hold/press/release(0, ...) drive the host's own pawn
 # through the same Enhanced Input injection as the clients.
 import unreal, json
+import sys
 
 CHAR = '/Game/GSTN/Core/BP_GASNPP_TestCharacter'
 IA = {
@@ -353,6 +354,8 @@ def force_reconcile(client_index, extra_frames=10):
     w = worlds()[client_index]
     unreal.SystemLibrary.execute_console_command(w, f'np.ForceReconcileExtraFrames {extra_frames}')
     unreal.SystemLibrary.execute_console_command(w, 'np.ForceReconcile 1')
+    # A global cvar: the running _Run puts it back to 0 when it finishes
+    _cfg['forced_extra'] = True
     return True
 
 
@@ -1248,6 +1251,17 @@ class _Run:
             self.note(f'log not readable ({e}): reconcile check skipped')
         self.t0 = time.time()
         _last_run['obj'] = self    # for post-mortems of a failed check (samples)
+        # In L_Test_Hub (test_hub's automation on) the hub waits while the scenario runs: its play setup swaps the kits and spawns dummies 4 s
+        # after Play, its pads swap the kit of a player standing on them
+        self.hub = sys.modules.get('test_hub')
+        if self.hub is not None and hasattr(self.hub, 'hold_for_scenario'):
+            try:
+                if self.hub.hold_for_scenario(name):
+                    self.note('L_Test_Hub: the hub had already set up this Play (dummies, kits): the end check compares the players only; '
+                              'for a clean run use a new Play, or run_suite on DefaultLevel')
+            except Exception as e:
+                self.note(f'test hub not held ({e!r})')
+        _cfg['forced_extra'] = False
         self.handle = unreal.register_slate_post_tick_callback(self._tick)
 
     def now(self):
@@ -1384,6 +1398,7 @@ class _Run:
             if self.handle is not None:
                 unreal.unregister_slate_post_tick_callback(self.handle)
                 self.handle = None
+            self._teardown()
             if self.log_mark is not None and self.judge_reconciles:
                 try:
                     r = report_reconciles(self.log_mark)
@@ -1400,6 +1415,41 @@ class _Run:
             (unreal.log_error if bad else unreal.log)(text)
             return verdict
         return step
+
+
+    def _teardown(self):
+        """What the run changed that outlives it: the extra frames of a forced reconcile (np.ForceReconcileExtraFrames is a global cvar) back to 0,
+        the hub's automation released. Called by finish(); a scenario that stops early calls it too (abort)"""
+        if _cfg.get('forced_extra'):
+            _cfg['forced_extra'] = False
+            for w in worlds():
+                unreal.SystemLibrary.execute_console_command(w, 'np.ForceReconcileExtraFrames 0')
+        if self.hub is not None and hasattr(self.hub, 'release_scenario'):
+            try:
+                self.hub.release_scenario()
+            except Exception:
+                pass
+
+    def abort(self):
+        """Stops sampling and undoes what the run changed, without a verdict"""
+        if self.handle is not None:
+            unreal.unregister_slate_post_tick_callback(self.handle)
+            self.handle = None
+        self._teardown()
+
+
+def cmp_players(pos_tol=2.0):
+    """(ok, detail): the CMP comparison of report(), for the players' pawns only. A level with pawns of its own (L_Test_Hub's AI dummies,
+    whose simulated copies trail a moving server copy) would fail a whole-level CMP the scenario has nothing to do with"""
+    keys = set()
+    for i in range(len(worlds())):
+        try:
+            keys.add(key_of_player(i))
+        except Exception:
+            pass
+    lines = [l for l in report(pos_tol=pos_tol).splitlines() if l.startswith('CMP ') and 'RESULT' not in l and l.split(' ')[1] in keys]
+    bad = [l for l in lines if not l.endswith(': OK')]
+    return bool(lines) and not bad, f'CMP players: {len(lines) - len(bad)}/{len(lines)} OK {bad[:2]}'
 
 
 _FORCES_RECONCILES = ('combat_spike', 'combat_lock', 'spike_stats', 'spike_triggers', 'hitstop_montage')
