@@ -101,7 +101,27 @@ for ga in ['GA_Overlord_DropkickTechBounce', 'GA_Overlord_DropkickTechBounceR2',
 single('Overlord/Moves/FThrow', 'GA_Overlord_FThrowV1', inline=True)
 
 # Jab 1 and 2 (TL_ on AM_OverlordJab*V3: jab v12, the approved one, is not in the repository)
-asset_single('Overlord/Moves/Jab', 'GA_Overlord_Jab1', 'TL_Overlord_Jab1')
+jab1 = asset_single('Overlord/Moves/Jab', 'GA_Overlord_Jab1', 'TL_Overlord_Jab1')
+# Jab v12 and ftilt v3.1 (owner 2026-11-24 approved the animations; 2026-12-05 option (a): Draft variants to retune, not active, not bound).
+# The published montages (Content/AnimPipeline/Published) still point at the _ue59 work folders, so a copy next to the move plays the published
+# sequence; the timeline is a start: TL_Overlord_Jab1 (on a 28-frame clip) stretched to the 37 frames of the new clips
+PUB = '/Game/AnimPipeline/Published'
+JAB = f'{C}/Overlord/Moves/Jab'
+FTILT = f'{C}/Overlord/Moves/FTilt'
+copies_pub = [
+    {'from': f'{PUB}/jab/v12/AM_JabV12_Build.AM_JabV12_Build', 'to': f'{JAB}/AM_OverlordJabV12', 'segmentAnim': f'{PUB}/jab/v12/AS_JabV12_Build.AS_JabV12_Build'},
+    {'from': f'{PUB}/ftilt/v31/AM_GanonFTiltV31_Build.AM_GanonFTiltV31_Build', 'to': f'{FTILT}/AM_OverlordFTiltV31',
+     'segmentAnim': f'{PUB}/ftilt/v31/AS_GanonFTiltV31_Build.AS_GanonFTiltV31_Build'},
+]
+START_NOTE = ('Da rifinire, non approvata: timeline di partenza = TL_Overlord_Jab1 riscalata da 28 a 37 frame (finestre, chiavi hitbox, FAF), '
+              'bake dei socket tolto. L\'owner ha approvato l\'animazione ({0}), non questi frame')
+jab1['variants'].append({'label': 'v12', 'state': 'Draft', 'copyOf': tl('Overlord/Moves/Jab', 'TL_Overlord_Jab1'), 'newTimeline': 'TL_Overlord_JabV12',
+                         'montage': f'{JAB}/AM_OverlordJabV12.AM_OverlordJabV12', 'retimeFrames': [28, 37],
+                         'note': START_NOTE.format('tag approved/jab-v12')})
+moves.append({'name': 'MD_Overlord_FTilt', 'folder': FTILT, 'kind': 'WithGraph', 'behaviour': cls('Overlord/Moves/Jab', 'GA_Overlord_Jab1'), 'active': 'v31',
+              'variants': [{'label': 'v31', 'state': 'Draft', 'copyOf': tl('Overlord/Moves/Jab', 'TL_Overlord_Jab1'), 'newTimeline': 'TL_Overlord_FTiltV31',
+                            'montage': f'{FTILT}/AM_OverlordFTiltV31.AM_OverlordFTiltV31', 'retimeFrames': [28, 37],
+                            'note': START_NOTE.format('tag approved/ftilt-v31') + '. Classe di GA_Overlord_Jab1 (colpo senza logica); non legata in nessun kit'}]})
 asset_single('Overlord/Moves/Jab', 'GA_Overlord_Jab2', 'TL_Overlord_Jab2')
 bind('Overlord/Kits', 'WPN_Test_Overlord', 'Overlord/Moves/Jab', 'GA_Overlord_Jab1')
 bind('Overlord/Kits', 'WPN_Test_Overlord', 'Overlord/Moves/Jab', 'GA_Overlord_Jab2')
@@ -144,7 +164,7 @@ plan = {
         '/GSTNCombat/Rules/GSTN_CombatRules_Standard',
         '/Game/GSTN/Data/Locomotion/DA_Locomotion_Default',
     ],
-    'copyAssets': copies,
+    'copyAssets': copies + copies_pub,
     # Timelines an earlier run of this plan made with another montage (never committed): rewritten, never any other TL_
     'replaceable': replaceable,
     'moves': moves,

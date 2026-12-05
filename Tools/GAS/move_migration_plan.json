@@ -33,6 +33,16 @@
    "from": "/Game/GSTN/_Sandbox/Overlord/Moves/DAir/AM_OverlordDAirV10.AM_OverlordDAirV10",
    "to": "/Game/GSTN/Characters/Overlord/Moves/DAir/AM_OverlordDAirV10",
    "segmentAnim": "/Game/GSTN/Characters/Overlord/Moves/DAir/AS_OverlordDAirV10.AS_OverlordDAirV10"
+  },
+  {
+   "from": "/Game/AnimPipeline/Published/jab/v12/AM_JabV12_Build.AM_JabV12_Build",
+   "to": "/Game/GSTN/Characters/Overlord/Moves/Jab/AM_OverlordJabV12",
+   "segmentAnim": "/Game/AnimPipeline/Published/jab/v12/AS_JabV12_Build.AS_JabV12_Build"
+  },
+  {
+   "from": "/Game/AnimPipeline/Published/ftilt/v31/AM_GanonFTiltV31_Build.AM_GanonFTiltV31_Build",
+   "to": "/Game/GSTN/Characters/Overlord/Moves/FTilt/AM_OverlordFTiltV31",
+   "segmentAnim": "/Game/AnimPipeline/Published/ftilt/v31/AS_GanonFTiltV31_Build.AS_GanonFTiltV31_Build"
   }
  ],
  "replaceable": [
@@ -293,6 +303,39 @@
      "state": "Draft",
      "note": "Migrata da GA_Overlord_Jab1 (fase 4)",
      "timeline": "/Game/GSTN/Characters/Overlord/Moves/Jab/TL_Overlord_Jab1.TL_Overlord_Jab1"
+    },
+    {
+     "label": "v12",
+     "state": "Draft",
+     "copyOf": "/Game/GSTN/Characters/Overlord/Moves/Jab/TL_Overlord_Jab1.TL_Overlord_Jab1",
+     "newTimeline": "TL_Overlord_JabV12",
+     "montage": "/Game/GSTN/Characters/Overlord/Moves/Jab/AM_OverlordJabV12.AM_OverlordJabV12",
+     "retimeFrames": [
+      28,
+      37
+     ],
+     "note": "Da rifinire, non approvata: timeline di partenza = TL_Overlord_Jab1 riscalata da 28 a 37 frame (finestre, chiavi hitbox, FAF), bake dei socket tolto. L'owner ha approvato l'animazione (tag approved/jab-v12), non questi frame"
+    }
+   ]
+  },
+  {
+   "name": "MD_Overlord_FTilt",
+   "folder": "/Game/GSTN/Characters/Overlord/Moves/FTilt",
+   "kind": "WithGraph",
+   "behaviour": "/Game/GSTN/Characters/Overlord/Moves/Jab/GA_Overlord_Jab1.GA_Overlord_Jab1_C",
+   "active": "v31",
+   "variants": [
+    {
+     "label": "v31",
+     "state": "Draft",
+     "copyOf": "/Game/GSTN/Characters/Overlord/Moves/Jab/TL_Overlord_Jab1.TL_Overlord_Jab1",
+     "newTimeline": "TL_Overlord_FTiltV31",
+     "montage": "/Game/GSTN/Characters/Overlord/Moves/FTilt/AM_OverlordFTiltV31.AM_OverlordFTiltV31",
+     "retimeFrames": [
+      28,
+      37
+     ],
+     "note": "Da rifinire, non approvata: timeline di partenza = TL_Overlord_Jab1 riscalata da 28 a 37 frame (finestre, chiavi hitbox, FAF), bake dei socket tolto. L'owner ha approvato l'animazione (tag approved/ftilt-v31), non questi frame. Classe di GA_Overlord_Jab1 (colpo senza logica); non legata in nessun kit"
     }
    ]
   },
