@@ -74,6 +74,7 @@ public class GSTNCombatEditor : ModuleRules
 			"Kismet",
 			"KismetCompiler",
 			"InputCore",
+			"Json",
 			"MessageLog",
 			"Projects",
 			"PropertyEditor",

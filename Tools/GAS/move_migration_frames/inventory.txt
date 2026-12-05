@@ -1,0 +1,331 @@
+== GA_Gorilla_ArmSwingL
+ path=/Game/GSTN/Characters/Enemies/Gorilla/Moves/GA_Gorilla_ArmSwingL.GA_Gorilla_ArmSwingL_C
+ parent=GA_Playtest_GroundHit_C combat=1 host=0 stance=0 logic=1
+ timeline=inline:56f/3t
+ named=[] playable=[]
+ cost= cooldown=
+ diff=[ActivationOwnedTags]
+ bpvars=[]
+ logicnodes=[EventGraph:Evento ActivateAbility | EventGraph:Genitore: ActivateAbility | EventGraph:Evento OnEndAbility | EventGraph:Genitore: OnEndAbility]
+ bound WPN_Enemy_Gorilla (of KIT_Enemy_Gorilla): Command.Attack.Neutral [Ground, not Left]
+== GA_Gorilla_ArmSwingR
+ path=/Game/GSTN/Characters/Enemies/Gorilla/Moves/GA_Gorilla_ArmSwingR.GA_Gorilla_ArmSwingR_C
+ parent=GA_Playtest_GroundHit_C combat=1 host=0 stance=0 logic=1
+ timeline=inline:56f/3t
+ named=[] playable=[]
+ cost= cooldown=
+ diff=[ActivationOwnedTags]
+ bpvars=[]
+ logicnodes=[EventGraph:Evento ActivateAbility | EventGraph:Genitore: ActivateAbility | EventGraph:Evento OnEndAbility | EventGraph:Genitore: OnEndAbility]
+ bound WPN_Enemy_Gorilla (of KIT_Enemy_Gorilla): Command.Attack.Directional [Ground, not Right]
+== GA_Gorilla_DoubleSmash
+ path=/Game/GSTN/Characters/Enemies/Gorilla/Moves/GA_Gorilla_DoubleSmash.GA_Gorilla_DoubleSmash_C
+ parent=GA_Playtest_GroundHit_C combat=1 host=0 stance=0 logic=1
+ timeline=inline:70f/4t
+ named=[] playable=[]
+ cost= cooldown=
+ diff=[ActivationOwnedTags]
+ bpvars=[]
+ logicnodes=[EventGraph:Evento ActivateAbility | EventGraph:Genitore: ActivateAbility | EventGraph:Evento OnEndAbility | EventGraph:Genitore: OnEndAbility]
+ bound WPN_Enemy_Gorilla (of KIT_Enemy_Gorilla): Command.Strong.Neutral [Ground, not Left, not Right]
+== GA_Gorilla_Dropkick
+ path=/Game/GSTN/Characters/Enemies/Gorilla/Moves/GA_Gorilla_Dropkick.GA_Gorilla_Dropkick_C
+ parent=GA_Overlord_Dropkick_C combat=1 host=0 stance=0 logic=1
+ timeline=asset:/Game/GSTN/Characters/Enemies/Gorilla/Moves/TL_Gorilla_Dropkick.TL_Gorilla_Dropkick
+ named=[] playable=[]
+ cost= cooldown=
+ diff=[]
+ bpvars=[]
+ logicnodes=[EventGraph:Evento ActivateAbility | EventGraph:Genitore: ActivateAbility | EventGraph:Evento OnEndAbility | EventGraph:Genitore: OnEndAbility]
+ bound WPN_Enemy_Gorilla (of KIT_Enemy_Gorilla): Command.Combo.AttackSpecial.Neutral [Any, Left, Right]
+== GA_Gorilla_Grab
+ path=/Game/GSTN/Characters/Enemies/Gorilla/Moves/GA_Gorilla_Grab.GA_Gorilla_Grab_C
+ parent=GA_Ganon_Playtest_Grab_C combat=1 host=0 stance=0 logic=1
+ timeline=inline:38f/2t
+ named=[] playable=[]
+ cost= cooldown=
+ diff=[]
+ bpvars=[]
+ logicnodes=[EventGraph:Evento ActivateAbility | EventGraph:Genitore: ActivateAbility | EventGraph:Evento OnEndAbility | EventGraph:Genitore: OnEndAbility]
+ bound KIT_Enemy_Gorilla: Command.Link.Grab [Any]
+== GA_Gorilla_Headbutt
+ path=/Game/GSTN/Characters/Enemies/Gorilla/Moves/GA_Gorilla_Headbutt.GA_Gorilla_Headbutt_C
+ parent=GA_Playtest_GroundHit_C combat=1 host=0 stance=0 logic=1
+ timeline=inline:50f/1t
+ named=[] playable=[]
+ cost= cooldown=
+ diff=[ActivationOwnedTags]
+ bpvars=[]
+ logicnodes=[EventGraph:Evento ActivateAbility | EventGraph:Genitore: ActivateAbility | EventGraph:Evento OnEndAbility | EventGraph:Genitore: OnEndAbility]
+ bound WPN_Enemy_Gorilla (of KIT_Enemy_Gorilla): Command.Strong.Directional [Ground, Left, Right]
+== GA_Overlord_DAirV9
+ path=/Game/GSTN/Characters/Overlord/Moves/DAir/GA_Overlord_DAirV9.GA_Overlord_DAirV9_C
+ parent=GSTN_GA_TestKitStrike combat=1 host=0 stance=0 logic=0
+ timeline=asset:/Game/GSTN/Characters/Overlord/Moves/DAir/TL_Overlord_DAirV9.TL_Overlord_DAirV9
+ named=[] playable=[]
+ cost= cooldown=
+ diff=[]
+ bpvars=[]
+ logicnodes=[]
+ bound WPN_Test_Overlord (of KIT_Test_Overlord): Command.Attack.CrouchNeutral [Air]
+ bound WPN_Test_OverlordDAirV9 (of KIT_Test_OverlordDAirV9): Command.Attack.CrouchNeutral [Air]
+== GA_Overlord_DAirV9Charge
+ path=/Game/GSTN/Characters/Overlord/Moves/DAir/GA_Overlord_DAirV9Charge.GA_Overlord_DAirV9Charge_C
+ parent=GSTN_GA_TestKitStrike combat=1 host=0 stance=0 logic=0
+ timeline=asset:/Game/GSTN/Characters/Overlord/Moves/DAir/TL_Overlord_DAirV9Charge.TL_Overlord_DAirV9Charge
+ named=[] playable=[]
+ cost= cooldown=
+ diff=[]
+ bpvars=[]
+ logicnodes=[]
+ bound KIT_Test_Playtest: Command.Attack.CrouchNeutral [Air]
+== GA_Overlord_Dropkick
+ path=/Game/GSTN/Characters/Overlord/Moves/Dropkick/GA_Overlord_Dropkick.GA_Overlord_Dropkick_C
+ parent=GSTN_GA_TestKitStrike combat=1 host=0 stance=0 logic=0
+ timeline=asset:/Game/GSTN/Characters/Overlord/Moves/Dropkick/TL_Overlord_Dropkick.TL_Overlord_Dropkick
+ named=[] playable=[]
+ cost= cooldown=
+ diff=[]
+ bpvars=[]
+ logicnodes=[]
+ bound WPN_Test_OverlordDropkick (of KIT_Test_BirdKnight): Command.Attack.Directional [Air]
+ bound WPN_Test_OverlordDropkick (of KIT_Test_FlameFury): Command.Attack.Directional [Air]
+ bound WPN_Test_Overlord (of KIT_Test_Overlord): Command.Attack.Directional [Air]
+ bound WPN_Test_OverlordDropkick (of KIT_Test_OverlordDropkick): Command.Attack.Directional [Air]
+ bound WPN_Test_OverlordDropkick (of KIT_Test_Playtest): Command.Attack.Directional [Air]
+ bound WPN_Test_OverlordDropkick (of KIT_Test_Voyager): Command.Attack.Directional [Air]
+== GA_Overlord_DropkickTB
+ path=/Game/GSTN/Characters/Overlord/Moves/Dropkick/GA_Overlord_DropkickTB.GA_Overlord_DropkickTB_C
+ parent=GSTN_GA_TestKitStrike combat=1 host=0 stance=0 logic=0
+ timeline=asset:/Game/GSTN/Characters/Overlord/Moves/Dropkick/TL_Overlord_DropkickTB.TL_Overlord_DropkickTB
+ named=[] playable=[]
+ cost= cooldown=
+ diff=[]
+ bpvars=[]
+ logicnodes=[]
+ bound WPN_Test_PlaytestTB (of KIT_Test_PlaytestTB): Command.Attack.Directional [Air]
+== GA_Overlord_DropkickTechBounce
+ path=/Game/GSTN/Characters/Overlord/Moves/Dropkick/GA_Overlord_DropkickTechBounce.GA_Overlord_DropkickTechBounce_C
+ parent=GSTN_GA_GroundBounce combat=1 host=0 stance=0 logic=0
+ timeline=inline:15f/0t
+ named=[] playable=[]
+ cost= cooldown=
+ diff=[]
+ bpvars=[]
+ logicnodes=[]
+== GA_Overlord_DropkickTechBounceR2
+ path=/Game/GSTN/Characters/Overlord/Moves/Dropkick/GA_Overlord_DropkickTechBounceR2.GA_Overlord_DropkickTechBounceR2_C
+ parent=GSTN_GA_GroundBounce combat=1 host=0 stance=0 logic=0
+ timeline=inline:15f/0t
+ named=[] playable=[]
+ cost= cooldown=
+ diff=[]
+ bpvars=[]
+ logicnodes=[]
+== GA_Overlord_DropkickTechBounceR3
+ path=/Game/GSTN/Characters/Overlord/Moves/Dropkick/GA_Overlord_DropkickTechBounceR3.GA_Overlord_DropkickTechBounceR3_C
+ parent=GSTN_GA_GroundBounce combat=1 host=0 stance=0 logic=0
+ timeline=inline:15f/0t
+ named=[] playable=[]
+ cost= cooldown=
+ diff=[]
+ bpvars=[]
+ logicnodes=[]
+== GA_Overlord_DropkickTechBounceR4
+ path=/Game/GSTN/Characters/Overlord/Moves/Dropkick/GA_Overlord_DropkickTechBounceR4.GA_Overlord_DropkickTechBounceR4_C
+ parent=GSTN_GA_GroundBounce combat=1 host=0 stance=0 logic=0
+ timeline=inline:12f/0t
+ named=[] playable=[]
+ cost= cooldown=
+ diff=[]
+ bpvars=[]
+ logicnodes=[]
+== GA_Overlord_FThrowV1
+ path=/Game/GSTN/Characters/Overlord/Moves/FThrow/GA_Overlord_FThrowV1.GA_Overlord_FThrowV1_C
+ parent=GSTN_GA_LinkThrowForward combat=1 host=0 stance=0 logic=0
+ timeline=inline:50f/1t
+ named=[] playable=[]
+ cost= cooldown=
+ diff=[]
+ bpvars=[]
+ logicnodes=[]
+== GA_Overlord_Jab1
+ path=/Game/GSTN/Characters/Overlord/Moves/Jab/GA_Overlord_Jab1.GA_Overlord_Jab1_C
+ parent=GSTN_GA_TestKitStrike combat=1 host=0 stance=0 logic=0
+ timeline=asset:/Game/GSTN/Characters/Overlord/Moves/Jab/TL_Overlord_Jab1.TL_Overlord_Jab1
+ named=[] playable=[]
+ cost= cooldown=
+ diff=[]
+ bpvars=[]
+ logicnodes=[]
+ bound WPN_Test_Overlord (of KIT_Test_Overlord): Command.Attack.Neutral [Ground, not OverlordJabChain]
+== GA_Overlord_Jab2
+ path=/Game/GSTN/Characters/Overlord/Moves/Jab/GA_Overlord_Jab2.GA_Overlord_Jab2_C
+ parent=GSTN_GA_TestKitStrike combat=1 host=0 stance=0 logic=0
+ timeline=asset:/Game/GSTN/Characters/Overlord/Moves/Jab/TL_Overlord_Jab2.TL_Overlord_Jab2
+ named=[] playable=[]
+ cost= cooldown=
+ diff=[]
+ bpvars=[]
+ logicnodes=[]
+ bound WPN_Test_Overlord (of KIT_Test_Overlord): Command.Attack.Neutral [Ground, OverlordJabChain]
+== GA_Ganon_Playtest_Grab
+ path=/Game/GSTN/Characters/Overlord/Moves/Playtest/GA_Ganon_Playtest_Grab.GA_Ganon_Playtest_Grab_C
+ parent=GA_Grab_Test_C combat=1 host=0 stance=0 logic=1
+ timeline=inline:38f/2t
+ named=[] playable=[]
+ cost= cooldown=
+ diff=[]
+ bpvars=[]
+ logicnodes=[EventGraph:Evento ActivateAbility | EventGraph:Genitore: ActivateAbility | EventGraph:Evento OnEndAbility | EventGraph:Genitore: OnEndAbility]
+ bound KIT_Test_Overlord: Command.Link.Grab [Any, Grab]
+ bound KIT_Test_Playtest: Command.Link.Grab [Any, Grab]
+== GA_Ganon_Playtest_ThrowCrouchForward
+ path=/Game/GSTN/Characters/Overlord/Moves/Playtest/GA_Ganon_Playtest_ThrowCrouchForward.GA_Ganon_Playtest_ThrowCrouchForward_C
+ parent=GSTN_GA_LinkThrowCrouchForward combat=1 host=0 stance=0 logic=0
+ timeline=inline:39f/1t
+ named=[] playable=[]
+ cost= cooldown=
+ diff=[]
+ bpvars=[]
+ logicnodes=[]
+== GA_Ganon_Playtest_ThrowDown
+ path=/Game/GSTN/Characters/Overlord/Moves/Playtest/GA_Ganon_Playtest_ThrowDown.GA_Ganon_Playtest_ThrowDown_C
+ parent=GSTN_GA_LinkThrowDown combat=1 host=0 stance=0 logic=0
+ timeline=inline:43f/1t
+ named=[] playable=[]
+ cost= cooldown=
+ diff=[]
+ bpvars=[]
+ logicnodes=[]
+== GA_Ganon_Playtest_ThrowForward
+ path=/Game/GSTN/Characters/Overlord/Moves/Playtest/GA_Ganon_Playtest_ThrowForward.GA_Ganon_Playtest_ThrowForward_C
+ parent=GSTN_GA_LinkThrowForward combat=1 host=0 stance=0 logic=0
+ timeline=inline:39f/1t
+ named=[] playable=[]
+ cost= cooldown=
+ diff=[]
+ bpvars=[]
+ logicnodes=[]
+== GA_Ganon_Playtest_ThrowNeutral
+ path=/Game/GSTN/Characters/Overlord/Moves/Playtest/GA_Ganon_Playtest_ThrowNeutral.GA_Ganon_Playtest_ThrowNeutral_C
+ parent=GSTN_GA_LinkThrowNeutral combat=1 host=0 stance=0 logic=0
+ timeline=inline:43f/1t
+ named=[] playable=[]
+ cost= cooldown=
+ diff=[]
+ bpvars=[]
+ logicnodes=[]
+== GA_Ganon_Playtest_ThrowUp
+ path=/Game/GSTN/Characters/Overlord/Moves/Playtest/GA_Ganon_Playtest_ThrowUp.GA_Ganon_Playtest_ThrowUp_C
+ parent=GSTN_GA_LinkThrowUp combat=1 host=0 stance=0 logic=0
+ timeline=inline:43f/1t
+ named=[] playable=[]
+ cost= cooldown=
+ diff=[]
+ bpvars=[]
+ logicnodes=[]
+== GA_Playtest_GroundHit
+ path=/Game/GSTN/Characters/Overlord/Moves/Playtest/GA_Playtest_GroundHit.GA_Playtest_GroundHit_C
+ parent=GSTN_GA_TestHitMove combat=1 host=0 stance=0 logic=0
+ timeline=inline:32f/2t
+ named=[] playable=[]
+ cost= cooldown=
+ diff=[ActivationOwnedTags]
+ bpvars=[]
+ logicnodes=[]
+ bound WPN_Test_OverlordDropkick (of KIT_Test_BirdKnight): Command.Attack.Neutral [Ground]
+ bound WPN_Test_OverlordDropkick (of KIT_Test_FlameFury): Command.Attack.Neutral [Ground]
+ bound WPN_Test_OverlordDropkick (of KIT_Test_OverlordDropkick): Command.Attack.Neutral [Ground]
+ bound WPN_Test_OverlordDropkick (of KIT_Test_Playtest): Command.Attack.Neutral [Ground]
+ bound WPN_Test_PlaytestTB (of KIT_Test_PlaytestTB): Command.Attack.Neutral [Ground]
+ bound WPN_Test_OverlordDropkick (of KIT_Test_Voyager): Command.Attack.Neutral [Ground]
+== GA_Playtest_Strong
+ path=/Game/GSTN/Characters/Overlord/Moves/Playtest/GA_Playtest_Strong.GA_Playtest_Strong_C
+ parent=GA_Example_Strong_C combat=1 host=0 stance=0 logic=1
+ timeline=inline:42f/1t
+ named=[] playable=[]
+ cost= cooldown=
+ diff=[CosmeticWindows]
+ bpvars=[]
+ logicnodes=[EventGraph:Evento ActivateAbility | EventGraph:Genitore: ActivateAbility | EventGraph:Evento OnEndAbility | EventGraph:Genitore: OnEndAbility]
+ bound KIT_Test_Heavy: Command.Strong.Neutral [Ground]
+ bound KIT_Test_Heavy: Command.Strong.Directional [Ground]
+ bound KIT_Test_Light: Command.Strong.Neutral [Ground]
+ bound KIT_Test_Light: Command.Strong.Directional [Ground]
+ bound KIT_Test_Medium: Command.Strong.Neutral [Ground]
+ bound KIT_Test_Medium: Command.Strong.Directional [Ground]
+== GA_Overlord_RefFSAirIke
+ path=/Game/GSTN/Characters/Overlord/Moves/Ref/GA_Overlord_RefFSAirIke.GA_Overlord_RefFSAirIke_C
+ parent=GSTN_GA_TestKitStrike combat=1 host=0 stance=0 logic=0
+ timeline=asset:/Game/GSTN/Characters/Overlord/Moves/Ref/TL_Overlord_RefFSAirIke.TL_Overlord_RefFSAirIke
+ named=[] playable=[]
+ cost= cooldown=
+ diff=[]
+ bpvars=[]
+ logicnodes=[]
+ bound KIT_Test_Overlord: Command.Strong.Directional [Air, not Linked]
+ bound KIT_Test_Playtest: Command.Strong.Directional [Air, not Linked]
+== GA_Overlord_RefFSGanon
+ path=/Game/GSTN/Characters/Overlord/Moves/Ref/GA_Overlord_RefFSGanon.GA_Overlord_RefFSGanon_C
+ parent=GSTN_GA_TestKitStrike combat=1 host=0 stance=0 logic=0
+ timeline=asset:/Game/GSTN/Characters/Overlord/Moves/Ref/TL_Overlord_RefFSGanon.TL_Overlord_RefFSGanon
+ named=[] playable=[]
+ cost= cooldown=
+ diff=[]
+ bpvars=[]
+ logicnodes=[]
+ bound KIT_Test_Overlord: Command.Strong.Directional [Any, not Airborne, not Linked]
+ bound KIT_Test_Playtest: Command.Strong.Directional [Any, not Airborne, not Linked]
+== GA_Overlord_RefNLAirGanon
+ path=/Game/GSTN/Characters/Overlord/Moves/Ref/GA_Overlord_RefNLAirGanon.GA_Overlord_RefNLAirGanon_C
+ parent=GSTN_GA_TestKitStrike combat=1 host=0 stance=0 logic=0
+ timeline=asset:/Game/GSTN/Characters/Overlord/Moves/Ref/TL_Overlord_RefNLAirGanon.TL_Overlord_RefNLAirGanon
+ named=[] playable=[]
+ cost= cooldown=
+ diff=[]
+ bpvars=[]
+ logicnodes=[]
+ bound KIT_Test_Overlord: Command.Attack.Neutral [Air, not Linked]
+== GA_Overlord_RefNSAirIke
+ path=/Game/GSTN/Characters/Overlord/Moves/Ref/GA_Overlord_RefNSAirIke.GA_Overlord_RefNSAirIke_C
+ parent=GSTN_GA_TestKitStrike combat=1 host=0 stance=0 logic=0
+ timeline=asset:/Game/GSTN/Characters/Overlord/Moves/Ref/TL_Overlord_RefNSAirIke.TL_Overlord_RefNSAirIke
+ named=[] playable=[]
+ cost= cooldown=
+ diff=[]
+ bpvars=[]
+ logicnodes=[]
+ bound KIT_Test_Overlord: Command.Strong.Neutral [Air, not Linked]
+== GA_Overlord_RefNSIke
+ path=/Game/GSTN/Characters/Overlord/Moves/Ref/GA_Overlord_RefNSIke.GA_Overlord_RefNSIke_C
+ parent=GSTN_GA_TestKitStrike combat=1 host=0 stance=0 logic=0
+ timeline=asset:/Game/GSTN/Characters/Overlord/Moves/Ref/TL_Overlord_RefNSIke.TL_Overlord_RefNSIke
+ named=[] playable=[]
+ cost= cooldown=
+ diff=[]
+ bpvars=[]
+ logicnodes=[]
+ bound KIT_Test_Overlord: Command.Strong.Neutral [Any, not Airborne, not Linked]
+== GA_Overlord_RefNSpWaveH
+ path=/Game/GSTN/Characters/Overlord/Moves/Ref/GA_Overlord_RefNSpWaveH.GA_Overlord_RefNSpWaveH_C
+ parent=GSTN_GA_TestKitStrike combat=1 host=0 stance=0 logic=0
+ timeline=asset:/Game/GSTN/Characters/Overlord/Moves/Ref/TL_Overlord_RefNSpWaveH.TL_Overlord_RefNSpWaveH
+ named=[] playable=[]
+ cost= cooldown=
+ diff=[]
+ bpvars=[]
+ logicnodes=[]
+ bound KIT_Test_Overlord: Command.Special.Neutral [Any]
+ bound KIT_Test_Playtest: Command.Special.Neutral [Any]
+== GA_Overlord_RefNSpWaveV
+ path=/Game/GSTN/Characters/Overlord/Moves/Ref/GA_Overlord_RefNSpWaveV.GA_Overlord_RefNSpWaveV_C
+ parent=GSTN_GA_TestKitStrike combat=1 host=0 stance=0 logic=0
+ timeline=asset:/Game/GSTN/Characters/Overlord/Moves/Ref/TL_Overlord_RefNSpWaveV.TL_Overlord_RefNSpWaveV
+ named=[] playable=[]
+ cost= cooldown=
+ diff=[]
+ bpvars=[]
+ logicnodes=[]
+ bound KIT_Test_Overlord: Command.Special.WaveVertical [Any, WaveStartup, not Linked]
+ bound KIT_Test_Playtest: Command.Special.WaveVertical [Any, WaveStartup, not Linked]

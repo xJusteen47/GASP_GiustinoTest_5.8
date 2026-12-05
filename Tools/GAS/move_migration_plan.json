@@ -1,0 +1,734 @@
+{
+ "comment": "Move-as-asset phase 4. Written by the migration thread from the inventory (Saved/MoveMigration/Inventory-before.txt); executed by Tools/GAS/move_migration.py MM_MODE=Migrate. Every move keeps its class as Behaviour (each class has a C++ parent of its own or a graph: equivalence with GSTN_GA_TimelineMove is not provable).",
+ "protectedPackages": [
+  "/Game/GSTN/Characters/Overlord/Moves/DAir/AM_OverlordDAirV9",
+  "/Game/GSTN/Characters/Overlord/Moves/DAir/TL_Overlord_DAirV9",
+  "/GSTNCombat/Rules/GSTN_CombatRules_Standard",
+  "/Game/GSTN/Data/Locomotion/DA_Locomotion_Default"
+ ],
+ "moves": [
+  {
+   "name": "MD_Overlord_DAir",
+   "folder": "/Game/GSTN/Characters/Overlord/Moves/DAir",
+   "kind": "WithGraph",
+   "behaviour": "/Game/GSTN/Characters/Overlord/Moves/DAir/GA_Overlord_DAirV9.GA_Overlord_DAirV9_C",
+   "active": "v9",
+   "variants": [
+    {
+     "label": "v9",
+     "state": "Approved",
+     "timeline": "/Game/GSTN/Characters/Overlord/Moves/DAir/TL_Overlord_DAirV9.TL_Overlord_DAirV9",
+     "note": "Approvata dall'owner il 2026-11-24 (tag approved/dair-v9): TL_ lasciata intatta"
+    }
+   ]
+  },
+  {
+   "name": "MD_Overlord_DAirCharge",
+   "folder": "/Game/GSTN/Characters/Overlord/Moves/DAir",
+   "kind": "WithGraph",
+   "behaviour": "/Game/GSTN/Characters/Overlord/Moves/DAir/GA_Overlord_DAirV9Charge.GA_Overlord_DAirV9Charge_C",
+   "active": "v9",
+   "variants": [
+    {
+     "label": "v9",
+     "state": "Draft",
+     "note": "Migrata da GA_Overlord_DAirV9Charge (fase 4)",
+     "timeline": "/Game/GSTN/Characters/Overlord/Moves/DAir/TL_Overlord_DAirV9Charge.TL_Overlord_DAirV9Charge"
+    }
+   ]
+  },
+  {
+   "name": "MD_Overlord_Dropkick",
+   "folder": "/Game/GSTN/Characters/Overlord/Moves/Dropkick",
+   "kind": "WithGraph",
+   "behaviour": "/Game/GSTN/Characters/Overlord/Moves/Dropkick/GA_Overlord_Dropkick.GA_Overlord_Dropkick_C",
+   "active": "v1",
+   "variants": [
+    {
+     "label": "v1",
+     "state": "Draft",
+     "note": "Migrata da GA_Overlord_Dropkick (fase 4)",
+     "timeline": "/Game/GSTN/Characters/Overlord/Moves/Dropkick/TL_Overlord_Dropkick.TL_Overlord_Dropkick"
+    }
+   ]
+  },
+  {
+   "name": "MD_Overlord_DropkickTB",
+   "folder": "/Game/GSTN/Characters/Overlord/Moves/Dropkick",
+   "kind": "WithGraph",
+   "behaviour": "/Game/GSTN/Characters/Overlord/Moves/Dropkick/GA_Overlord_DropkickTB.GA_Overlord_DropkickTB_C",
+   "active": "TB",
+   "variants": [
+    {
+     "label": "TB",
+     "state": "Draft",
+     "timeline": "/Game/GSTN/Characters/Overlord/Moves/Dropkick/TL_Overlord_DropkickTB.TL_Overlord_DropkickTB",
+     "note": "Migrata da GA_Overlord_DropkickTB (fase 4)"
+    },
+    {
+     "label": "K5",
+     "state": "Draft",
+     "copyOf": "/Game/GSTN/_Sandbox/Overlord/Moves/Dropkick/TL_Overlord_DropkickTBK5.TL_Overlord_DropkickTBK5",
+     "newTimeline": "TL_Overlord_DropkickTBK5",
+     "note": "Copia di _Sandbox/TL_Overlord_DropkickTBK5 (fase 4)"
+    },
+    {
+     "label": "K6",
+     "state": "Draft",
+     "copyOf": "/Game/GSTN/_Sandbox/Overlord/Moves/Dropkick/TL_Overlord_DropkickTBK6.TL_Overlord_DropkickTBK6",
+     "newTimeline": "TL_Overlord_DropkickTBK6",
+     "note": "Copia di _Sandbox/TL_Overlord_DropkickTBK6 (fase 4)"
+    },
+    {
+     "label": "K7",
+     "state": "Draft",
+     "copyOf": "/Game/GSTN/_Sandbox/Overlord/Moves/Dropkick/TL_Overlord_DropkickTBK7.TL_Overlord_DropkickTBK7",
+     "newTimeline": "TL_Overlord_DropkickTBK7",
+     "note": "Copia di _Sandbox/TL_Overlord_DropkickTBK7 (fase 4). Bloccata dall'owner il 2026-11-23, non approvata (nessun tag)"
+    },
+    {
+     "label": "K8",
+     "state": "Draft",
+     "copyOf": "/Game/GSTN/_Sandbox/Overlord/Moves/Dropkick/TL_Overlord_DropkickTBK8.TL_Overlord_DropkickTBK8",
+     "newTimeline": "TL_Overlord_DropkickTBK8",
+     "note": "Copia di _Sandbox/TL_Overlord_DropkickTBK8 (fase 4)"
+    },
+    {
+     "label": "R2",
+     "state": "Draft",
+     "copyOf": "/Game/GSTN/_Sandbox/Overlord/Moves/Dropkick/TL_Overlord_DropkickTBR2.TL_Overlord_DropkickTBR2",
+     "newTimeline": "TL_Overlord_DropkickTBR2",
+     "note": "Copia di _Sandbox/TL_Overlord_DropkickTBR2 (fase 4)"
+    },
+    {
+     "label": "R3",
+     "state": "Draft",
+     "copyOf": "/Game/GSTN/_Sandbox/Overlord/Moves/Dropkick/TL_Overlord_DropkickTBR3.TL_Overlord_DropkickTBR3",
+     "newTimeline": "TL_Overlord_DropkickTBR3",
+     "note": "Copia di _Sandbox/TL_Overlord_DropkickTBR3 (fase 4)"
+    },
+    {
+     "label": "R4",
+     "state": "Draft",
+     "copyOf": "/Game/GSTN/_Sandbox/Overlord/Moves/Dropkick/TL_Overlord_DropkickTBR4.TL_Overlord_DropkickTBR4",
+     "newTimeline": "TL_Overlord_DropkickTBR4",
+     "note": "Copia di _Sandbox/TL_Overlord_DropkickTBR4 (fase 4)"
+    }
+   ]
+  },
+  {
+   "name": "MD_Overlord_DropkickTechBounce",
+   "folder": "/Game/GSTN/Characters/Overlord/Moves/Dropkick",
+   "kind": "WithGraph",
+   "behaviour": "/Game/GSTN/Characters/Overlord/Moves/Dropkick/GA_Overlord_DropkickTechBounce.GA_Overlord_DropkickTechBounce_C",
+   "active": "v1",
+   "variants": [
+    {
+     "label": "v1",
+     "state": "Draft",
+     "note": "Migrata da GA_Overlord_DropkickTechBounce (fase 4)",
+     "inlineFrom": "/Game/GSTN/Characters/Overlord/Moves/Dropkick/GA_Overlord_DropkickTechBounce.GA_Overlord_DropkickTechBounce_C",
+     "newTimeline": "TL_Overlord_DropkickTechBounce"
+    }
+   ]
+  },
+  {
+   "name": "MD_Overlord_DropkickTechBounceR2",
+   "folder": "/Game/GSTN/Characters/Overlord/Moves/Dropkick",
+   "kind": "WithGraph",
+   "behaviour": "/Game/GSTN/Characters/Overlord/Moves/Dropkick/GA_Overlord_DropkickTechBounceR2.GA_Overlord_DropkickTechBounceR2_C",
+   "active": "v1",
+   "variants": [
+    {
+     "label": "v1",
+     "state": "Draft",
+     "note": "Migrata da GA_Overlord_DropkickTechBounceR2 (fase 4)",
+     "inlineFrom": "/Game/GSTN/Characters/Overlord/Moves/Dropkick/GA_Overlord_DropkickTechBounceR2.GA_Overlord_DropkickTechBounceR2_C",
+     "newTimeline": "TL_Overlord_DropkickTechBounceR2"
+    }
+   ]
+  },
+  {
+   "name": "MD_Overlord_DropkickTechBounceR3",
+   "folder": "/Game/GSTN/Characters/Overlord/Moves/Dropkick",
+   "kind": "WithGraph",
+   "behaviour": "/Game/GSTN/Characters/Overlord/Moves/Dropkick/GA_Overlord_DropkickTechBounceR3.GA_Overlord_DropkickTechBounceR3_C",
+   "active": "v1",
+   "variants": [
+    {
+     "label": "v1",
+     "state": "Draft",
+     "note": "Migrata da GA_Overlord_DropkickTechBounceR3 (fase 4)",
+     "inlineFrom": "/Game/GSTN/Characters/Overlord/Moves/Dropkick/GA_Overlord_DropkickTechBounceR3.GA_Overlord_DropkickTechBounceR3_C",
+     "newTimeline": "TL_Overlord_DropkickTechBounceR3"
+    }
+   ]
+  },
+  {
+   "name": "MD_Overlord_DropkickTechBounceR4",
+   "folder": "/Game/GSTN/Characters/Overlord/Moves/Dropkick",
+   "kind": "WithGraph",
+   "behaviour": "/Game/GSTN/Characters/Overlord/Moves/Dropkick/GA_Overlord_DropkickTechBounceR4.GA_Overlord_DropkickTechBounceR4_C",
+   "active": "v1",
+   "variants": [
+    {
+     "label": "v1",
+     "state": "Draft",
+     "note": "Migrata da GA_Overlord_DropkickTechBounceR4 (fase 4)",
+     "inlineFrom": "/Game/GSTN/Characters/Overlord/Moves/Dropkick/GA_Overlord_DropkickTechBounceR4.GA_Overlord_DropkickTechBounceR4_C",
+     "newTimeline": "TL_Overlord_DropkickTechBounceR4"
+    }
+   ]
+  },
+  {
+   "name": "MD_Overlord_FThrowV1",
+   "folder": "/Game/GSTN/Characters/Overlord/Moves/FThrow",
+   "kind": "WithGraph",
+   "behaviour": "/Game/GSTN/Characters/Overlord/Moves/FThrow/GA_Overlord_FThrowV1.GA_Overlord_FThrowV1_C",
+   "active": "v1",
+   "variants": [
+    {
+     "label": "v1",
+     "state": "Draft",
+     "note": "Migrata da GA_Overlord_FThrowV1 (fase 4)",
+     "inlineFrom": "/Game/GSTN/Characters/Overlord/Moves/FThrow/GA_Overlord_FThrowV1.GA_Overlord_FThrowV1_C",
+     "newTimeline": "TL_Overlord_FThrowV1"
+    }
+   ]
+  },
+  {
+   "name": "MD_Overlord_Jab1",
+   "folder": "/Game/GSTN/Characters/Overlord/Moves/Jab",
+   "kind": "WithGraph",
+   "behaviour": "/Game/GSTN/Characters/Overlord/Moves/Jab/GA_Overlord_Jab1.GA_Overlord_Jab1_C",
+   "active": "v1",
+   "variants": [
+    {
+     "label": "v1",
+     "state": "Draft",
+     "note": "Migrata da GA_Overlord_Jab1 (fase 4)",
+     "timeline": "/Game/GSTN/Characters/Overlord/Moves/Jab/TL_Overlord_Jab1.TL_Overlord_Jab1"
+    }
+   ]
+  },
+  {
+   "name": "MD_Overlord_Jab2",
+   "folder": "/Game/GSTN/Characters/Overlord/Moves/Jab",
+   "kind": "WithGraph",
+   "behaviour": "/Game/GSTN/Characters/Overlord/Moves/Jab/GA_Overlord_Jab2.GA_Overlord_Jab2_C",
+   "active": "v1",
+   "variants": [
+    {
+     "label": "v1",
+     "state": "Draft",
+     "note": "Migrata da GA_Overlord_Jab2 (fase 4)",
+     "timeline": "/Game/GSTN/Characters/Overlord/Moves/Jab/TL_Overlord_Jab2.TL_Overlord_Jab2"
+    }
+   ]
+  },
+  {
+   "name": "MD_Ganon_Playtest_Grab",
+   "folder": "/Game/GSTN/Characters/Overlord/Moves/Playtest",
+   "kind": "WithGraph",
+   "behaviour": "/Game/GSTN/Characters/Overlord/Moves/Playtest/GA_Ganon_Playtest_Grab.GA_Ganon_Playtest_Grab_C",
+   "active": "v1",
+   "variants": [
+    {
+     "label": "v1",
+     "state": "Draft",
+     "note": "Migrata da GA_Ganon_Playtest_Grab (fase 4)",
+     "inlineFrom": "/Game/GSTN/Characters/Overlord/Moves/Playtest/GA_Ganon_Playtest_Grab.GA_Ganon_Playtest_Grab_C",
+     "newTimeline": "TL_Ganon_Playtest_Grab"
+    }
+   ]
+  },
+  {
+   "name": "MD_Ganon_Playtest_ThrowCrouchForward",
+   "folder": "/Game/GSTN/Characters/Overlord/Moves/Playtest",
+   "kind": "WithGraph",
+   "behaviour": "/Game/GSTN/Characters/Overlord/Moves/Playtest/GA_Ganon_Playtest_ThrowCrouchForward.GA_Ganon_Playtest_ThrowCrouchForward_C",
+   "active": "v1",
+   "variants": [
+    {
+     "label": "v1",
+     "state": "Draft",
+     "note": "Migrata da GA_Ganon_Playtest_ThrowCrouchForward (fase 4)",
+     "inlineFrom": "/Game/GSTN/Characters/Overlord/Moves/Playtest/GA_Ganon_Playtest_ThrowCrouchForward.GA_Ganon_Playtest_ThrowCrouchForward_C",
+     "newTimeline": "TL_Ganon_Playtest_ThrowCrouchForward"
+    }
+   ]
+  },
+  {
+   "name": "MD_Ganon_Playtest_ThrowDown",
+   "folder": "/Game/GSTN/Characters/Overlord/Moves/Playtest",
+   "kind": "WithGraph",
+   "behaviour": "/Game/GSTN/Characters/Overlord/Moves/Playtest/GA_Ganon_Playtest_ThrowDown.GA_Ganon_Playtest_ThrowDown_C",
+   "active": "v1",
+   "variants": [
+    {
+     "label": "v1",
+     "state": "Draft",
+     "note": "Migrata da GA_Ganon_Playtest_ThrowDown (fase 4)",
+     "inlineFrom": "/Game/GSTN/Characters/Overlord/Moves/Playtest/GA_Ganon_Playtest_ThrowDown.GA_Ganon_Playtest_ThrowDown_C",
+     "newTimeline": "TL_Ganon_Playtest_ThrowDown"
+    }
+   ]
+  },
+  {
+   "name": "MD_Ganon_Playtest_ThrowForward",
+   "folder": "/Game/GSTN/Characters/Overlord/Moves/Playtest",
+   "kind": "WithGraph",
+   "behaviour": "/Game/GSTN/Characters/Overlord/Moves/Playtest/GA_Ganon_Playtest_ThrowForward.GA_Ganon_Playtest_ThrowForward_C",
+   "active": "v1",
+   "variants": [
+    {
+     "label": "v1",
+     "state": "Draft",
+     "note": "Migrata da GA_Ganon_Playtest_ThrowForward (fase 4)",
+     "inlineFrom": "/Game/GSTN/Characters/Overlord/Moves/Playtest/GA_Ganon_Playtest_ThrowForward.GA_Ganon_Playtest_ThrowForward_C",
+     "newTimeline": "TL_Ganon_Playtest_ThrowForward"
+    }
+   ]
+  },
+  {
+   "name": "MD_Ganon_Playtest_ThrowNeutral",
+   "folder": "/Game/GSTN/Characters/Overlord/Moves/Playtest",
+   "kind": "WithGraph",
+   "behaviour": "/Game/GSTN/Characters/Overlord/Moves/Playtest/GA_Ganon_Playtest_ThrowNeutral.GA_Ganon_Playtest_ThrowNeutral_C",
+   "active": "v1",
+   "variants": [
+    {
+     "label": "v1",
+     "state": "Draft",
+     "note": "Migrata da GA_Ganon_Playtest_ThrowNeutral (fase 4)",
+     "inlineFrom": "/Game/GSTN/Characters/Overlord/Moves/Playtest/GA_Ganon_Playtest_ThrowNeutral.GA_Ganon_Playtest_ThrowNeutral_C",
+     "newTimeline": "TL_Ganon_Playtest_ThrowNeutral"
+    }
+   ]
+  },
+  {
+   "name": "MD_Ganon_Playtest_ThrowUp",
+   "folder": "/Game/GSTN/Characters/Overlord/Moves/Playtest",
+   "kind": "WithGraph",
+   "behaviour": "/Game/GSTN/Characters/Overlord/Moves/Playtest/GA_Ganon_Playtest_ThrowUp.GA_Ganon_Playtest_ThrowUp_C",
+   "active": "v1",
+   "variants": [
+    {
+     "label": "v1",
+     "state": "Draft",
+     "note": "Migrata da GA_Ganon_Playtest_ThrowUp (fase 4)",
+     "inlineFrom": "/Game/GSTN/Characters/Overlord/Moves/Playtest/GA_Ganon_Playtest_ThrowUp.GA_Ganon_Playtest_ThrowUp_C",
+     "newTimeline": "TL_Ganon_Playtest_ThrowUp"
+    }
+   ]
+  },
+  {
+   "name": "MD_Playtest_GroundHit",
+   "folder": "/Game/GSTN/Characters/Overlord/Moves/Playtest",
+   "kind": "WithGraph",
+   "behaviour": "/Game/GSTN/Characters/Overlord/Moves/Playtest/GA_Playtest_GroundHit.GA_Playtest_GroundHit_C",
+   "active": "v1",
+   "variants": [
+    {
+     "label": "v1",
+     "state": "Draft",
+     "note": "Migrata da GA_Playtest_GroundHit (fase 4)",
+     "inlineFrom": "/Game/GSTN/Characters/Overlord/Moves/Playtest/GA_Playtest_GroundHit.GA_Playtest_GroundHit_C",
+     "newTimeline": "TL_Playtest_GroundHit"
+    }
+   ]
+  },
+  {
+   "name": "MD_Playtest_Strong",
+   "folder": "/Game/GSTN/Characters/Overlord/Moves/Playtest",
+   "kind": "WithGraph",
+   "behaviour": "/Game/GSTN/Characters/Overlord/Moves/Playtest/GA_Playtest_Strong.GA_Playtest_Strong_C",
+   "active": "v1",
+   "variants": [
+    {
+     "label": "v1",
+     "state": "Draft",
+     "note": "Migrata da GA_Playtest_Strong (fase 4)",
+     "inlineFrom": "/Game/GSTN/Characters/Overlord/Moves/Playtest/GA_Playtest_Strong.GA_Playtest_Strong_C",
+     "newTimeline": "TL_Playtest_Strong"
+    }
+   ]
+  },
+  {
+   "name": "MD_Overlord_RefFSAirIke",
+   "folder": "/Game/GSTN/Characters/Overlord/Moves/Ref",
+   "kind": "WithGraph",
+   "behaviour": "/Game/GSTN/Characters/Overlord/Moves/Ref/GA_Overlord_RefFSAirIke.GA_Overlord_RefFSAirIke_C",
+   "active": "v1",
+   "variants": [
+    {
+     "label": "v1",
+     "state": "Draft",
+     "note": "Migrata da GA_Overlord_RefFSAirIke (fase 4)",
+     "timeline": "/Game/GSTN/Characters/Overlord/Moves/Ref/TL_Overlord_RefFSAirIke.TL_Overlord_RefFSAirIke"
+    }
+   ]
+  },
+  {
+   "name": "MD_Overlord_RefFSGanon",
+   "folder": "/Game/GSTN/Characters/Overlord/Moves/Ref",
+   "kind": "WithGraph",
+   "behaviour": "/Game/GSTN/Characters/Overlord/Moves/Ref/GA_Overlord_RefFSGanon.GA_Overlord_RefFSGanon_C",
+   "active": "v1",
+   "variants": [
+    {
+     "label": "v1",
+     "state": "Draft",
+     "note": "Migrata da GA_Overlord_RefFSGanon (fase 4)",
+     "timeline": "/Game/GSTN/Characters/Overlord/Moves/Ref/TL_Overlord_RefFSGanon.TL_Overlord_RefFSGanon"
+    }
+   ]
+  },
+  {
+   "name": "MD_Overlord_RefNLAirGanon",
+   "folder": "/Game/GSTN/Characters/Overlord/Moves/Ref",
+   "kind": "WithGraph",
+   "behaviour": "/Game/GSTN/Characters/Overlord/Moves/Ref/GA_Overlord_RefNLAirGanon.GA_Overlord_RefNLAirGanon_C",
+   "active": "v1",
+   "variants": [
+    {
+     "label": "v1",
+     "state": "Draft",
+     "note": "Migrata da GA_Overlord_RefNLAirGanon (fase 4)",
+     "timeline": "/Game/GSTN/Characters/Overlord/Moves/Ref/TL_Overlord_RefNLAirGanon.TL_Overlord_RefNLAirGanon"
+    }
+   ]
+  },
+  {
+   "name": "MD_Overlord_RefNSAirIke",
+   "folder": "/Game/GSTN/Characters/Overlord/Moves/Ref",
+   "kind": "WithGraph",
+   "behaviour": "/Game/GSTN/Characters/Overlord/Moves/Ref/GA_Overlord_RefNSAirIke.GA_Overlord_RefNSAirIke_C",
+   "active": "v1",
+   "variants": [
+    {
+     "label": "v1",
+     "state": "Draft",
+     "note": "Migrata da GA_Overlord_RefNSAirIke (fase 4)",
+     "timeline": "/Game/GSTN/Characters/Overlord/Moves/Ref/TL_Overlord_RefNSAirIke.TL_Overlord_RefNSAirIke"
+    }
+   ]
+  },
+  {
+   "name": "MD_Overlord_RefNSIke",
+   "folder": "/Game/GSTN/Characters/Overlord/Moves/Ref",
+   "kind": "WithGraph",
+   "behaviour": "/Game/GSTN/Characters/Overlord/Moves/Ref/GA_Overlord_RefNSIke.GA_Overlord_RefNSIke_C",
+   "active": "v1",
+   "variants": [
+    {
+     "label": "v1",
+     "state": "Draft",
+     "note": "Migrata da GA_Overlord_RefNSIke (fase 4)",
+     "timeline": "/Game/GSTN/Characters/Overlord/Moves/Ref/TL_Overlord_RefNSIke.TL_Overlord_RefNSIke"
+    }
+   ]
+  },
+  {
+   "name": "MD_Overlord_RefNSpWaveH",
+   "folder": "/Game/GSTN/Characters/Overlord/Moves/Ref",
+   "kind": "WithGraph",
+   "behaviour": "/Game/GSTN/Characters/Overlord/Moves/Ref/GA_Overlord_RefNSpWaveH.GA_Overlord_RefNSpWaveH_C",
+   "active": "v1",
+   "variants": [
+    {
+     "label": "v1",
+     "state": "Draft",
+     "note": "Migrata da GA_Overlord_RefNSpWaveH (fase 4)",
+     "timeline": "/Game/GSTN/Characters/Overlord/Moves/Ref/TL_Overlord_RefNSpWaveH.TL_Overlord_RefNSpWaveH"
+    }
+   ]
+  },
+  {
+   "name": "MD_Overlord_RefNSpWaveV",
+   "folder": "/Game/GSTN/Characters/Overlord/Moves/Ref",
+   "kind": "WithGraph",
+   "behaviour": "/Game/GSTN/Characters/Overlord/Moves/Ref/GA_Overlord_RefNSpWaveV.GA_Overlord_RefNSpWaveV_C",
+   "active": "v1",
+   "variants": [
+    {
+     "label": "v1",
+     "state": "Draft",
+     "note": "Migrata da GA_Overlord_RefNSpWaveV (fase 4)",
+     "timeline": "/Game/GSTN/Characters/Overlord/Moves/Ref/TL_Overlord_RefNSpWaveV.TL_Overlord_RefNSpWaveV"
+    }
+   ]
+  },
+  {
+   "name": "MD_Gorilla_ArmSwingL",
+   "folder": "/Game/GSTN/Characters/Enemies/Gorilla/Moves",
+   "kind": "WithGraph",
+   "behaviour": "/Game/GSTN/Characters/Enemies/Gorilla/Moves/GA_Gorilla_ArmSwingL.GA_Gorilla_ArmSwingL_C",
+   "active": "v1",
+   "variants": [
+    {
+     "label": "v1",
+     "state": "Draft",
+     "note": "Migrata da GA_Gorilla_ArmSwingL (fase 4)",
+     "inlineFrom": "/Game/GSTN/Characters/Enemies/Gorilla/Moves/GA_Gorilla_ArmSwingL.GA_Gorilla_ArmSwingL_C",
+     "newTimeline": "TL_Gorilla_ArmSwingL"
+    }
+   ]
+  },
+  {
+   "name": "MD_Gorilla_ArmSwingR",
+   "folder": "/Game/GSTN/Characters/Enemies/Gorilla/Moves",
+   "kind": "WithGraph",
+   "behaviour": "/Game/GSTN/Characters/Enemies/Gorilla/Moves/GA_Gorilla_ArmSwingR.GA_Gorilla_ArmSwingR_C",
+   "active": "v1",
+   "variants": [
+    {
+     "label": "v1",
+     "state": "Draft",
+     "note": "Migrata da GA_Gorilla_ArmSwingR (fase 4)",
+     "inlineFrom": "/Game/GSTN/Characters/Enemies/Gorilla/Moves/GA_Gorilla_ArmSwingR.GA_Gorilla_ArmSwingR_C",
+     "newTimeline": "TL_Gorilla_ArmSwingR"
+    }
+   ]
+  },
+  {
+   "name": "MD_Gorilla_DoubleSmash",
+   "folder": "/Game/GSTN/Characters/Enemies/Gorilla/Moves",
+   "kind": "WithGraph",
+   "behaviour": "/Game/GSTN/Characters/Enemies/Gorilla/Moves/GA_Gorilla_DoubleSmash.GA_Gorilla_DoubleSmash_C",
+   "active": "v1",
+   "variants": [
+    {
+     "label": "v1",
+     "state": "Draft",
+     "note": "Migrata da GA_Gorilla_DoubleSmash (fase 4)",
+     "inlineFrom": "/Game/GSTN/Characters/Enemies/Gorilla/Moves/GA_Gorilla_DoubleSmash.GA_Gorilla_DoubleSmash_C",
+     "newTimeline": "TL_Gorilla_DoubleSmash"
+    }
+   ]
+  },
+  {
+   "name": "MD_Gorilla_Grab",
+   "folder": "/Game/GSTN/Characters/Enemies/Gorilla/Moves",
+   "kind": "WithGraph",
+   "behaviour": "/Game/GSTN/Characters/Enemies/Gorilla/Moves/GA_Gorilla_Grab.GA_Gorilla_Grab_C",
+   "active": "v1",
+   "variants": [
+    {
+     "label": "v1",
+     "state": "Draft",
+     "note": "Migrata da GA_Gorilla_Grab (fase 4)",
+     "inlineFrom": "/Game/GSTN/Characters/Enemies/Gorilla/Moves/GA_Gorilla_Grab.GA_Gorilla_Grab_C",
+     "newTimeline": "TL_Gorilla_Grab"
+    }
+   ]
+  },
+  {
+   "name": "MD_Gorilla_Headbutt",
+   "folder": "/Game/GSTN/Characters/Enemies/Gorilla/Moves",
+   "kind": "WithGraph",
+   "behaviour": "/Game/GSTN/Characters/Enemies/Gorilla/Moves/GA_Gorilla_Headbutt.GA_Gorilla_Headbutt_C",
+   "active": "v1",
+   "variants": [
+    {
+     "label": "v1",
+     "state": "Draft",
+     "note": "Migrata da GA_Gorilla_Headbutt (fase 4)",
+     "inlineFrom": "/Game/GSTN/Characters/Enemies/Gorilla/Moves/GA_Gorilla_Headbutt.GA_Gorilla_Headbutt_C",
+     "newTimeline": "TL_Gorilla_Headbutt"
+    }
+   ]
+  },
+  {
+   "name": "MD_Gorilla_Dropkick",
+   "folder": "/Game/GSTN/Characters/Enemies/Gorilla/Moves",
+   "kind": "WithGraph",
+   "behaviour": "/Game/GSTN/Characters/Enemies/Gorilla/Moves/GA_Gorilla_Dropkick.GA_Gorilla_Dropkick_C",
+   "active": "v1",
+   "variants": [
+    {
+     "label": "v1",
+     "state": "Draft",
+     "note": "Migrata da GA_Gorilla_Dropkick (fase 4)",
+     "timeline": "/Game/GSTN/Characters/Enemies/Gorilla/Moves/TL_Gorilla_Dropkick.TL_Gorilla_Dropkick"
+    }
+   ]
+  }
+ ],
+ "rebind": [
+  {
+   "asset": "/Game/GSTN/Characters/Overlord/Kits/WPN_Test_Overlord.WPN_Test_Overlord",
+   "ability": "/Game/GSTN/Characters/Overlord/Moves/DAir/GA_Overlord_DAirV9.GA_Overlord_DAirV9_C",
+   "override": "",
+   "move": "/Game/GSTN/Characters/Overlord/Moves/DAir/MD_Overlord_DAir.MD_Overlord_DAir"
+  },
+  {
+   "asset": "/Game/GSTN/Characters/Overlord/Kits/WPN_Test_OverlordDAirV9.WPN_Test_OverlordDAirV9",
+   "ability": "/Game/GSTN/Characters/Overlord/Moves/DAir/GA_Overlord_DAirV9.GA_Overlord_DAirV9_C",
+   "override": "",
+   "move": "/Game/GSTN/Characters/Overlord/Moves/DAir/MD_Overlord_DAir.MD_Overlord_DAir"
+  },
+  {
+   "asset": "/Game/GSTN/Characters/Overlord/Kits/KIT_Test_Playtest.KIT_Test_Playtest",
+   "ability": "/Game/GSTN/Characters/Overlord/Moves/DAir/GA_Overlord_DAirV9Charge.GA_Overlord_DAirV9Charge_C",
+   "override": "",
+   "move": "/Game/GSTN/Characters/Overlord/Moves/DAir/MD_Overlord_DAirCharge.MD_Overlord_DAirCharge"
+  },
+  {
+   "asset": "/Game/GSTN/Characters/Overlord/Kits/WPN_Test_Overlord.WPN_Test_Overlord",
+   "ability": "/Game/GSTN/Characters/Overlord/Moves/Dropkick/GA_Overlord_Dropkick.GA_Overlord_Dropkick_C",
+   "override": "",
+   "move": "/Game/GSTN/Characters/Overlord/Moves/Dropkick/MD_Overlord_Dropkick.MD_Overlord_Dropkick"
+  },
+  {
+   "asset": "/Game/GSTN/Characters/Overlord/Kits/WPN_Test_OverlordDropkick.WPN_Test_OverlordDropkick",
+   "ability": "/Game/GSTN/Characters/Overlord/Moves/Dropkick/GA_Overlord_Dropkick.GA_Overlord_Dropkick_C",
+   "override": "",
+   "move": "/Game/GSTN/Characters/Overlord/Moves/Dropkick/MD_Overlord_Dropkick.MD_Overlord_Dropkick"
+  },
+  {
+   "asset": "/Game/GSTN/Characters/Overlord/Kits/WPN_Test_PlaytestTB.WPN_Test_PlaytestTB",
+   "ability": "/Game/GSTN/Characters/Overlord/Moves/Dropkick/GA_Overlord_DropkickTB.GA_Overlord_DropkickTB_C",
+   "override": "",
+   "move": "/Game/GSTN/Characters/Overlord/Moves/Dropkick/MD_Overlord_DropkickTB.MD_Overlord_DropkickTB"
+  },
+  {
+   "asset": "/Game/GSTN/Characters/Overlord/Kits/WPN_Test_Overlord.WPN_Test_Overlord",
+   "ability": "/Game/GSTN/Characters/Overlord/Moves/Jab/GA_Overlord_Jab1.GA_Overlord_Jab1_C",
+   "override": "",
+   "move": "/Game/GSTN/Characters/Overlord/Moves/Jab/MD_Overlord_Jab1.MD_Overlord_Jab1"
+  },
+  {
+   "asset": "/Game/GSTN/Characters/Overlord/Kits/WPN_Test_Overlord.WPN_Test_Overlord",
+   "ability": "/Game/GSTN/Characters/Overlord/Moves/Jab/GA_Overlord_Jab2.GA_Overlord_Jab2_C",
+   "override": "",
+   "move": "/Game/GSTN/Characters/Overlord/Moves/Jab/MD_Overlord_Jab2.MD_Overlord_Jab2"
+  },
+  {
+   "asset": "/Game/GSTN/Characters/Overlord/Kits/KIT_Test_Overlord.KIT_Test_Overlord",
+   "ability": "/Game/GSTN/Characters/Overlord/Moves/Playtest/GA_Ganon_Playtest_Grab.GA_Ganon_Playtest_Grab_C",
+   "override": "",
+   "move": "/Game/GSTN/Characters/Overlord/Moves/Playtest/MD_Ganon_Playtest_Grab.MD_Ganon_Playtest_Grab"
+  },
+  {
+   "asset": "/Game/GSTN/Characters/Overlord/Kits/KIT_Test_Playtest.KIT_Test_Playtest",
+   "ability": "/Game/GSTN/Characters/Overlord/Moves/Playtest/GA_Ganon_Playtest_Grab.GA_Ganon_Playtest_Grab_C",
+   "override": "",
+   "move": "/Game/GSTN/Characters/Overlord/Moves/Playtest/MD_Ganon_Playtest_Grab.MD_Ganon_Playtest_Grab"
+  },
+  {
+   "asset": "/Game/GSTN/Characters/Overlord/Kits/WPN_Test_OverlordDropkick.WPN_Test_OverlordDropkick",
+   "ability": "/Game/GSTN/Characters/Overlord/Moves/Playtest/GA_Playtest_GroundHit.GA_Playtest_GroundHit_C",
+   "override": "",
+   "move": "/Game/GSTN/Characters/Overlord/Moves/Playtest/MD_Playtest_GroundHit.MD_Playtest_GroundHit"
+  },
+  {
+   "asset": "/Game/GSTN/Characters/Overlord/Kits/WPN_Test_PlaytestTB.WPN_Test_PlaytestTB",
+   "ability": "/Game/GSTN/Characters/Overlord/Moves/Playtest/GA_Playtest_GroundHit.GA_Playtest_GroundHit_C",
+   "override": "",
+   "move": "/Game/GSTN/Characters/Overlord/Moves/Playtest/MD_Playtest_GroundHit.MD_Playtest_GroundHit"
+  },
+  {
+   "asset": "/Game/GSTN/Characters/Overlord/Kits/KIT_Test_Overlord.KIT_Test_Overlord",
+   "ability": "/Game/GSTN/Characters/Overlord/Moves/Ref/GA_Overlord_RefFSAirIke.GA_Overlord_RefFSAirIke_C",
+   "override": "",
+   "move": "/Game/GSTN/Characters/Overlord/Moves/Ref/MD_Overlord_RefFSAirIke.MD_Overlord_RefFSAirIke"
+  },
+  {
+   "asset": "/Game/GSTN/Characters/Overlord/Kits/KIT_Test_Overlord.KIT_Test_Overlord",
+   "ability": "/Game/GSTN/Characters/Overlord/Moves/Ref/GA_Overlord_RefFSGanon.GA_Overlord_RefFSGanon_C",
+   "override": "",
+   "move": "/Game/GSTN/Characters/Overlord/Moves/Ref/MD_Overlord_RefFSGanon.MD_Overlord_RefFSGanon"
+  },
+  {
+   "asset": "/Game/GSTN/Characters/Overlord/Kits/KIT_Test_Overlord.KIT_Test_Overlord",
+   "ability": "/Game/GSTN/Characters/Overlord/Moves/Ref/GA_Overlord_RefNLAirGanon.GA_Overlord_RefNLAirGanon_C",
+   "override": "",
+   "move": "/Game/GSTN/Characters/Overlord/Moves/Ref/MD_Overlord_RefNLAirGanon.MD_Overlord_RefNLAirGanon"
+  },
+  {
+   "asset": "/Game/GSTN/Characters/Overlord/Kits/KIT_Test_Overlord.KIT_Test_Overlord",
+   "ability": "/Game/GSTN/Characters/Overlord/Moves/Ref/GA_Overlord_RefNSAirIke.GA_Overlord_RefNSAirIke_C",
+   "override": "",
+   "move": "/Game/GSTN/Characters/Overlord/Moves/Ref/MD_Overlord_RefNSAirIke.MD_Overlord_RefNSAirIke"
+  },
+  {
+   "asset": "/Game/GSTN/Characters/Overlord/Kits/KIT_Test_Overlord.KIT_Test_Overlord",
+   "ability": "/Game/GSTN/Characters/Overlord/Moves/Ref/GA_Overlord_RefNSIke.GA_Overlord_RefNSIke_C",
+   "override": "",
+   "move": "/Game/GSTN/Characters/Overlord/Moves/Ref/MD_Overlord_RefNSIke.MD_Overlord_RefNSIke"
+  },
+  {
+   "asset": "/Game/GSTN/Characters/Overlord/Kits/KIT_Test_Overlord.KIT_Test_Overlord",
+   "ability": "/Game/GSTN/Characters/Overlord/Moves/Ref/GA_Overlord_RefNSpWaveH.GA_Overlord_RefNSpWaveH_C",
+   "override": "",
+   "move": "/Game/GSTN/Characters/Overlord/Moves/Ref/MD_Overlord_RefNSpWaveH.MD_Overlord_RefNSpWaveH"
+  },
+  {
+   "asset": "/Game/GSTN/Characters/Overlord/Kits/KIT_Test_Overlord.KIT_Test_Overlord",
+   "ability": "/Game/GSTN/Characters/Overlord/Moves/Ref/GA_Overlord_RefNSpWaveV.GA_Overlord_RefNSpWaveV_C",
+   "override": "",
+   "move": "/Game/GSTN/Characters/Overlord/Moves/Ref/MD_Overlord_RefNSpWaveV.MD_Overlord_RefNSpWaveV"
+  },
+  {
+   "asset": "/Game/GSTN/Characters/Overlord/Kits/KIT_Test_Playtest.KIT_Test_Playtest",
+   "ability": "/Game/GSTN/Characters/Overlord/Moves/Ref/GA_Overlord_RefFSAirIke.GA_Overlord_RefFSAirIke_C",
+   "override": "",
+   "move": "/Game/GSTN/Characters/Overlord/Moves/Ref/MD_Overlord_RefFSAirIke.MD_Overlord_RefFSAirIke"
+  },
+  {
+   "asset": "/Game/GSTN/Characters/Overlord/Kits/KIT_Test_Playtest.KIT_Test_Playtest",
+   "ability": "/Game/GSTN/Characters/Overlord/Moves/Ref/GA_Overlord_RefFSGanon.GA_Overlord_RefFSGanon_C",
+   "override": "",
+   "move": "/Game/GSTN/Characters/Overlord/Moves/Ref/MD_Overlord_RefFSGanon.MD_Overlord_RefFSGanon"
+  },
+  {
+   "asset": "/Game/GSTN/Characters/Overlord/Kits/KIT_Test_Playtest.KIT_Test_Playtest",
+   "ability": "/Game/GSTN/Characters/Overlord/Moves/Ref/GA_Overlord_RefNSpWaveH.GA_Overlord_RefNSpWaveH_C",
+   "override": "",
+   "move": "/Game/GSTN/Characters/Overlord/Moves/Ref/MD_Overlord_RefNSpWaveH.MD_Overlord_RefNSpWaveH"
+  },
+  {
+   "asset": "/Game/GSTN/Characters/Overlord/Kits/KIT_Test_Playtest.KIT_Test_Playtest",
+   "ability": "/Game/GSTN/Characters/Overlord/Moves/Ref/GA_Overlord_RefNSpWaveV.GA_Overlord_RefNSpWaveV_C",
+   "override": "",
+   "move": "/Game/GSTN/Characters/Overlord/Moves/Ref/MD_Overlord_RefNSpWaveV.MD_Overlord_RefNSpWaveV"
+  },
+  {
+   "asset": "/Game/GSTN/Characters/Enemies/Gorilla/WPN_Enemy_Gorilla.WPN_Enemy_Gorilla",
+   "ability": "/Game/GSTN/Characters/Enemies/Gorilla/Moves/GA_Gorilla_ArmSwingL.GA_Gorilla_ArmSwingL_C",
+   "override": "",
+   "move": "/Game/GSTN/Characters/Enemies/Gorilla/Moves/MD_Gorilla_ArmSwingL.MD_Gorilla_ArmSwingL"
+  },
+  {
+   "asset": "/Game/GSTN/Characters/Enemies/Gorilla/WPN_Enemy_Gorilla.WPN_Enemy_Gorilla",
+   "ability": "/Game/GSTN/Characters/Enemies/Gorilla/Moves/GA_Gorilla_ArmSwingR.GA_Gorilla_ArmSwingR_C",
+   "override": "",
+   "move": "/Game/GSTN/Characters/Enemies/Gorilla/Moves/MD_Gorilla_ArmSwingR.MD_Gorilla_ArmSwingR"
+  },
+  {
+   "asset": "/Game/GSTN/Characters/Enemies/Gorilla/WPN_Enemy_Gorilla.WPN_Enemy_Gorilla",
+   "ability": "/Game/GSTN/Characters/Enemies/Gorilla/Moves/GA_Gorilla_DoubleSmash.GA_Gorilla_DoubleSmash_C",
+   "override": "",
+   "move": "/Game/GSTN/Characters/Enemies/Gorilla/Moves/MD_Gorilla_DoubleSmash.MD_Gorilla_DoubleSmash"
+  },
+  {
+   "asset": "/Game/GSTN/Characters/Enemies/Gorilla/WPN_Enemy_Gorilla.WPN_Enemy_Gorilla",
+   "ability": "/Game/GSTN/Characters/Enemies/Gorilla/Moves/GA_Gorilla_Headbutt.GA_Gorilla_Headbutt_C",
+   "override": "",
+   "move": "/Game/GSTN/Characters/Enemies/Gorilla/Moves/MD_Gorilla_Headbutt.MD_Gorilla_Headbutt"
+  },
+  {
+   "asset": "/Game/GSTN/Characters/Enemies/Gorilla/WPN_Enemy_Gorilla.WPN_Enemy_Gorilla",
+   "ability": "/Game/GSTN/Characters/Enemies/Gorilla/Moves/GA_Gorilla_Dropkick.GA_Gorilla_Dropkick_C",
+   "override": "",
+   "move": "/Game/GSTN/Characters/Enemies/Gorilla/Moves/MD_Gorilla_Dropkick.MD_Gorilla_Dropkick"
+  },
+  {
+   "asset": "/Game/GSTN/Characters/Enemies/Gorilla/KIT_Enemy_Gorilla.KIT_Enemy_Gorilla",
+   "ability": "/Game/GSTN/Characters/Enemies/Gorilla/Moves/GA_Gorilla_Grab.GA_Gorilla_Grab_C",
+   "override": "",
+   "move": "/Game/GSTN/Characters/Enemies/Gorilla/Moves/MD_Gorilla_Grab.MD_Gorilla_Grab"
+  }
+ ]
+}
