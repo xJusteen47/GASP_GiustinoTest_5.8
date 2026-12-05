@@ -129,7 +129,13 @@ struct GSTNPROJECTILENP_API FGSTN_ProjectileShotAdjust
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Adjust", meta = (ClampMin = "0.01"))
 	float SpeedScale = 1.f;
 
-	bool IsIdentity() const { return FMath::IsNearlyZero(YawOffsetDeg) && FMath::IsNearlyZero(PitchOffsetDeg) && FMath::IsNearlyEqual(SpeedScale, 1.f); }
+	/**
+	 * C++ only: the shot starts here instead of at the muzzle (a thrown fighter's hitbox starts where its body leaves the grab, so the two fly the
+	 * same arc). Only the start moves: the aim is computed as without it. Must be the same on the host and the predicting client
+	 */
+	TOptional<FVector> OriginOverride;
+
+	bool IsIdentity() const { return FMath::IsNearlyZero(YawOffsetDeg) && FMath::IsNearlyZero(PitchOffsetDeg) && FMath::IsNearlyEqual(SpeedScale, 1.f) && !OriginOverride.IsSet(); }
 };
 
 /**

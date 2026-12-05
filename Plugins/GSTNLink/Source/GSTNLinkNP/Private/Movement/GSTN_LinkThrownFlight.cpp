@@ -77,6 +77,12 @@ bool FGSTN_LinkThrownFlight::Apply(UAbilitySystemComponent* AbilitySystem, const
 	return true;
 }
 
+bool FGSTN_LinkThrownFlight::IsFalling(const AActor* Body)
+{
+	const UMoverComponent* Mover = Body ? Body->FindComponentByClass<UMoverComponent>() : nullptr;
+	return Mover && Mover->GetMovementModeName() == DefaultModeNames::Falling;
+}
+
 FGSTN_LayeredMove_LinkThrownFlight::FGSTN_LayeredMove_LinkThrownFlight()
 {
 	MixMode = EMoveMixMode::OverrideVelocity;

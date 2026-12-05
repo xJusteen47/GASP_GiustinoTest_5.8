@@ -107,6 +107,7 @@ protected:
 	virtual bool DeferFire() const override;
 	virtual EGSTN_ProjectileAim GetShotAim() const override;
 	virtual float GetShotLaunchPitchDeg() const override;
+	virtual bool GetShotOrigin(FVector& OutOrigin) const override;
 	virtual void OnGhostSpawned(AGSTN_Projectile& Ghost) override;
 
 private:

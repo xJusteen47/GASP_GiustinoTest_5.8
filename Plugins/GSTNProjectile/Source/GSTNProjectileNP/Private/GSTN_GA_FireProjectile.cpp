@@ -108,7 +108,13 @@ FGSTN_ProjectileShotSpec UGSTN_GA_FireProjectile::MakeShotSpec() const
 bool UGSTN_GA_FireProjectile::Fire()
 {
 	// The builder is shared with the move actions (CP2); the hooks of this class keep their order: the template first, then the aim
-	const FGSTN_ProjectileShot::FResult Result = FGSTN_ProjectileShot::Fire(MakeShotSpec(), *this, TargetEntityId.Value, FGSTN_ProjectileShotAdjust(),
+	FGSTN_ProjectileShotAdjust Adjust;
+	FVector Origin;
+	if (GetShotOrigin(Origin))
+	{
+		Adjust.OriginOverride = Origin;
+	}
+	const FGSTN_ProjectileShot::FResult Result = FGSTN_ProjectileShot::Fire(MakeShotSpec(), *this, TargetEntityId.Value, Adjust,
 		[this](FGSTN_ProjectileParams& InOutParams, bool bHost) { return PrepareShot(InOutParams, bHost); });
 	if (Result.Ghost)
 	{
