@@ -139,6 +139,14 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Editing")
 	bool bBakeOnSave = false;
 
+	/**
+	 * Move-as-asset phase 5: the ability's own timeline fields (Timeline, Timeline Asset, Named Timelines, Playable Timelines) and a binding's
+	 * Timeline Override are hidden in the Blueprint editor and the kit when they are empty, since a move asset (MD_) holds a move's timelines now.
+	 * A class or a binding that still has data in them shows them as before. On: always shown (the old way of making a move)
+	 */
+	UPROPERTY(Config, EditAnywhere, Category = "Editing", meta = (DisplayName = "Show Legacy Timeline Fields"))
+	bool bShowLegacyTimelineFields = false;
+
 	/** Dragging a hitbox on a frame without a key creates the key first. The numeric fields stay available either way */
 	UPROPERTY(Config, EditAnywhere, Category = "Editing")
 	bool bAutoKeyDefault = true;
