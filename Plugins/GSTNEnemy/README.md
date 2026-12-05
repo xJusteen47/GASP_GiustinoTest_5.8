@@ -27,6 +27,12 @@ Content of the first enemy: `Tools/GAS/setup_enemy_gorilla.py` (rerun-safe) writ
 `Tools/GASNPPTest/gorilla_pie.py` plays the checks of the design doc in PIE (listen host + 1 client) and films them,
 `Tools/GASNPPTest/gorilla_clips.ps1` makes the mp4s.
 
+Second enemy, many at once: the critter, a small four-legged minion that bites, hops and pounces (`Tools/GAS/setup_enemy_critter.py`, rerun-safe,
+under `/Game/GSTN/Characters/Enemies/Critter`; its moves are move assets `MD_Critter_*`). Its room is `L_Test_Minions`
+(`Tools/GAS/build_minion_arena_map.py`): a closed 40 x 40 m room where `Tools/GASNPPTest/minion_arena.py` (started by `hub_startup.py`) spawns
+12 critters 5 s after every Play; `a.reset()`, `a.spawn(n)`, `a.clear()` by hand. Each critter is a full fighter, so the count is bounded by
+the fighters' cost, not by GSTNMinion's.
+
 ## Seam it needs in GSTNCombatNP
 
 `UGSTN_CombatSimComponent::ProduceInput_Implementation`: a pawn no player controls walks by its command's stick when the pawn's own Mover

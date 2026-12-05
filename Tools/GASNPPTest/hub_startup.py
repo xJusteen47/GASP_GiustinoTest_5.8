@@ -18,3 +18,9 @@ else:
         unreal.log(f'[hub_startup] {test_hub.auto_start()}')
     except Exception as e:   # noqa: BLE001
         unreal.log_warning(f'[hub_startup] test hub automation off: {e!r}')
+    # The minion arena (L_Test_Minions): its own watcher, it acts only on a Play in that level
+    try:
+        import minion_arena
+        unreal.log(f'[hub_startup] {minion_arena.auto_start()}')
+    except Exception as e:   # noqa: BLE001
+        unreal.log_warning(f'[hub_startup] minion arena automation off: {e!r}')
