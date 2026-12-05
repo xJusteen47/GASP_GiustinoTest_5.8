@@ -48,7 +48,7 @@ public:
 	void InitVisualShape(const FGSTN_HitShape& Shape, float StartScale, float EndScale);
 
 	/** Before FinishSpawning: draw nothing on any machine (FGSTN_ProjectileParams::bHideVisual). Presentation only */
-	void SetVisualHidden(bool bHidden) { bVisualHidden = bHidden; }
+	void SetVisualHidden(bool bInHidden) { bVisualHidden = bInHidden; }
 
 	/** Client: the host's projectile took over a ghost; drawn offset by Offset at Frame, fading to zero over BlendFrames */
 	void StartBlend(const FVector& Offset, int32 Frame, int32 BlendFrames);
