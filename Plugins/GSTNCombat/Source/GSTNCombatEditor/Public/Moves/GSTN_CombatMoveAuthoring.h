@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "GameplayTagContainer.h"
 #include "Input/GSTN_CommandBindings.h"
+#include "Kits/GSTN_MoveDefinition.h"
 #include "Kismet/BlueprintFunctionLibrary.h"
 #include "Templates/SubclassOf.h"
 #include "Timeline/GSTN_TimelineTypes.h"
@@ -125,6 +126,80 @@ struct GSTNCOMBATEDITOR_API FGSTN_NewCombatMoveOptions
 	FGSTN_NewCombatMoveOptions();
 };
 
+/** What a new move asset starts as (move-as-asset phase 3). The template picks the move's Kind, and with it whether a class is made */
+UENUM(BlueprintType)
+enum class EGSTN_MoveAssetTemplate : uint8
+{
+	/** Data only (Kind Data): one sphere hitbox swept forward over the active frames, run by GSTN_GA_TimelineMove */
+	Strike UMETA(DisplayName = "Colpo (solo dati)"),
+	/** Data only: one Event key on the first active frame, for a move made of actions */
+	Action UMETA(DisplayName = "Azione (solo dati)"),
+	/** Data only: frames and no track */
+	Empty UMETA(DisplayName = "Vuota (solo dati)"),
+	/** Kind With graph: the strike timeline and a class (a child of the combat ability, the move events laid in its graph) */
+	WithGraph UMETA(DisplayName = "Con grafo"),
+	/** Kind Phased: a host class (it plays no timeline by itself) whose graph plays the named phases with Play Phase And Wait */
+	Phased UMETA(DisplayName = "A fasi"),
+	/** Kind Stance: a child of GSTN_GA_StanceBase, phases Entra and Loop, ending when its button is released */
+	Stance UMETA(DisplayName = "Stance")
+};
+
+/**
+ * The choices of the "Combat Move" entry of the Content Browser, which makes a move asset (MD_) since phase 3: the template, the class to reuse or
+ * to make, the frames of the starting timeline and the optional kit binding. Frames are simulation frames (60 Hz), put in order like
+ * FGSTN_NewCombatMoveOptions
+ */
+USTRUCT(BlueprintType)
+struct GSTNCOMBATEDITOR_API FGSTN_NewMoveAssetOptions
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move")
+	EGSTN_MoveAssetTemplate Template = EGSTN_MoveAssetTemplate::Strike;
+
+	/**
+	 * Con grafo / A fasi / Stance: an existing class to reuse as the Behaviour (one graph serves many moves: GA_Carica for every charged move).
+	 * Empty = a new Blueprint GA_<name> is made next to the move. Ignored by the data-only templates
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move", meta = (AllowAbstract = "false"))
+	TSubclassOf<UGSTN_GA_BaseCombat> ExistingBehaviour;
+
+	/** A fasi: the phases the host graph plays, one TL_ each. Stance always has Entra and Loop */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move")
+	TArray<FName> PhaseNames = { TEXT("Carica"), TEXT("Rilascio") };
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Frames", meta = (ClampMin = "1", ForceUnits = "Frames"))
+	int32 TotalFrames = 30;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Frames", meta = (ClampMin = "0", ForceUnits = "Frames"))
+	int32 ActiveStart = 6;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Frames", meta = (ClampMin = "0", ForceUnits = "Frames"))
+	int32 ActiveEnd = 9;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Frames", meta = (ClampMin = "0", ForceUnits = "Frames"))
+	int32 FirstActionableFrame = 24;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Animation")
+	TSoftObjectPtr<UAnimMontage> Montage;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Animation", meta = (ClampMin = "0.01"))
+	float MontagePlayRate = 1.f;
+
+	/** Azione: the tag of the Event key */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move")
+	FGameplayTag KeyTag;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kit")
+	FGSTN_MoveKitHookup Hookup;
+
+	/** The Kind a template makes */
+	static EGSTN_MoveKind KindOf(EGSTN_MoveAssetTemplate Template);
+
+	/** The options of one starting timeline of the move, with the timeline template given */
+	FGSTN_NewCombatMoveOptions ToTimelineOptions(EGSTN_CombatMoveTemplate TimelineTemplate) const;
+};
+
 /**
  * Makes combat moves from the editor (CP5 of the Blueprint seams): the "Combat Move" factory of the Content Browser and its "Add to Kit or
  * Weapon" action call this, and so can a Python script or an editor agent (every function is BlueprintCallable), so a move is never wired by
@@ -181,4 +256,24 @@ public:
 
 	/** The name the TL_ asset of a move gets: GA_Uppercut -> TL_Uppercut, Uppercut -> TL_Uppercut */
 	static FString TimelineAssetNameFor(const FString& MoveName);
+
+	/** The base of a move asset's name, for its timelines and its class: MD_Uppercut -> Uppercut */
+	static FString MoveBaseName(const FString& MoveName);
+
+	/**
+	 * Makes the move asset FolderPath/AssetName ("/Game/Moves", "MD_Uppercut") with variant v1 (Bozza, active): its starting timeline TL_<name>_v1, the
+	 * phase timelines of A fasi and Stance, the class of Con grafo / A fasi / Stance (made as GA_<name>, or the existing one reused) and the optional kit
+	 * binding (by move). Nothing is saved. Null and OutError when the name is taken or the class cannot be made
+	 */
+	UFUNCTION(BlueprintCallable, Category = "GSTN Combat|Move Authoring", meta = (DevelopmentOnly))
+	static UGSTN_MoveDefinition* CreateMoveAsset(const FString& FolderPath, const FString& AssetName, FGSTN_NewMoveAssetOptions Options, FString& OutReport,
+		FString& OutError);
+
+	/** CreateMoveAsset in an existing package (the factory's InParent, a test's temporary package). The timelines and the class go in its folder */
+	static UGSTN_MoveDefinition* CreateMoveAssetIn(UObject* Outer, FName Name, EObjectFlags Flags, FGSTN_NewMoveAssetOptions Options, FString& OutReport,
+		FString& OutError);
+
+	/** Binds the move asset (Binding.Move, no Ability) to the kit and/or weapon of the hookup, as AddMoveToKit does for a class */
+	UFUNCTION(BlueprintCallable, Category = "GSTN Combat|Move Authoring", meta = (DevelopmentOnly))
+	static bool AddMoveAssetToKit(UGSTN_MoveDefinition* Move, const FGSTN_MoveKitHookup& Hookup, FString& OutReport);
 };

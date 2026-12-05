@@ -5,6 +5,9 @@
 #include "DetailCategoryBuilder.h"
 #include "DetailLayoutBuilder.h"
 #include "DetailWidgetRow.h"
+#include "Editor.h"
+#include "Subsystems/AssetEditorSubsystem.h"
+#include "Widgets/Input/SHyperlink.h"
 #include "Details/GSTN_KitMoveMap.h"
 #include "Kits/GSTN_PrimaryKitDefinition.h"
 #include "PropertyHandle.h"
@@ -39,6 +42,25 @@ namespace GSTNKitMoveMapUI
 			.Text(Text)
 			.ColorAndOpacity(Color)
 			.Font(bHeader ? IDetailLayoutBuilder::GetDetailFontBold() : IDetailLayoutBuilder::GetDetailFont())
+		];
+	}
+
+	/** The Mossa cell of a binding that names a move asset: a link that opens the move editor (move-as-asset phase 3) */
+	static void AddMoveLink(SGridPanel& Grid, int32 Column, int32 Row, const FText& Text, const FSoftObjectPath& Move)
+	{
+		Grid.AddSlot(Column, Row)
+		.Padding(FMargin(4.f, 1.f))
+		[
+			SNew(SHyperlink)
+			.Text(Text)
+			.ToolTipText(LOCTEXT("OpenMoveTip", "Apre la mossa nel suo editor (varianti, fasi, timeline)"))
+			.OnNavigate_Lambda([Move]()
+			{
+				if (GEditor)
+				{
+					GEditor->GetEditorSubsystem<UAssetEditorSubsystem>()->OpenEditorForAsset(Move);
+				}
+			})
 		];
 	}
 }
@@ -98,7 +120,14 @@ void FGSTN_PrimaryKitDefinitionCustomization::CustomizeDetails(IDetailLayoutBuil
 		const int32 Line = Index + 1;
 		AddCell(*Grid, 0, Line, FText::FromString(Row.Command.ToString().Replace(TEXT("Command."), TEXT(""))), Color);
 		AddCell(*Grid, 1, Line, FText::FromString(Row.Context), Color);
-		AddCell(*Grid, 2, Line, FText::FromString(Row.Move.IsEmpty() ? FString(TEXT("-")) : Row.Move), Color);
+		if (Row.MovePath.IsValid())
+		{
+			AddMoveLink(*Grid, 2, Line, FText::FromString(Row.Move), Row.MovePath);
+		}
+		else
+		{
+			AddCell(*Grid, 2, Line, FText::FromString(Row.Move.IsEmpty() ? FString(TEXT("-")) : Row.Move), Color);
+		}
 		AddCell(*Grid, 3, Line, FText::FromString(Row.Ability.IsEmpty() ? FString(TEXT("-")) : Row.Ability), Color);
 		AddCell(*Grid, 4, Line, FText::FromString(Row.Source), Color);
 		AddCell(*Grid, 5, Line, FGSTN_KitMoveMap::StatusText(Row.Status), Color);

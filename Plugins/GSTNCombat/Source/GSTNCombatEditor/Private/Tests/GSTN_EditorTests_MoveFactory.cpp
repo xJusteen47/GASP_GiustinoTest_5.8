@@ -9,6 +9,7 @@
 #include "Kits/GSTN_AbilityBinding.h"
 #include "Kits/GSTN_PrimaryKitDefinition.h"
 #include "Kits/GSTN_WeaponDefinition.h"
+#include "Kits/GSTN_MoveDefinition.h"
 #include "Misc/AutomationTest.h"
 #include "Moves/GSTN_CombatMoveAuthoring.h"
 #include "Moves/GSTN_CombatMoveFactory.h"
@@ -200,8 +201,9 @@ bool FGSTN_MoveFactoryCreateTest::RunTest(const FString& Parameters)
 
 	// The factory carries the same options for a script (no dialog unattended)
 	const UGSTN_CombatMoveFactory* Factory = GetDefault<UGSTN_CombatMoveFactory>();
-	TestTrue(TEXT("the factory makes ability Blueprints"), Factory->SupportedClass == UGameplayAbilityBlueprint::StaticClass() && Factory->CanCreateNew());
-	TestTrue(TEXT("its default parent"), Factory->Options.ParentClass.Get() == UGSTN_GA_BaseCombat::StaticClass());
+	// Since move-as-asset phase 3 the factory makes move assets (MD_); the Blueprint road stays in CreateCombatMove, tested above
+	TestTrue(TEXT("the factory makes move assets"), Factory->SupportedClass == UGSTN_MoveDefinition::StaticClass() && Factory->CanCreateNew());
+	TestEqual(TEXT("its default template is a data-only strike"), Factory->Options.Template, EGSTN_MoveAssetTemplate::Strike);
 
 	Package->SetDirtyFlag(false);
 	Package2->SetDirtyFlag(false);

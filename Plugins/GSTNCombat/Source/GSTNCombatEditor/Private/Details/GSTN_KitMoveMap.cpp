@@ -110,6 +110,7 @@ TArray<FGSTN_MoveMapRow> FGSTN_KitMoveMap::Build(const TArray<FGameplayTag>& Com
 			Row.Command = Binding.Command;
 			Row.Context = ContextLabel(Binding.Requirements);
 			Row.Move = MoveName(Binding);
+			Row.MovePath = Binding.Move.ToSoftObjectPath();
 			Row.Ability = AbilityName(Binding);
 			Row.Source = Source;
 			Bound.Add(Binding.Command);

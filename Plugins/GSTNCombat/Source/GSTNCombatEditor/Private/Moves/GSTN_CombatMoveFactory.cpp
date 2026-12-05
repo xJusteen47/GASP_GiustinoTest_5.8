@@ -10,6 +10,7 @@
 #include "Framework/Notifications/NotificationManager.h"
 #include "GameplayAbilityBlueprint.h"
 #include "GSTNCombatEditorModule.h"
+#include "Kits/GSTN_MoveDefinition.h"
 #include "IStructureDetailsView.h"
 #include "Misc/App.h"
 #include "Modules/ModuleManager.h"
@@ -121,17 +122,18 @@ namespace GSTNCombatMoveDialog
 
 UGSTN_CombatMoveFactory::UGSTN_CombatMoveFactory()
 {
-	SupportedClass = UGameplayAbilityBlueprint::StaticClass();
+	SupportedClass = UGSTN_MoveDefinition::StaticClass();
 	bCreateNew = true;
 	bEditAfterNew = true;
 }
 
 bool UGSTN_CombatMoveFactory::ConfigureProperties()
 {
-	FGSTN_NewCombatMoveOptions Edited = Options;
-	if (!GSTNCombatMoveDialog::Show(FGSTN_NewCombatMoveOptions::StaticStruct(), reinterpret_cast<uint8*>(&Edited), LOCTEXT("NewMoveTitle", "New Combat Move"),
-		LOCTEXT("NewMoveHint", "Every value is a starting point: the frames, the hitbox and the binding are plain data you change later in the timeline "
-			"editor and in the kit. Kit and Command are optional; with them the move is playable at once."),
+	FGSTN_NewMoveAssetOptions Edited = Options;
+	if (!GSTNCombatMoveDialog::Show(FGSTN_NewMoveAssetOptions::StaticStruct(), reinterpret_cast<uint8*>(&Edited), LOCTEXT("NewMoveTitle", "New Combat Move"),
+		LOCTEXT("NewMoveHint", "Il template sceglie il tipo della mossa: Colpo, Azione e Vuota sono solo dati; Con grafo, A fasi e Stance hanno anche una classe "
+			"(fatta nuova come GA_<nome>, o una esistente da riusare in Existing Behaviour). Ogni valore è un punto di partenza: frame, hitbox e binding si "
+			"cambiano dopo nell'editor della mossa e nel kit. Kit e Command sono facoltativi; con loro la mossa si gioca subito."),
 		LOCTEXT("NewMoveOk", "Create")))
 	{
 		return false;
@@ -144,7 +146,7 @@ UObject* UGSTN_CombatMoveFactory::FactoryCreateNew(UClass* InClass, UObject* InP
 {
 	FString Report;
 	FString Error;
-	UBlueprint* Move = UGSTN_CombatMoveAuthoring::CreateCombatMoveIn(InParent, InName, Flags, Options, Report, Error);
+	UGSTN_MoveDefinition* Move = UGSTN_CombatMoveAuthoring::CreateMoveAssetIn(InParent, InName, Flags, Options, Report, Error);
 	if (!Error.IsEmpty())
 	{
 		GSTNCombatMoveDialog::Notify(Error, false);
@@ -164,7 +166,7 @@ FText UGSTN_CombatMoveFactory::GetDisplayName() const
 
 FText UGSTN_CombatMoveFactory::GetToolTip() const
 {
-	return LOCTEXT("ToolTip", "A new combat move: an ability Blueprint with a starting timeline (a hit, an action key or nothing), optionally bound to a kit or a weapon");
+	return LOCTEXT("ToolTip", "A new combat move asset (MD_): variant v1 with its starting timeline, the class of a graph, phased or stance move, optionally bound to a kit or a weapon");
 }
 
 uint32 UGSTN_CombatMoveFactory::GetMenuCategories() const
@@ -180,7 +182,7 @@ const TArray<FText>& UGSTN_CombatMoveFactory::GetMenuCategorySubMenus() const
 
 FString UGSTN_CombatMoveFactory::GetDefaultNewAssetName() const
 {
-	return TEXT("GA_NewMove");
+	return TEXT("MD_NewMove");
 }
 
 namespace GSTNCombatMoveMenu

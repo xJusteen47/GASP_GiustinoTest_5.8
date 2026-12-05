@@ -37,6 +37,11 @@ struct FGSTN_MoveGraphRefs
  * - Move.StartOfBoundMove (warning, on a kit): the graph starts a move that the same kit also binds to a command: usually a cancel to write as a
  *   cancel window of the timeline.
  * - Move.Asset (error / warning): what UGSTN_MoveDefinition::Validate says (no variant, a stance with no way out, the variable cap...).
+ * Phase 3 (CheckKindAndApprovals, CheckDraftMoves):
+ * - Move.KindDataWithBehaviour (warning): Kind Data with a Behaviour of its own (the class runs; the editor and the kit map call it data only).
+ * - Move.StanceWithoutStanceBase (error): Kind Stance and the Behaviour is not a child of GSTN_GA_StanceBase (nothing answers the stance's commands).
+ * - Move.ApprovalHash (error): an approved variant whose timelines changed since it was approved, with no hash, or with a timeline that does not load.
+ * - Move.DraftInGameKit (warning, on a kit): a kit outside a _Test folder binds a move whose active variant is still in Bozza.
  */
 struct FGSTN_MoveGraphRules
 {
@@ -56,6 +61,15 @@ struct FGSTN_MoveGraphRules
 	static void CheckKitStarts(const TArray<FSoftObjectPath>& BoundMoves, const TMap<FSoftObjectPath, TArray<FSoftObjectPath>>& StartedByMove,
 		FGSTN_ValidationReport& Report, UObject* Asset = nullptr);
 
-	/** CheckKitStarts for a kit asset: its own and its primary weapon's bindings, the graphs of their moves' Behaviours (loads them) */
+	/** CheckKitStarts for a kit asset: its own and its primary weapon's bindings, the graphs of their moves' Behaviours (loads them). Also CheckDraftMoves */
 	static void CheckKit(const UGSTN_PrimaryKitDefinition& Kit, FGSTN_ValidationReport& Report);
+
+	/** The Kind rules and the approvals of the variants (loads their timelines). Behaviour: the move's own Behaviour, loaded (null when unset) */
+	static void CheckKindAndApprovals(const UGSTN_MoveDefinition& Move, const UClass* Behaviour, FGSTN_ValidationReport& Report, UObject* Asset = nullptr);
+
+	/** Move.DraftInGameKit for the moves a kit binds, unless the kit's package is in a _Test folder (test content may run drafts). Pure */
+	static void CheckDraftMoves(const FString& KitPackageName, const TArray<const UGSTN_MoveDefinition*>& Moves, FGSTN_ValidationReport& Report, UObject* Asset = nullptr);
+
+	/** Is the package in a _Test folder (/Game/GSTN/_Test/...)? */
+	static bool IsTestPackage(const FString& PackageName);
 };

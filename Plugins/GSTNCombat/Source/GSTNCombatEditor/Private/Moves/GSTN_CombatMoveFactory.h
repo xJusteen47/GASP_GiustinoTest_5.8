@@ -8,12 +8,13 @@
 #include "GSTN_CombatMoveFactory.generated.h"
 
 /**
- * Content Browser > Add > Gameplay > Combat > Combat Move (CP5 of the Blueprint seams). A dialog asks the template (strike, action, empty), the
- * frames, the montage, whether the timeline is its own asset, whether the move events go in the graph, and optionally the kit or weapon and
- * the command to bind it to; then UGSTN_CombatMoveAuthoring makes the move. The asset is a Gameplay Ability Blueprint child of the combat
- * ability, the same as one made by hand, so nothing downstream knows how it was made.
+ * Content Browser > Add > Gameplay > Combat > Combat Move. Since move-as-asset phase 3 it makes a move asset (MD_), not a Blueprint: a dialog asks
+ * the template (Colpo, Azione, Vuota: data only; Con grafo, A fasi, Stance: with a class, made as GA_<name> or an existing one reused), the frames,
+ * the montage and optionally the kit or weapon and the command to bind it to; then UGSTN_CombatMoveAuthoring::CreateMoveAssetIn makes the move with
+ * variant v1 (Bozza) and its TL_ timelines. The move opens in the move editor (the timeline editor with the variant and phase bars).
  *
- * Scripts set Options and call AssetTools.create_asset (which shows no dialog), or call UGSTN_CombatMoveAuthoring::CreateCombatMove directly.
+ * A move ability Blueprint bound by class is still a full road: UGSTN_CombatMoveAuthoring::CreateCombatMove makes one for a script, and "Add to Kit or
+ * Weapon..." binds one. Scripts set Options and call AssetTools.create_asset (no dialog), or call CreateMoveAsset directly.
  */
 UCLASS(HideCategories = Object)
 class UGSTN_CombatMoveFactory : public UFactory
@@ -24,7 +25,7 @@ public:
 	UGSTN_CombatMoveFactory();
 
 	UPROPERTY(EditAnywhere, Category = "Combat Move")
-	FGSTN_NewCombatMoveOptions Options;
+	FGSTN_NewMoveAssetOptions Options;
 
 	virtual bool ConfigureProperties() override;
 	virtual UObject* FactoryCreateNew(UClass* InClass, UObject* InParent, FName InName, EObjectFlags Flags, UObject* Context, FFeedbackContext* Warn) override;
