@@ -359,6 +359,50 @@ def force_reconcile(client_index, extra_frames=10):
     return True
 
 
+_force_on = {'handle': None}
+
+
+def force_reconcile_on(client_index, extra_frames=10, timeout=1.0):
+    """force_reconcile that lands on `client_index`: np.ForceReconcile is one global cvar under "Run Under One Process", and the first client
+    world that runs its rollback service takes it, which is not always the one asked for (same_class_chain, #111). The cvar is set again every
+    editor tick until that client's rollback counter goes up, or `timeout` seconds pass; another client may take an extra reconcile meanwhile.
+    Returns at once (the wait runs on the slate tick); _force_on['log'] says how it ended."""
+    if client_index == 0:
+        raise RuntimeError('world 0 is the host/server: it has nothing to reconcile, pick a client (index >= 1)')
+    if _force_on['handle'] is not None:
+        unreal.unregister_slate_post_tick_callback(_force_on['handle'])
+        _force_on['handle'] = None
+    comp = local_comp(worlds()[client_index])
+    st = {'rb': comp.get_editor_property('rollback_count') if comp else None, 't0': time.time(), 'tries': 0}
+    _force_on['log'] = f'c{client_index}: waiting'
+
+    def stop(text):
+        _force_on['log'] = text
+        if _force_on['handle'] is not None:
+            unreal.unregister_slate_post_tick_callback(_force_on['handle'])
+            _force_on['handle'] = None
+
+    def tick(_dt):
+        try:
+            c = local_comp(worlds()[client_index])
+            if c is None or st['rb'] is None:
+                return stop(f'c{client_index}: no test component')
+            now_rb = c.get_editor_property('rollback_count')
+            if now_rb > st['rb']:
+                return stop(f"c{client_index} reconciled after {st['tries']} requests (rollbacks {st['rb']} -> {now_rb})")
+            if time.time() - st['t0'] > timeout:
+                return stop(f"c{client_index} did not reconcile in {timeout} s ({st['tries']} requests)")
+            st['tries'] += 1
+            force_reconcile(client_index, extra_frames)
+        except Exception as e:
+            stop(f'c{client_index}: error {e!r}')
+
+    st['tries'] += 1
+    force_reconcile(client_index, extra_frames)
+    _force_on['handle'] = unreal.register_slate_post_tick_callback(tick)
+    return True
+
+
 def server_apply(player_key, effect_class_name):
     """Apply an effect on the authoritative copy only (not predicted by the owning client; on the host's own pawn it is a plain
     local application)."""

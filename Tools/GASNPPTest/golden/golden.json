@@ -1,0 +1,83 @@
+{
+ "_doc": "Golden replays (roadmap #139 P1, issue #111): short input-only matches whose playback must stay RESULT OK while the code under them is refactored. Steps: [seconds after gstn.Replay.Go, op, args]. Ops (golden_replay_driver.py run_step): lanes | place attacker victim x_ahead y_left | move player x y | stop player | tap player 'Btn+Btn' | hold player 'Btn' | clear player | note text. Players: 0 = host, 1 and 2 = clients. Kits are given before frame 1 ('*' = every player). Record with Tools/CI/Run-Golden.ps1 -Record, play with Tools/CI/Run-Golden.ps1.",
+ "net": [60, 15, 0],
+ "goldens": [
+  {
+   "name": "movimento",
+   "about": "Locomotion of the slice kit: walk, jump, double jump, dash, dodges (ground, air), crouch walk, slide, fast fall, on three lanes.",
+   "map": "/Game/Levels/DefaultLevel",
+   "players": 3,
+   "kits": {"*": "KIT_Test_Playtest"},
+   "steps": [
+    [0.5, "lanes"],
+    [3.0, "move", 0, 0, 1], [3.0, "move", 1, 1, 0], [3.0, "move", 2, -1, 0],
+    [3.8, "tap", 0, "Jump"], [3.8, "tap", 1, "Jump"], [3.8, "tap", 2, "Jump"],
+    [4.15, "tap", 0, "Jump"],
+    [4.6, "stop", 0], [4.6, "stop", 1], [4.6, "stop", 2],
+    [5.5, "move", 0, 0, -1], [5.5, "move", 1, -1, 0], [5.5, "move", 2, 1, 0],
+    [5.7, "tap", 1, "Sprint"], [5.7, "tap", 2, "Dodge"],
+    [6.5, "stop", 0], [6.5, "stop", 1], [6.5, "stop", 2],
+    [7.0, "hold", 0, "Crouch"], [7.2, "move", 0, 0, 1], [7.8, "stop", 0], [7.9, "clear", 0],
+    [8.0, "move", 1, 0, 1], [8.4, "hold", 1, "Crouch"], [9.0, "stop", 1], [9.1, "clear", 1],
+    [8.0, "tap", 2, "Jump"], [8.3, "hold", 2, "Crouch"], [8.9, "clear", 2],
+    [9.5, "tap", 0, "Dodge"], [10.0, "move", 0, 1, 0], [10.05, "tap", 0, "Dodge"], [10.5, "stop", 0],
+    [11.0, "tap", 1, "Jump"], [11.15, "move", 1, 0, -1], [11.3, "tap", 1, "Dodge"], [12.0, "stop", 1],
+    [12.5, "lanes"],
+    [14.0, "move", 2, 0, 1], [14.2, "tap", 2, "Sprint"], [15.0, "stop", 2],
+    [14.0, "move", 0, -1, 0], [14.3, "tap", 0, "Jump"], [14.5, "tap", 0, "Jump"], [15.2, "stop", 0],
+    [17.0, "note", "end"]
+   ]
+  },
+  {
+   "name": "combattimento",
+   "about": "Hits of the slice kit between players: jab chain, forward tilt, forward and neutral strong, dropkick, stomp, a host attack on a client, a shielded hit, a client attack on the host.",
+   "map": "/Game/Levels/DefaultLevel",
+   "players": 3,
+   "kits": {"*": "KIT_Test_Playtest"},
+   "steps": [
+    [0.5, "lanes"],
+    [3.0, "place", 1, 0, -400, 400], [3.0, "place", 1, 2, 180, 0],
+    [4.0, "tap", 1, "Attack"], [4.25, "tap", 1, "Attack"], [4.5, "tap", 1, "Attack"],
+    [6.5, "place", 1, 2, 180, 0],
+    [7.0, "move", 1, 0, 1], [7.05, "tap", 1, "Attack"], [7.2, "stop", 1],
+    [9.0, "place", 1, 2, 200, 0],
+    [9.5, "move", 1, 0, 1], [9.55, "tap", 1, "Strong"], [9.7, "stop", 1],
+    [12.0, "place", 1, 2, 200, 0],
+    [12.5, "tap", 1, "Strong"],
+    [15.0, "place", 1, 2, 280, 0],
+    [15.5, "tap", 1, "Jump"], [15.75, "move", 1, 0, 1], [15.8, "tap", 1, "Attack"], [16.1, "stop", 1],
+    [18.5, "place", 1, 2, 60, 0],
+    [19.0, "tap", 1, "Jump"], [19.25, "hold", 1, "Crouch"], [19.3, "tap", 1, "Attack"], [19.7, "clear", 1],
+    [21.5, "place", 0, 2, -400, -400], [21.5, "place", 0, 1, 180, 0],
+    [22.0, "tap", 0, "Attack"], [22.25, "tap", 0, "Attack"],
+    [24.0, "place", 0, 1, 180, 0],
+    [24.2, "hold", 1, "Shield"], [24.5, "tap", 0, "Attack"], [25.3, "clear", 1],
+    [26.5, "place", 2, 0, 180, 0],
+    [27.0, "move", 2, 0, 1], [27.05, "tap", 2, "Strong"], [27.2, "stop", 2],
+    [29.5, "lanes"],
+    [31.0, "note", "end"]
+   ]
+  },
+  {
+   "name": "prese",
+   "about": "Grabs and throws of the slice kit: neutral throw, forward throw, a mashed grab, a crouch throw by the host.",
+   "map": "/Game/Levels/DefaultLevel",
+   "players": 3,
+   "kits": {"*": "KIT_Test_Playtest"},
+   "steps": [
+    [0.5, "lanes"],
+    [3.0, "place", 1, 0, -400, 400], [3.0, "place", 1, 2, 110, 0],
+    [3.5, "tap", 1, "Interact"], [4.6, "tap", 1, "Attack"],
+    [7.0, "place", 1, 2, 110, 0],
+    [7.5, "tap", 1, "Interact"], [8.4, "move", 1, 0, 1], [8.45, "tap", 1, "Attack"], [8.6, "stop", 1],
+    [11.0, "place", 1, 2, 110, 0],
+    [11.5, "tap", 1, "Interact"],
+    [12.0, "tap", 2, "Attack"], [12.12, "tap", 2, "Attack"], [12.24, "tap", 2, "Attack"], [12.36, "tap", 2, "Attack"], [12.48, "tap", 2, "Attack"], [12.6, "tap", 2, "Attack"],
+    [15.0, "place", 0, 2, -400, -400], [15.0, "place", 0, 1, 110, 0],
+    [15.5, "tap", 0, "Interact"], [16.4, "hold", 0, "Crouch"], [16.45, "tap", 0, "Attack"], [16.7, "clear", 0],
+    [19.0, "lanes"],
+    [21.0, "note", "end"]
+   ]
+  }
+ ]
+}

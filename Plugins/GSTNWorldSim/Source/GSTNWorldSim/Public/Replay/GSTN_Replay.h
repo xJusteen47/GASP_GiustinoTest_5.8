@@ -34,6 +34,9 @@ class UWorld;
  *
  * Clients join a few frames apart from run to run. With a player count (gstn.Replay.Record <name> <players>) the server's fixed clock
  * does not start until that many players have a pawn, in the recording and in the playback alike, so every pawn starts at frame 1.
+ * With gstn.Replay.WaitForGo 1 it also waits for gstn.Replay.Go: a driver sets the match up first (kits, loadouts: server writes that
+ * no state carries) the same way in both runs, while no frame is recorded, so the setup is the same start for both and not an
+ * unreplayable write (golden replays, #111).
  *
  * A change outside the tick that no state carries (an ability granted or removed by server code) cannot be replayed: it is recorded as a
  * marker (type 6) and the playback result names the first one, so a divergence after it is not taken for non-determinism.
@@ -54,6 +57,9 @@ public:
 
 	/** Saves a recording, or ends a playback and logs its result. Also called when the bound world is cleaned up */
 	void Stop();
+
+	/** With gstn.Replay.WaitForGo 1: lets the held clock start (the setup before frame 1 is done) */
+	void Go();
 
 	bool IsRecording(const UWorld* World) const;
 	bool IsPlaying(const UWorld* World) const;
@@ -118,6 +124,8 @@ private:
 	int32 WaitPlayers = 0;		// players the clock waits for before the first tick (recording: the argument; playback: the file's)
 	bool bPlayersReady = false;
 	double PlayersWaitStartSeconds = 0.0;
+	bool bGo = false;				// gstn.Replay.Go received (only waited for with gstn.Replay.WaitForGo 1)
+	double GoWaitStartSeconds = 0.0;	// when every player was present and the clock started waiting for the go
 	int64 InputsApplied = 0;
 	int64 InputsMissing = 0;
 	int64 InputReadErrors = 0;

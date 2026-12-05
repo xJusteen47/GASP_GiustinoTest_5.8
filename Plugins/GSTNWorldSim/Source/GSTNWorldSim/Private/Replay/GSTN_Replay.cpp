@@ -120,6 +120,17 @@ void FGSTN_Replay::Stop()
 	Reset();
 }
 
+void FGSTN_Replay::Go()
+{
+	if (Mode == EMode::None)
+	{
+		UE_LOGFMT(LogGSTNReplay, Warning, "GSTN Replay: go without a recording or a playback");
+		return;
+	}
+	bGo = true;
+	UE_LOGFMT(LogGSTNReplay, Display, "GSTN Replay: go{Bound}", BoundWorld.IsValid() ? TEXT(" (the clock had already started)") : TEXT(""));
+}
+
 void FGSTN_Replay::Reset()
 {
 	Mode = EMode::None;
@@ -138,6 +149,8 @@ void FGSTN_Replay::Reset()
 	WaitPlayers = 0;
 	bPlayersReady = false;
 	PlayersWaitStartSeconds = 0.0;
+	bGo = false;
+	GoWaitStartSeconds = 0.0;
 	MatchedRecordedStreams.Reset();
 	LastRecordedFrame = 0;
 	InputsApplied = InputsMissing = InputReadErrors = HashesCompared = HashMismatches = 0;
@@ -561,6 +574,9 @@ namespace GSTNReplay
 	static float MaxHoldSeconds = 30.f;
 	static FAutoConsoleVariableRef CVarMaxHoldSeconds(TEXT("gstn.Replay.MaxHoldSeconds"), MaxHoldSeconds,
 		TEXT("Playback: how long the server's clock may be held waiting for the instances a recorded frame started (a client join)."));
+	static int32 WaitForGo = 0;
+	static FAutoConsoleVariableRef CVarWaitForGo(TEXT("gstn.Replay.WaitForGo"), WaitForGo,
+		TEXT("Recording and playback: 1 = after the players are present the server's clock also waits for gstn.Replay.Go (at most gstn.Replay.MaxHoldSeconds), so a driver can set the match up (kits, loadouts) before frame 1, the same way in both runs."));
 
 	/** The part of a stream key after the model and before the occurrence: what a live component can be matched on before it ticks */
 	static FString OwnerPart(const FString& Key)
@@ -575,30 +591,47 @@ namespace GSTNReplay
 
 bool FGSTN_Replay::HoldFixedTick(UWorld* World, int32 NextFrame)
 {
-	// Before the first tick, recording and playback alike: hold until every player has a pawn, so they all start at the same frame
-	if (Mode != EMode::None && WaitPlayers > 0 && !bPlayersReady && World && World->GetNetMode() != NM_Client && !BoundWorld.IsValid())
+	// Before the first tick, recording and playback alike: hold until every player has a pawn, so they all start at the same frame, and
+	// with gstn.Replay.WaitForGo until the driver has set the match up (gstn.Replay.Go)
+	const bool bWaitGo = GSTNReplay::WaitForGo != 0;
+	if (Mode != EMode::None && (WaitPlayers > 0 || bWaitGo) && !bPlayersReady && World && World->GetNetMode() != NM_Client && !BoundWorld.IsValid())
 	{
-		int32 Players = 0;
-		if (const AGameStateBase* GameState = World->GetGameState())
-		{
-			for (const APlayerState* PlayerState : GameState->PlayerArray)
-			{
-				Players += PlayerState && PlayerState->GetPawn() ? 1 : 0;
-			}
-		}
 		const double Now = FPlatformTime::Seconds();
-		if (PlayersWaitStartSeconds == 0.0)
+		if (GoWaitStartSeconds == 0.0)
 		{
-			PlayersWaitStartSeconds = Now;
+			int32 Players = 0;
+			if (const AGameStateBase* GameState = World->GetGameState())
+			{
+				for (const APlayerState* PlayerState : GameState->PlayerArray)
+				{
+					Players += PlayerState && PlayerState->GetPawn() ? 1 : 0;
+				}
+			}
+			if (PlayersWaitStartSeconds == 0.0)
+			{
+				PlayersWaitStartSeconds = Now;
+			}
+			if (Players < WaitPlayers && Now - PlayersWaitStartSeconds <= GSTNReplay::MaxHoldSeconds)
+			{
+				return true;
+			}
+			UE_LOGFMT(LogGSTNReplay, Display, "GSTN Replay: {Players} of {Wanted} players present after {Seconds} s{Go}",
+				Players, WaitPlayers, FString::Printf(TEXT("%.2f"), Now - PlayersWaitStartSeconds),
+				bWaitGo ? TEXT(", waiting for gstn.Replay.Go") : TEXT(""));
+			GoWaitStartSeconds = Now;
 		}
-		if (Players >= WaitPlayers || Now - PlayersWaitStartSeconds > GSTNReplay::MaxHoldSeconds)
+		if (bWaitGo && !bGo && Now - GoWaitStartSeconds <= GSTNReplay::MaxHoldSeconds)
 		{
-			bPlayersReady = true;
-			UE_LOGFMT(LogGSTNReplay, Display, "GSTN Replay: {Players} of {Wanted} players present, clock starts at frame {Frame} after {Seconds} s",
-				Players, WaitPlayers, NextFrame, FString::Printf(TEXT("%.2f"), Now - PlayersWaitStartSeconds));
-			return false;
+			return true;
 		}
-		return true;
+		if (bWaitGo && !bGo)
+		{
+			UE_LOGFMT(LogGSTNReplay, Warning, "GSTN Replay: no gstn.Replay.Go in {Seconds} s: the clock starts without it", GSTNReplay::MaxHoldSeconds);
+		}
+		bPlayersReady = true;
+		UE_LOGFMT(LogGSTNReplay, Display, "GSTN Replay: clock starts at frame {Frame} after {Seconds} s", NextFrame,
+			FString::Printf(TEXT("%.2f"), Now - PlayersWaitStartSeconds));
+		return false;
 	}
 
 	if (Mode != EMode::Play || !World || BoundWorld.Get() != World || StartFrame == INDEX_NONE)
@@ -782,6 +815,10 @@ namespace GSTNReplay
 				UE_LOGFMT(LogGSTNReplay, Error, "GSTN Replay: {Error}", Error);
 			}
 		}));
+
+	static FAutoConsoleCommand GoCommand(TEXT("gstn.Replay.Go"),
+		TEXT("With gstn.Replay.WaitForGo 1: the match setup is done, the held server clock may start (frame 1)."),
+		FConsoleCommandDelegate::CreateLambda([]() { FGSTN_Replay::Get().Go(); }));
 
 	static FAutoConsoleCommand StopCommand(TEXT("gstn.Replay.Stop"),
 		TEXT("Save the recording, or end the playback and log its result."),
