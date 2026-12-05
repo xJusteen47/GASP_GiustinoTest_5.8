@@ -14,7 +14,8 @@ Why the capsule is on the mannequin Skeleton (reversible choice, docs/notes/grey
 name and needs the same parent chain; a subset of the mannequin bones gives that with no IK Rig / Retargeter assets, and any clip made for
 the capsule is a mannequin clip (owner: the simple clips stay valid for the real characters).
 
-Steps: GREYBOX_STEPS="mesh,capsule_abp,chooser,simple_abp,warping" (default all). Dry run unless GSTN_SAVE=1 (Tools/CI/Save-Assets.ps1).
+Steps: GREYBOX_STEPS="mesh,accessories,capsule_abp,chooser,simple_abp,warping,readability" (default all).
+readability (#141): M_GSTN_ReadabilitySolid, the translucent unlit material of the hitbox blade and the hit flash (UGSTN_MoveReadabilityComponent). Dry run unless GSTN_SAVE=1 (Tools/CI/Save-Assets.ps1).
 Idempotent: an existing asset is reused and only its missing parts are added; the chooser rows are rebuilt only when the chooser is new
 (rows the owner added by hand are never touched). Report: Saved/Greybox/setup_greybox_assets.txt (one summary line printed).
 Editor APIs that vary between engine versions (Geometry Script, chooser parameters) are probed; a missing one is reported with the names
@@ -36,7 +37,7 @@ STOCK_ABP = '/Game/GSTN/Locomotion/StockBase/ABP_GSTN_StockMover'
 ANIMS = '/Game/Characters/UEFN_Mannequin/Animations'
 OUT = unreal.Paths.project_saved_dir() + 'Greybox/setup_greybox_assets.txt'
 SAVE = os.environ.get('GSTN_SAVE') == '1'
-STEPS = [s.strip() for s in os.environ.get('GREYBOX_STEPS', 'mesh,accessories,capsule_abp,chooser,simple_abp,warping').split(',') if s.strip()]
+STEPS = [s.strip() for s in os.environ.get('GREYBOX_STEPS', 'mesh,accessories,capsule_abp,chooser,simple_abp,warping,readability').split(',') if s.strip()]
 
 # Capsule shape (cm): the mannequin is ~180 cm; the capsule reads as the body volume, the nose as the facing (mesh +Y = forward)
 # Owner 2026-11-24 (run 2 note): floating a little above the ground, its top below the top of the collision capsule, chubbier.
@@ -313,6 +314,41 @@ def make_parent():
         unreal.MaterialEditingLibrary.recompile_material(mat)
     except Exception as exc:  # headless -nullrhi: no compile here, the editor compiles the shaders when it loads the material
         p('material: not compiled here (%s); compiled on load' % str(exc)[:80])
+    save(path)
+    return mat
+
+
+READABILITY_NAME = 'M_GSTN_ReadabilitySolid'
+
+
+def step_readability():
+    """#141 (owner 1A 3A): the blade of the open hitboxes and the hit flash overlay. Translucent, unlit, two-sided; 'Color' (vector) ->
+    Emissive, 'Opacity' (scalar) -> Opacity. Used with skeletal meshes too: the flash is an overlay material on the capsule. The component
+    (UGSTN_MoveReadabilityComponent::SolidMaterial) points at /Game/GSTN/Greybox/M_GSTN_ReadabilitySolid; rebuilt only when missing."""
+    path = '%s/%s' % (DIR, READABILITY_NAME)
+    if eal.does_asset_exist(path):
+        mat = eal.load_asset(path)
+        p('readability: %s exists, kept' % path)
+    else:
+        mat = asset_tools.create_asset(READABILITY_NAME, DIR, unreal.Material, unreal.MaterialFactoryNew())
+        mel = unreal.MaterialEditingLibrary
+        color = mel.create_material_expression(mat, unreal.MaterialExpressionVectorParameter, -400, 0)
+        color.set_editor_property('parameter_name', 'Color')
+        color.set_editor_property('default_value', unreal.LinearColor(1.0, 0.35, 0.05, 1.0))
+        mel.connect_material_property(color, '', unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+        opacity = mel.create_material_expression(mat, unreal.MaterialExpressionScalarParameter, -400, 250)
+        opacity.set_editor_property('parameter_name', 'Opacity')
+        opacity.set_editor_property('default_value', 0.45)
+        mel.connect_material_property(opacity, '', unreal.MaterialProperty.MP_OPACITY)
+        p('readability: %s created' % path)
+    mat.set_editor_property('blend_mode', unreal.BlendMode.BLEND_TRANSLUCENT)
+    mat.set_editor_property('shading_model', unreal.MaterialShadingModel.MSM_UNLIT)
+    mat.set_editor_property('two_sided', True)
+    mat.set_editor_property('used_with_skeletal_mesh', True)
+    try:
+        unreal.MaterialEditingLibrary.recompile_material(mat)
+    except Exception as exc:  # headless -nullrhi: compiled on load
+        p('readability: not compiled here (%s); compiled on load' % str(exc)[:80])
     save(path)
     return mat
 
@@ -631,6 +667,8 @@ def run():
     bp = step_simple_abp(cht) if 'simple_abp' in STEPS else (eal.load_asset('%s/%s' % (DIR, SIMPLE_ABP_NAME)) if eal.does_asset_exist('%s/%s' % (DIR, SIMPLE_ABP_NAME)) else None)
     if 'warping' in STEPS:
         step_warping(bp)
+    if 'readability' in STEPS:
+        step_readability()
     p('RESULT:', 'PASS' if not errors else 'FAIL (%d errors)' % len(errors))
     flush()
     print('[setup_greybox_assets] %s, report %s' % ('PASS' if not errors else 'FAIL %d: %s' % (len(errors), errors[0][:160]), OUT))

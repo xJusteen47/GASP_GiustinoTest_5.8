@@ -38,6 +38,8 @@ struct FGSTN_AttackerDebugShape
 	uint8 Space = 0;
 	FGSTN_HitShape Shape;
 	FTransform World;
+	/** The hitbox track (group) it belongs to; filled by CollectHitboxShapes, INDEX_NONE from Tick */
+	int32 TrackIndex = INDEX_NONE;
 };
 
 /** What the attacker side of one combat tick reads. Everything in it is a value of the end of the previous frame or constant data */
@@ -133,6 +135,15 @@ struct GSTNCOMBATNP_API FGSTN_CombatAttacker
 	 * evaluation buffer. Does nothing on a hitstop frame: the caller must not call it then (a timeline that stands still hits nothing new)
 	 */
 	static void Tick(const FGSTN_AttackerTickInput& In, FGSTN_CombatSyncCore& Core, FGSTN_TimelineFrameResult& Scratch, TArray<FGSTN_AttackerHit>& OutHits);
+
+	/**
+	 * Presentation (greybox readability, #141): the world shape of every hitbox open on TimelineFrame, exactly as Tick places it (same keys,
+	 * group parenting, spaces, baked sockets and hard-surface slide), appended to OutShapes (reset first). Root is the combat root the
+	 * caller wants the shapes on: the simulated one gives Tick's shapes, a presented (smoothed) one draws them on the drawn body. Ignores the
+	 * "before candidates" group mask (an extension point of the simulation step). Pure; never called by the simulation
+	 */
+	static void CollectHitboxShapes(const FGSTN_CombatTimelineData& Timeline, int32 TimelineFrame, const FGSTN_CombatSyncCore& Core, const FTransform& Root,
+		FGSTN_TimelineFrameResult& Scratch, TArray<FGSTN_AttackerDebugShape>& OutShapes);
 
 	/** The bit of a hit group in FGSTN_HitSyncState::HitConfirmFlags: groups past 7 share bits (the flag only gates cancel routes) */
 	static uint8 GetConfirmBit(uint8 HitGroup) { return static_cast<uint8>(1u << (HitGroup & 7)); }

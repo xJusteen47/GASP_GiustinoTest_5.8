@@ -57,6 +57,16 @@ struct GSTNANIMATIONCORE_API FGSTN_AnimNode_GreyboxShape : public FAnimNode_Base
 	 * Pure: the lowest height of a capsule hanging from a pelvis at PelvisLocation (component space), its axis along Up (unit), the centres of
 	 * its two hemispheres BelowPelvis and AbovePelvis cm from the pelvis along the axis, Radius thick. The floor lift keeps it >= 0
 	 */
+	/** Pure: the local scale of a bone whose local axis UpAxis (0 X, 1 Y, 2 Z) is the body's up, made Width as wide (the up axis keeps 1);
+	 *  Width is clamped to 0.2..3 */
+	static FVector BodyWidthScale(int32 UpAxis, float Width);
+
+	/**
+	 * Pure: a child's local transform that keeps its component-space place, size and turn when its parent's local scale is multiplied by
+	 * ParentScale (each component > 0): translation and scale divided by it. FTransform composes scales per component, so this is exact
+	 */
+	static FTransform CancelParentScale(const FTransform& ChildLocal, const FVector& ParentScale);
+
 	/** Pure: the floor rest of a posed body whose up has this Z (FGSTN_GreyboxShape::bFloorRestByTilt): 0 up to 30 deg of tilt, 1 from 70 */
 	static float TiltFloorRest(float UpZ);
 

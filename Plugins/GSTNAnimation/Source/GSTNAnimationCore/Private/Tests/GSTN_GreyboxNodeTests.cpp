@@ -75,4 +75,27 @@ bool FGSTN_GreyboxSquashScaleTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_GreyboxBodyWidthTest, "GSTNAnimation.Core.Greybox.BodyWidth", GSTNGreyboxNodeTest::TestFlags)
+bool FGSTN_GreyboxBodyWidthTest::RunTest(const FString& Parameters)
+{
+	// #141 (owner 1A): the body narrows across its up axis only
+	const FVector Width = FGSTN_AnimNode_GreyboxShape::BodyWidthScale(0, 0.6f);
+	TestTrue(TEXT("the up axis keeps its length"), FMath::IsNearlyEqual(Width.X, 1.0));
+	TestTrue(TEXT("the other two narrow"), FMath::IsNearlyEqual(Width.Y, 0.6) && FMath::IsNearlyEqual(Width.Z, 0.6));
+	TestTrue(TEXT("clamped"), FGSTN_AnimNode_GreyboxShape::BodyWidthScale(2, 0.f).X >= 0.2);
+
+	// The pelvis's children keep their component-space place, size and turn: the markers stay on the driver's hands and feet
+	const FTransform Pelvis(FQuat(FVector(0.3, 0.5, 0.8).GetSafeNormal(), 0.7), FVector(1.0, 2.0, 95.0), FVector(0.9, 1.1, 1.1));
+	const FTransform Child(FQuat(FVector(-0.2, 0.9, 0.1).GetSafeNormal(), 1.3), FVector(12.0, -7.0, 20.0), FVector(1.0));
+	const FTransform Before = Child * Pelvis;
+	FTransform Narrow = Pelvis;
+	Narrow.SetScale3D(Pelvis.GetScale3D() * Width);
+	const FTransform After = FGSTN_AnimNode_GreyboxShape::CancelParentScale(Child, Width) * Narrow;
+	TestTrue(TEXT("same place"), After.GetLocation().Equals(Before.GetLocation(), 1.e-3));
+	TestTrue(TEXT("same turn"), After.GetRotation().Equals(Before.GetRotation(), 1.e-4));
+	TestTrue(TEXT("same size"), After.GetScale3D().Equals(Before.GetScale3D(), 1.e-4));
+	TestFalse(TEXT("without the cancel the child would move"), (Child * Narrow).GetLocation().Equals(Before.GetLocation(), 1.e-1));
+	return true;
+}
+
 #endif

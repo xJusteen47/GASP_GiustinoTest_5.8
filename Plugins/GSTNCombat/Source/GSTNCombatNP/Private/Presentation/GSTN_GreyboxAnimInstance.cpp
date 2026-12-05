@@ -14,6 +14,8 @@
 #include "MoverTypes.h"
 #include "Presentation/GSTN_CombatStateLibrary.h"
 #include "Presentation/GSTN_RunPresentationComponent.h"
+#include "Hits/GSTN_HurtboxTypes.h"
+#include "Simulation/GSTN_CombatSimComponent.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(GSTN_GreyboxAnimInstance)
 #include "Sim/GSTN_SimRate.h"
@@ -601,6 +603,100 @@ void UGSTN_GreyboxAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	Shape.FloorTop = ShapeSettings.CapsuleTop;
 	Shape.LimbScale = FMath::FInterpTo(Shape.LimbScale, LimbScaleTarget(ShapeSettings, Shape.OverrideWeight), DeltaSeconds,
 		ShapeSettings.LimbBlendSpeed);
+	UpdateBodyWidth();
+}
+
+float UGSTN_GreyboxAnimInstance::MeasureBodyRadius(const UGSTN_HurtboxSetDefinition& Set)
+{
+	auto IsBodyBone = [](FName Bone)
+	{
+		const FString Name = Bone.ToString();
+		for (const TCHAR* Part : {TEXT("pelvis"), TEXT("spine"), TEXT("neck"), TEXT("head")})
+		{
+			if (Name.Contains(Part, ESearchCase::IgnoreCase))
+			{
+				return true;
+			}
+		}
+		return false;
+	};
+	auto Reach = [](const FGSTN_HitShape& Shape)
+	{
+		const FVector Center = Shape.Local.GetLocation();
+		const FVector Scale = Shape.Local.GetScale3D().GetAbs();
+		double Radius = 0.0;
+		switch (Shape.Type)
+		{
+		case EGSTN_ShapeType::Sphere:
+			Radius = Shape.Extent.X * Scale.GetMax();
+			break;
+		case EGSTN_ShapeType::Capsule:
+		{
+			// A capsule standing up reaches its radius sideways; a lying one its half length too: take the reach of its axis's end
+			const double CapsuleRadius = Shape.Extent.X * FMath::Max(Scale.X, Scale.Y);
+			const double HalfSegment = FMath::Max(Shape.Extent.Z * Scale.Z - CapsuleRadius, 0.0);
+			const FVector Axis = Shape.Local.GetRotation().GetAxisZ();
+			Radius = CapsuleRadius + HalfSegment * FVector2D(Axis.X, Axis.Y).Size();
+			break;
+		}
+		case EGSTN_ShapeType::Box:
+		default:
+			Radius = FVector2D(Shape.Extent.X * Scale.X, Shape.Extent.Y * Scale.Y).Size();
+			break;
+		}
+		return FVector2D(Center.X, Center.Y).Size() + Radius;
+	};
+	double BodyReach = 0.0;
+	double AnyReach = 0.0;
+	for (const FGSTN_Hurtbox& Hurtbox : Set.Hurtboxes)
+	{
+		if (!Hurtbox.IsUsedAt(Set.MovementDetail))
+		{
+			continue;
+		}
+		const double Value = Reach(Hurtbox.Shape);
+		AnyReach = FMath::Max(AnyReach, Value);
+		if (IsBodyBone(Hurtbox.Bone))
+		{
+			BodyReach = FMath::Max(BodyReach, Value);
+		}
+	}
+	return static_cast<float>(BodyReach > 0.0 ? BodyReach : AnyReach);
+}
+
+float UGSTN_GreyboxAnimInstance::BodyWidthFor(const FGSTN_GreyboxShapeSettings& Settings, float WantedRadius)
+{
+	if (WantedRadius <= KINDA_SMALL_NUMBER || Settings.CapsuleRadius <= KINDA_SMALL_NUMBER)
+	{
+		return 1.f;
+	}
+	const float Low = FMath::Min(Settings.MinBodyWidth, Settings.MaxBodyWidth);
+	return FMath::Clamp(WantedRadius / Settings.CapsuleRadius, Low, FMath::Max(Settings.MinBodyWidth, Settings.MaxBodyWidth));
+}
+
+float UGSTN_GreyboxAnimInstance::ResolveBodyRadius_Implementation(float Measured, float Resolved)
+{
+	return Resolved;
+}
+
+void UGSTN_GreyboxAnimInstance::UpdateBodyWidth()
+{
+	const AActor* Owner = GetOwningActor();
+	const UGSTN_CombatSimComponent* Combat = Owner ? Owner->FindComponentByClass<UGSTN_CombatSimComponent>() : nullptr;
+	const UGSTN_HurtboxSetDefinition* Set = Combat ? Combat->GetHurtboxSet() : nullptr;
+	if (Set != MeasuredSet.Get())
+	{
+		// A loadout or a kit swap can change the set: measured again only then
+		MeasuredSet = Set;
+		MeasuredBodyRadius = Set ? MeasureBodyRadius(*Set) : 0.f;
+	}
+	if (!ShapeSettings.bBodyFromHurtboxes)
+	{
+		Shape.BodyWidth = 1.f;
+		return;
+	}
+	const float Resolved = ShapeSettings.BodyRadiusOverride > 0.f ? ShapeSettings.BodyRadiusOverride : MeasuredBodyRadius;
+	Shape.BodyWidth = BodyWidthFor(ShapeSettings, ResolveBodyRadius(MeasuredBodyRadius, Resolved));
 }
 
 void UGSTN_GreyboxAnimInstance::KickPlant(const FQuat& BodyQuat, const FVector& WorldMoveDirection, float KickDeg)

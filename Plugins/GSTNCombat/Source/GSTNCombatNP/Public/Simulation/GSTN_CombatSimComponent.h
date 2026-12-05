@@ -230,6 +230,19 @@ public:
 	const UGSTN_HurtboxSetDefinition* GetHurtboxSet() const { return ActiveHurtboxSet; }
 
 	/**
+	 * Presentation (greybox readability, #141): the combat root the hitboxes are placed on (the pose the attacker step reads plus the per-move
+	 * capsule's root offset), moved onto the drawn body when Mover smooths the mesh (VisualComponentOffset), so shapes drawn on it ride the
+	 * mesh like the debug draw does. Never read by the simulation. False without an owner
+	 */
+	bool GetPresentedCombatRoot(FTransform& OutRoot);
+
+	/**
+	 * Presentation: the running move's timeline data and the timeline frame the latest presented state shows (INDEX_NONE outside a timeline and
+	 * during a ricochet recoil), with its registry entry. Null when nothing runs. Reads the latest state, never inside the simulation
+	 */
+	const FGSTN_CombatTimelineData* GetPresentedTimeline(int32& OutTimelineFrame, int32& OutEntry) const;
+
+	/**
 	 * The surface layer of the impact rules this victim decides with (combat-m4-hits 7b). Resolved from the rules' soft SurfaceImpactTable when the
 	 * rules are set; a test or a game replaces it here, outside the simulation, and every machine must run the same table. None: no impacts
 	 */

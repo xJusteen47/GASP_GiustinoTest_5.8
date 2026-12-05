@@ -83,7 +83,12 @@ private:
 		bool bWielding = false;
 		FPrimaryAssetId ShownKit;
 		bool bKitShown = false;
+		/** The readability component (hitbox blade, swing trail, hit flash; #141) this greybox added to the pawn; null if the pawn had its own */
+		TWeakObjectPtr<class UGSTN_MoveReadabilityComponent> Readability;
 	};
+
+	/** Pure: should the greybox hide this child of the hidden driver? Effects (UFXSystemComponent: Niagara, Cascade) stay: a move's trail on the fist must show */
+	static bool ShouldHideDriverChild(const USceneComponent* Child);
 
 	/** Collar colour and sword visibility for the owner's applied kit (cheap: only acts when the kit changes) */
 	void UpdateKitLook(USkeletalMeshComponent& Driver, FDriverState& State);

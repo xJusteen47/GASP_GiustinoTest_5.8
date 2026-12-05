@@ -12,6 +12,7 @@ class UAnimSequenceBase;
 class UMoverComponent;
 class USkeletalMesh;
 class UGSTN_RunPresentationComponent;
+class UGSTN_HurtboxSetDefinition;
 struct FAnimMontageInstance;
 struct FAnimSegment;
 struct FGSTN_CombatStateView;
@@ -253,6 +254,25 @@ struct GSTNCOMBATNP_API FGSTN_GreyboxShapeSettings
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Lying", meta = (ClampMin = "1", ForceUnits = "cm"))
 	float CapsuleRadius = 34.f;
+
+	/**
+	 * Body width from the kit's hurtboxes (#141, owner 2026-12-05 1A: "the capsule is wide, you cannot tell what it hits"): the capsule is
+	 * made as wide as the body that can be hit (MeasureBodyRadius of the owner's hurtbox set), only the body narrows, the hand and foot
+	 * markers stay on the driver's hands and feet. Off = the mesh as built (CapsuleRadius)
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Body")
+	bool bBodyFromHurtboxes = true;
+
+	/** A fixed body radius instead of the measured one (cm); 0 = measured. Resolve Body Radius in a Blueprint child decides per context */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Body", meta = (ClampMin = "0", ForceUnits = "cm"))
+	float BodyRadiusOverride = 0.f;
+
+	/** Width limits over the mesh's radius, so an odd hurtbox set (one huge shell, a missing torso) never makes a needle or a barrel */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Body", meta = (ClampMin = "0.2", ClampMax = "1"))
+	float MinBodyWidth = 0.4f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Body", meta = (ClampMin = "1", ClampMax = "3"))
+	float MaxBodyWidth = 1.2f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|Lying", meta = (ClampMin = "0", ForceUnits = "cm"))
 	float CapsuleBottom = 14.f;
@@ -607,6 +627,16 @@ public:
 	/** Pure: does this frame start a run stop (braking hard from a run, not already kicked)? */
 	static bool StartsRunStop(const FGSTN_GreyboxShapeSettings& Settings, bool bOnGround, float Speed2D, float ForwardAcceleration, bool bAlreadyKicked);
 
+	/**
+	 * Pure (#141): the radius of the body that can be hit, around the up axis of the root (cm): over the hurtboxes used while no move runs
+	 * (the set's MovementDetail) on the body chain (pelvis, spine, neck, head; any hurtbox when none is on it), the farthest horizontal reach
+	 * of a shape (its centre's distance from the axis plus its horizontal radius). 0 without hurtboxes
+	 */
+	static float MeasureBodyRadius(const UGSTN_HurtboxSetDefinition& Set);
+
+	/** Pure (#141): the body width the shape node applies, for a wanted radius over the mesh's, clamped to the settings' limits; 1 for none */
+	static float BodyWidthFor(const FGSTN_GreyboxShapeSettings& Settings, float WantedRadius);
+
 	/** Pure: is the owner in a hit reaction the motion springs must not read (hitstop, hitstun, tumble), per bCalmInHitReactions */
 	static bool IsCalmForHit(const FGSTN_GreyboxShapeSettings& Settings, int32 HitstopFramesLeft, bool bInHitstun, bool bInTumble);
 
@@ -618,6 +648,13 @@ protected:
 	virtual void NativeInitializeAnimation() override;
 	virtual void NativeUpdateAnimation(float DeltaSeconds) override;
 
+	/**
+	 * The body radius the capsule takes (cm), for a context (#141): Measured is the owner's hurtbox width (MeasureBodyRadius, 0 without a set),
+	 * Resolved the settings' answer (BodyRadiusOverride when set, else Measured). Override in a Blueprint child for a kit, an enemy, a state
+	 */
+	UFUNCTION(BlueprintNativeEvent, Category = "Greybox|Body")
+	float ResolveBodyRadius(float Measured, float Resolved);
+
 private:
 	/** Adds a plant kick (PlantLean of the world move direction in the body frame) to the lean springs */
 	void KickPlant(const FQuat& BodyQuat, const FVector& WorldMoveDirection, float KickDeg);
@@ -627,6 +664,11 @@ private:
 
 	/** The floor under the movement capsule (at most a few cm under its bottom), by a short trace: its height in component space */
 	bool FindFloorHeight(const AActor& Owner, float& OutHeight) const;
+
+	/** Shape.BodyWidth for the owner's hurtbox set (measured once per set) */
+	void UpdateBodyWidth();
+	TWeakObjectPtr<const UGSTN_HurtboxSetDefinition> MeasuredSet;
+	float MeasuredBodyRadius = 0.f;
 
 	/** Shape's override of this frame from the montage the driver plays (none, a montage clip or a sequence clip) */
 	void FindMoveOverride();

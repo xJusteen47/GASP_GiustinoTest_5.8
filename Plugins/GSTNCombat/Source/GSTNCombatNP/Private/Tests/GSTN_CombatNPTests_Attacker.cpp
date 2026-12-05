@@ -9,6 +9,7 @@
 #include "Hits/GSTN_HurtboxTypes.h"
 #include "Rules/GSTN_CombatRules.h"
 #include "Simulation/GSTN_CombatAttacker.h"
+#include "Presentation/GSTN_MoveReadability.h"
 #include "StructUtils/InstancedStruct.h"
 #include "Sync/GSTN_SyncFragment.h"
 #include "Timeline/GSTN_TimelineTypes.h"
@@ -687,6 +688,144 @@ bool FGSTN_AttackerOutsideOnlyShellTest::RunTest(const FString& Parameters)
 	{
 		TestEqual(TEXT("on the shell"), static_cast<int32>(Outside->Hits[0].Entry.HurtboxIndex), GSTNHurtboxIndex::FromExtraPosition(0));
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_ReadabilityHitboxShapesTest, "GSTNCombat.NP.Readability.HitboxShapes", GSTN_NP_TEST_FLAGS)
+bool FGSTN_ReadabilityHitboxShapesTest::RunTest(const FString& Parameters)
+{
+	// #141: the blade draws exactly the shapes the attacker step places (same carriers), on whatever root it is given
+	FAttackerFixture Fixture;
+	Fixture.Root = FTransform(FRotator(0.0, 35.0, 0.0), FVector(120.0, -40.0, 15.0));
+	Fixture.AddTrack(2, 6, {FAttackerFixture::MakeSphere(20.0, 0, FVector(60.0, 0.0, 90.0)), FAttackerFixture::MakeSphere(12.0, 0, FVector(30.0, 0.0, 90.0))});
+	Fixture.AddTrack(4, 8, {FAttackerFixture::MakeSphere(25.0, 1, FVector(0.0, 0.0, 20.0))});
+	Fixture.Finish();
+
+	TArray<FGSTN_AttackerDebugShape> FromTick;
+	TArray<FGSTN_AttackerDebugShape> Collected;
+	FGSTN_TimelineFrameResult Scratch;
+	for (int32 Frame = 0; Frame < 10; ++Frame)
+	{
+		FromTick.Reset();
+		FGSTN_AttackerTickInput In;
+		In.Frame = Frame;
+		In.AttackerId = FAttackerFixture::AttackerId;
+		In.AttackerTeam = Fixture.AttackerTeam;
+		In.Timeline = &Fixture.Timeline;
+		In.TimelineFrame = Frame;
+		In.Snapshot = &Fixture.Snapshot;
+		In.Rules = Fixture.Rules.Get();
+		In.Root = Fixture.Root;
+		In.DebugShapes = &FromTick;
+		FGSTN_CombatAttacker::Tick(In, Fixture.Core, Fixture.Scratch, Fixture.Hits);
+		FGSTN_CombatAttacker::CollectHitboxShapes(Fixture.Timeline, Frame, Fixture.Core, Fixture.Root, Scratch, Collected);
+		TestEqual(FString::Printf(TEXT("frame %d: as many shapes as the step"), Frame), Collected.Num(), FromTick.Num());
+		for (int32 Index = 0; Index < FMath::Min(Collected.Num(), FromTick.Num()); ++Index)
+		{
+			TestTrue(FString::Printf(TEXT("frame %d shape %d: same place"), Frame, Index),
+				Collected[Index].World.Equals(FromTick[Index].World, 1.e-6) && Collected[Index].HitboxIndex == FromTick[Index].HitboxIndex);
+		}
+	}
+	FGSTN_CombatAttacker::CollectHitboxShapes(Fixture.Timeline, 5, Fixture.Core, Fixture.Root, Scratch, Collected);
+	TestEqual(TEXT("frame 5: both groups open"), Collected.Num(), 3);
+	if (Collected.Num() == 3)
+	{
+		TestEqual(TEXT("the group of each shape"), Collected[0].TrackIndex, 0);
+		TestEqual(TEXT("the group of the last shape"), Collected[2].TrackIndex, 1);
+		const FVector Tip = FGSTN_MoveReadability::ShapeWorldCenter(Collected[0]);
+		TestTrue(TEXT("on the root"), Tip.Equals(Fixture.Root.TransformPosition(FVector(60.0, 0.0, 90.0)), 1.e-3));
+	}
+	FGSTN_CombatAttacker::CollectHitboxShapes(Fixture.Timeline, -1, Fixture.Core, Fixture.Root, Scratch, Collected);
+	TestEqual(TEXT("no frame: no shapes"), Collected.Num(), 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_ReadabilityRulesTest, "GSTNCombat.NP.Readability.Rules", GSTN_NP_TEST_FLAGS)
+bool FGSTN_ReadabilityRulesTest::RunTest(const FString& Parameters)
+{
+	auto Shape = [](int32 Track, const FVector& Center, double Radius)
+	{
+		FGSTN_AttackerDebugShape Out;
+		Out.TrackIndex = Track;
+		Out.Shape.Type = EGSTN_ShapeType::Sphere;
+		Out.Shape.Extent = FVector(Radius);
+		Out.World = FTransform(Center);
+		return Out;
+	};
+	// The trail follows the tip of each group: the shape farthest from the body
+	const TArray<FGSTN_AttackerDebugShape> Shapes = {Shape(0, FVector(30, 0, 90), 10.0), Shape(0, FVector(80, 0, 90), 15.0), Shape(2, FVector(0, 0, 10), 25.0)};
+	TArray<FGSTN_SwingTrailPoint> Points;
+	FGSTN_MoveReadability::TrailPoints(Shapes, FVector::ZeroVector, Points);
+	TestEqual(TEXT("one point per group"), Points.Num(), 2);
+	if (Points.Num() == 2)
+	{
+		TestTrue(TEXT("the tip of the sword, not its hilt"), Points[0].Location.Equals(FVector(80, 0, 90)) && FMath::IsNearlyEqual(Points[0].Radius, 15.f));
+		TestEqual(TEXT("the second group"), Points[1].TrackIndex, 2);
+	}
+
+	FGSTN_AttackerDebugShape Scaled = Shape(0, FVector::ZeroVector, 10.0);
+	Scaled.World.SetScale3D(FVector(1.0, 2.0, 1.0));
+	TestTrue(TEXT("a sphere's radius takes the largest scale"), FMath::IsNearlyEqual(FGSTN_MoveReadability::ShapeWorldRadius(Scaled), 20.f));
+
+	TestTrue(TEXT("open: full"), FMath::IsNearlyEqual(FGSTN_MoveReadability::LingerOpacity(0.0, 0.1), 1.f));
+	TestTrue(TEXT("half way"), FMath::IsNearlyEqual(FGSTN_MoveReadability::LingerOpacity(0.05, 0.1), 0.5f, 1.e-4f));
+	TestTrue(TEXT("faded"), FMath::IsNearlyZero(FGSTN_MoveReadability::LingerOpacity(0.2, 0.1)));
+	TestTrue(TEXT("no linger"), FMath::IsNearlyZero(FGSTN_MoveReadability::LingerOpacity(0.01, 0.0)));
+
+	TArray<FGSTN_MoveCosmeticWindow> Windows;
+	TestFalse(TEXT("no windows: no own trail"), FGSTN_MoveReadability::HasOwnTrail(Windows));
+	FGSTN_MoveCosmeticWindow Whoosh;
+	Whoosh.CosmeticTag = FGameplayTag::RequestGameplayTag(TEXT("Cosmetic.Whoosh"), false);
+	Windows.Add(Whoosh);
+	TestFalse(TEXT("a whoosh is not a trail"), FGSTN_MoveReadability::HasOwnTrail(Windows));
+	const FGameplayTag Trail = FGameplayTag::RequestGameplayTag(TEXT("Cosmetic.Trail"), false);
+	if (Trail.IsValid())
+	{
+		FGSTN_MoveCosmeticWindow Own;
+		Own.CosmeticTag = Trail;
+		Windows.Add(Own);
+		TestTrue(TEXT("a trail window: the move draws its own"), FGSTN_MoveReadability::HasOwnTrail(Windows));
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_ReadabilityTrailTrackerTest, "GSTNCombat.NP.Readability.TrailTracker", GSTN_NP_TEST_FLAGS)
+bool FGSTN_ReadabilityTrailTrackerTest::RunTest(const FString& Parameters)
+{
+	FGSTN_SwingTrailTracker Tracker;
+	FGSTN_SwingTrailTracker::FDelta Delta;
+	const TArray<int32> None;
+	const TArray<int32> First = {0};
+	const TArray<int32> Both = {0, 1};
+	const TArray<int32> Second = {1};
+
+	Tracker.Update(3, 100, None, 0.0, 2.0, Delta);
+	TestEqual(TEXT("startup: nothing"), Delta.Began.Num() + Delta.Ended.Num(), 0);
+	Tracker.Update(3, 100, First, 0.1, 2.0, Delta);
+	TestEqual(TEXT("first active frame: one trail"), Delta.Began.Num(), 1);
+	Tracker.Update(3, 100, Both, 0.2, 2.0, Delta);
+	TestEqual(TEXT("a second group opens"), Delta.Began.Num(), 1);
+	TestEqual(TEXT("the first goes on"), Tracker.NumActive(), 2);
+	Tracker.Update(3, 100, Second, 0.3, 2.0, Delta);
+	TestTrue(TEXT("the first group closed: a natural end"), Delta.Ended.Num() == 1 && !Delta.Ended[0].bInterrupted && Delta.Ended[0].Key.TrackIndex == 0);
+
+	// A correction drops the run for a frame and brings it back: the open group's trail is cut, the closed one never comes back twice
+	Tracker.Update(INDEX_NONE, INDEX_NONE, None, 0.4, 2.0, Delta);
+	TestTrue(TEXT("the run vanished: interrupted"), Delta.Ended.Num() == 1 && Delta.Ended[0].bInterrupted);
+	Tracker.Update(3, 100, Both, 0.5, 2.0, Delta);
+	TestEqual(TEXT("not begun again while remembered"), Delta.Began.Num(), 0);
+
+	// A new run of the same move begins again
+	Tracker.Update(3, 160, First, 0.6, 2.0, Delta);
+	TestEqual(TEXT("a new run: a new trail"), Delta.Began.Num(), 1);
+	// A cancel into another move while the group is open: interrupted
+	Tracker.Update(5, 170, None, 0.7, 2.0, Delta);
+	TestTrue(TEXT("cancelled: interrupted"), Delta.Ended.Num() == 1 && Delta.Ended[0].bInterrupted);
+	// Long after, the same run key is forgotten
+	Tracker.Update(3, 100, First, 9.0, 2.0, Delta);
+	TestEqual(TEXT("forgotten after the memory"), Delta.Began.Num(), 1);
+	Tracker.EndAll(Delta);
+	TestTrue(TEXT("end all: interrupted"), Delta.Ended.Num() == 1 && Delta.Ended[0].bInterrupted && Tracker.NumActive() == 0);
 	return true;
 }
 

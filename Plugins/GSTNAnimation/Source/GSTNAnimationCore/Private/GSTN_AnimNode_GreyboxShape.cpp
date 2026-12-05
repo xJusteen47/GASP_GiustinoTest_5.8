@@ -49,6 +49,23 @@ int32 FGSTN_AnimNode_GreyboxShape::UpAxisOf(const FQuat& ComponentRotation)
 	return UpAxis;
 }
 
+FVector FGSTN_AnimNode_GreyboxShape::BodyWidthScale(int32 UpAxis, float Width)
+{
+	FVector Scale(FMath::Clamp(Width, 0.2f, 3.f));
+	Scale[FMath::Clamp(UpAxis, 0, 2)] = 1.0;
+	return Scale;
+}
+
+FTransform FGSTN_AnimNode_GreyboxShape::CancelParentScale(const FTransform& ChildLocal, const FVector& ParentScale)
+{
+	const FVector Safe(FMath::Max(ParentScale.X, UE_KINDA_SMALL_NUMBER), FMath::Max(ParentScale.Y, UE_KINDA_SMALL_NUMBER),
+		FMath::Max(ParentScale.Z, UE_KINDA_SMALL_NUMBER));
+	FTransform Out = ChildLocal;
+	Out.SetTranslation(ChildLocal.GetTranslation() / Safe);
+	Out.SetScale3D(ChildLocal.GetScale3D() / Safe);
+	return Out;
+}
+
 float FGSTN_AnimNode_GreyboxShape::PelvisHeightAfterSquash(float Height, float Squash)
 {
 	return Height * FMath::Clamp(Squash, 0.2f, 3.f);
@@ -202,6 +219,21 @@ void FGSTN_AnimNode_GreyboxShape::Evaluate_AnyThread(FPoseContext& Output)
 			FVector Location = Output.Pose[Pelvis].GetTranslation();
 			Location.Z = PelvisHeightAfterSquash(static_cast<float>(Location.Z), HeightSquash);
 			Output.Pose[Pelvis].SetTranslation(Location);
+		}
+	}
+	// Body width (#141, owner 1A): the pelvis takes the width across its up axis and its children the inverse, so only what is skinned to the
+	// pelvis (the rigid body and its nose) narrows; the spine chain, the limbs and their markers keep their component-space place and size
+	if (Output.Pose.IsValidIndex(Pelvis) && !FMath::IsNearlyEqual(Shape.BodyWidth, 1.f, 1.e-3f))
+	{
+		const FQuat RefPelvis = Output.Pose.GetRefPose(Root).GetRotation() * Output.Pose.GetRefPose(Pelvis).GetRotation();
+		const FVector Width = BodyWidthScale(UpAxisOf(RefPelvis), Shape.BodyWidth);
+		Output.Pose[Pelvis].SetScale3D(Output.Pose[Pelvis].GetScale3D() * Width);
+		for (const FCompactPoseBoneIndex Index : Output.Pose.ForEachBoneIndex())
+		{
+			if (Output.Pose.GetParentBoneIndex(Index) == Pelvis)
+			{
+				Output.Pose[Index] = CancelParentScale(Output.Pose[Index], Width);
+			}
 		}
 	}
 	// Limb markers: shrunk into the body when hidden (never exactly 0, a zero scale breaks the bone matrices' inverse)

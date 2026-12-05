@@ -8,7 +8,9 @@
 #include "GameFramework/PlayerState.h"
 #include "Loadout/GSTN_LoadoutComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Particles/ParticleSystemComponent.h"
 #include "Pickups/GSTN_KitPlaceholderLook.h"
+#include "Presentation/GSTN_MoveReadabilityComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
@@ -75,6 +77,13 @@ bool UGSTN_GreyboxSubsystem::NameHasPart(const FString& Name, const FString& Par
 		}
 	}
 	return false;
+}
+
+bool UGSTN_GreyboxSubsystem::ShouldHideDriverChild(const USceneComponent* Child)
+{
+	// 2026-12-05 (#141): every primitive on the driver was hidden, effects included, so a move's cosmetic window trail spawned on the hidden
+	// mannequin's fist never showed in greybox. Effects stay visible; meshes (skin parts, weapons) are still hidden
+	return Cast<UPrimitiveComponent>(Child) && !Cast<UFXSystemComponent>(Child);
 }
 
 bool UGSTN_GreyboxSubsystem::KitCarriesSword(const FString& KitName, const FString& SwordKits)
@@ -213,7 +222,7 @@ void UGSTN_GreyboxSubsystem::Tick(float DeltaTime)
 			}
 			for (USceneComponent* Child : Mesh->GetAttachChildren())
 			{
-				if (Child && Child != State->Capsule.Get() && Cast<UPrimitiveComponent>(Child) && !Child->bHiddenInGame)
+				if (Child && Child != State->Capsule.Get() && ShouldHideDriverChild(Child) && !Child->bHiddenInGame)
 				{
 					State->HiddenChildren.Emplace(Child, false);
 					Child->SetHiddenInGame(true, true);
@@ -248,7 +257,7 @@ void UGSTN_GreyboxSubsystem::Enable(USkeletalMeshComponent* Driver)
 	State.bDriverWasHidden = Driver->bHiddenInGame;
 	for (USceneComponent* Child : Driver->GetAttachChildren())
 	{
-		if (Child && Child != Capsule && Cast<UPrimitiveComponent>(Child))
+		if (Child && Child != Capsule && ShouldHideDriverChild(Child))
 		{
 			State.HiddenChildren.Emplace(Child, Child->bHiddenInGame != 0); // bitfield: no reference binds to it
 			Child->SetHiddenInGame(true, true);
@@ -264,6 +273,15 @@ void UGSTN_GreyboxSubsystem::Enable(USkeletalMeshComponent* Driver)
 			State.HiddenChildren.Emplace(Part, Part->bHiddenInGame != 0);
 			Part->SetHiddenInGame(true, false);
 		}
+	}
+	// Readability (#141, owner 1A 3A): the hitbox blade, the swing trail and the hit flash on every greybox pawn. A pawn that has its own
+	// (a Blueprint child placed by hand) keeps it and the greybox leaves it alone
+	if (!Owner->FindComponentByClass<UGSTN_MoveReadabilityComponent>())
+	{
+		UGSTN_MoveReadabilityComponent* Readability = NewObject<UGSTN_MoveReadabilityComponent>(Owner,
+			MakeUniqueObjectName(Owner, UGSTN_MoveReadabilityComponent::StaticClass(), TEXT("GSTN_GreyboxReadability")), RF_Transient);
+		Readability->RegisterComponent();
+		State.Readability = Readability;
 	}
 	// Hidden but still animating and refreshing bones: the capsule copies them, the hitboxes read them
 	Driver->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
@@ -284,6 +302,10 @@ void UGSTN_GreyboxSubsystem::Disable(USkeletalMeshComponent* Driver, FDriverStat
 	if (USkeletalMeshComponent* Capsule = State.Capsule.Get())
 	{
 		Capsule->DestroyComponent();
+	}
+	if (UGSTN_MoveReadabilityComponent* Readability = State.Readability.Get())
+	{
+		Readability->DestroyComponent();
 	}
 	for (const TPair<TWeakObjectPtr<USceneComponent>, bool>& Child : State.HiddenChildren)
 	{
@@ -345,6 +367,11 @@ void UGSTN_GreyboxSubsystem::UpdateKitLook(USkeletalMeshComponent& Driver, FDriv
 				Material->SetVectorParameterValue(TEXT("Color"), UGSTN_KitPlaceholderLookSubsystem::ColourForKit(Kit));
 			}
 		}
+	}
+	// The blade and the trail in the kit's colour, like the collar (a component the pawn brought itself keeps its own colour)
+	if (UGSTN_MoveReadabilityComponent* Readability = State.Readability.Get(); Readability && bHasKit)
+	{
+		Readability->Color = UGSTN_KitPlaceholderLookSubsystem::ColourForKit(Kit);
 	}
 	if (UStaticMeshComponent* Sword = State.Sword.Get())
 	{

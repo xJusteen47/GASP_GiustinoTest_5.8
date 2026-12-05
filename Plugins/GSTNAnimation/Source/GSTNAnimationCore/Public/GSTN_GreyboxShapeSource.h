@@ -21,6 +21,13 @@ struct GSTNANIMATIONCORE_API FGSTN_GreyboxShape
 	 */
 	float PelvisSquash = 1.f;
 
+	/**
+	 * Width of the body across its up axis (#141, owner 2026-12-05 1A: "the capsule is wide, you cannot tell what it hits"): the instance sets
+	 * the kit's hurtbox width over the mesh's radius, so the capsule is as wide as what can be hit. Only the body narrows: the node gives the
+	 * pelvis's children the inverse, so the hand and foot markers stay where the driver's hands and feet are. 1 = the mesh as built
+	 */
+	float BodyWidth = 1.f;
+
 	/** Scale of the hand and foot markers, 0..1 (owner 2026-11-24: limbs hidden in locomotion and most of the time, shown in moves) */
 	float LimbScale = 1.f;
 
