@@ -980,6 +980,16 @@ bool FGSTN_DrillNPSpinJumpTest::RunTest(const FString& Parameters)
 	StepFrame(F, 108, Jump, Tuning);
 	TestTrue(TEXT("the take-off keeps it a spin jump"), (F.Flags & GSTNDrillFlags::SpinJump) != 0);
 
+	// The squat between the press and the take-off (JumpSquatFrames) neither lands it nor closes its window (owner playtest 2026-12-05: the
+	// spin jump ended on the first squat frame and the take-off was a plain jump)
+	FGSTN_CombatSyncCore Squatting;
+	Squatting.Jump.SquatFramesLeft = 3;
+	TestFalse(TEXT("squatting after the press: still a spin jump"), FGSTN_DrillTickExtension::HasSpinJumpEnded(F, 106, Squatting));
+	Squatting.Jump.SquatFramesLeft = 1;
+	TestFalse(TEXT("last squat frame: still a spin jump"), FGSTN_DrillTickExtension::HasSpinJumpEnded(F, 107, Squatting));
+	Squatting.Jump.SquatFramesLeft = 0;
+	TestTrue(TEXT("no squat and no jump phase: landed (the squat was dropped)"), FGSTN_DrillTickExtension::HasSpinJumpEnded(F, 107, Squatting));
+
 	// The timeline is gone, but a spin jump does not follow it: the air ends it. A long rise holds it with no window yet
 	FGSTN_CombatSyncCore Core;
 	Core.Jump.Phase = EGSTN_JumpPhase::Launched;
@@ -1254,6 +1264,47 @@ bool FGSTN_DrillNPGroundSpinHoldTest::RunTest(const FString& Parameters)
 	FGSTN_DrillFragment Air = AirSpinCcw();
 	StepFrame(Air, 131, RanOut, TimedAirSpin());
 	TestFalse(TEXT("an air spin is not held on the ground"), Air.IsHoldingGroundSpin());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_DrillNPSpinJumpSquatTest, "GSTNSpinDrill.NP.Spin.SpinJumpThroughSquat", GSTNDrillNPTest::Flags)
+bool FGSTN_DrillNPSpinJumpSquatTest::RunTest(const FString& Parameters)
+{
+	// Owner playtest 2026-12-05: the spin sometimes did not become a spin jump. The jump cancels the ground spin's timeline and starts the
+	// 3-frame squat; the frame after, the spin jump read the squat as "not rising, no float window" and ended, so the take-off was a plain
+	// jump. It held only when the stick finished another turn during the squat (a new ground spin that the take-off turned into the spin jump)
+	FScopedFragment Registered;
+	FTimelineDrillExtension Extension;
+	Extension.Tuning = FGSTN_DrillSimTuning::MakeDefault();
+
+	// A ground spin from frame 100 became a spin jump at the press (105): the timeline is cancelled, the squat runs
+	FGSTN_DrillFragment Jumped = GroundSpin();
+	FGSTN_DrillFrameInputs Jump;
+	Jump.bGroundJumpStarted = true;
+	StepFrame(Jumped, 105, Jump, Extension.Tuning);
+	TestTrue(TEXT("the press makes it a spin jump"), Jumped.IsSpinning() && (Jumped.Flags & GSTNDrillFlags::SpinJump) != 0);
+
+	FGSTN_CombatSyncState State;
+	FGSTN_SyncFragmentList::FindOrAdd<FGSTN_DrillFragment>(State.Fragments) = Jumped;
+	State.Core.ActionState = EGSTN_ActionState::Actionable;
+	for (int32 Frame = 106, Left = 3; Left > 0; ++Frame, --Left)
+	{
+		State.Core.Jump.Phase = EGSTN_JumpPhase::None;
+		State.Core.Jump.SquatFramesLeft = static_cast<uint8>(Left);
+		RunTick(Extension, State, Frame);
+		const FGSTN_DrillFragment F = ReadFragment(State);
+		TestTrue(*FString::Printf(TEXT("squat frame %d: still a spin jump"), Frame), F.IsSpinning() && (F.Flags & GSTNDrillFlags::SpinJump) != 0);
+	}
+
+	// Airborne, rising: still the spin jump; the landing ends it
+	State.Core.Jump.SquatFramesLeft = 0;
+	State.Core.Jump.Phase = EGSTN_JumpPhase::Rising;
+	State.Core.Jump.StartFrame = 108;
+	RunTick(Extension, State, 110);
+	TestTrue(TEXT("rising: still a spin jump"), ReadFragment(State).IsSpinning());
+	State.Core.Jump = FGSTN_JumpState();
+	RunTick(Extension, State, 200);
+	TestEqual(TEXT("the landing ends it"), static_cast<int32>(ReadFragment(State).Phase), static_cast<int32>(EGSTN_DrillPhase::None));
 	return true;
 }
 

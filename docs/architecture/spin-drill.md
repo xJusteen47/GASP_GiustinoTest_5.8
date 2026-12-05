@@ -446,7 +446,9 @@ Both are `AGSTN_SpinScrew` children or siblings implementing the same interface;
   (`SpinGravityScale`, `SpinMaxFallSpeedScale`) and applies only once the jump stops rising (`bSpinJumpFloatsWhileRising` false), so the jump
   keeps its height and the descent floats. In game the jump ability sets the take-off speed and the jump logic reads it as
   None -> Launched (desktop check 2026-11-28), so that edge counts as the take-off too, and Launched counts as rising. `bSpinJumpSpendsAirSpin` false: an air spin hop is still possible after it. No hitbox during the
-  spin jump (the ring belonged to the cancelled timeline).
+  spin jump (the ring belonged to the cancelled timeline). The jump squat (`JumpSquatFrames`, 3 in the project) between the press and the
+  take-off is neither a landing nor a closed window: before the fix of 2026-12-05 it ended the spin jump on the first squat frame, and the
+  spin jump held only when the stick finished another turn during the squat (test `GSTNSpinDrill.NP.Spin.SpinJumpThroughSquat`).
 - **Spin cue.** `UGSTN_DrillPresentationComponent` shows a ring of small orbs (engine sphere, no asset) at the waist while the fragment spins,
   turning with the spin. Orange while it only turns, cyan while the low gravity acts; it pops out from 1.6x over 6 frames when a spin
   starts. `bShowSpinCue` turns it off. Placeholder until the spin VFX.
