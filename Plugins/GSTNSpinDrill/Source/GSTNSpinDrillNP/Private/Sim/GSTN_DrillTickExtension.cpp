@@ -756,10 +756,14 @@ bool FGSTN_DrillTickExtension::HasSpinJumpEnded(const FGSTN_DrillFragment& Fragm
 	{
 		return false;
 	}
-	const bool bLanded = Core.Jump.Phase == EGSTN_JumpPhase::None && Core.Jump.SquatFramesLeft == 0;
+	// The jump squat (JumpSquatFrames, 3 in the project) is the jump going on, still on the ground: no jump phase yet, no float window yet.
+	// Reading it as "not rising, no window" ended the spin jump on the first squat frame, so the take-off was a plain jump (owner playtest
+	// 2026-12-05: it only held when the stick finished another turn during the squat, which started a new ground spin)
+	const bool bSquatting = Core.Jump.SquatFramesLeft > 0;
+	const bool bLanded = Core.Jump.Phase == EGSTN_JumpPhase::None && !bSquatting;
 	// While rising the window has not opened yet (it opens at the apex)
 	const bool bRising = Core.Jump.Phase == EGSTN_JumpPhase::Rising || Core.Jump.Phase == EGSTN_JumpPhase::Launched;
-	const bool bWindowOver = !bRising && !Fragment.IsLowGravity(Frame);
+	const bool bWindowOver = !bSquatting && !bRising && !Fragment.IsLowGravity(Frame);
 	// Hit, tumble, KO or any timeline but the cancelled spin's own
 	const bool bOtherMove = Core.ActionState != EGSTN_ActionState::Actionable
 		&& (Core.ActionState != EGSTN_ActionState::InTimeline || Core.TimelineStartFrame != Fragment.PhaseStartFrame);
