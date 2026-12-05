@@ -106,7 +106,20 @@ def _place_ahead(i, key, ahead):
 
 
 # ---- automatic Play setup and kit pads (registered by prepare(), lives while the editor is open) ---------------------------------------------
-_watch = {'handle': None, 'pie': False, 'since': 0.0, 'ready': False, 'next': 0.0, 'on_pad': {}, 'auto': False, 'content': False}
+_watch = {'handle': None, 'pie': False, 'since': 0.0, 'ready': False, 'next': 0.0, 'on_pad': {}, 'auto': False, 'content': False, 'scenario': None}
+
+
+def hold_for_scenario(name):
+    """A strict scenario of the harness runs in this Play (gasnpp_test._Run calls it): the hub's automation waits, so it does not swap the kits,
+    spawn the dummies or move a player onto a pad in the middle of the scenario (2026-12-05: the play setup, 4 s after Play, put the hub's kit
+    back on the authority while move_definition_kit checked its own). Returns whether the hub had already set up this Play (dummies present)"""
+    _watch['scenario'] = name
+    return bool(_watch.get('ready'))
+
+
+def release_scenario():
+    """The scenario ended: the hub's automation goes on (a play setup that was waiting runs now)"""
+    _watch['scenario'] = None
 MAP_NAME = hub.MAP_PATH.rsplit('/', 1)[1]
 
 
@@ -325,6 +338,8 @@ def _watch_tick(_dt):
         return
     if not _watch['pie']:
         _watch.update(pie=True, since=now)
+        return
+    if _watch.get('scenario'):
         return
     try:
         # 4 s: at 2 s the clients of a 3-player Play had not joined yet and only the host got the kit (2026-11-06)
