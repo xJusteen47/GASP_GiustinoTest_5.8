@@ -20,6 +20,9 @@
 #include "Timeline/GSTN_CombatTimeline.h"
 #include "Timeline/GSTN_TimelineEditContext.h"
 #include "Timeline/GSTN_TimelineEditorModel.h"
+#include "Timeline/GSTN_TimelineEditorToolkit.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Editor.h"
 #include "UObject/Package.h"
 #include "UObject/StrongObjectPtr.h"
 #include "UObject/UObjectIterator.h"
@@ -372,6 +375,39 @@ bool FGSTN_MoveParamPinsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("the variable menu lists Charged"), FGSTN_MoveParamPins::CollectDeclared(EGSTN_MoveNameKind::Variable, Moves).Num(), 1);
 
 	Move->ClearFlags(RF_Standalone | RF_Public);
+	Release(Root);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_MoveEditorTabTest, "GSTNCombat.Editor.MoveAsset.ToolkitTab", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+bool FGSTN_MoveEditorTabTest::RunTest(const FString& Parameters)
+{
+	// The crash of 2026-12-05: hovering the tab of a move editor asked the base toolkit for its one editing object, and a move editor edits two
+	// (the move and its timeline): EditingObjects.Num() == 1 asserted. The tab's name and tooltip of an open move editor must not ask that
+	using namespace GSTNMoveEditorTest;
+	if (!GEditor || !FSlateApplication::IsInitialized())
+	{
+		AddInfo(TEXT("no editor UI: nothing to open"));
+		return true;
+	}
+	const FString Root = MakeRoot();
+	FString Report;
+	FString Error;
+	UGSTN_MoveDefinition* Move = MakeMove(Root, TEXT("MD_EdTab"), FGSTN_NewMoveAssetOptions(), Report, Error);
+	if (!TestNotNull(TEXT("the move is made: ") + Error, Move))
+	{
+		Release(Root);
+		return false;
+	}
+	TestTrue(TEXT("the move editor opens"), FGSTN_TimelineEditorToolkit::OpenForMove(EToolkitMode::Standalone, nullptr, Move));
+	const TSharedPtr<FGSTN_TimelineEditorToolkit> Toolkit = FGSTN_TimelineEditorToolkit::FindOpenForMove(Move);
+	if (TestTrue(TEXT("and is found by its move"), Toolkit.IsValid()))
+	{
+		TestEqual(TEXT("it edits the move and its timeline"), Toolkit->GetObjectsCurrentlyBeingEdited()->Num(), 2);
+		TestTrue(TEXT("the tab's tooltip names the move (no assert)"), Toolkit->GetToolkitToolTipText().ToString().Contains(TEXT("MD_EdTab")));
+		TestTrue(TEXT("the tab's name names the move"), Toolkit->GetToolkitName().ToString().Contains(TEXT("MD_EdTab")));
+		Toolkit->CloseWindow(EAssetEditorCloseReason::AssetEditorHostClosed);
+	}
 	Release(Root);
 	return true;
 }
