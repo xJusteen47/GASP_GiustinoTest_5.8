@@ -93,6 +93,13 @@ struct GSTNPROJECTILECORE_API FGSTN_ProjectileParams
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Projectile|Hit")
 	bool bHitNearestFirst = false;
+
+	/**
+	 * The shot is not drawn on any machine (the host's projectile and the predicting client's ghost): something else is its look. A thrown
+	 * fighter (GSTNHeld's lifted enemy) is the hitbox's body, so its placeholder ball must not fly beside it (owner 2026-12-05). Presentation only
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Projectile|Visual")
+	bool bHideVisual = false;
 };
 
 /**

@@ -214,6 +214,7 @@ AGSTN_Projectile* UGSTN_ProjectileSubsystem::FireProjectileAtFrame(const FGSTN_P
 	}
 	Actor->InitProjectile(Segment, Params.LifetimeFrames, static_cast<float>(Params.Shape.Extent.X));
 	Actor->InitVisualShape(Params.Shape, Params.ShapeScale, Params.ShapeEndScale);
+	Actor->SetVisualHidden(Params.bHideVisual);
 	Actor->FinishSpawning(SpawnTransform);
 	// Sent in this frame's net tick, not at the actor's next scheduled update
 	Actor->ForceNetUpdate();
@@ -262,6 +263,7 @@ AGSTN_Projectile* UGSTN_ProjectileSubsystem::SpawnGhost(const FGSTN_ProjectilePa
 	}
 	Actor->InitGhost(Segment, Params.LifetimeFrames, static_cast<float>(Params.Shape.Extent.X));
 	Actor->InitVisualShape(Params.Shape, Params.ShapeScale, Params.ShapeEndScale);
+	Actor->SetVisualHidden(Params.bHideVisual);
 	Actor->FinishSpawning(SpawnTransform);
 
 	FGSTN_PendingGhost& Ghost = Ghosts.AddDefaulted_GetRef();

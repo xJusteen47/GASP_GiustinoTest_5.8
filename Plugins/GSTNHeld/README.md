@@ -122,8 +122,11 @@ Slice 2 adds to the core: `FGSTN_HeldBreakRules`, `FGSTN_HeldThrowInput`, `EGSTN
    On the host `NoteEnemyThrown` posts a LinkCommand Break (reason Throw) to both sides: the enemy leaves the parked grab where it is with the
    shot's velocity (Teleport exit) and `RegrabLockFrames` of grab immunity. B stays the grab's own release (the put-down). A non-liftable enemy
    keeps the grab's kit throws on RT (M11). Log `HeldEnemyThrow holder= enemy= serial= speed= posted=`. Harness `held_throw_enemy`.
-   Limits: minions cannot be grabbed yet (no G9 for them); the body flies on its own movement while the hitbox is the analytic shot, so the two
-   can drift apart (same start, same velocity, gravity -980 on both); no carry load while lifting an enemy; no thrown state on the body.
+   Limits: minions cannot be grabbed yet (no G9 for them); the body flies on its own movement while the hitbox is the analytic shot (same start,
+   same velocity, gravity -980 on both); no carry load while lifting an enemy; no thrown state on the body. **Owner 2026-12-05** (RT showed "a
+   black ball", not the player): the shot is not drawn (`FGSTN_ProjectileParams::bHideVisual`, host projectile and ghost), it starts at the
+   body's location instead of the hand (`UGSTN_GA_FireProjectile::GetShotOrigin`), and the host removes it when the body lands, is gone or
+   never takes off (`FGSTN_EnemyLiftRules::ShouldEndBodyShot`, log `HeldEnemyThrow end body= frame= after= flew=`).
 15. **Slice 10 (owner's request 2026-11-11: a throw animation that does not release at once)**. *Wind-up*: `FGSTN_HeldThrowWindup` = `ReleaseFrames`
    (combat frames from RT's release, or the activation without a button, to the object leaving the hand), a `Montage` played on the predicted
    slot from that start (`PlaySyncedMontage`, placeholder `AM_M_relaxed_ragdoll_shove_stand_F_A`, GASP has no throw), `MontagePlayRate`,

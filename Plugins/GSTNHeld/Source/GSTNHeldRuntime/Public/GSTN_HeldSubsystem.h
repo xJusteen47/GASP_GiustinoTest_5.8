@@ -136,6 +136,21 @@ private:
 	TWeakObjectPtr<AActor> AimHiddenBody;
 	TArray<TWeakObjectPtr<UPrimitiveComponent>> AimHiddenComponents;
 
+	/**
+	 * Host only (owner 2026-12-05): the hitbox of a thrown enemy lives while its body flies. NoteEnemyThrown records the pair; each fixed frame
+	 * the shot is removed when the body has landed, is gone, or never took off (FGSTN_EnemyLiftRules::ShouldEndBodyShot), so no hitbox flies on
+	 * alone where there is no body
+	 */
+	struct FThrownBodyShot
+	{
+		TWeakObjectPtr<AGSTN_Projectile> Shot;
+		TWeakObjectPtr<AActor> Body;
+		int32 ThrowFrame = INDEX_NONE;
+		bool bSeenFalling = false;
+	};
+	TArray<FThrownBodyShot> ThrownBodyShots;
+	void StepThrownBodyShots(int32 Frame);
+
 	/** gstn.Held.Debug 1 (M10 G12, not in Shipping): draws this world's objects, holders and flights for one fixed frame */
 	void DrawDebugFrame(int32 Frame) const;
 	void ResolvePickups(int32 Frame);

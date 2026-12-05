@@ -104,6 +104,7 @@ void AGSTN_Projectile::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 	DOREPLIFETIME_CONDITION(AGSTN_Projectile, VisualRotation, COND_InitialOnly);
 	DOREPLIFETIME_CONDITION(AGSTN_Projectile, VisualStartScale, COND_InitialOnly);
 	DOREPLIFETIME_CONDITION(AGSTN_Projectile, VisualEndScale, COND_InitialOnly);
+	DOREPLIFETIME_CONDITION(AGSTN_Projectile, bVisualHidden, COND_InitialOnly);
 }
 
 void AGSTN_Projectile::BeginPlay()
@@ -114,6 +115,11 @@ void AGSTN_Projectile::BeginPlay()
 		Visual->SetStaticMesh(BoxMesh);
 	}
 	UpdateVisualSize(0.0);
+	// Something else draws this shot (a thrown fighter's body): the placeholder ball stays out of sight on every machine
+	if (bVisualHidden)
+	{
+		Visual->SetVisibility(false);
+	}
 	// The host's projectile reaching a client (counted), and the client that fired it: adopt or drop its ghost before the first draw
 	if (!bGhost && GetLocalRole() != ROLE_Authority)
 	{

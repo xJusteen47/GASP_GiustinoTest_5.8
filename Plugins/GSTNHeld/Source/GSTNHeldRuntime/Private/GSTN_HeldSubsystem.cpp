@@ -27,6 +27,7 @@
 #include "GSTN_InteractSubsystem.h"
 #include "GSTN_LinkRegistry.h"
 #include "GSTN_LinkWatchdog.h"
+#include "Movement/GSTN_LinkThrownFlight.h"
 #include "Sim/GSTN_LinkFragment.h"
 #include "Sim/GSTN_LinkInboxKinds.h"
 #include "State/GSTN_LinkState.h"
@@ -290,6 +291,34 @@ void UGSTN_HeldSubsystem::HandlePostFixedTick(int32 ServerFrame, int32 EndTimeMS
 	StepHolds(ServerFrame);
 	ResolvePickups(ServerFrame);
 	StepObjects(ServerFrame);
+	StepThrownBodyShots(ServerFrame);
+}
+
+void UGSTN_HeldSubsystem::StepThrownBodyShots(int32 Frame)
+{
+	UGSTN_ProjectileSubsystem* Projectiles = UGSTN_ProjectileSubsystem::Get(GetWorld());
+	for (int32 Index = ThrownBodyShots.Num() - 1; Index >= 0; --Index)
+	{
+		FThrownBodyShot& Pair = ThrownBodyShots[Index];
+		AGSTN_Projectile* Shot = Pair.Shot.Get();
+		if (!Shot || !Projectiles)
+		{
+			// Consumed by its hits or expired: nothing left to end
+			ThrownBodyShots.RemoveAtSwap(Index);
+			continue;
+		}
+		const AActor* Body = Pair.Body.Get();
+		const bool bFalling = FGSTN_LinkThrownFlight::IsFalling(Body);
+		const int32 Since = Pair.ThrowFrame == INDEX_NONE ? 0 : Frame - Pair.ThrowFrame;
+		if (FGSTN_EnemyLiftRules::ShouldEndBodyShot(Body != nullptr, Pair.bSeenFalling, bFalling, Since))
+		{
+			UE_LOG(LogGSTNHeld, Log, TEXT("HeldEnemyThrow end body=%s frame=%d after=%d flew=%d"), *GetNameSafe(Body), Frame, Since, Pair.bSeenFalling ? 1 : 0);
+			Projectiles->RemoveProjectile(Shot);
+			ThrownBodyShots.RemoveAtSwap(Index);
+			continue;
+		}
+		Pair.bSeenFalling |= bFalling;
+	}
 }
 
 void UGSTN_HeldSubsystem::UpdateAimedBodyView()
@@ -1384,6 +1413,11 @@ void UGSTN_HeldSubsystem::NoteEnemyThrown(AActor* Holder, AGSTN_Projectile& Shot
 	};
 	const bool bHolderPosted = PostBreak(Holder, HolderId, false);
 	const bool bEnemyPosted = PostBreak(Enemy, EnemyId, true);
+	// The hitbox flies only while the body does (StepThrownBodyShots)
+	FThrownBodyShot& Pair = ThrownBodyShots.AddDefaulted_GetRef();
+	Pair.Shot = &Shot;
+	Pair.Body = Enemy;
+	Pair.ThrowFrame = Shot.GetSegment().StartFrame;
 	UE_LOG(LogGSTNHeld, Log, TEXT("HeldEnemyThrow holder=%d enemy=%d serial=%d speed=%.0f posted=%d%d frame=%d velocity=%s pitch=%.1f"), HolderId, EnemyId,
 		static_cast<int32>(Serial), Velocity.Size(), bHolderPosted ? 1 : 0, bEnemyPosted ? 1 : 0, Shot.GetSegment().StartFrame, *Velocity.ToCompactString(),
 		Velocity.Rotation().Pitch);

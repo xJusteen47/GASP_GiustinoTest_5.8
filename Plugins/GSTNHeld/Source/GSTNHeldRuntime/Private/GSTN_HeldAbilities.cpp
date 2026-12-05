@@ -261,6 +261,24 @@ float UGSTN_GA_HeldThrow::GetShotLaunchPitchDeg() const
 	return Super::GetShotLaunchPitchDeg();
 }
 
+bool UGSTN_GA_HeldThrow::GetShotOrigin(FVector& OutOrigin) const
+{
+	// A lifted enemy's hitbox starts where its body leaves the grab (NoteEnemyThrown's exit: the body's own location), not at the hand 70 cm
+	// higher, so the shot and the body fly the same arc and the hitbox ends with the body's landing. An object keeps the muzzle
+	const UGSTN_HeldSubsystem* Held = UGSTN_HeldSubsystem::Get(GetWorld());
+	if (Held && Held->FindHeldBy(GetAvatarActorFromActorInfo()))
+	{
+		return false;
+	}
+	const AActor* Enemy = UGSTN_HeldSubsystem::FindLiftedEnemy(GetAvatarActorFromActorInfo());
+	if (!Enemy)
+	{
+		return false;
+	}
+	OutOrigin = Enemy->GetActorLocation();
+	return true;
+}
+
 void UGSTN_GA_HeldThrow::OnGhostSpawned(AGSTN_Projectile& Ghost)
 {
 	// M10 G8: the thrower sees the object leave the hand at once, drawn at the ghost until the host's projectile arrives
@@ -298,6 +316,8 @@ bool UGSTN_GA_HeldThrow::PrepareShot(FGSTN_ProjectileParams& InOutParams, bool b
 			InOutParams = Enemy.Throw;
 			InOutParams.Speed *= FGSTN_EnemyLiftRules::SpeedScale(Enemy, LoadRatio);
 			InOutParams.SourceTag = GSTNHeldTags::Source_ThrownEnemy;
+			// The body is the throw's look: the hitbox's placeholder ball is not drawn (owner 2026-12-05: RT showed "a black ball", not the player)
+			InOutParams.bHideVisual = true;
 			// The thrown body is seeded as already hit by its own shot (NoteEnemyThrown): one more so MaxHits still counts the targets
 			InOutParams.MaxHits = static_cast<uint8>(FMath::Min(static_cast<int32>(InOutParams.MaxHits) + 1, 255));
 			FollowThrowerGravity(InOutParams);
