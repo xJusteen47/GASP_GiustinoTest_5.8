@@ -1,0 +1,589 @@
+kit,source,command,context,phase,class,move,total,faf,startup,active,recovery,cancel,hitboxes,montage,datahash
+KIT_Test_BirdKnight,kit,Command.Defence.Dodge.CrouchJump,Air,main,GSTN_GA_AirDodge,,138,138,-1,0,0,,0t/0b,,b6ee4508
+KIT_Test_BirdKnight,kit,Command.Defence.Dodge.CrouchJump,Ground,main,GSTN_GA_GroundDodge,,61,61,-1,0,0,,0t/0b,,1d391bf0
+KIT_Test_BirdKnight,kit,Command.Defence.Dodge,Air,main,GSTN_GA_AirDodge,,138,138,-1,0,0,,0t/0b,,b6ee4508
+KIT_Test_BirdKnight,kit,Command.Defence.Dodge,Ground,main,GSTN_GA_GroundDodge,,61,61,-1,0,0,,0t/0b,,1d391bf0
+KIT_Test_BirdKnight,kit,Command.Kit.Swap,"Any, Kit, not Carrying, not CarryingEnemy",main,GSTN_GA_KitSwap,,0,0,0,0,0,,,,none
+KIT_Test_BirdKnight,kit,Command.Movement.Drill,"Any, Spinning",main,GSTN_GA_DrillDive,,120,120,0,120,0,,1t/1b,,3e779ca6
+KIT_Test_BirdKnight,kit,Command.Movement.Jump,"Any, Knockdown",main,GA_GetupNeutral_Test,,25,20,-1,0,0,,0t/0b,AM_React_GetUp,eb675a32
+KIT_Test_BirdKnight,kit,Command.Movement.Jump,Any,main,GSTN_GA_PlatformJump,,0,0,0,0,0,,,,none
+KIT_Test_BirdKnight,kit,Command.Movement.Spin.Clockwise,"Any, CounterClockwise, not IsInAir, not Grabber",main,GSTN_GA_SpinCancelClockwise,,8,8,-1,0,0,0-8,0t/0b,,4c75417e
+KIT_Test_BirdKnight,kit,Command.Movement.Spin.Clockwise,"Any, IsInAir, CounterClockwise, not Grabber",main,GSTN_GA_SpinCancelClockwise,,8,8,-1,0,0,0-8,0t/0b,,4c75417e
+KIT_Test_BirdKnight,kit,Command.Movement.Spin.Clockwise,"Any, IsInAir, not AirSpinSpent, not Grabber",main,GSTN_GA_AirSpinClockwise,,36,20,2,18,0,0-36 6-36 3-36,1t/1b,,6c322bdb
+KIT_Test_BirdKnight,kit,Command.Movement.Spin.Clockwise,"Any, not IsInAir, not Grabber",main,GSTN_GA_SpinClockwise,,30,18,2,14,2,0-30 6-30 3-30,1t/1b,,b7f5ddf7
+KIT_Test_BirdKnight,kit,Command.Movement.Spin.CounterClockwise,"Any, Clockwise, not IsInAir, not Grabber",main,GSTN_GA_SpinCancelCounterClockwise,,8,8,-1,0,0,0-8,0t/0b,,5cec3bfe
+KIT_Test_BirdKnight,kit,Command.Movement.Spin.CounterClockwise,"Any, IsInAir, Clockwise, not Grabber",main,GSTN_GA_SpinCancelCounterClockwise,,8,8,-1,0,0,0-8,0t/0b,,5cec3bfe
+KIT_Test_BirdKnight,kit,Command.Movement.Spin.CounterClockwise,"Any, IsInAir, not AirSpinSpent, not Grabber",main,GSTN_GA_AirSpinCounterClockwise,,36,20,2,18,0,0-36 6-36 3-36,1t/1b,,eea042bf
+KIT_Test_BirdKnight,kit,Command.Movement.Spin.CounterClockwise,"Any, not IsInAir, not Grabber",main,GSTN_GA_SpinCounterClockwise,,30,18,2,14,2,0-30 6-30 3-30,1t/1b,,2c92e5e1
+KIT_Test_BirdKnight,kit,Command.Special.CrouchDirectional,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_BirdKnight,kit,Command.Special.CrouchNeutral,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_BirdKnight,kit,Command.Special.Directional,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_BirdKnight,kit,Command.Special.Neutral,"Any, JetBox",main,GSTN_GA_AimedHitscanShot,,0,0,0,0,0,,,,none
+KIT_Test_BirdKnight,kit,Command.Special.Neutral,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_BirdKnight,weapon0,Command.Attack.CrouchDirectional,Air,main,GA_Overlord_Dropkick,,91,90,15,44,31,,2t/3b,AM_OverlordDropkick,410850a9
+KIT_Test_BirdKnight,weapon0,Command.Attack.CrouchDirectional,Ground,main,GA_Playtest_GroundHit,,32,28,6,3,19,6-28,1t/2b,AM_OverlordJab1V3,daeb0948
+KIT_Test_BirdKnight,weapon0,Command.Attack.CrouchNeutral,Air,main,GA_Overlord_Dropkick,,91,90,15,44,31,,2t/3b,AM_OverlordDropkick,410850a9
+KIT_Test_BirdKnight,weapon0,Command.Attack.CrouchNeutral,Ground,main,GA_Playtest_GroundHit,,32,28,6,3,19,6-28,1t/2b,AM_OverlordJab1V3,daeb0948
+KIT_Test_BirdKnight,weapon0,Command.Attack.Directional,Air,main,GA_Overlord_Dropkick,,91,90,15,44,31,,2t/3b,AM_OverlordDropkick,410850a9
+KIT_Test_BirdKnight,weapon0,Command.Attack.Directional,Ground,main,GA_Playtest_GroundHit,,32,28,6,3,19,6-28,1t/2b,AM_OverlordJab1V3,daeb0948
+KIT_Test_BirdKnight,weapon0,Command.Attack.Neutral,Air,main,GA_Overlord_Dropkick,,91,90,15,44,31,,2t/3b,AM_OverlordDropkick,410850a9
+KIT_Test_BirdKnight,weapon0,Command.Attack.Neutral,Ground,main,GA_Playtest_GroundHit,,32,28,6,3,19,6-28,1t/2b,AM_OverlordJab1V3,daeb0948
+KIT_Enemy_Gorilla,kit,Command.Defence.Dodge.CrouchJump,Air,main,GSTN_GA_AirDodge,,138,138,-1,0,0,,0t/0b,,b6ee4508
+KIT_Enemy_Gorilla,kit,Command.Defence.Dodge.CrouchJump,Ground,main,GSTN_GA_GroundDodge,,61,61,-1,0,0,,0t/0b,,1d391bf0
+KIT_Enemy_Gorilla,kit,Command.Defence.Dodge,Air,main,GSTN_GA_AirDodge,,138,138,-1,0,0,,0t/0b,,b6ee4508
+KIT_Enemy_Gorilla,kit,Command.Defence.Dodge,Ground,main,GSTN_GA_GroundDodge,,61,61,-1,0,0,,0t/0b,,1d391bf0
+KIT_Enemy_Gorilla,kit,Command.Kit.Swap,"Any, Kit, not Carrying, not CarryingEnemy",main,GSTN_GA_KitSwap,,0,0,0,0,0,,,,none
+KIT_Enemy_Gorilla,kit,Command.Link.Grab.Special,Any,main,GA_Gorilla_Grab,,38,38,8,3,27,8-38,1t/1b,AM_Greybox_Link_Grab,0186a83d
+KIT_Enemy_Gorilla,kit,Command.Link.Grab,Any,main,GA_Gorilla_Grab,,38,38,8,3,27,8-38,1t/1b,AM_Greybox_Link_Grab,0186a83d
+KIT_Enemy_Gorilla,kit,Command.Link.Release.PutDown,"Any, Grabber, not Latcher, not Latched",main,GA_Release_Test,,10,6,-1,0,0,,0t/0b,,4f450b71
+KIT_Enemy_Gorilla,kit,Command.Link.Release,"Any, Grabber, not Latcher, not Latched",main,GA_Release_Test,,10,6,-1,0,0,,0t/0b,,4f450b71
+KIT_Enemy_Gorilla,kit,Command.Link.Spin.Clockwise,"Any, Grabber",main,GSTN_GA_LinkGrabSpinClockwise,,60,48,1,47,0,12-48 36-48,3t/3b,AM_Greybox_Link_GrabSpin,61a17ac3
+KIT_Enemy_Gorilla,kit,Command.Link.Spin.CounterClockwise,"Any, Grabber",main,GSTN_GA_LinkGrabSpinCounterClockwise,,60,48,1,47,0,12-48 36-48,3t/3b,AM_Greybox_Link_GrabSpin,2b7d919e
+KIT_Enemy_Gorilla,kit,Command.Link.Throw.CrouchForward,"Any, Grabber",main,GA_Ganon_Playtest_ThrowCrouchForward,,39,39,-1,0,0,,0t/0b,AM_Greybox_Link_ThrowCrouchForward,c1718316
+KIT_Enemy_Gorilla,kit,Command.Link.Throw.Down,"Any, Grabber",main,GA_Ganon_Playtest_ThrowDown,,43,43,-1,0,0,,0t/0b,AM_Greybox_Link_ThrowDown,ccabe445
+KIT_Enemy_Gorilla,kit,Command.Link.Throw.Forward,"Any, Grabber",main,GA_Ganon_Playtest_ThrowForward,,39,39,-1,0,0,,0t/0b,AM_Greybox_Link_ThrowForward,ffc7643a
+KIT_Enemy_Gorilla,kit,Command.Link.Throw.Neutral,"Any, Grabber",main,GA_Ganon_Playtest_ThrowNeutral,,43,43,-1,0,0,,0t/0b,AM_Greybox_Link_ThrowNeutral,f0f6f9d3
+KIT_Enemy_Gorilla,kit,Command.Movement.Drill,"Any, Spinning",main,GSTN_GA_DrillDive,,120,120,0,120,0,,1t/1b,,3e779ca6
+KIT_Enemy_Gorilla,kit,Command.Movement.Jump,"Any, Knockdown",main,GA_GetupNeutral_Test,,25,20,-1,0,0,,0t/0b,AM_React_GetUp,eb675a32
+KIT_Enemy_Gorilla,kit,Command.Movement.Jump,Any,main,GSTN_GA_PlatformJump,,0,0,0,0,0,,,,none
+KIT_Enemy_Gorilla,kit,Command.Movement.Spin.Clockwise,"Any, CounterClockwise, not IsInAir, not Grabber",main,GSTN_GA_SpinCancelClockwise,,8,8,-1,0,0,0-8,0t/0b,,4c75417e
+KIT_Enemy_Gorilla,kit,Command.Movement.Spin.Clockwise,"Any, IsInAir, CounterClockwise, not Grabber",main,GSTN_GA_SpinCancelClockwise,,8,8,-1,0,0,0-8,0t/0b,,4c75417e
+KIT_Enemy_Gorilla,kit,Command.Movement.Spin.Clockwise,"Any, IsInAir, not AirSpinSpent, not Grabber",main,GSTN_GA_AirSpinClockwise,,36,20,2,18,0,0-36 6-36 3-36,1t/1b,,6c322bdb
+KIT_Enemy_Gorilla,kit,Command.Movement.Spin.Clockwise,"Any, not IsInAir, not Grabber",main,GSTN_GA_SpinClockwise,,30,18,2,14,2,0-30 6-30 3-30,1t/1b,,b7f5ddf7
+KIT_Enemy_Gorilla,kit,Command.Movement.Spin.CounterClockwise,"Any, Clockwise, not IsInAir, not Grabber",main,GSTN_GA_SpinCancelCounterClockwise,,8,8,-1,0,0,0-8,0t/0b,,5cec3bfe
+KIT_Enemy_Gorilla,kit,Command.Movement.Spin.CounterClockwise,"Any, IsInAir, Clockwise, not Grabber",main,GSTN_GA_SpinCancelCounterClockwise,,8,8,-1,0,0,0-8,0t/0b,,5cec3bfe
+KIT_Enemy_Gorilla,kit,Command.Movement.Spin.CounterClockwise,"Any, IsInAir, not AirSpinSpent, not Grabber",main,GSTN_GA_AirSpinCounterClockwise,,36,20,2,18,0,0-36 6-36 3-36,1t/1b,,eea042bf
+KIT_Enemy_Gorilla,kit,Command.Movement.Spin.CounterClockwise,"Any, not IsInAir, not Grabber",main,GSTN_GA_SpinCounterClockwise,,30,18,2,14,2,0-30 6-30 3-30,1t/1b,,2c92e5e1
+KIT_Enemy_Gorilla,kit,Command.Special.Neutral,"Any, JetBox",main,GSTN_GA_AimedHitscanShot,,0,0,0,0,0,,,,none
+KIT_Enemy_Gorilla,kit,Command.Special.Neutral,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Enemy_Gorilla,weapon0,Command.Attack.Directional,"Ground, not Right",main,GA_Gorilla_ArmSwingR,,56,56,18,3,35,,1t/2b,AM_OverlordJab1V3,4abbe79c
+KIT_Enemy_Gorilla,weapon0,Command.Attack.Neutral,"Ground, not Left",main,GA_Gorilla_ArmSwingL,,56,56,18,3,35,,1t/2b,AM_OverlordJab1V3,c4886163
+KIT_Enemy_Gorilla,weapon0,Command.Combo.AttackSpecial.Neutral,"Any, Left, Right",main,GA_Gorilla_Dropkick,,91,90,15,44,31,,2t/3b,AM_OverlordDropkick,3c4e0493
+KIT_Enemy_Gorilla,weapon0,Command.Strong.Directional,"Ground, Left, Right",main,GA_Gorilla_Headbutt,,50,50,20,3,27,,1t/2b,AM_OverlordJab1V3,6faf8e31
+KIT_Enemy_Gorilla,weapon0,Command.Strong.Neutral,"Ground, not Left, not Right",main,GA_Gorilla_DoubleSmash,,70,70,26,3,41,,2t/4b,AM_OverlordJab1V3,4af2e1f7
+KIT_Test_FlameFury,kit,Command.Defence.Dodge.CrouchJump,Air,main,GSTN_GA_AirDodge,,138,138,-1,0,0,,0t/0b,,b6ee4508
+KIT_Test_FlameFury,kit,Command.Defence.Dodge.CrouchJump,Ground,main,GSTN_GA_GroundDodge,,61,61,-1,0,0,,0t/0b,,1d391bf0
+KIT_Test_FlameFury,kit,Command.Defence.Dodge,Air,main,GSTN_GA_AirDodge,,138,138,-1,0,0,,0t/0b,,b6ee4508
+KIT_Test_FlameFury,kit,Command.Defence.Dodge,Ground,main,GSTN_GA_GroundDodge,,61,61,-1,0,0,,0t/0b,,1d391bf0
+KIT_Test_FlameFury,kit,Command.Kit.Swap,"Any, Kit, not Carrying, not CarryingEnemy",main,GSTN_GA_KitSwap,,0,0,0,0,0,,,,none
+KIT_Test_FlameFury,kit,Command.Movement.Drill,"Any, Spinning",main,GSTN_GA_DrillDive,,120,120,0,120,0,,1t/1b,,3e779ca6
+KIT_Test_FlameFury,kit,Command.Movement.Jump,"Any, Knockdown",main,GA_GetupNeutral_Test,,25,20,-1,0,0,,0t/0b,AM_React_GetUp,eb675a32
+KIT_Test_FlameFury,kit,Command.Movement.Jump,Any,main,GSTN_GA_PlatformJump,,0,0,0,0,0,,,,none
+KIT_Test_FlameFury,kit,Command.Movement.Spin.Clockwise,"Any, CounterClockwise, not IsInAir, not Grabber",main,GSTN_GA_SpinCancelClockwise,,8,8,-1,0,0,0-8,0t/0b,,4c75417e
+KIT_Test_FlameFury,kit,Command.Movement.Spin.Clockwise,"Any, IsInAir, CounterClockwise, not Grabber",main,GSTN_GA_SpinCancelClockwise,,8,8,-1,0,0,0-8,0t/0b,,4c75417e
+KIT_Test_FlameFury,kit,Command.Movement.Spin.Clockwise,"Any, IsInAir, not AirSpinSpent, not Grabber",main,GSTN_GA_AirSpinClockwise,,36,20,2,18,0,0-36 6-36 3-36,1t/1b,,6c322bdb
+KIT_Test_FlameFury,kit,Command.Movement.Spin.Clockwise,"Any, not IsInAir, not Grabber",main,GSTN_GA_SpinClockwise,,30,18,2,14,2,0-30 6-30 3-30,1t/1b,,b7f5ddf7
+KIT_Test_FlameFury,kit,Command.Movement.Spin.CounterClockwise,"Any, Clockwise, not IsInAir, not Grabber",main,GSTN_GA_SpinCancelCounterClockwise,,8,8,-1,0,0,0-8,0t/0b,,5cec3bfe
+KIT_Test_FlameFury,kit,Command.Movement.Spin.CounterClockwise,"Any, IsInAir, Clockwise, not Grabber",main,GSTN_GA_SpinCancelCounterClockwise,,8,8,-1,0,0,0-8,0t/0b,,5cec3bfe
+KIT_Test_FlameFury,kit,Command.Movement.Spin.CounterClockwise,"Any, IsInAir, not AirSpinSpent, not Grabber",main,GSTN_GA_AirSpinCounterClockwise,,36,20,2,18,0,0-36 6-36 3-36,1t/1b,,eea042bf
+KIT_Test_FlameFury,kit,Command.Movement.Spin.CounterClockwise,"Any, not IsInAir, not Grabber",main,GSTN_GA_SpinCounterClockwise,,30,18,2,14,2,0-30 6-30 3-30,1t/1b,,2c92e5e1
+KIT_Test_FlameFury,kit,Command.Special.CrouchDirectional,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_FlameFury,kit,Command.Special.CrouchNeutral,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_FlameFury,kit,Command.Special.Directional,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_FlameFury,kit,Command.Special.Neutral,"Any, JetBox",main,GSTN_GA_AimedHitscanShot,,0,0,0,0,0,,,,none
+KIT_Test_FlameFury,kit,Command.Special.Neutral,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_FlameFury,weapon0,Command.Attack.CrouchDirectional,Air,main,GA_Overlord_Dropkick,,91,90,15,44,31,,2t/3b,AM_OverlordDropkick,410850a9
+KIT_Test_FlameFury,weapon0,Command.Attack.CrouchDirectional,Ground,main,GA_Playtest_GroundHit,,32,28,6,3,19,6-28,1t/2b,AM_OverlordJab1V3,daeb0948
+KIT_Test_FlameFury,weapon0,Command.Attack.CrouchNeutral,Air,main,GA_Overlord_Dropkick,,91,90,15,44,31,,2t/3b,AM_OverlordDropkick,410850a9
+KIT_Test_FlameFury,weapon0,Command.Attack.CrouchNeutral,Ground,main,GA_Playtest_GroundHit,,32,28,6,3,19,6-28,1t/2b,AM_OverlordJab1V3,daeb0948
+KIT_Test_FlameFury,weapon0,Command.Attack.Directional,Air,main,GA_Overlord_Dropkick,,91,90,15,44,31,,2t/3b,AM_OverlordDropkick,410850a9
+KIT_Test_FlameFury,weapon0,Command.Attack.Directional,Ground,main,GA_Playtest_GroundHit,,32,28,6,3,19,6-28,1t/2b,AM_OverlordJab1V3,daeb0948
+KIT_Test_FlameFury,weapon0,Command.Attack.Neutral,Air,main,GA_Overlord_Dropkick,,91,90,15,44,31,,2t/3b,AM_OverlordDropkick,410850a9
+KIT_Test_FlameFury,weapon0,Command.Attack.Neutral,Ground,main,GA_Playtest_GroundHit,,32,28,6,3,19,6-28,1t/2b,AM_OverlordJab1V3,daeb0948
+KIT_Test_Overlord,kit,Command.Attack.Neutral,"Air, not Linked, not Medium, not Heavy, not Huge",main,GA_Overlord_RefNLAirGanon,,55,40,6,20,14,,4t/12b,AM_OverlordRef_NLAirGanon,2ea96359
+KIT_Test_Overlord,kit,Command.Defence.Dodge.CrouchJump,"Air, not Heavy, not Huge",main,GSTN_GA_AirDodge,,138,138,-1,0,0,,0t/0b,,b6ee4508
+KIT_Test_Overlord,kit,Command.Defence.Dodge.CrouchJump,"Ground, not Heavy, not Huge",main,GSTN_GA_GroundDodge,,61,61,-1,0,0,,0t/0b,,1d391bf0
+KIT_Test_Overlord,kit,Command.Defence.Dodge,"Air, not Heavy, not Huge",main,GSTN_GA_AirDodge,,138,138,-1,0,0,,0t/0b,,b6ee4508
+KIT_Test_Overlord,kit,Command.Defence.Dodge,"Ground, not Heavy, not Huge",main,GSTN_GA_GroundDodge,,61,61,-1,0,0,,0t/0b,,1d391bf0
+KIT_Test_Overlord,kit,Command.Held.Drop,"Any, Carrying",main,GSTN_GA_HeldDrop,,0,0,0,0,0,,,,none
+KIT_Test_Overlord,kit,Command.Held.Pickup,"Any, Pickup, not Carrying",main,GSTN_GA_HeldPickup,,0,0,0,0,0,,,,none
+KIT_Test_Overlord,kit,Command.Held.ThrowEnemy,"Any, CarryingEnemy, not Carrying",main,GSTN_GA_HeldThrow,,0,0,0,0,0,,,,none
+KIT_Test_Overlord,kit,Command.Held.Throw,"Any, Carrying",main,GSTN_GA_HeldThrow,,0,0,0,0,0,,,,none
+KIT_Test_Overlord,kit,Command.Kit.Swap,"Any, Kit, not Carrying, not CarryingEnemy",main,GSTN_GA_KitSwap,,0,0,0,0,0,,,,none
+KIT_Test_Overlord,kit,Command.Link.Grab.Special,"Any, Grab",main,GA_Ganon_Playtest_Grab,,38,38,8,3,27,8-38,1t/1b,AM_Greybox_Link_Grab,17bbc4f8
+KIT_Test_Overlord,kit,Command.Link.Grab,"Any, Grab",main,GA_Ganon_Playtest_Grab,,38,38,8,3,27,8-38,1t/1b,AM_Greybox_Link_Grab,17bbc4f8
+KIT_Test_Overlord,kit,Command.Link.Release.PutDown,"Any, Grabber, not Latcher, not Latched",main,GA_Release_Test,,10,6,-1,0,0,,0t/0b,,4f450b71
+KIT_Test_Overlord,kit,Command.Link.Release,"Any, Grabber, not Latcher, not Latched",main,GA_Release_Test,,10,6,-1,0,0,,0t/0b,,4f450b71
+KIT_Test_Overlord,kit,Command.Link.Release,"Any, Latched, not Grabber, not Latcher",main,GA_Release_Test,,10,6,-1,0,0,,0t/0b,,4f450b71
+KIT_Test_Overlord,kit,Command.Link.Release,"Any, Latcher, not Grabber, not Latched",main,GA_Release_Test,,10,6,-1,0,0,,0t/0b,,4f450b71
+KIT_Test_Overlord,kit,Command.Link.Spin.Clockwise,"Any, Grabber",main,GSTN_GA_LinkGrabSpinClockwise,,60,48,1,47,0,12-48 36-48,3t/3b,AM_Greybox_Link_GrabSpin,61a17ac3
+KIT_Test_Overlord,kit,Command.Link.Spin.CounterClockwise,"Any, Grabber",main,GSTN_GA_LinkGrabSpinCounterClockwise,,60,48,1,47,0,12-48 36-48,3t/3b,AM_Greybox_Link_GrabSpin,2b7d919e
+KIT_Test_Overlord,kit,Command.Link.Throw.CrouchForward,"Any, Grabber",main,GA_Ganon_Playtest_ThrowCrouchForward,,39,39,-1,0,0,,0t/0b,AM_Greybox_Link_ThrowCrouchForward,c1718316
+KIT_Test_Overlord,kit,Command.Link.Throw.Down,"Any, Grabber",main,GA_Ganon_Playtest_ThrowDown,,43,43,-1,0,0,,0t/0b,AM_Greybox_Link_ThrowDown,ccabe445
+KIT_Test_Overlord,kit,Command.Link.Throw.Forward,"Any, Grabber",main,GA_Ganon_Playtest_ThrowForward,,39,39,-1,0,0,,0t/0b,AM_Greybox_Link_ThrowForward,ffc7643a
+KIT_Test_Overlord,kit,Command.Link.Throw.Neutral,"Any, Grabber",main,GA_Ganon_Playtest_ThrowNeutral,,43,43,-1,0,0,,0t/0b,AM_Greybox_Link_ThrowNeutral,f0f6f9d3
+KIT_Test_Overlord,kit,Command.Movement.Drill,"Any, Spinning",main,GSTN_GA_DrillDive,,120,120,0,120,0,,1t/1b,,3e779ca6
+KIT_Test_Overlord,kit,Command.Movement.Jump,"Any, Knockdown, not Heavy, not Huge",main,GA_GetupNeutral_Test,,25,20,-1,0,0,,0t/0b,AM_React_GetUp,eb675a32
+KIT_Test_Overlord,kit,Command.Movement.Jump,"Any, not Heavy, not Huge",main,GSTN_GA_PlatformJump,,0,0,0,0,0,,,,none
+KIT_Test_Overlord,kit,Command.Movement.Spin.Clockwise,"Any, CounterClockwise, not IsInAir, not Grabber",main,GSTN_GA_SpinCancelClockwise,,8,8,-1,0,0,0-8,0t/0b,,4c75417e
+KIT_Test_Overlord,kit,Command.Movement.Spin.Clockwise,"Any, IsInAir, CounterClockwise, not Grabber",main,GSTN_GA_SpinCancelClockwise,,8,8,-1,0,0,0-8,0t/0b,,4c75417e
+KIT_Test_Overlord,kit,Command.Movement.Spin.Clockwise,"Any, IsInAir, not AirSpinSpent, not Grabber",main,GSTN_GA_AirSpinClockwise,,36,20,2,18,0,0-36 6-36 3-36,1t/1b,,6c322bdb
+KIT_Test_Overlord,kit,Command.Movement.Spin.Clockwise,"Any, not IsInAir, not Grabber",main,GSTN_GA_SpinClockwise,,30,18,2,14,2,0-30 6-30 3-30,1t/1b,,b7f5ddf7
+KIT_Test_Overlord,kit,Command.Movement.Spin.CounterClockwise,"Any, Clockwise, not IsInAir, not Grabber",main,GSTN_GA_SpinCancelCounterClockwise,,8,8,-1,0,0,0-8,0t/0b,,5cec3bfe
+KIT_Test_Overlord,kit,Command.Movement.Spin.CounterClockwise,"Any, IsInAir, Clockwise, not Grabber",main,GSTN_GA_SpinCancelCounterClockwise,,8,8,-1,0,0,0-8,0t/0b,,5cec3bfe
+KIT_Test_Overlord,kit,Command.Movement.Spin.CounterClockwise,"Any, IsInAir, not AirSpinSpent, not Grabber",main,GSTN_GA_AirSpinCounterClockwise,,36,20,2,18,0,0-36 6-36 3-36,1t/1b,,eea042bf
+KIT_Test_Overlord,kit,Command.Movement.Spin.CounterClockwise,"Any, not IsInAir, not Grabber",main,GSTN_GA_SpinCounterClockwise,,30,18,2,14,2,0-30 6-30 3-30,1t/1b,,2c92e5e1
+KIT_Test_Overlord,kit,Command.Special.CrouchDirectional,"Any, JetBox",main,GSTN_GA_AimedHitscanShot,,0,0,0,0,0,,,,none
+KIT_Test_Overlord,kit,Command.Special.CrouchDirectional,"Any, not Heavy, not Huge",main,GA_Overlord_RefNSpWaveH,,50,42,14,1,27,0-14,1t/0b,AM_OverlordRef_NSpWaveH,14570fc6
+KIT_Test_Overlord,kit,Command.Special.CrouchNeutral,"Any, JetBox",main,GSTN_GA_AimedHitscanShot,,0,0,0,0,0,,,,none
+KIT_Test_Overlord,kit,Command.Special.CrouchNeutral,"Any, not Heavy, not Huge",main,GA_Overlord_RefNSpWaveH,,50,42,14,1,27,0-14,1t/0b,AM_OverlordRef_NSpWaveH,14570fc6
+KIT_Test_Overlord,kit,Command.Special.Directional,"Any, JetBox",main,GSTN_GA_AimedHitscanShot,,0,0,0,0,0,,,,none
+KIT_Test_Overlord,kit,Command.Special.Directional,"Any, not Heavy, not Huge",main,GA_Overlord_RefNSpWaveH,,50,42,14,1,27,0-14,1t/0b,AM_OverlordRef_NSpWaveH,14570fc6
+KIT_Test_Overlord,kit,Command.Special.Neutral,"Any, JetBox",main,GSTN_GA_AimedHitscanShot,,0,0,0,0,0,,,,none
+KIT_Test_Overlord,kit,Command.Special.Neutral,"Any, not Heavy, not Huge",main,GA_Overlord_RefNSpWaveH,,50,42,14,1,27,0-14,1t/0b,AM_OverlordRef_NSpWaveH,14570fc6
+KIT_Test_Overlord,kit,Command.Special.WaveVertical,"Any, WaveStartup, not Linked, not Heavy, not Huge",main,GA_Overlord_RefNSpWaveV,,50,42,12,1,29,,1t/0b,AM_OverlordRef_NSpWaveV,3e560e01
+KIT_Test_Overlord,kit,Command.Strong.CrouchDirectional,"Air, not Linked, not Medium, not Heavy, not Huge",main,GA_Overlord_RefFSAirIke,,69,51,10,5,36,,1t/3b,AM_OverlordRef_FSAirIke,a6eea98b
+KIT_Test_Overlord,kit,Command.Strong.CrouchDirectional,"Any, not Airborne, not Linked, not Heavy, not Huge",main,GA_Overlord_RefFSGanon,,90,69,28,3,38,,2t/5b,AM_OverlordRef_FSGanon,8f23db40
+KIT_Test_Overlord,kit,Command.Strong.CrouchNeutral,"Air, not Linked, not Medium, not Heavy, not Huge",main,GA_Overlord_RefNSAirIke,,68,59,9,13,37,,2t/6b,AM_OverlordRef_NSAirIke,739fa74a
+KIT_Test_Overlord,kit,Command.Strong.CrouchNeutral,"Any, not Airborne, not Linked, not Heavy, not Huge",main,GA_Overlord_RefNSIke,,60,41,11,2,28,,1t/1b,AM_OverlordRef_NSIke,3662152d
+KIT_Test_Overlord,kit,Command.Strong.Directional,"Air, not Linked, not Medium, not Heavy, not Huge",main,GA_Overlord_RefFSAirIke,,69,51,10,5,36,,1t/3b,AM_OverlordRef_FSAirIke,a6eea98b
+KIT_Test_Overlord,kit,Command.Strong.Directional,"Any, not Airborne, not Linked, not Heavy, not Huge",main,GA_Overlord_RefFSGanon,,90,69,28,3,38,,2t/5b,AM_OverlordRef_FSGanon,8f23db40
+KIT_Test_Overlord,kit,Command.Strong.Neutral,"Air, not Linked, not Medium, not Heavy, not Huge",main,GA_Overlord_RefNSAirIke,,68,59,9,13,37,,2t/6b,AM_OverlordRef_NSAirIke,739fa74a
+KIT_Test_Overlord,kit,Command.Strong.Neutral,"Any, not Airborne, not Linked, not Heavy, not Huge",main,GA_Overlord_RefNSIke,,60,41,11,2,28,,1t/1b,AM_OverlordRef_NSIke,3662152d
+KIT_Test_Overlord,weapon0,Command.Attack.CrouchDirectional,"Air, not Medium, not Heavy, not Huge",main,GA_Overlord_DAirV9,,43,42,15,3,24,,1t/1b,AM_OverlordDAirV9,06f8adf9
+KIT_Test_Overlord,weapon0,Command.Attack.CrouchDirectional,"Ground, not OverlordJabChain, not Heavy, not Huge",main,GA_Overlord_Jab1,,29,22,6,3,13,9-14,1t/2b,AM_OverlordJab1V3,ce6b6ec2
+KIT_Test_Overlord,weapon0,Command.Attack.CrouchDirectional,"Ground, OverlordJabChain, not Heavy, not Huge",main,GA_Overlord_Jab2,,53,26,9,3,14,,1t/2b,AM_OverlordJab2V3,f9e31e01
+KIT_Test_Overlord,weapon0,Command.Attack.CrouchNeutral,"Air, not Medium, not Heavy, not Huge",main,GA_Overlord_DAirV9,,43,42,15,3,24,,1t/1b,AM_OverlordDAirV9,06f8adf9
+KIT_Test_Overlord,weapon0,Command.Attack.CrouchNeutral,"Ground, not OverlordJabChain, not Heavy, not Huge",main,GA_Overlord_Jab1,,29,22,6,3,13,9-14,1t/2b,AM_OverlordJab1V3,ce6b6ec2
+KIT_Test_Overlord,weapon0,Command.Attack.CrouchNeutral,"Ground, OverlordJabChain, not Heavy, not Huge",main,GA_Overlord_Jab2,,53,26,9,3,14,,1t/2b,AM_OverlordJab2V3,f9e31e01
+KIT_Test_Overlord,weapon0,Command.Attack.Directional,"Air, not Medium, not Heavy, not Huge",main,GA_Overlord_Dropkick,,91,90,15,44,31,,2t/3b,AM_OverlordDropkick,410850a9
+KIT_Test_Overlord,weapon0,Command.Attack.Directional,"Ground, not OverlordJabChain, not Heavy, not Huge",main,GA_Overlord_Jab1,,29,22,6,3,13,9-14,1t/2b,AM_OverlordJab1V3,ce6b6ec2
+KIT_Test_Overlord,weapon0,Command.Attack.Directional,"Ground, OverlordJabChain, not Heavy, not Huge",main,GA_Overlord_Jab2,,53,26,9,3,14,,1t/2b,AM_OverlordJab2V3,f9e31e01
+KIT_Test_Overlord,weapon0,Command.Attack.Neutral,"Ground, not OverlordJabChain, not Heavy, not Huge",main,GA_Overlord_Jab1,,29,22,6,3,13,9-14,1t/2b,AM_OverlordJab1V3,ce6b6ec2
+KIT_Test_Overlord,weapon0,Command.Attack.Neutral,"Ground, OverlordJabChain, not Heavy, not Huge",main,GA_Overlord_Jab2,,53,26,9,3,14,,1t/2b,AM_OverlordJab2V3,f9e31e01
+KIT_Test_OverlordDAirV9,kit,Command.Defence.Dodge.CrouchJump,Air,main,GSTN_GA_AirDodge,,138,138,-1,0,0,,0t/0b,,b6ee4508
+KIT_Test_OverlordDAirV9,kit,Command.Defence.Dodge.CrouchJump,Ground,main,GSTN_GA_GroundDodge,,61,61,-1,0,0,,0t/0b,,1d391bf0
+KIT_Test_OverlordDAirV9,kit,Command.Defence.Dodge,Air,main,GSTN_GA_AirDodge,,138,138,-1,0,0,,0t/0b,,b6ee4508
+KIT_Test_OverlordDAirV9,kit,Command.Defence.Dodge,Ground,main,GSTN_GA_GroundDodge,,61,61,-1,0,0,,0t/0b,,1d391bf0
+KIT_Test_OverlordDAirV9,kit,Command.Kit.Swap,"Any, Kit, not Carrying, not CarryingEnemy",main,GSTN_GA_KitSwap,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDAirV9,kit,Command.Movement.Jump,Any,main,GSTN_GA_PlatformJump,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDAirV9,kit,Command.Special.CrouchDirectional,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDAirV9,kit,Command.Special.CrouchNeutral,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDAirV9,kit,Command.Special.Directional,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDAirV9,kit,Command.Special.Neutral,"Any, JetBox",main,GSTN_GA_AimedHitscanShot,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDAirV9,kit,Command.Special.Neutral,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDAirV9,weapon0,Command.Attack.CrouchDirectional,Air,main,GA_Overlord_DAirV9,,43,42,15,3,24,,1t/1b,AM_OverlordDAirV9,06f8adf9
+KIT_Test_OverlordDAirV9,weapon0,Command.Attack.CrouchDirectional,Ground,main,GSTN_GA_TestFeetProbe,,160,156,2,148,6,,1t/1b,,d474057c
+KIT_Test_OverlordDAirV9,weapon0,Command.Attack.CrouchNeutral,Air,main,GA_Overlord_DAirV9,,43,42,15,3,24,,1t/1b,AM_OverlordDAirV9,06f8adf9
+KIT_Test_OverlordDAirV9,weapon0,Command.Attack.CrouchNeutral,Ground,main,GSTN_GA_TestFeetProbe,,160,156,2,148,6,,1t/1b,,d474057c
+KIT_Test_OverlordDAirV9,weapon0,Command.Attack.Directional,Air,main,GA_Overlord_DAirV9,,43,42,15,3,24,,1t/1b,AM_OverlordDAirV9,06f8adf9
+KIT_Test_OverlordDAirV9,weapon0,Command.Attack.Directional,Ground,main,GSTN_GA_TestHitMove,,32,28,4,20,4,6-28,4t/4b,,14ca612e
+KIT_Test_OverlordDAirV9,weapon0,Command.Attack.Neutral,Air,main,GA_Overlord_DAirV9,,43,42,15,3,24,,1t/1b,AM_OverlordDAirV9,06f8adf9
+KIT_Test_OverlordDAirV9,weapon0,Command.Attack.Neutral,Ground,main,GSTN_GA_TestHitMove,,32,28,4,20,4,6-28,4t/4b,,14ca612e
+KIT_Test_OverlordDropkick,kit,Command.Defence.Dodge.CrouchJump,Air,main,GSTN_GA_AirDodge,,138,138,-1,0,0,,0t/0b,,b6ee4508
+KIT_Test_OverlordDropkick,kit,Command.Defence.Dodge.CrouchJump,Ground,main,GSTN_GA_GroundDodge,,61,61,-1,0,0,,0t/0b,,1d391bf0
+KIT_Test_OverlordDropkick,kit,Command.Defence.Dodge,Air,main,GSTN_GA_AirDodge,,138,138,-1,0,0,,0t/0b,,b6ee4508
+KIT_Test_OverlordDropkick,kit,Command.Defence.Dodge,Ground,main,GSTN_GA_GroundDodge,,61,61,-1,0,0,,0t/0b,,1d391bf0
+KIT_Test_OverlordDropkick,kit,Command.Kit.Swap,"Any, Kit, not Carrying, not CarryingEnemy",main,GSTN_GA_KitSwap,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDropkick,kit,Command.Movement.Drill,"Any, Spinning",main,GSTN_GA_DrillDive,,120,120,0,120,0,,1t/1b,,3e779ca6
+KIT_Test_OverlordDropkick,kit,Command.Movement.Jump,"Any, Knockdown",main,GA_GetupNeutral_Test,,25,20,-1,0,0,,0t/0b,AM_React_GetUp,eb675a32
+KIT_Test_OverlordDropkick,kit,Command.Movement.Jump,Any,main,GSTN_GA_PlatformJump,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDropkick,kit,Command.Movement.Spin.Clockwise,"Any, CounterClockwise, not IsInAir, not Grabber",main,GSTN_GA_SpinCancelClockwise,,8,8,-1,0,0,0-8,0t/0b,,4c75417e
+KIT_Test_OverlordDropkick,kit,Command.Movement.Spin.Clockwise,"Any, IsInAir, CounterClockwise, not Grabber",main,GSTN_GA_SpinCancelClockwise,,8,8,-1,0,0,0-8,0t/0b,,4c75417e
+KIT_Test_OverlordDropkick,kit,Command.Movement.Spin.Clockwise,"Any, IsInAir, not AirSpinSpent, not Grabber",main,GSTN_GA_AirSpinClockwise,,36,20,2,18,0,0-36 6-36 3-36,1t/1b,,6c322bdb
+KIT_Test_OverlordDropkick,kit,Command.Movement.Spin.Clockwise,"Any, not IsInAir, not Grabber",main,GSTN_GA_SpinClockwise,,30,18,2,14,2,0-30 6-30 3-30,1t/1b,,b7f5ddf7
+KIT_Test_OverlordDropkick,kit,Command.Movement.Spin.CounterClockwise,"Any, Clockwise, not IsInAir, not Grabber",main,GSTN_GA_SpinCancelCounterClockwise,,8,8,-1,0,0,0-8,0t/0b,,5cec3bfe
+KIT_Test_OverlordDropkick,kit,Command.Movement.Spin.CounterClockwise,"Any, IsInAir, Clockwise, not Grabber",main,GSTN_GA_SpinCancelCounterClockwise,,8,8,-1,0,0,0-8,0t/0b,,5cec3bfe
+KIT_Test_OverlordDropkick,kit,Command.Movement.Spin.CounterClockwise,"Any, IsInAir, not AirSpinSpent, not Grabber",main,GSTN_GA_AirSpinCounterClockwise,,36,20,2,18,0,0-36 6-36 3-36,1t/1b,,eea042bf
+KIT_Test_OverlordDropkick,kit,Command.Movement.Spin.CounterClockwise,"Any, not IsInAir, not Grabber",main,GSTN_GA_SpinCounterClockwise,,30,18,2,14,2,0-30 6-30 3-30,1t/1b,,2c92e5e1
+KIT_Test_OverlordDropkick,kit,Command.Special.CrouchDirectional,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDropkick,kit,Command.Special.CrouchNeutral,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDropkick,kit,Command.Special.Directional,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDropkick,kit,Command.Special.Neutral,"Any, JetBox",main,GSTN_GA_AimedHitscanShot,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDropkick,kit,Command.Special.Neutral,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDropkick,weapon0,Command.Attack.CrouchDirectional,Air,main,GA_Overlord_Dropkick,,91,90,15,44,31,,2t/3b,AM_OverlordDropkick,410850a9
+KIT_Test_OverlordDropkick,weapon0,Command.Attack.CrouchDirectional,Ground,main,GA_Playtest_GroundHit,,32,28,6,3,19,6-28,1t/2b,AM_OverlordJab1V3,daeb0948
+KIT_Test_OverlordDropkick,weapon0,Command.Attack.CrouchNeutral,Air,main,GA_Overlord_Dropkick,,91,90,15,44,31,,2t/3b,AM_OverlordDropkick,410850a9
+KIT_Test_OverlordDropkick,weapon0,Command.Attack.CrouchNeutral,Ground,main,GA_Playtest_GroundHit,,32,28,6,3,19,6-28,1t/2b,AM_OverlordJab1V3,daeb0948
+KIT_Test_OverlordDropkick,weapon0,Command.Attack.Directional,Air,main,GA_Overlord_Dropkick,,91,90,15,44,31,,2t/3b,AM_OverlordDropkick,410850a9
+KIT_Test_OverlordDropkick,weapon0,Command.Attack.Directional,Ground,main,GA_Playtest_GroundHit,,32,28,6,3,19,6-28,1t/2b,AM_OverlordJab1V3,daeb0948
+KIT_Test_OverlordDropkick,weapon0,Command.Attack.Neutral,Air,main,GA_Overlord_Dropkick,,91,90,15,44,31,,2t/3b,AM_OverlordDropkick,410850a9
+KIT_Test_OverlordDropkick,weapon0,Command.Attack.Neutral,Ground,main,GA_Playtest_GroundHit,,32,28,6,3,19,6-28,1t/2b,AM_OverlordJab1V3,daeb0948
+KIT_Test_Playtest,kit,Command.Attack.CrouchNeutral,"Air, not Medium, not Heavy, not Huge",main,GA_Overlord_DAirV9Charge,,43,42,15,3,24,,1t/1b,AM_OverlordDAirV9,c9a308ba
+KIT_Test_Playtest,kit,Command.Defence.Dodge.CrouchJump,"Air, not Heavy, not Huge",main,GSTN_GA_AirDodge,,138,138,-1,0,0,,0t/0b,,b6ee4508
+KIT_Test_Playtest,kit,Command.Defence.Dodge.CrouchJump,"Ground, not Heavy, not Huge",main,GSTN_GA_GroundDodge,,61,61,-1,0,0,,0t/0b,,1d391bf0
+KIT_Test_Playtest,kit,Command.Defence.Dodge,"Air, not Heavy, not Huge",main,GSTN_GA_AirDodge,,138,138,-1,0,0,,0t/0b,,b6ee4508
+KIT_Test_Playtest,kit,Command.Defence.Dodge,"Ground, not Heavy, not Huge",main,GSTN_GA_GroundDodge,,61,61,-1,0,0,,0t/0b,,1d391bf0
+KIT_Test_Playtest,kit,Command.Held.Drop,"Any, Carrying",main,GSTN_GA_HeldDrop,,0,0,0,0,0,,,,none
+KIT_Test_Playtest,kit,Command.Held.Pickup,"Any, Pickup, not Carrying",main,GSTN_GA_HeldPickup,,0,0,0,0,0,,,,none
+KIT_Test_Playtest,kit,Command.Held.ThrowEnemy,"Any, CarryingEnemy, not Carrying",main,GSTN_GA_HeldThrow,,0,0,0,0,0,,,,none
+KIT_Test_Playtest,kit,Command.Held.Throw,"Any, Carrying",main,GSTN_GA_HeldThrow,,0,0,0,0,0,,,,none
+KIT_Test_Playtest,kit,Command.Kit.Swap,"Any, Kit, not Carrying, not CarryingEnemy",main,GSTN_GA_KitSwap,,0,0,0,0,0,,,,none
+KIT_Test_Playtest,kit,Command.Link.Grab.Special,"Any, Grab",main,GA_Ganon_Playtest_Grab,,38,38,8,3,27,8-38,1t/1b,AM_Greybox_Link_Grab,17bbc4f8
+KIT_Test_Playtest,kit,Command.Link.Grab,"Any, Grab",main,GA_Ganon_Playtest_Grab,,38,38,8,3,27,8-38,1t/1b,AM_Greybox_Link_Grab,17bbc4f8
+KIT_Test_Playtest,kit,Command.Link.Release.PutDown,"Any, Grabber, not Latcher, not Latched",main,GA_Release_Test,,10,6,-1,0,0,,0t/0b,,4f450b71
+KIT_Test_Playtest,kit,Command.Link.Release,"Any, Grabber, not Latcher, not Latched",main,GA_Release_Test,,10,6,-1,0,0,,0t/0b,,4f450b71
+KIT_Test_Playtest,kit,Command.Link.Spin.Clockwise,"Any, Grabber",main,GSTN_GA_LinkGrabSpinClockwise,,60,48,1,47,0,12-48 36-48,3t/3b,AM_Greybox_Link_GrabSpin,61a17ac3
+KIT_Test_Playtest,kit,Command.Link.Spin.CounterClockwise,"Any, Grabber",main,GSTN_GA_LinkGrabSpinCounterClockwise,,60,48,1,47,0,12-48 36-48,3t/3b,AM_Greybox_Link_GrabSpin,2b7d919e
+KIT_Test_Playtest,kit,Command.Link.Throw.CrouchForward,"Any, Grabber",main,GA_Ganon_Playtest_ThrowCrouchForward,,39,39,-1,0,0,,0t/0b,AM_Greybox_Link_ThrowCrouchForward,c1718316
+KIT_Test_Playtest,kit,Command.Link.Throw.Down,"Any, Grabber",main,GA_Ganon_Playtest_ThrowDown,,43,43,-1,0,0,,0t/0b,AM_Greybox_Link_ThrowDown,ccabe445
+KIT_Test_Playtest,kit,Command.Link.Throw.Forward,"Any, Grabber",main,GA_Ganon_Playtest_ThrowForward,,39,39,-1,0,0,,0t/0b,AM_Greybox_Link_ThrowForward,ffc7643a
+KIT_Test_Playtest,kit,Command.Link.Throw.Neutral,"Any, Grabber",main,GA_Ganon_Playtest_ThrowNeutral,,43,43,-1,0,0,,0t/0b,AM_Greybox_Link_ThrowNeutral,f0f6f9d3
+KIT_Test_Playtest,kit,Command.Movement.Drill,"Any, Spinning",main,GSTN_GA_DrillDive,,120,120,0,120,0,,1t/1b,,3e779ca6
+KIT_Test_Playtest,kit,Command.Movement.Jump,"Any, Knockdown, not Heavy, not Huge",main,GA_GetupNeutral_Test,,25,20,-1,0,0,,0t/0b,AM_React_GetUp,eb675a32
+KIT_Test_Playtest,kit,Command.Movement.Jump,"Any, not Heavy, not Huge",main,GSTN_GA_PlatformJump,,0,0,0,0,0,,,,none
+KIT_Test_Playtest,kit,Command.Movement.Spin.Clockwise,"Any, CounterClockwise, not IsInAir, not Grabber",main,GSTN_GA_SpinCancelClockwise,,8,8,-1,0,0,0-8,0t/0b,,4c75417e
+KIT_Test_Playtest,kit,Command.Movement.Spin.Clockwise,"Any, IsInAir, CounterClockwise, not Grabber",main,GSTN_GA_SpinCancelClockwise,,8,8,-1,0,0,0-8,0t/0b,,4c75417e
+KIT_Test_Playtest,kit,Command.Movement.Spin.Clockwise,"Any, IsInAir, not AirSpinSpent, not Grabber",main,GSTN_GA_AirSpinClockwise,,36,20,2,18,0,0-36 6-36 3-36,1t/1b,,6c322bdb
+KIT_Test_Playtest,kit,Command.Movement.Spin.Clockwise,"Any, not IsInAir, not Grabber",main,GSTN_GA_SpinClockwise,,30,18,2,14,2,0-30 6-30 3-30,1t/1b,,b7f5ddf7
+KIT_Test_Playtest,kit,Command.Movement.Spin.CounterClockwise,"Any, Clockwise, not IsInAir, not Grabber",main,GSTN_GA_SpinCancelCounterClockwise,,8,8,-1,0,0,0-8,0t/0b,,5cec3bfe
+KIT_Test_Playtest,kit,Command.Movement.Spin.CounterClockwise,"Any, IsInAir, Clockwise, not Grabber",main,GSTN_GA_SpinCancelCounterClockwise,,8,8,-1,0,0,0-8,0t/0b,,5cec3bfe
+KIT_Test_Playtest,kit,Command.Movement.Spin.CounterClockwise,"Any, IsInAir, not AirSpinSpent, not Grabber",main,GSTN_GA_AirSpinCounterClockwise,,36,20,2,18,0,0-36 6-36 3-36,1t/1b,,eea042bf
+KIT_Test_Playtest,kit,Command.Movement.Spin.CounterClockwise,"Any, not IsInAir, not Grabber",main,GSTN_GA_SpinCounterClockwise,,30,18,2,14,2,0-30 6-30 3-30,1t/1b,,2c92e5e1
+KIT_Test_Playtest,kit,Command.Special.CrouchDirectional,"Any, JetBox",main,GSTN_GA_AimedHitscanShot,,0,0,0,0,0,,,,none
+KIT_Test_Playtest,kit,Command.Special.CrouchDirectional,"Any, not Heavy, not Huge",main,GA_Overlord_RefNSpWaveH,,50,42,14,1,27,0-14,1t/0b,AM_OverlordRef_NSpWaveH,14570fc6
+KIT_Test_Playtest,kit,Command.Special.CrouchNeutral,"Any, JetBox",main,GSTN_GA_AimedHitscanShot,,0,0,0,0,0,,,,none
+KIT_Test_Playtest,kit,Command.Special.CrouchNeutral,"Any, not Heavy, not Huge",main,GA_Overlord_RefNSpWaveH,,50,42,14,1,27,0-14,1t/0b,AM_OverlordRef_NSpWaveH,14570fc6
+KIT_Test_Playtest,kit,Command.Special.Directional,"Any, JetBox",main,GSTN_GA_AimedHitscanShot,,0,0,0,0,0,,,,none
+KIT_Test_Playtest,kit,Command.Special.Directional,"Any, not Heavy, not Huge",main,GA_Overlord_RefNSpWaveH,,50,42,14,1,27,0-14,1t/0b,AM_OverlordRef_NSpWaveH,14570fc6
+KIT_Test_Playtest,kit,Command.Special.Neutral,"Any, JetBox",main,GSTN_GA_AimedHitscanShot,,0,0,0,0,0,,,,none
+KIT_Test_Playtest,kit,Command.Special.Neutral,"Any, not Heavy, not Huge",main,GA_Overlord_RefNSpWaveH,,50,42,14,1,27,0-14,1t/0b,AM_OverlordRef_NSpWaveH,14570fc6
+KIT_Test_Playtest,kit,Command.Special.WaveVertical,"Any, WaveStartup, not Linked, not Heavy, not Huge",main,GA_Overlord_RefNSpWaveV,,50,42,12,1,29,,1t/0b,AM_OverlordRef_NSpWaveV,3e560e01
+KIT_Test_Playtest,kit,Command.Strong.CrouchDirectional,"Air, not Linked, not Medium, not Heavy, not Huge",main,GA_Overlord_RefFSAirIke,,69,51,10,5,36,,1t/3b,AM_OverlordRef_FSAirIke,a6eea98b
+KIT_Test_Playtest,kit,Command.Strong.CrouchDirectional,"Any, not Airborne, not Linked, not Heavy, not Huge",main,GA_Overlord_RefFSGanon,,90,69,28,3,38,,2t/5b,AM_OverlordRef_FSGanon,8f23db40
+KIT_Test_Playtest,kit,Command.Strong.CrouchNeutral,"Air, not Linked, not Medium, not Heavy, not Huge",main,GA_Overlord_RefFSAirIke,,69,51,10,5,36,,1t/3b,AM_OverlordRef_FSAirIke,a6eea98b
+KIT_Test_Playtest,kit,Command.Strong.CrouchNeutral,"Any, not Airborne, not Linked, not Heavy, not Huge",main,GA_Overlord_RefFSGanon,,90,69,28,3,38,,2t/5b,AM_OverlordRef_FSGanon,8f23db40
+KIT_Test_Playtest,kit,Command.Strong.Directional,"Air, not Linked, not Medium, not Heavy, not Huge",main,GA_Overlord_RefFSAirIke,,69,51,10,5,36,,1t/3b,AM_OverlordRef_FSAirIke,a6eea98b
+KIT_Test_Playtest,kit,Command.Strong.Directional,"Any, not Airborne, not Linked, not Heavy, not Huge",main,GA_Overlord_RefFSGanon,,90,69,28,3,38,,2t/5b,AM_OverlordRef_FSGanon,8f23db40
+KIT_Test_Playtest,kit,Command.Strong.Neutral,"Air, not Linked, not Medium, not Heavy, not Huge",main,GA_Overlord_RefFSAirIke,,69,51,10,5,36,,1t/3b,AM_OverlordRef_FSAirIke,a6eea98b
+KIT_Test_Playtest,kit,Command.Strong.Neutral,"Any, not Airborne, not Linked, not Heavy, not Huge",main,GA_Overlord_RefFSGanon,,90,69,28,3,38,,2t/5b,AM_OverlordRef_FSGanon,8f23db40
+KIT_Test_Playtest,weapon0,Command.Attack.CrouchDirectional,"Air, not Medium, not Heavy, not Huge",main,GA_Overlord_Dropkick,,91,90,15,44,31,,2t/3b,AM_OverlordDropkick,410850a9
+KIT_Test_Playtest,weapon0,Command.Attack.CrouchDirectional,"Ground, not Heavy, not Huge",main,GA_Playtest_GroundHit,,32,28,6,3,19,6-28,1t/2b,AM_OverlordJab1V3,daeb0948
+KIT_Test_Playtest,weapon0,Command.Attack.CrouchNeutral,"Ground, not Heavy, not Huge",main,GA_Playtest_GroundHit,,32,28,6,3,19,6-28,1t/2b,AM_OverlordJab1V3,daeb0948
+KIT_Test_Playtest,weapon0,Command.Attack.Directional,"Air, not Medium, not Heavy, not Huge",main,GA_Overlord_Dropkick,,91,90,15,44,31,,2t/3b,AM_OverlordDropkick,410850a9
+KIT_Test_Playtest,weapon0,Command.Attack.Directional,"Ground, not Heavy, not Huge",main,GA_Playtest_GroundHit,,32,28,6,3,19,6-28,1t/2b,AM_OverlordJab1V3,daeb0948
+KIT_Test_Playtest,weapon0,Command.Attack.Neutral,"Air, not Medium, not Heavy, not Huge",main,GA_Overlord_Dropkick,,91,90,15,44,31,,2t/3b,AM_OverlordDropkick,410850a9
+KIT_Test_Playtest,weapon0,Command.Attack.Neutral,"Ground, not Heavy, not Huge",main,GA_Playtest_GroundHit,,32,28,6,3,19,6-28,1t/2b,AM_OverlordJab1V3,daeb0948
+KIT_Test_PlaytestTB,kit,Command.Defence.Dodge.CrouchJump,Air,main,GSTN_GA_AirDodge,,138,138,-1,0,0,,0t/0b,,b6ee4508
+KIT_Test_PlaytestTB,kit,Command.Defence.Dodge.CrouchJump,Ground,main,GSTN_GA_GroundDodge,,61,61,-1,0,0,,0t/0b,,1d391bf0
+KIT_Test_PlaytestTB,kit,Command.Defence.Dodge,Air,main,GSTN_GA_AirDodge,,138,138,-1,0,0,,0t/0b,,b6ee4508
+KIT_Test_PlaytestTB,kit,Command.Defence.Dodge,Ground,main,GSTN_GA_GroundDodge,,61,61,-1,0,0,,0t/0b,,1d391bf0
+KIT_Test_PlaytestTB,kit,Command.Kit.Swap,"Any, Kit, not Carrying, not CarryingEnemy",main,GSTN_GA_KitSwap,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTB,kit,Command.Movement.Drill,"Any, Spinning",main,GSTN_GA_DrillDive,,120,120,0,120,0,,1t/1b,,3e779ca6
+KIT_Test_PlaytestTB,kit,Command.Movement.Jump,"Any, Knockdown",main,GA_GetupNeutral_Test,,25,20,-1,0,0,,0t/0b,AM_React_GetUp,eb675a32
+KIT_Test_PlaytestTB,kit,Command.Movement.Jump,Any,main,GSTN_GA_PlatformJump,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTB,kit,Command.Movement.Spin.Clockwise,"Any, CounterClockwise, not IsInAir, not Grabber",main,GSTN_GA_SpinCancelClockwise,,8,8,-1,0,0,0-8,0t/0b,,4c75417e
+KIT_Test_PlaytestTB,kit,Command.Movement.Spin.Clockwise,"Any, IsInAir, CounterClockwise, not Grabber",main,GSTN_GA_SpinCancelClockwise,,8,8,-1,0,0,0-8,0t/0b,,4c75417e
+KIT_Test_PlaytestTB,kit,Command.Movement.Spin.Clockwise,"Any, IsInAir, not AirSpinSpent, not Grabber",main,GSTN_GA_AirSpinClockwise,,36,20,2,18,0,0-36 6-36 3-36,1t/1b,,6c322bdb
+KIT_Test_PlaytestTB,kit,Command.Movement.Spin.Clockwise,"Any, not IsInAir, not Grabber",main,GSTN_GA_SpinClockwise,,30,18,2,14,2,0-30 6-30 3-30,1t/1b,,b7f5ddf7
+KIT_Test_PlaytestTB,kit,Command.Movement.Spin.CounterClockwise,"Any, Clockwise, not IsInAir, not Grabber",main,GSTN_GA_SpinCancelCounterClockwise,,8,8,-1,0,0,0-8,0t/0b,,5cec3bfe
+KIT_Test_PlaytestTB,kit,Command.Movement.Spin.CounterClockwise,"Any, IsInAir, Clockwise, not Grabber",main,GSTN_GA_SpinCancelCounterClockwise,,8,8,-1,0,0,0-8,0t/0b,,5cec3bfe
+KIT_Test_PlaytestTB,kit,Command.Movement.Spin.CounterClockwise,"Any, IsInAir, not AirSpinSpent, not Grabber",main,GSTN_GA_AirSpinCounterClockwise,,36,20,2,18,0,0-36 6-36 3-36,1t/1b,,eea042bf
+KIT_Test_PlaytestTB,kit,Command.Movement.Spin.CounterClockwise,"Any, not IsInAir, not Grabber",main,GSTN_GA_SpinCounterClockwise,,30,18,2,14,2,0-30 6-30 3-30,1t/1b,,2c92e5e1
+KIT_Test_PlaytestTB,kit,Command.Special.CrouchDirectional,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTB,kit,Command.Special.CrouchNeutral,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTB,kit,Command.Special.Directional,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTB,kit,Command.Special.Neutral,"Any, JetBox",main,GSTN_GA_AimedHitscanShot,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTB,kit,Command.Special.Neutral,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTB,weapon0,Command.Attack.CrouchDirectional,Air,main,GA_Overlord_DropkickTB,,91,90,15,44,31,,1t/1b,AM_OverlordDropkick,cd13d31f
+KIT_Test_PlaytestTB,weapon0,Command.Attack.CrouchDirectional,Ground,main,GA_Playtest_GroundHit,,32,28,6,3,19,6-28,1t/2b,AM_OverlordJab1V3,daeb0948
+KIT_Test_PlaytestTB,weapon0,Command.Attack.CrouchNeutral,Air,main,GA_Overlord_DropkickTB,,91,90,15,44,31,,1t/1b,AM_OverlordDropkick,cd13d31f
+KIT_Test_PlaytestTB,weapon0,Command.Attack.CrouchNeutral,Ground,main,GA_Playtest_GroundHit,,32,28,6,3,19,6-28,1t/2b,AM_OverlordJab1V3,daeb0948
+KIT_Test_PlaytestTB,weapon0,Command.Attack.Directional,Air,main,GA_Overlord_DropkickTB,,91,90,15,44,31,,1t/1b,AM_OverlordDropkick,cd13d31f
+KIT_Test_PlaytestTB,weapon0,Command.Attack.Directional,Ground,main,GA_Playtest_GroundHit,,32,28,6,3,19,6-28,1t/2b,AM_OverlordJab1V3,daeb0948
+KIT_Test_PlaytestTB,weapon0,Command.Attack.Neutral,Air,main,GA_Overlord_DropkickTB,,91,90,15,44,31,,1t/1b,AM_OverlordDropkick,cd13d31f
+KIT_Test_PlaytestTB,weapon0,Command.Attack.Neutral,Ground,main,GA_Playtest_GroundHit,,32,28,6,3,19,6-28,1t/2b,AM_OverlordJab1V3,daeb0948
+KIT_Test_Voyager,kit,Command.Defence.Dodge.CrouchJump,Air,main,GSTN_GA_AirDodge,,138,138,-1,0,0,,0t/0b,,b6ee4508
+KIT_Test_Voyager,kit,Command.Defence.Dodge.CrouchJump,Ground,main,GSTN_GA_GroundDodge,,61,61,-1,0,0,,0t/0b,,1d391bf0
+KIT_Test_Voyager,kit,Command.Defence.Dodge,Air,main,GSTN_GA_AirDodge,,138,138,-1,0,0,,0t/0b,,b6ee4508
+KIT_Test_Voyager,kit,Command.Defence.Dodge,Ground,main,GSTN_GA_GroundDodge,,61,61,-1,0,0,,0t/0b,,1d391bf0
+KIT_Test_Voyager,kit,Command.Kit.Swap,"Any, Kit, not Carrying, not CarryingEnemy",main,GSTN_GA_KitSwap,,0,0,0,0,0,,,,none
+KIT_Test_Voyager,kit,Command.Movement.Drill,"Any, Spinning",main,GSTN_GA_DrillDive,,120,120,0,120,0,,1t/1b,,3e779ca6
+KIT_Test_Voyager,kit,Command.Movement.Jump,"Any, Knockdown",main,GA_GetupNeutral_Test,,25,20,-1,0,0,,0t/0b,AM_React_GetUp,eb675a32
+KIT_Test_Voyager,kit,Command.Movement.Jump,Any,main,GSTN_GA_PlatformJump,,0,0,0,0,0,,,,none
+KIT_Test_Voyager,kit,Command.Movement.Spin.Clockwise,"Any, CounterClockwise, not IsInAir, not Grabber",main,GSTN_GA_SpinCancelClockwise,,8,8,-1,0,0,0-8,0t/0b,,4c75417e
+KIT_Test_Voyager,kit,Command.Movement.Spin.Clockwise,"Any, IsInAir, CounterClockwise, not Grabber",main,GSTN_GA_SpinCancelClockwise,,8,8,-1,0,0,0-8,0t/0b,,4c75417e
+KIT_Test_Voyager,kit,Command.Movement.Spin.Clockwise,"Any, IsInAir, not AirSpinSpent, not Grabber",main,GSTN_GA_AirSpinClockwise,,36,20,2,18,0,0-36 6-36 3-36,1t/1b,,6c322bdb
+KIT_Test_Voyager,kit,Command.Movement.Spin.Clockwise,"Any, not IsInAir, not Grabber",main,GSTN_GA_SpinClockwise,,30,18,2,14,2,0-30 6-30 3-30,1t/1b,,b7f5ddf7
+KIT_Test_Voyager,kit,Command.Movement.Spin.CounterClockwise,"Any, Clockwise, not IsInAir, not Grabber",main,GSTN_GA_SpinCancelCounterClockwise,,8,8,-1,0,0,0-8,0t/0b,,5cec3bfe
+KIT_Test_Voyager,kit,Command.Movement.Spin.CounterClockwise,"Any, IsInAir, Clockwise, not Grabber",main,GSTN_GA_SpinCancelCounterClockwise,,8,8,-1,0,0,0-8,0t/0b,,5cec3bfe
+KIT_Test_Voyager,kit,Command.Movement.Spin.CounterClockwise,"Any, IsInAir, not AirSpinSpent, not Grabber",main,GSTN_GA_AirSpinCounterClockwise,,36,20,2,18,0,0-36 6-36 3-36,1t/1b,,eea042bf
+KIT_Test_Voyager,kit,Command.Movement.Spin.CounterClockwise,"Any, not IsInAir, not Grabber",main,GSTN_GA_SpinCounterClockwise,,30,18,2,14,2,0-30 6-30 3-30,1t/1b,,2c92e5e1
+KIT_Test_Voyager,kit,Command.Special.CrouchDirectional,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_Voyager,kit,Command.Special.CrouchNeutral,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_Voyager,kit,Command.Special.Directional,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_Voyager,kit,Command.Special.Neutral,"Any, JetBox",main,GSTN_GA_AimedHitscanShot,,0,0,0,0,0,,,,none
+KIT_Test_Voyager,kit,Command.Special.Neutral,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_Voyager,weapon0,Command.Attack.CrouchDirectional,Air,main,GA_Overlord_Dropkick,,91,90,15,44,31,,2t/3b,AM_OverlordDropkick,410850a9
+KIT_Test_Voyager,weapon0,Command.Attack.CrouchDirectional,Ground,main,GA_Playtest_GroundHit,,32,28,6,3,19,6-28,1t/2b,AM_OverlordJab1V3,daeb0948
+KIT_Test_Voyager,weapon0,Command.Attack.CrouchNeutral,Air,main,GA_Overlord_Dropkick,,91,90,15,44,31,,2t/3b,AM_OverlordDropkick,410850a9
+KIT_Test_Voyager,weapon0,Command.Attack.CrouchNeutral,Ground,main,GA_Playtest_GroundHit,,32,28,6,3,19,6-28,1t/2b,AM_OverlordJab1V3,daeb0948
+KIT_Test_Voyager,weapon0,Command.Attack.Directional,Air,main,GA_Overlord_Dropkick,,91,90,15,44,31,,2t/3b,AM_OverlordDropkick,410850a9
+KIT_Test_Voyager,weapon0,Command.Attack.Directional,Ground,main,GA_Playtest_GroundHit,,32,28,6,3,19,6-28,1t/2b,AM_OverlordJab1V3,daeb0948
+KIT_Test_Voyager,weapon0,Command.Attack.Neutral,Air,main,GA_Overlord_Dropkick,,91,90,15,44,31,,2t/3b,AM_OverlordDropkick,410850a9
+KIT_Test_Voyager,weapon0,Command.Attack.Neutral,Ground,main,GA_Playtest_GroundHit,,32,28,6,3,19,6-28,1t/2b,AM_OverlordJab1V3,daeb0948
+KIT_Test_OverlordDAirV10,kit,Command.Defence.Dodge.CrouchJump,Air,main,GSTN_GA_AirDodge,,138,138,-1,0,0,,0t/0b,,b6ee4508
+KIT_Test_OverlordDAirV10,kit,Command.Defence.Dodge.CrouchJump,Ground,main,GSTN_GA_GroundDodge,,61,61,-1,0,0,,0t/0b,,1d391bf0
+KIT_Test_OverlordDAirV10,kit,Command.Defence.Dodge,Air,main,GSTN_GA_AirDodge,,138,138,-1,0,0,,0t/0b,,b6ee4508
+KIT_Test_OverlordDAirV10,kit,Command.Defence.Dodge,Ground,main,GSTN_GA_GroundDodge,,61,61,-1,0,0,,0t/0b,,1d391bf0
+KIT_Test_OverlordDAirV10,kit,Command.Kit.Swap,"Any, Kit, not Carrying, not CarryingEnemy",main,GSTN_GA_KitSwap,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDAirV10,kit,Command.Movement.Drill,"Any, Spinning",main,GSTN_GA_DrillDive,,120,120,0,120,0,,1t/1b,,3e779ca6
+KIT_Test_OverlordDAirV10,kit,Command.Movement.Jump,"Any, Knockdown",main,GA_GetupNeutral_Test,,25,20,-1,0,0,,0t/0b,AM_React_GetUp,eb675a32
+KIT_Test_OverlordDAirV10,kit,Command.Movement.Jump,Any,main,GSTN_GA_PlatformJump,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDAirV10,kit,Command.Movement.Spin.Clockwise,"Any, CounterClockwise, not IsInAir, not Grabber",main,GSTN_GA_SpinCancelClockwise,,8,8,-1,0,0,0-8,0t/0b,,4c75417e
+KIT_Test_OverlordDAirV10,kit,Command.Movement.Spin.Clockwise,"Any, IsInAir, CounterClockwise, not Grabber",main,GSTN_GA_SpinCancelClockwise,,8,8,-1,0,0,0-8,0t/0b,,4c75417e
+KIT_Test_OverlordDAirV10,kit,Command.Movement.Spin.Clockwise,"Any, IsInAir, not AirSpinSpent, not Grabber",main,GSTN_GA_AirSpinClockwise,,36,20,2,18,0,0-36 6-36 3-36,1t/1b,,6c322bdb
+KIT_Test_OverlordDAirV10,kit,Command.Movement.Spin.Clockwise,"Any, not IsInAir, not Grabber",main,GSTN_GA_SpinClockwise,,30,18,2,14,2,0-30 6-30 3-30,1t/1b,,b7f5ddf7
+KIT_Test_OverlordDAirV10,kit,Command.Movement.Spin.CounterClockwise,"Any, Clockwise, not IsInAir, not Grabber",main,GSTN_GA_SpinCancelCounterClockwise,,8,8,-1,0,0,0-8,0t/0b,,5cec3bfe
+KIT_Test_OverlordDAirV10,kit,Command.Movement.Spin.CounterClockwise,"Any, IsInAir, Clockwise, not Grabber",main,GSTN_GA_SpinCancelCounterClockwise,,8,8,-1,0,0,0-8,0t/0b,,5cec3bfe
+KIT_Test_OverlordDAirV10,kit,Command.Movement.Spin.CounterClockwise,"Any, IsInAir, not AirSpinSpent, not Grabber",main,GSTN_GA_AirSpinCounterClockwise,,36,20,2,18,0,0-36 6-36 3-36,1t/1b,,eea042bf
+KIT_Test_OverlordDAirV10,kit,Command.Movement.Spin.CounterClockwise,"Any, not IsInAir, not Grabber",main,GSTN_GA_SpinCounterClockwise,,30,18,2,14,2,0-30 6-30 3-30,1t/1b,,2c92e5e1
+KIT_Test_OverlordDAirV10,kit,Command.Special.CrouchDirectional,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDAirV10,kit,Command.Special.CrouchNeutral,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDAirV10,kit,Command.Special.Directional,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDAirV10,kit,Command.Special.Neutral,"Any, JetBox",main,GSTN_GA_AimedHitscanShot,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDAirV10,kit,Command.Special.Neutral,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDAirV10R2,kit,Command.Defence.Dodge.CrouchJump,Air,main,GSTN_GA_AirDodge,,138,138,-1,0,0,,0t/0b,,b6ee4508
+KIT_Test_OverlordDAirV10R2,kit,Command.Defence.Dodge.CrouchJump,Ground,main,GSTN_GA_GroundDodge,,61,61,-1,0,0,,0t/0b,,1d391bf0
+KIT_Test_OverlordDAirV10R2,kit,Command.Defence.Dodge,Air,main,GSTN_GA_AirDodge,,138,138,-1,0,0,,0t/0b,,b6ee4508
+KIT_Test_OverlordDAirV10R2,kit,Command.Defence.Dodge,Ground,main,GSTN_GA_GroundDodge,,61,61,-1,0,0,,0t/0b,,1d391bf0
+KIT_Test_OverlordDAirV10R2,kit,Command.Kit.Swap,"Any, Kit, not Carrying, not CarryingEnemy",main,GSTN_GA_KitSwap,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDAirV10R2,kit,Command.Movement.Drill,"Any, Spinning",main,GSTN_GA_DrillDive,,120,120,0,120,0,,1t/1b,,3e779ca6
+KIT_Test_OverlordDAirV10R2,kit,Command.Movement.Jump,"Any, Knockdown",main,GA_GetupNeutral_Test,,25,20,-1,0,0,,0t/0b,AM_React_GetUp,eb675a32
+KIT_Test_OverlordDAirV10R2,kit,Command.Movement.Jump,Any,main,GSTN_GA_PlatformJump,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDAirV10R2,kit,Command.Movement.Spin.Clockwise,"Any, CounterClockwise, not IsInAir, not Grabber",main,GSTN_GA_SpinCancelClockwise,,8,8,-1,0,0,0-8,0t/0b,,4c75417e
+KIT_Test_OverlordDAirV10R2,kit,Command.Movement.Spin.Clockwise,"Any, IsInAir, CounterClockwise, not Grabber",main,GSTN_GA_SpinCancelClockwise,,8,8,-1,0,0,0-8,0t/0b,,4c75417e
+KIT_Test_OverlordDAirV10R2,kit,Command.Movement.Spin.Clockwise,"Any, IsInAir, not AirSpinSpent, not Grabber",main,GSTN_GA_AirSpinClockwise,,36,20,2,18,0,0-36 6-36 3-36,1t/1b,,6c322bdb
+KIT_Test_OverlordDAirV10R2,kit,Command.Movement.Spin.Clockwise,"Any, not IsInAir, not Grabber",main,GSTN_GA_SpinClockwise,,30,18,2,14,2,0-30 6-30 3-30,1t/1b,,b7f5ddf7
+KIT_Test_OverlordDAirV10R2,kit,Command.Movement.Spin.CounterClockwise,"Any, Clockwise, not IsInAir, not Grabber",main,GSTN_GA_SpinCancelCounterClockwise,,8,8,-1,0,0,0-8,0t/0b,,5cec3bfe
+KIT_Test_OverlordDAirV10R2,kit,Command.Movement.Spin.CounterClockwise,"Any, IsInAir, Clockwise, not Grabber",main,GSTN_GA_SpinCancelCounterClockwise,,8,8,-1,0,0,0-8,0t/0b,,5cec3bfe
+KIT_Test_OverlordDAirV10R2,kit,Command.Movement.Spin.CounterClockwise,"Any, IsInAir, not AirSpinSpent, not Grabber",main,GSTN_GA_AirSpinCounterClockwise,,36,20,2,18,0,0-36 6-36 3-36,1t/1b,,eea042bf
+KIT_Test_OverlordDAirV10R2,kit,Command.Movement.Spin.CounterClockwise,"Any, not IsInAir, not Grabber",main,GSTN_GA_SpinCounterClockwise,,30,18,2,14,2,0-30 6-30 3-30,1t/1b,,2c92e5e1
+KIT_Test_OverlordDAirV10R2,kit,Command.Special.CrouchDirectional,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDAirV10R2,kit,Command.Special.CrouchNeutral,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDAirV10R2,kit,Command.Special.Directional,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDAirV10R2,kit,Command.Special.Neutral,"Any, JetBox",main,GSTN_GA_AimedHitscanShot,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDAirV10R2,kit,Command.Special.Neutral,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDAirV10R3,kit,Command.Defence.Dodge.CrouchJump,Air,main,GSTN_GA_AirDodge,,138,138,-1,0,0,,0t/0b,,b6ee4508
+KIT_Test_OverlordDAirV10R3,kit,Command.Defence.Dodge.CrouchJump,Ground,main,GSTN_GA_GroundDodge,,61,61,-1,0,0,,0t/0b,,1d391bf0
+KIT_Test_OverlordDAirV10R3,kit,Command.Defence.Dodge,Air,main,GSTN_GA_AirDodge,,138,138,-1,0,0,,0t/0b,,b6ee4508
+KIT_Test_OverlordDAirV10R3,kit,Command.Defence.Dodge,Ground,main,GSTN_GA_GroundDodge,,61,61,-1,0,0,,0t/0b,,1d391bf0
+KIT_Test_OverlordDAirV10R3,kit,Command.Kit.Swap,"Any, Kit, not Carrying, not CarryingEnemy",main,GSTN_GA_KitSwap,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDAirV10R3,kit,Command.Movement.Drill,"Any, Spinning",main,GSTN_GA_DrillDive,,120,120,0,120,0,,1t/1b,,3e779ca6
+KIT_Test_OverlordDAirV10R3,kit,Command.Movement.Jump,"Any, Knockdown",main,GA_GetupNeutral_Test,,25,20,-1,0,0,,0t/0b,AM_React_GetUp,eb675a32
+KIT_Test_OverlordDAirV10R3,kit,Command.Movement.Jump,Any,main,GSTN_GA_PlatformJump,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDAirV10R3,kit,Command.Movement.Spin.Clockwise,"Any, CounterClockwise, not IsInAir, not Grabber",main,GSTN_GA_SpinCancelClockwise,,8,8,-1,0,0,0-8,0t/0b,,4c75417e
+KIT_Test_OverlordDAirV10R3,kit,Command.Movement.Spin.Clockwise,"Any, IsInAir, CounterClockwise, not Grabber",main,GSTN_GA_SpinCancelClockwise,,8,8,-1,0,0,0-8,0t/0b,,4c75417e
+KIT_Test_OverlordDAirV10R3,kit,Command.Movement.Spin.Clockwise,"Any, IsInAir, not AirSpinSpent, not Grabber",main,GSTN_GA_AirSpinClockwise,,36,20,2,18,0,0-36 6-36 3-36,1t/1b,,6c322bdb
+KIT_Test_OverlordDAirV10R3,kit,Command.Movement.Spin.Clockwise,"Any, not IsInAir, not Grabber",main,GSTN_GA_SpinClockwise,,30,18,2,14,2,0-30 6-30 3-30,1t/1b,,b7f5ddf7
+KIT_Test_OverlordDAirV10R3,kit,Command.Movement.Spin.CounterClockwise,"Any, Clockwise, not IsInAir, not Grabber",main,GSTN_GA_SpinCancelCounterClockwise,,8,8,-1,0,0,0-8,0t/0b,,5cec3bfe
+KIT_Test_OverlordDAirV10R3,kit,Command.Movement.Spin.CounterClockwise,"Any, IsInAir, Clockwise, not Grabber",main,GSTN_GA_SpinCancelCounterClockwise,,8,8,-1,0,0,0-8,0t/0b,,5cec3bfe
+KIT_Test_OverlordDAirV10R3,kit,Command.Movement.Spin.CounterClockwise,"Any, IsInAir, not AirSpinSpent, not Grabber",main,GSTN_GA_AirSpinCounterClockwise,,36,20,2,18,0,0-36 6-36 3-36,1t/1b,,eea042bf
+KIT_Test_OverlordDAirV10R3,kit,Command.Movement.Spin.CounterClockwise,"Any, not IsInAir, not Grabber",main,GSTN_GA_SpinCounterClockwise,,30,18,2,14,2,0-30 6-30 3-30,1t/1b,,2c92e5e1
+KIT_Test_OverlordDAirV10R3,kit,Command.Special.CrouchDirectional,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDAirV10R3,kit,Command.Special.CrouchNeutral,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDAirV10R3,kit,Command.Special.Directional,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDAirV10R3,kit,Command.Special.Neutral,"Any, JetBox",main,GSTN_GA_AimedHitscanShot,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDAirV10R3,kit,Command.Special.Neutral,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDAirV10R4,kit,Command.Defence.Dodge.CrouchJump,Air,main,GSTN_GA_AirDodge,,138,138,-1,0,0,,0t/0b,,b6ee4508
+KIT_Test_OverlordDAirV10R4,kit,Command.Defence.Dodge.CrouchJump,Ground,main,GSTN_GA_GroundDodge,,61,61,-1,0,0,,0t/0b,,1d391bf0
+KIT_Test_OverlordDAirV10R4,kit,Command.Defence.Dodge,Air,main,GSTN_GA_AirDodge,,138,138,-1,0,0,,0t/0b,,b6ee4508
+KIT_Test_OverlordDAirV10R4,kit,Command.Defence.Dodge,Ground,main,GSTN_GA_GroundDodge,,61,61,-1,0,0,,0t/0b,,1d391bf0
+KIT_Test_OverlordDAirV10R4,kit,Command.Kit.Swap,"Any, Kit, not Carrying, not CarryingEnemy",main,GSTN_GA_KitSwap,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDAirV10R4,kit,Command.Movement.Drill,"Any, Spinning",main,GSTN_GA_DrillDive,,120,120,0,120,0,,1t/1b,,3e779ca6
+KIT_Test_OverlordDAirV10R4,kit,Command.Movement.Jump,"Any, Knockdown",main,GA_GetupNeutral_Test,,25,20,-1,0,0,,0t/0b,AM_React_GetUp,eb675a32
+KIT_Test_OverlordDAirV10R4,kit,Command.Movement.Jump,Any,main,GSTN_GA_PlatformJump,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDAirV10R4,kit,Command.Movement.Spin.Clockwise,"Any, CounterClockwise, not IsInAir, not Grabber",main,GSTN_GA_SpinCancelClockwise,,8,8,-1,0,0,0-8,0t/0b,,4c75417e
+KIT_Test_OverlordDAirV10R4,kit,Command.Movement.Spin.Clockwise,"Any, IsInAir, CounterClockwise, not Grabber",main,GSTN_GA_SpinCancelClockwise,,8,8,-1,0,0,0-8,0t/0b,,4c75417e
+KIT_Test_OverlordDAirV10R4,kit,Command.Movement.Spin.Clockwise,"Any, IsInAir, not AirSpinSpent, not Grabber",main,GSTN_GA_AirSpinClockwise,,36,20,2,18,0,0-36 6-36 3-36,1t/1b,,6c322bdb
+KIT_Test_OverlordDAirV10R4,kit,Command.Movement.Spin.Clockwise,"Any, not IsInAir, not Grabber",main,GSTN_GA_SpinClockwise,,30,18,2,14,2,0-30 6-30 3-30,1t/1b,,b7f5ddf7
+KIT_Test_OverlordDAirV10R4,kit,Command.Movement.Spin.CounterClockwise,"Any, Clockwise, not IsInAir, not Grabber",main,GSTN_GA_SpinCancelCounterClockwise,,8,8,-1,0,0,0-8,0t/0b,,5cec3bfe
+KIT_Test_OverlordDAirV10R4,kit,Command.Movement.Spin.CounterClockwise,"Any, IsInAir, Clockwise, not Grabber",main,GSTN_GA_SpinCancelCounterClockwise,,8,8,-1,0,0,0-8,0t/0b,,5cec3bfe
+KIT_Test_OverlordDAirV10R4,kit,Command.Movement.Spin.CounterClockwise,"Any, IsInAir, not AirSpinSpent, not Grabber",main,GSTN_GA_AirSpinCounterClockwise,,36,20,2,18,0,0-36 6-36 3-36,1t/1b,,eea042bf
+KIT_Test_OverlordDAirV10R4,kit,Command.Movement.Spin.CounterClockwise,"Any, not IsInAir, not Grabber",main,GSTN_GA_SpinCounterClockwise,,30,18,2,14,2,0-30 6-30 3-30,1t/1b,,2c92e5e1
+KIT_Test_OverlordDAirV10R4,kit,Command.Special.CrouchDirectional,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDAirV10R4,kit,Command.Special.CrouchNeutral,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDAirV10R4,kit,Command.Special.Directional,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDAirV10R4,kit,Command.Special.Neutral,"Any, JetBox",main,GSTN_GA_AimedHitscanShot,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDAirV10R4,kit,Command.Special.Neutral,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDAirV7,kit,Command.Defence.Dodge.CrouchJump,Air,main,GSTN_GA_AirDodge,,138,138,-1,0,0,,0t/0b,,b6ee4508
+KIT_Test_OverlordDAirV7,kit,Command.Defence.Dodge.CrouchJump,Ground,main,GSTN_GA_GroundDodge,,61,61,-1,0,0,,0t/0b,,1d391bf0
+KIT_Test_OverlordDAirV7,kit,Command.Defence.Dodge,Air,main,GSTN_GA_AirDodge,,138,138,-1,0,0,,0t/0b,,b6ee4508
+KIT_Test_OverlordDAirV7,kit,Command.Defence.Dodge,Ground,main,GSTN_GA_GroundDodge,,61,61,-1,0,0,,0t/0b,,1d391bf0
+KIT_Test_OverlordDAirV7,kit,Command.Kit.Swap,"Any, Kit, not Carrying, not CarryingEnemy",main,GSTN_GA_KitSwap,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDAirV7,kit,Command.Movement.Jump,Any,main,GSTN_GA_PlatformJump,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDAirV7,kit,Command.Special.CrouchDirectional,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDAirV7,kit,Command.Special.CrouchNeutral,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDAirV7,kit,Command.Special.Directional,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDAirV7,kit,Command.Special.Neutral,"Any, JetBox",main,GSTN_GA_AimedHitscanShot,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDAirV7,kit,Command.Special.Neutral,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDAirV8,kit,Command.Defence.Dodge.CrouchJump,Air,main,GSTN_GA_AirDodge,,138,138,-1,0,0,,0t/0b,,b6ee4508
+KIT_Test_OverlordDAirV8,kit,Command.Defence.Dodge.CrouchJump,Ground,main,GSTN_GA_GroundDodge,,61,61,-1,0,0,,0t/0b,,1d391bf0
+KIT_Test_OverlordDAirV8,kit,Command.Defence.Dodge,Air,main,GSTN_GA_AirDodge,,138,138,-1,0,0,,0t/0b,,b6ee4508
+KIT_Test_OverlordDAirV8,kit,Command.Defence.Dodge,Ground,main,GSTN_GA_GroundDodge,,61,61,-1,0,0,,0t/0b,,1d391bf0
+KIT_Test_OverlordDAirV8,kit,Command.Kit.Swap,"Any, Kit, not Carrying, not CarryingEnemy",main,GSTN_GA_KitSwap,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDAirV8,kit,Command.Movement.Jump,Any,main,GSTN_GA_PlatformJump,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDAirV8,kit,Command.Special.CrouchDirectional,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDAirV8,kit,Command.Special.CrouchNeutral,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDAirV8,kit,Command.Special.Directional,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDAirV8,kit,Command.Special.Neutral,"Any, JetBox",main,GSTN_GA_AimedHitscanShot,,0,0,0,0,0,,,,none
+KIT_Test_OverlordDAirV8,kit,Command.Special.Neutral,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTBK5,kit,Command.Defence.Dodge.CrouchJump,Air,main,GSTN_GA_AirDodge,,138,138,-1,0,0,,0t/0b,,b6ee4508
+KIT_Test_PlaytestTBK5,kit,Command.Defence.Dodge.CrouchJump,Ground,main,GSTN_GA_GroundDodge,,61,61,-1,0,0,,0t/0b,,1d391bf0
+KIT_Test_PlaytestTBK5,kit,Command.Defence.Dodge,Air,main,GSTN_GA_AirDodge,,138,138,-1,0,0,,0t/0b,,b6ee4508
+KIT_Test_PlaytestTBK5,kit,Command.Defence.Dodge,Ground,main,GSTN_GA_GroundDodge,,61,61,-1,0,0,,0t/0b,,1d391bf0
+KIT_Test_PlaytestTBK5,kit,Command.Kit.Swap,"Any, Kit, not Carrying, not CarryingEnemy",main,GSTN_GA_KitSwap,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTBK5,kit,Command.Movement.Drill,"Any, Spinning",main,GSTN_GA_DrillDive,,120,120,0,120,0,,1t/1b,,3e779ca6
+KIT_Test_PlaytestTBK5,kit,Command.Movement.Jump,"Any, Knockdown",main,GA_GetupNeutral_Test,,25,20,-1,0,0,,0t/0b,AM_React_GetUp,eb675a32
+KIT_Test_PlaytestTBK5,kit,Command.Movement.Jump,Any,main,GSTN_GA_PlatformJump,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTBK5,kit,Command.Movement.Spin.Clockwise,"Any, CounterClockwise, not IsInAir, not Grabber",main,GSTN_GA_SpinCancelClockwise,,8,8,-1,0,0,0-8,0t/0b,,4c75417e
+KIT_Test_PlaytestTBK5,kit,Command.Movement.Spin.Clockwise,"Any, IsInAir, CounterClockwise, not Grabber",main,GSTN_GA_SpinCancelClockwise,,8,8,-1,0,0,0-8,0t/0b,,4c75417e
+KIT_Test_PlaytestTBK5,kit,Command.Movement.Spin.Clockwise,"Any, IsInAir, not AirSpinSpent, not Grabber",main,GSTN_GA_AirSpinClockwise,,36,20,2,18,0,0-36 6-36 3-36,1t/1b,,6c322bdb
+KIT_Test_PlaytestTBK5,kit,Command.Movement.Spin.Clockwise,"Any, not IsInAir, not Grabber",main,GSTN_GA_SpinClockwise,,30,18,2,14,2,0-30 6-30 3-30,1t/1b,,b7f5ddf7
+KIT_Test_PlaytestTBK5,kit,Command.Movement.Spin.CounterClockwise,"Any, Clockwise, not IsInAir, not Grabber",main,GSTN_GA_SpinCancelCounterClockwise,,8,8,-1,0,0,0-8,0t/0b,,5cec3bfe
+KIT_Test_PlaytestTBK5,kit,Command.Movement.Spin.CounterClockwise,"Any, IsInAir, Clockwise, not Grabber",main,GSTN_GA_SpinCancelCounterClockwise,,8,8,-1,0,0,0-8,0t/0b,,5cec3bfe
+KIT_Test_PlaytestTBK5,kit,Command.Movement.Spin.CounterClockwise,"Any, IsInAir, not AirSpinSpent, not Grabber",main,GSTN_GA_AirSpinCounterClockwise,,36,20,2,18,0,0-36 6-36 3-36,1t/1b,,eea042bf
+KIT_Test_PlaytestTBK5,kit,Command.Movement.Spin.CounterClockwise,"Any, not IsInAir, not Grabber",main,GSTN_GA_SpinCounterClockwise,,30,18,2,14,2,0-30 6-30 3-30,1t/1b,,2c92e5e1
+KIT_Test_PlaytestTBK5,kit,Command.Special.CrouchDirectional,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTBK5,kit,Command.Special.CrouchNeutral,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTBK5,kit,Command.Special.Directional,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTBK5,kit,Command.Special.Neutral,"Any, JetBox",main,GSTN_GA_AimedHitscanShot,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTBK5,kit,Command.Special.Neutral,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTBK6,kit,Command.Defence.Dodge.CrouchJump,Air,main,GSTN_GA_AirDodge,,138,138,-1,0,0,,0t/0b,,b6ee4508
+KIT_Test_PlaytestTBK6,kit,Command.Defence.Dodge.CrouchJump,Ground,main,GSTN_GA_GroundDodge,,61,61,-1,0,0,,0t/0b,,1d391bf0
+KIT_Test_PlaytestTBK6,kit,Command.Defence.Dodge,Air,main,GSTN_GA_AirDodge,,138,138,-1,0,0,,0t/0b,,b6ee4508
+KIT_Test_PlaytestTBK6,kit,Command.Defence.Dodge,Ground,main,GSTN_GA_GroundDodge,,61,61,-1,0,0,,0t/0b,,1d391bf0
+KIT_Test_PlaytestTBK6,kit,Command.Kit.Swap,"Any, Kit, not Carrying, not CarryingEnemy",main,GSTN_GA_KitSwap,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTBK6,kit,Command.Movement.Drill,"Any, Spinning",main,GSTN_GA_DrillDive,,120,120,0,120,0,,1t/1b,,3e779ca6
+KIT_Test_PlaytestTBK6,kit,Command.Movement.Jump,"Any, Knockdown",main,GA_GetupNeutral_Test,,25,20,-1,0,0,,0t/0b,AM_React_GetUp,eb675a32
+KIT_Test_PlaytestTBK6,kit,Command.Movement.Jump,Any,main,GSTN_GA_PlatformJump,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTBK6,kit,Command.Movement.Spin.Clockwise,"Any, CounterClockwise, not IsInAir, not Grabber",main,GSTN_GA_SpinCancelClockwise,,8,8,-1,0,0,0-8,0t/0b,,4c75417e
+KIT_Test_PlaytestTBK6,kit,Command.Movement.Spin.Clockwise,"Any, IsInAir, CounterClockwise, not Grabber",main,GSTN_GA_SpinCancelClockwise,,8,8,-1,0,0,0-8,0t/0b,,4c75417e
+KIT_Test_PlaytestTBK6,kit,Command.Movement.Spin.Clockwise,"Any, IsInAir, not AirSpinSpent, not Grabber",main,GSTN_GA_AirSpinClockwise,,36,20,2,18,0,0-36 6-36 3-36,1t/1b,,6c322bdb
+KIT_Test_PlaytestTBK6,kit,Command.Movement.Spin.Clockwise,"Any, not IsInAir, not Grabber",main,GSTN_GA_SpinClockwise,,30,18,2,14,2,0-30 6-30 3-30,1t/1b,,b7f5ddf7
+KIT_Test_PlaytestTBK6,kit,Command.Movement.Spin.CounterClockwise,"Any, Clockwise, not IsInAir, not Grabber",main,GSTN_GA_SpinCancelCounterClockwise,,8,8,-1,0,0,0-8,0t/0b,,5cec3bfe
+KIT_Test_PlaytestTBK6,kit,Command.Movement.Spin.CounterClockwise,"Any, IsInAir, Clockwise, not Grabber",main,GSTN_GA_SpinCancelCounterClockwise,,8,8,-1,0,0,0-8,0t/0b,,5cec3bfe
+KIT_Test_PlaytestTBK6,kit,Command.Movement.Spin.CounterClockwise,"Any, IsInAir, not AirSpinSpent, not Grabber",main,GSTN_GA_AirSpinCounterClockwise,,36,20,2,18,0,0-36 6-36 3-36,1t/1b,,eea042bf
+KIT_Test_PlaytestTBK6,kit,Command.Movement.Spin.CounterClockwise,"Any, not IsInAir, not Grabber",main,GSTN_GA_SpinCounterClockwise,,30,18,2,14,2,0-30 6-30 3-30,1t/1b,,2c92e5e1
+KIT_Test_PlaytestTBK6,kit,Command.Special.CrouchDirectional,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTBK6,kit,Command.Special.CrouchNeutral,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTBK6,kit,Command.Special.Directional,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTBK6,kit,Command.Special.Neutral,"Any, JetBox",main,GSTN_GA_AimedHitscanShot,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTBK6,kit,Command.Special.Neutral,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTBK7,kit,Command.Defence.Dodge.CrouchJump,Air,main,GSTN_GA_AirDodge,,138,138,-1,0,0,,0t/0b,,b6ee4508
+KIT_Test_PlaytestTBK7,kit,Command.Defence.Dodge.CrouchJump,Ground,main,GSTN_GA_GroundDodge,,61,61,-1,0,0,,0t/0b,,1d391bf0
+KIT_Test_PlaytestTBK7,kit,Command.Defence.Dodge,Air,main,GSTN_GA_AirDodge,,138,138,-1,0,0,,0t/0b,,b6ee4508
+KIT_Test_PlaytestTBK7,kit,Command.Defence.Dodge,Ground,main,GSTN_GA_GroundDodge,,61,61,-1,0,0,,0t/0b,,1d391bf0
+KIT_Test_PlaytestTBK7,kit,Command.Kit.Swap,"Any, Kit, not Carrying, not CarryingEnemy",main,GSTN_GA_KitSwap,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTBK7,kit,Command.Movement.Drill,"Any, Spinning",main,GSTN_GA_DrillDive,,120,120,0,120,0,,1t/1b,,3e779ca6
+KIT_Test_PlaytestTBK7,kit,Command.Movement.Jump,"Any, Knockdown",main,GA_GetupNeutral_Test,,25,20,-1,0,0,,0t/0b,AM_React_GetUp,eb675a32
+KIT_Test_PlaytestTBK7,kit,Command.Movement.Jump,Any,main,GSTN_GA_PlatformJump,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTBK7,kit,Command.Movement.Spin.Clockwise,"Any, CounterClockwise, not IsInAir, not Grabber",main,GSTN_GA_SpinCancelClockwise,,8,8,-1,0,0,0-8,0t/0b,,4c75417e
+KIT_Test_PlaytestTBK7,kit,Command.Movement.Spin.Clockwise,"Any, IsInAir, CounterClockwise, not Grabber",main,GSTN_GA_SpinCancelClockwise,,8,8,-1,0,0,0-8,0t/0b,,4c75417e
+KIT_Test_PlaytestTBK7,kit,Command.Movement.Spin.Clockwise,"Any, IsInAir, not AirSpinSpent, not Grabber",main,GSTN_GA_AirSpinClockwise,,36,20,2,18,0,0-36 6-36 3-36,1t/1b,,6c322bdb
+KIT_Test_PlaytestTBK7,kit,Command.Movement.Spin.Clockwise,"Any, not IsInAir, not Grabber",main,GSTN_GA_SpinClockwise,,30,18,2,14,2,0-30 6-30 3-30,1t/1b,,b7f5ddf7
+KIT_Test_PlaytestTBK7,kit,Command.Movement.Spin.CounterClockwise,"Any, Clockwise, not IsInAir, not Grabber",main,GSTN_GA_SpinCancelCounterClockwise,,8,8,-1,0,0,0-8,0t/0b,,5cec3bfe
+KIT_Test_PlaytestTBK7,kit,Command.Movement.Spin.CounterClockwise,"Any, IsInAir, Clockwise, not Grabber",main,GSTN_GA_SpinCancelCounterClockwise,,8,8,-1,0,0,0-8,0t/0b,,5cec3bfe
+KIT_Test_PlaytestTBK7,kit,Command.Movement.Spin.CounterClockwise,"Any, IsInAir, not AirSpinSpent, not Grabber",main,GSTN_GA_AirSpinCounterClockwise,,36,20,2,18,0,0-36 6-36 3-36,1t/1b,,eea042bf
+KIT_Test_PlaytestTBK7,kit,Command.Movement.Spin.CounterClockwise,"Any, not IsInAir, not Grabber",main,GSTN_GA_SpinCounterClockwise,,30,18,2,14,2,0-30 6-30 3-30,1t/1b,,2c92e5e1
+KIT_Test_PlaytestTBK7,kit,Command.Special.CrouchDirectional,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTBK7,kit,Command.Special.CrouchNeutral,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTBK7,kit,Command.Special.Directional,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTBK7,kit,Command.Special.Neutral,"Any, JetBox",main,GSTN_GA_AimedHitscanShot,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTBK7,kit,Command.Special.Neutral,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTBK8,kit,Command.Defence.Dodge.CrouchJump,Air,main,GSTN_GA_AirDodge,,138,138,-1,0,0,,0t/0b,,b6ee4508
+KIT_Test_PlaytestTBK8,kit,Command.Defence.Dodge.CrouchJump,Ground,main,GSTN_GA_GroundDodge,,61,61,-1,0,0,,0t/0b,,1d391bf0
+KIT_Test_PlaytestTBK8,kit,Command.Defence.Dodge,Air,main,GSTN_GA_AirDodge,,138,138,-1,0,0,,0t/0b,,b6ee4508
+KIT_Test_PlaytestTBK8,kit,Command.Defence.Dodge,Ground,main,GSTN_GA_GroundDodge,,61,61,-1,0,0,,0t/0b,,1d391bf0
+KIT_Test_PlaytestTBK8,kit,Command.Kit.Swap,"Any, Kit, not Carrying, not CarryingEnemy",main,GSTN_GA_KitSwap,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTBK8,kit,Command.Movement.Drill,"Any, Spinning",main,GSTN_GA_DrillDive,,120,120,0,120,0,,1t/1b,,3e779ca6
+KIT_Test_PlaytestTBK8,kit,Command.Movement.Jump,"Any, Knockdown",main,GA_GetupNeutral_Test,,25,20,-1,0,0,,0t/0b,AM_React_GetUp,eb675a32
+KIT_Test_PlaytestTBK8,kit,Command.Movement.Jump,Any,main,GSTN_GA_PlatformJump,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTBK8,kit,Command.Movement.Spin.Clockwise,"Any, CounterClockwise, not IsInAir, not Grabber",main,GSTN_GA_SpinCancelClockwise,,8,8,-1,0,0,0-8,0t/0b,,4c75417e
+KIT_Test_PlaytestTBK8,kit,Command.Movement.Spin.Clockwise,"Any, IsInAir, CounterClockwise, not Grabber",main,GSTN_GA_SpinCancelClockwise,,8,8,-1,0,0,0-8,0t/0b,,4c75417e
+KIT_Test_PlaytestTBK8,kit,Command.Movement.Spin.Clockwise,"Any, IsInAir, not AirSpinSpent, not Grabber",main,GSTN_GA_AirSpinClockwise,,36,20,2,18,0,0-36 6-36 3-36,1t/1b,,6c322bdb
+KIT_Test_PlaytestTBK8,kit,Command.Movement.Spin.Clockwise,"Any, not IsInAir, not Grabber",main,GSTN_GA_SpinClockwise,,30,18,2,14,2,0-30 6-30 3-30,1t/1b,,b7f5ddf7
+KIT_Test_PlaytestTBK8,kit,Command.Movement.Spin.CounterClockwise,"Any, Clockwise, not IsInAir, not Grabber",main,GSTN_GA_SpinCancelCounterClockwise,,8,8,-1,0,0,0-8,0t/0b,,5cec3bfe
+KIT_Test_PlaytestTBK8,kit,Command.Movement.Spin.CounterClockwise,"Any, IsInAir, Clockwise, not Grabber",main,GSTN_GA_SpinCancelCounterClockwise,,8,8,-1,0,0,0-8,0t/0b,,5cec3bfe
+KIT_Test_PlaytestTBK8,kit,Command.Movement.Spin.CounterClockwise,"Any, IsInAir, not AirSpinSpent, not Grabber",main,GSTN_GA_AirSpinCounterClockwise,,36,20,2,18,0,0-36 6-36 3-36,1t/1b,,eea042bf
+KIT_Test_PlaytestTBK8,kit,Command.Movement.Spin.CounterClockwise,"Any, not IsInAir, not Grabber",main,GSTN_GA_SpinCounterClockwise,,30,18,2,14,2,0-30 6-30 3-30,1t/1b,,2c92e5e1
+KIT_Test_PlaytestTBK8,kit,Command.Special.CrouchDirectional,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTBK8,kit,Command.Special.CrouchNeutral,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTBK8,kit,Command.Special.Directional,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTBK8,kit,Command.Special.Neutral,"Any, JetBox",main,GSTN_GA_AimedHitscanShot,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTBK8,kit,Command.Special.Neutral,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTBR2,kit,Command.Defence.Dodge.CrouchJump,Air,main,GSTN_GA_AirDodge,,138,138,-1,0,0,,0t/0b,,b6ee4508
+KIT_Test_PlaytestTBR2,kit,Command.Defence.Dodge.CrouchJump,Ground,main,GSTN_GA_GroundDodge,,61,61,-1,0,0,,0t/0b,,1d391bf0
+KIT_Test_PlaytestTBR2,kit,Command.Defence.Dodge,Air,main,GSTN_GA_AirDodge,,138,138,-1,0,0,,0t/0b,,b6ee4508
+KIT_Test_PlaytestTBR2,kit,Command.Defence.Dodge,Ground,main,GSTN_GA_GroundDodge,,61,61,-1,0,0,,0t/0b,,1d391bf0
+KIT_Test_PlaytestTBR2,kit,Command.Kit.Swap,"Any, Kit, not Carrying, not CarryingEnemy",main,GSTN_GA_KitSwap,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTBR2,kit,Command.Movement.Drill,"Any, Spinning",main,GSTN_GA_DrillDive,,120,120,0,120,0,,1t/1b,,3e779ca6
+KIT_Test_PlaytestTBR2,kit,Command.Movement.Jump,"Any, Knockdown",main,GA_GetupNeutral_Test,,25,20,-1,0,0,,0t/0b,AM_React_GetUp,eb675a32
+KIT_Test_PlaytestTBR2,kit,Command.Movement.Jump,Any,main,GSTN_GA_PlatformJump,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTBR2,kit,Command.Movement.Spin.Clockwise,"Any, CounterClockwise, not IsInAir, not Grabber",main,GSTN_GA_SpinCancelClockwise,,8,8,-1,0,0,0-8,0t/0b,,4c75417e
+KIT_Test_PlaytestTBR2,kit,Command.Movement.Spin.Clockwise,"Any, IsInAir, CounterClockwise, not Grabber",main,GSTN_GA_SpinCancelClockwise,,8,8,-1,0,0,0-8,0t/0b,,4c75417e
+KIT_Test_PlaytestTBR2,kit,Command.Movement.Spin.Clockwise,"Any, IsInAir, not AirSpinSpent, not Grabber",main,GSTN_GA_AirSpinClockwise,,36,20,2,18,0,0-36 6-36 3-36,1t/1b,,6c322bdb
+KIT_Test_PlaytestTBR2,kit,Command.Movement.Spin.Clockwise,"Any, not IsInAir, not Grabber",main,GSTN_GA_SpinClockwise,,30,18,2,14,2,0-30 6-30 3-30,1t/1b,,b7f5ddf7
+KIT_Test_PlaytestTBR2,kit,Command.Movement.Spin.CounterClockwise,"Any, Clockwise, not IsInAir, not Grabber",main,GSTN_GA_SpinCancelCounterClockwise,,8,8,-1,0,0,0-8,0t/0b,,5cec3bfe
+KIT_Test_PlaytestTBR2,kit,Command.Movement.Spin.CounterClockwise,"Any, IsInAir, Clockwise, not Grabber",main,GSTN_GA_SpinCancelCounterClockwise,,8,8,-1,0,0,0-8,0t/0b,,5cec3bfe
+KIT_Test_PlaytestTBR2,kit,Command.Movement.Spin.CounterClockwise,"Any, IsInAir, not AirSpinSpent, not Grabber",main,GSTN_GA_AirSpinCounterClockwise,,36,20,2,18,0,0-36 6-36 3-36,1t/1b,,eea042bf
+KIT_Test_PlaytestTBR2,kit,Command.Movement.Spin.CounterClockwise,"Any, not IsInAir, not Grabber",main,GSTN_GA_SpinCounterClockwise,,30,18,2,14,2,0-30 6-30 3-30,1t/1b,,2c92e5e1
+KIT_Test_PlaytestTBR2,kit,Command.Special.CrouchDirectional,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTBR2,kit,Command.Special.CrouchNeutral,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTBR2,kit,Command.Special.Directional,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTBR2,kit,Command.Special.Neutral,"Any, JetBox",main,GSTN_GA_AimedHitscanShot,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTBR2,kit,Command.Special.Neutral,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTBR3,kit,Command.Defence.Dodge.CrouchJump,Air,main,GSTN_GA_AirDodge,,138,138,-1,0,0,,0t/0b,,b6ee4508
+KIT_Test_PlaytestTBR3,kit,Command.Defence.Dodge.CrouchJump,Ground,main,GSTN_GA_GroundDodge,,61,61,-1,0,0,,0t/0b,,1d391bf0
+KIT_Test_PlaytestTBR3,kit,Command.Defence.Dodge,Air,main,GSTN_GA_AirDodge,,138,138,-1,0,0,,0t/0b,,b6ee4508
+KIT_Test_PlaytestTBR3,kit,Command.Defence.Dodge,Ground,main,GSTN_GA_GroundDodge,,61,61,-1,0,0,,0t/0b,,1d391bf0
+KIT_Test_PlaytestTBR3,kit,Command.Kit.Swap,"Any, Kit, not Carrying, not CarryingEnemy",main,GSTN_GA_KitSwap,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTBR3,kit,Command.Movement.Drill,"Any, Spinning",main,GSTN_GA_DrillDive,,120,120,0,120,0,,1t/1b,,3e779ca6
+KIT_Test_PlaytestTBR3,kit,Command.Movement.Jump,"Any, Knockdown",main,GA_GetupNeutral_Test,,25,20,-1,0,0,,0t/0b,AM_React_GetUp,eb675a32
+KIT_Test_PlaytestTBR3,kit,Command.Movement.Jump,Any,main,GSTN_GA_PlatformJump,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTBR3,kit,Command.Movement.Spin.Clockwise,"Any, CounterClockwise, not IsInAir, not Grabber",main,GSTN_GA_SpinCancelClockwise,,8,8,-1,0,0,0-8,0t/0b,,4c75417e
+KIT_Test_PlaytestTBR3,kit,Command.Movement.Spin.Clockwise,"Any, IsInAir, CounterClockwise, not Grabber",main,GSTN_GA_SpinCancelClockwise,,8,8,-1,0,0,0-8,0t/0b,,4c75417e
+KIT_Test_PlaytestTBR3,kit,Command.Movement.Spin.Clockwise,"Any, IsInAir, not AirSpinSpent, not Grabber",main,GSTN_GA_AirSpinClockwise,,36,20,2,18,0,0-36 6-36 3-36,1t/1b,,6c322bdb
+KIT_Test_PlaytestTBR3,kit,Command.Movement.Spin.Clockwise,"Any, not IsInAir, not Grabber",main,GSTN_GA_SpinClockwise,,30,18,2,14,2,0-30 6-30 3-30,1t/1b,,b7f5ddf7
+KIT_Test_PlaytestTBR3,kit,Command.Movement.Spin.CounterClockwise,"Any, Clockwise, not IsInAir, not Grabber",main,GSTN_GA_SpinCancelCounterClockwise,,8,8,-1,0,0,0-8,0t/0b,,5cec3bfe
+KIT_Test_PlaytestTBR3,kit,Command.Movement.Spin.CounterClockwise,"Any, IsInAir, Clockwise, not Grabber",main,GSTN_GA_SpinCancelCounterClockwise,,8,8,-1,0,0,0-8,0t/0b,,5cec3bfe
+KIT_Test_PlaytestTBR3,kit,Command.Movement.Spin.CounterClockwise,"Any, IsInAir, not AirSpinSpent, not Grabber",main,GSTN_GA_AirSpinCounterClockwise,,36,20,2,18,0,0-36 6-36 3-36,1t/1b,,eea042bf
+KIT_Test_PlaytestTBR3,kit,Command.Movement.Spin.CounterClockwise,"Any, not IsInAir, not Grabber",main,GSTN_GA_SpinCounterClockwise,,30,18,2,14,2,0-30 6-30 3-30,1t/1b,,2c92e5e1
+KIT_Test_PlaytestTBR3,kit,Command.Special.CrouchDirectional,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTBR3,kit,Command.Special.CrouchNeutral,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTBR3,kit,Command.Special.Directional,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTBR3,kit,Command.Special.Neutral,"Any, JetBox",main,GSTN_GA_AimedHitscanShot,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTBR3,kit,Command.Special.Neutral,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTBR4,kit,Command.Defence.Dodge.CrouchJump,Air,main,GSTN_GA_AirDodge,,138,138,-1,0,0,,0t/0b,,b6ee4508
+KIT_Test_PlaytestTBR4,kit,Command.Defence.Dodge.CrouchJump,Ground,main,GSTN_GA_GroundDodge,,61,61,-1,0,0,,0t/0b,,1d391bf0
+KIT_Test_PlaytestTBR4,kit,Command.Defence.Dodge,Air,main,GSTN_GA_AirDodge,,138,138,-1,0,0,,0t/0b,,b6ee4508
+KIT_Test_PlaytestTBR4,kit,Command.Defence.Dodge,Ground,main,GSTN_GA_GroundDodge,,61,61,-1,0,0,,0t/0b,,1d391bf0
+KIT_Test_PlaytestTBR4,kit,Command.Kit.Swap,"Any, Kit, not Carrying, not CarryingEnemy",main,GSTN_GA_KitSwap,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTBR4,kit,Command.Movement.Drill,"Any, Spinning",main,GSTN_GA_DrillDive,,120,120,0,120,0,,1t/1b,,3e779ca6
+KIT_Test_PlaytestTBR4,kit,Command.Movement.Jump,"Any, Knockdown",main,GA_GetupNeutral_Test,,25,20,-1,0,0,,0t/0b,AM_React_GetUp,eb675a32
+KIT_Test_PlaytestTBR4,kit,Command.Movement.Jump,Any,main,GSTN_GA_PlatformJump,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTBR4,kit,Command.Movement.Spin.Clockwise,"Any, CounterClockwise, not IsInAir, not Grabber",main,GSTN_GA_SpinCancelClockwise,,8,8,-1,0,0,0-8,0t/0b,,4c75417e
+KIT_Test_PlaytestTBR4,kit,Command.Movement.Spin.Clockwise,"Any, IsInAir, CounterClockwise, not Grabber",main,GSTN_GA_SpinCancelClockwise,,8,8,-1,0,0,0-8,0t/0b,,4c75417e
+KIT_Test_PlaytestTBR4,kit,Command.Movement.Spin.Clockwise,"Any, IsInAir, not AirSpinSpent, not Grabber",main,GSTN_GA_AirSpinClockwise,,36,20,2,18,0,0-36 6-36 3-36,1t/1b,,6c322bdb
+KIT_Test_PlaytestTBR4,kit,Command.Movement.Spin.Clockwise,"Any, not IsInAir, not Grabber",main,GSTN_GA_SpinClockwise,,30,18,2,14,2,0-30 6-30 3-30,1t/1b,,b7f5ddf7
+KIT_Test_PlaytestTBR4,kit,Command.Movement.Spin.CounterClockwise,"Any, Clockwise, not IsInAir, not Grabber",main,GSTN_GA_SpinCancelCounterClockwise,,8,8,-1,0,0,0-8,0t/0b,,5cec3bfe
+KIT_Test_PlaytestTBR4,kit,Command.Movement.Spin.CounterClockwise,"Any, IsInAir, Clockwise, not Grabber",main,GSTN_GA_SpinCancelCounterClockwise,,8,8,-1,0,0,0-8,0t/0b,,5cec3bfe
+KIT_Test_PlaytestTBR4,kit,Command.Movement.Spin.CounterClockwise,"Any, IsInAir, not AirSpinSpent, not Grabber",main,GSTN_GA_AirSpinCounterClockwise,,36,20,2,18,0,0-36 6-36 3-36,1t/1b,,eea042bf
+KIT_Test_PlaytestTBR4,kit,Command.Movement.Spin.CounterClockwise,"Any, not IsInAir, not Grabber",main,GSTN_GA_SpinCounterClockwise,,30,18,2,14,2,0-30 6-30 3-30,1t/1b,,2c92e5e1
+KIT_Test_PlaytestTBR4,kit,Command.Special.CrouchDirectional,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTBR4,kit,Command.Special.CrouchNeutral,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTBR4,kit,Command.Special.Directional,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTBR4,kit,Command.Special.Neutral,"Any, JetBox",main,GSTN_GA_AimedHitscanShot,,0,0,0,0,0,,,,none
+KIT_Test_PlaytestTBR4,kit,Command.Special.Neutral,Any,main,GSTN_GA_TestSpecial,,0,0,0,0,0,,,,none
+# checksum,KIT_Test_BirdKnight,78bd7c75
+# checksum,KIT_Enemy_Gorilla,ad953794
+# checksum,KIT_Test_FlameFury,78bd7c75
+# checksum,KIT_Test_Overlord,516e94f4
+# checksum,KIT_Test_OverlordDAirV9,f8dbf258
+# checksum,KIT_Test_OverlordDropkick,f3377789
+# checksum,KIT_Test_Playtest,37e78351
+# checksum,KIT_Test_PlaytestTB,b9ef3a95
+# checksum,KIT_Test_Voyager,78bd7c75
+# checksum,KIT_Test_OverlordDAirV10,78408d74
+# checksum,KIT_Test_OverlordDAirV10R2,78408d74
+# checksum,KIT_Test_OverlordDAirV10R3,78408d74
+# checksum,KIT_Test_OverlordDAirV10R4,78408d74
+# checksum,KIT_Test_OverlordDAirV7,26c25e85
+# checksum,KIT_Test_OverlordDAirV8,26c25e85
+# checksum,KIT_Test_PlaytestTBK5,0f1e4545
+# checksum,KIT_Test_PlaytestTBK6,0f1e4545
+# checksum,KIT_Test_PlaytestTBK7,0f1e4545
+# checksum,KIT_Test_PlaytestTBK8,0f1e4545
+# checksum,KIT_Test_PlaytestTBR2,02f40750
+# checksum,KIT_Test_PlaytestTBR3,ee5aae1c
+# checksum,KIT_Test_PlaytestTBR4,0f1e4545

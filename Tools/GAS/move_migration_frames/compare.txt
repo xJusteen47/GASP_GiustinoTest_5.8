@@ -1,0 +1,23 @@
+rows 566 before, 566 after; 0 differ or missing; 101 now play a move asset; 0 only after
+checksum KIT_Enemy_Gorilla: ad953794 -> 8ec4fdc6 (changed)
+checksum KIT_Test_BirdKnight: 78bd7c75 -> e31f84ef (changed)
+checksum KIT_Test_FlameFury: 78bd7c75 -> e31f84ef (changed)
+checksum KIT_Test_Overlord: 516e94f4 -> 20e072e8 (changed)
+checksum KIT_Test_OverlordDAirV10: 78408d74 -> 78408d74
+checksum KIT_Test_OverlordDAirV10R2: 78408d74 -> 78408d74
+checksum KIT_Test_OverlordDAirV10R3: 78408d74 -> 78408d74
+checksum KIT_Test_OverlordDAirV10R4: 78408d74 -> 78408d74
+checksum KIT_Test_OverlordDAirV7: 26c25e85 -> 26c25e85
+checksum KIT_Test_OverlordDAirV8: 26c25e85 -> 26c25e85
+checksum KIT_Test_OverlordDAirV9: f8dbf258 -> 468cf3b0 (changed)
+checksum KIT_Test_OverlordDropkick: f3377789 -> d465ed32 (changed)
+checksum KIT_Test_Playtest: 37e78351 -> a49d7ca6 (changed)
+checksum KIT_Test_PlaytestTB: b9ef3a95 -> fb924f71 (changed)
+checksum KIT_Test_PlaytestTBK5: 0f1e4545 -> 0f1e4545
+checksum KIT_Test_PlaytestTBK6: 0f1e4545 -> 0f1e4545
+checksum KIT_Test_PlaytestTBK7: 0f1e4545 -> 0f1e4545
+checksum KIT_Test_PlaytestTBK8: 0f1e4545 -> 0f1e4545
+checksum KIT_Test_PlaytestTBR2: 02f40750 -> 02f40750
+checksum KIT_Test_PlaytestTBR3: ee5aae1c -> ee5aae1c
+checksum KIT_Test_PlaytestTBR4: 0f1e4545 -> 0f1e4545
+checksum KIT_Test_Voyager: 78bd7c75 -> e31f84ef (changed)
