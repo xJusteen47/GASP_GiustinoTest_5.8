@@ -48,10 +48,26 @@ def bind(asset_folder, asset, folder, ga, move_folder=None, move=None):
 # Overlord DAir: v9 approved (approved/dair-v9), the _Sandbox versions as Draft variants
 dair = {'name': 'MD_Overlord_DAir', 'folder': f'{C}/Overlord/Moves/DAir', 'kind': 'WithGraph', 'behaviour': cls('Overlord/Moves/DAir', 'GA_Overlord_DAirV9'),
         'active': 'v9', 'variants': []}
-# The _Sandbox versions (V7, V8, V10, V10R2-R4) are not variants here: their montages and sequences live in _Sandbox, which game content may not
-# reference (AssetValidator_AssetReferenceRestrictions). They join when their animations move to Characters (phase 5)
+# The _Sandbox versions V7, V8, V10, V10R2-R4 (owner 2026-12-05: bring them to Characters). Game content may not reference _Sandbox, so their
+# sequences and montages are copied next to the move (the montages lost their sequence when the sequences moved to _Sandbox: the copy plays the
+# copied sequence again) and their timelines are copied onto the copied montages. The originals in _Sandbox stay
+DAIR = f'{C}/Overlord/Moves/DAir'
+copies = []
+for v in ['V7', 'V8', 'V10']:
+    copies.append({'from': f'{SB}/DAir/AS_OverlordDAir{v}.AS_OverlordDAir{v}', 'to': f'{DAIR}/AS_OverlordDAir{v}'})
+    copies.append({'from': f'{SB}/DAir/AM_OverlordDAir{v}.AM_OverlordDAir{v}', 'to': f'{DAIR}/AM_OverlordDAir{v}',
+                   'segmentAnim': f'{DAIR}/AS_OverlordDAir{v}.AS_OverlordDAir{v}'})
+replaceable = []
+for label, name, montage in [('v7', 'TL_Overlord_DAirV7', 'V7'), ('v8', 'TL_Overlord_DAirV8', 'V8')]:
+    dair['variants'].append({'label': label, 'state': 'Draft', 'copyOf': tl('DAir', name, SB), 'newTimeline': name,
+                             'montage': f'{DAIR}/AM_OverlordDAir{montage}.AM_OverlordDAir{montage}', 'note': f'Copia di _Sandbox/{name} (fase 4b)'})
+    replaceable.append(f'{DAIR}/{name}')
 dair['variants'].append({'label': 'v9', 'state': 'Approved', 'timeline': tl('Overlord/Moves/DAir', 'TL_Overlord_DAirV9'),
                          'note': 'Approvata dall\'owner il 2026-11-24 (tag approved/dair-v9): TL_ lasciata intatta'})
+for label, name in [('v10', 'TL_Overlord_DAirV10'), ('v10R2', 'TL_Overlord_DAirV10R2'), ('v10R3', 'TL_Overlord_DAirV10R3'), ('v10R4', 'TL_Overlord_DAirV10R4')]:
+    dair['variants'].append({'label': label, 'state': 'Draft', 'copyOf': tl('DAir', name, SB), 'newTimeline': name,
+                             'montage': f'{DAIR}/AM_OverlordDAirV10.AM_OverlordDAirV10', 'note': f'Copia di _Sandbox/{name} (fase 4b)'})
+    replaceable.append(f'{DAIR}/{name}')
 moves.append(dair)
 bind('Overlord/Kits', 'WPN_Test_Overlord', 'Overlord/Moves/DAir', 'GA_Overlord_DAirV9', move='MD_Overlord_DAir')
 bind('Overlord/Kits', 'WPN_Test_OverlordDAirV9', 'Overlord/Moves/DAir', 'GA_Overlord_DAirV9', move='MD_Overlord_DAir')
@@ -128,6 +144,9 @@ plan = {
         '/GSTNCombat/Rules/GSTN_CombatRules_Standard',
         '/Game/GSTN/Data/Locomotion/DA_Locomotion_Default',
     ],
+    'copyAssets': copies,
+    # Timelines an earlier run of this plan made with another montage (never committed): rewritten, never any other TL_
+    'replaceable': replaceable,
     'moves': moves,
     'rebind': rebind,
 }

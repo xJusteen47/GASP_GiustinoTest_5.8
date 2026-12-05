@@ -6,6 +6,43 @@
   "/GSTNCombat/Rules/GSTN_CombatRules_Standard",
   "/Game/GSTN/Data/Locomotion/DA_Locomotion_Default"
  ],
+ "copyAssets": [
+  {
+   "from": "/Game/GSTN/_Sandbox/Overlord/Moves/DAir/AS_OverlordDAirV7.AS_OverlordDAirV7",
+   "to": "/Game/GSTN/Characters/Overlord/Moves/DAir/AS_OverlordDAirV7"
+  },
+  {
+   "from": "/Game/GSTN/_Sandbox/Overlord/Moves/DAir/AM_OverlordDAirV7.AM_OverlordDAirV7",
+   "to": "/Game/GSTN/Characters/Overlord/Moves/DAir/AM_OverlordDAirV7",
+   "segmentAnim": "/Game/GSTN/Characters/Overlord/Moves/DAir/AS_OverlordDAirV7.AS_OverlordDAirV7"
+  },
+  {
+   "from": "/Game/GSTN/_Sandbox/Overlord/Moves/DAir/AS_OverlordDAirV8.AS_OverlordDAirV8",
+   "to": "/Game/GSTN/Characters/Overlord/Moves/DAir/AS_OverlordDAirV8"
+  },
+  {
+   "from": "/Game/GSTN/_Sandbox/Overlord/Moves/DAir/AM_OverlordDAirV8.AM_OverlordDAirV8",
+   "to": "/Game/GSTN/Characters/Overlord/Moves/DAir/AM_OverlordDAirV8",
+   "segmentAnim": "/Game/GSTN/Characters/Overlord/Moves/DAir/AS_OverlordDAirV8.AS_OverlordDAirV8"
+  },
+  {
+   "from": "/Game/GSTN/_Sandbox/Overlord/Moves/DAir/AS_OverlordDAirV10.AS_OverlordDAirV10",
+   "to": "/Game/GSTN/Characters/Overlord/Moves/DAir/AS_OverlordDAirV10"
+  },
+  {
+   "from": "/Game/GSTN/_Sandbox/Overlord/Moves/DAir/AM_OverlordDAirV10.AM_OverlordDAirV10",
+   "to": "/Game/GSTN/Characters/Overlord/Moves/DAir/AM_OverlordDAirV10",
+   "segmentAnim": "/Game/GSTN/Characters/Overlord/Moves/DAir/AS_OverlordDAirV10.AS_OverlordDAirV10"
+  }
+ ],
+ "replaceable": [
+  "/Game/GSTN/Characters/Overlord/Moves/DAir/TL_Overlord_DAirV7",
+  "/Game/GSTN/Characters/Overlord/Moves/DAir/TL_Overlord_DAirV8",
+  "/Game/GSTN/Characters/Overlord/Moves/DAir/TL_Overlord_DAirV10",
+  "/Game/GSTN/Characters/Overlord/Moves/DAir/TL_Overlord_DAirV10R2",
+  "/Game/GSTN/Characters/Overlord/Moves/DAir/TL_Overlord_DAirV10R3",
+  "/Game/GSTN/Characters/Overlord/Moves/DAir/TL_Overlord_DAirV10R4"
+ ],
  "moves": [
   {
    "name": "MD_Overlord_DAir",
@@ -15,10 +52,58 @@
    "active": "v9",
    "variants": [
     {
+     "label": "v7",
+     "state": "Draft",
+     "copyOf": "/Game/GSTN/_Sandbox/Overlord/Moves/DAir/TL_Overlord_DAirV7.TL_Overlord_DAirV7",
+     "newTimeline": "TL_Overlord_DAirV7",
+     "montage": "/Game/GSTN/Characters/Overlord/Moves/DAir/AM_OverlordDAirV7.AM_OverlordDAirV7",
+     "note": "Copia di _Sandbox/TL_Overlord_DAirV7 (fase 4b)"
+    },
+    {
+     "label": "v8",
+     "state": "Draft",
+     "copyOf": "/Game/GSTN/_Sandbox/Overlord/Moves/DAir/TL_Overlord_DAirV8.TL_Overlord_DAirV8",
+     "newTimeline": "TL_Overlord_DAirV8",
+     "montage": "/Game/GSTN/Characters/Overlord/Moves/DAir/AM_OverlordDAirV8.AM_OverlordDAirV8",
+     "note": "Copia di _Sandbox/TL_Overlord_DAirV8 (fase 4b)"
+    },
+    {
      "label": "v9",
      "state": "Approved",
      "timeline": "/Game/GSTN/Characters/Overlord/Moves/DAir/TL_Overlord_DAirV9.TL_Overlord_DAirV9",
      "note": "Approvata dall'owner il 2026-11-24 (tag approved/dair-v9): TL_ lasciata intatta"
+    },
+    {
+     "label": "v10",
+     "state": "Draft",
+     "copyOf": "/Game/GSTN/_Sandbox/Overlord/Moves/DAir/TL_Overlord_DAirV10.TL_Overlord_DAirV10",
+     "newTimeline": "TL_Overlord_DAirV10",
+     "montage": "/Game/GSTN/Characters/Overlord/Moves/DAir/AM_OverlordDAirV10.AM_OverlordDAirV10",
+     "note": "Copia di _Sandbox/TL_Overlord_DAirV10 (fase 4b)"
+    },
+    {
+     "label": "v10R2",
+     "state": "Draft",
+     "copyOf": "/Game/GSTN/_Sandbox/Overlord/Moves/DAir/TL_Overlord_DAirV10R2.TL_Overlord_DAirV10R2",
+     "newTimeline": "TL_Overlord_DAirV10R2",
+     "montage": "/Game/GSTN/Characters/Overlord/Moves/DAir/AM_OverlordDAirV10.AM_OverlordDAirV10",
+     "note": "Copia di _Sandbox/TL_Overlord_DAirV10R2 (fase 4b)"
+    },
+    {
+     "label": "v10R3",
+     "state": "Draft",
+     "copyOf": "/Game/GSTN/_Sandbox/Overlord/Moves/DAir/TL_Overlord_DAirV10R3.TL_Overlord_DAirV10R3",
+     "newTimeline": "TL_Overlord_DAirV10R3",
+     "montage": "/Game/GSTN/Characters/Overlord/Moves/DAir/AM_OverlordDAirV10.AM_OverlordDAirV10",
+     "note": "Copia di _Sandbox/TL_Overlord_DAirV10R3 (fase 4b)"
+    },
+    {
+     "label": "v10R4",
+     "state": "Draft",
+     "copyOf": "/Game/GSTN/_Sandbox/Overlord/Moves/DAir/TL_Overlord_DAirV10R4.TL_Overlord_DAirV10R4",
+     "newTimeline": "TL_Overlord_DAirV10R4",
+     "montage": "/Game/GSTN/Characters/Overlord/Moves/DAir/AM_OverlordDAirV10.AM_OverlordDAirV10",
+     "note": "Copia di _Sandbox/TL_Overlord_DAirV10R4 (fase 4b)"
     }
    ]
   },
