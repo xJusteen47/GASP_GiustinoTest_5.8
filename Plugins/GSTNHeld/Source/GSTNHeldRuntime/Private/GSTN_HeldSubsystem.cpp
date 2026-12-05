@@ -1365,6 +1365,22 @@ AActor* UGSTN_HeldSubsystem::FindLiftedEnemy(const AActor* Holder, float* OutLoa
 	return Links ? FindLiftedEnemy(Holder, Links->Links.Body, OutLoadRatio, OutWhyNot) : nullptr;
 }
 
+bool UGSTN_HeldSubsystem::FindThrowExit(const AActor* Enemy, FVector& OutLocation)
+{
+	const UWorld* World = Enemy ? Enemy->GetWorld() : nullptr;
+	const UGSTN_ProjectileSubsystem* Projectiles = UGSTN_ProjectileSubsystem::Get(World);
+	const UGSTN_CombatWorldSubsystem* Combat = UGSTN_CombatWorldSubsystem::Get(World);
+	const int32 EntityId = Projectiles ? Projectiles->FindEntityIdOf(Enemy) : INDEX_NONE;
+	const FGSTN_SnapshotEntry* Entry = Combat && EntityId != INDEX_NONE ? Combat->GetSnapshot().Find(EntityId) : nullptr;
+	// Only a placement the link contributor made: an entry at the capsule is the case the caller already has
+	if (!Entry || !Entry->bPlacedByContributor)
+	{
+		return false;
+	}
+	OutLocation = Entry->Transform.GetLocation();
+	return true;
+}
+
 void UGSTN_HeldSubsystem::NoteEnemyThrown(AActor* Holder, AGSTN_Projectile& Shot)
 {
 	UGSTN_ProjectileSubsystem* Projectiles = UGSTN_ProjectileSubsystem::Get(GetWorld());
@@ -1385,6 +1401,10 @@ void UGSTN_HeldSubsystem::NoteEnemyThrown(AActor* Holder, AGSTN_Projectile& Shot
 	Projectiles->SeedHitTargets(&Shot, { EnemyId });
 
 	const FVector Velocity = Shot.GetSegment().Velocity;
+	// The body leaves where the shot starts: its parked placement on the grabber (GetShotOrigin -> FindThrowExit), so the two fly one arc. The
+	// capsule stays where the grab began, on the ground in front: an exit there dropped the lifted body off the hands to the floor (owner 2026-12-05)
+	FVector Exit = Enemy->GetActorLocation();
+	const bool bExitLifted = FindThrowExit(Enemy, Exit);
 	const int32 RegrabLockFrames = UGSTN_HeldRules::Get().ThrownEnemies.RegrabLockFrames;
 	auto PostBreak = [&](AActor* Side, int32 SideId, bool bThrown)
 	{
@@ -1398,8 +1418,8 @@ void UGSTN_HeldSubsystem::NoteEnemyThrown(AActor* Holder, AGSTN_Projectile& Shot
 		Command.Reason = static_cast<uint8>(EGSTN_LinkBreakReason::Throw);
 		if (bThrown)
 		{
-			// Leaves the parked grab where it is (the grabber's socket), moving: the exit request launches it on its own movement
-			Command.ExitPosition = FVector3f(Side->GetActorLocation());
+			// Leaves the parked grab where it rides (the grabber's socket), moving: the exit request launches it on its own movement
+			Command.ExitPosition = FVector3f(Exit);
 			Command.ExitYawDeg = static_cast<float>(Side->GetActorRotation().Yaw);
 			Command.ExitVelocity = FVector3f(Velocity);
 			// Owner 2026-12-01, option A: the body flies the shot's arc until it lands (GSTNLink's thrown flight, gravity registered at startup)
@@ -1418,7 +1438,8 @@ void UGSTN_HeldSubsystem::NoteEnemyThrown(AActor* Holder, AGSTN_Projectile& Shot
 	Pair.Shot = &Shot;
 	Pair.Body = Enemy;
 	Pair.ThrowFrame = Shot.GetSegment().StartFrame;
-	UE_LOG(LogGSTNHeld, Log, TEXT("HeldEnemyThrow holder=%d enemy=%d serial=%d speed=%.0f posted=%d%d frame=%d velocity=%s pitch=%.1f"), HolderId, EnemyId,
-		static_cast<int32>(Serial), Velocity.Size(), bHolderPosted ? 1 : 0, bEnemyPosted ? 1 : 0, Shot.GetSegment().StartFrame, *Velocity.ToCompactString(),
-		Velocity.Rotation().Pitch);
+	UE_LOG(LogGSTNHeld, Log, TEXT("HeldEnemyThrow holder=%d enemy=%d serial=%d speed=%.0f posted=%d%d frame=%d velocity=%s pitch=%.1f exit=%s lifted=%d capsule=%s shot=%s"),
+		HolderId, EnemyId, static_cast<int32>(Serial), Velocity.Size(), bHolderPosted ? 1 : 0, bEnemyPosted ? 1 : 0, Shot.GetSegment().StartFrame,
+		*Velocity.ToCompactString(), Velocity.Rotation().Pitch, *Exit.ToCompactString(), bExitLifted ? 1 : 0, *Enemy->GetActorLocation().ToCompactString(),
+		*Shot.GetSegment().Start.ToCompactString());
 }

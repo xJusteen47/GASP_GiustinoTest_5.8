@@ -85,9 +85,17 @@ public:
 	static AActor* FindLiftedEnemy(const AActor* Holder, float* OutLoadRatio = nullptr, FString* OutWhyNot = nullptr);
 
 	/**
+	 * Any machine: where a lifted enemy's thrown body (and the throw's hitbox) leaves the grab: its parked placement in this machine's combat
+	 * snapshot (the grabber's baked socket, the transform its hurtboxes ride on), not its capsule, which stays parked on the ground where the
+	 * grab began (owner 2026-12-05: the body fell off the hands to the floor and skidded, so RT read as "a black ball" being thrown). False
+	 * when the snapshot does not place Enemy (not parked, or no entry): the caller keeps the capsule
+	 */
+	static bool FindThrowExit(const AActor* Enemy, FVector& OutLocation);
+
+	/**
 	 * Host only (M10 G9): the throw ability fired Holder's lifted enemy as Shot (its hitbox, credited to Holder). The grab ends on both sides
 	 * (LinkCommand Break, reason Throw, each stamped with its side's latest frame, as the watchdog posts them) and the enemy leaves the parked
-	 * grab where it is with the shot's velocity, its regrab lock set; the shot already counts it as hit, so it never hits the body it stands for
+	 * grab where it rides (FindThrowExit, the shot's start) with the shot's velocity, its regrab lock set; the shot already counts it as hit, so it never hits the body it stands for
 	 */
 	void NoteEnemyThrown(AActor* Holder, AGSTN_Projectile& Shot);
 

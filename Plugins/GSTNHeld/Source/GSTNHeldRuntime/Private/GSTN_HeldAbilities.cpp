@@ -263,8 +263,9 @@ float UGSTN_GA_HeldThrow::GetShotLaunchPitchDeg() const
 
 bool UGSTN_GA_HeldThrow::GetShotOrigin(FVector& OutOrigin) const
 {
-	// A lifted enemy's hitbox starts where its body leaves the grab (NoteEnemyThrown's exit: the body's own location), not at the hand 70 cm
-	// higher, so the shot and the body fly the same arc and the hitbox ends with the body's landing. An object keeps the muzzle
+	// A lifted enemy's hitbox starts where its body leaves the grab (NoteEnemyThrown's exit: its parked placement on the grabber, from this
+	// machine's combat snapshot, the same frame the host and the predicting client fire on), so the shot and the body fly the same arc and the
+	// hitbox ends with the body's landing. An object keeps the muzzle
 	const UGSTN_HeldSubsystem* Held = UGSTN_HeldSubsystem::Get(GetWorld());
 	if (Held && Held->FindHeldBy(GetAvatarActorFromActorInfo()))
 	{
@@ -275,7 +276,10 @@ bool UGSTN_GA_HeldThrow::GetShotOrigin(FVector& OutOrigin) const
 	{
 		return false;
 	}
-	OutOrigin = Enemy->GetActorLocation();
+	if (!UGSTN_HeldSubsystem::FindThrowExit(Enemy, OutOrigin))
+	{
+		OutOrigin = Enemy->GetActorLocation();
+	}
 	return true;
 }
 
