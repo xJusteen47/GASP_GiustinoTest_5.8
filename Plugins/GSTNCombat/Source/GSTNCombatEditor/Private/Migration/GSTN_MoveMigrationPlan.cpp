@@ -10,6 +10,10 @@
 
 #include "Abilities/GameplayAbility.h"
 #include "Abilities/GSTN_GA_BaseCombat.h"
+#include "Animation/AnimMontage.h"
+#include "Animation/AnimSequenceBase.h"
+#include "AssetToolsModule.h"
+#include "IAssetTools.h"
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Dom/JsonObject.h"
 #include "GameplayEffect.h"
@@ -41,6 +45,8 @@ namespace GSTNMovePlan
 		/** Packages created in this run (a TL_ may be saved only if it is one of these) */
 		TSet<FName> Created;
 		TSet<FString> Protected;
+		/** Timelines this plan made in an earlier run and may write again when their data differs (never a committed one: the plan lists them) */
+		TSet<FString> Replaceable;
 
 		void Log(const FString& Line)
 		{
@@ -94,8 +100,22 @@ namespace GSTNMovePlan
 			}
 			if (FGSTN_MoveVariantOps::HashTimeline(Existing->Data) != FGSTN_MoveVariantOps::HashTimeline(Data))
 			{
-				Run.Error(FString::Printf(TEXT("%s exists with other data than %s: left as it is, the move is not made"), *PackageName, *What));
-				return nullptr;
+				if (!Run.Replaceable.Contains(PackageName))
+				{
+					Run.Error(FString::Printf(TEXT("%s exists with other data than %s: left as it is, the move is not made"), *PackageName, *What));
+					return nullptr;
+				}
+				Run.Log(FString::Printf(TEXT("%s %s (listed as replaceable: = %s, hash %s)"), Run.bDryRun ? TEXT("would rewrite") : TEXT("rewrite"), *PackageName, *What,
+					*FGSTN_MoveVariantOps::HashTimeline(Data)));
+				Existing->Modify();
+				Existing->Data = Data;
+				Run.Created.Add(Existing->GetOutermost()->GetFName());
+				if (!Run.bDryRun)
+				{
+					Existing->MarkPackageDirty();
+					Run.ToSave.AddUnique(Existing->GetOutermost());
+				}
+				return Existing;
 			}
 			Run.Log(FString::Printf(TEXT("same %s (= %s)"), *PackageName, *What));
 			return Existing;
@@ -143,7 +163,57 @@ namespace GSTNMovePlan
 		if (Entry.TryGetStringField(TEXT("copyOf"), CopyOf) && !CopyOf.IsEmpty())
 		{
 			const UGSTN_CombatTimeline* Source = ExistingTimeline(Run, CopyOf);
-			return Source && !NewName.IsEmpty() ? ExtractTimeline(Run, Folder, NewName, Source->Data, FPackageName::ObjectPathToObjectName(CopyOf)) : nullptr;
+			if (!Source || NewName.IsEmpty())
+			{
+				return nullptr;
+			}
+			FGSTN_CombatTimelineData Data = Source->Data;
+			// The copy may play the copy of its montage (the montages of _Sandbox move to the move's folder with their timelines)
+			FString Montage;
+			if (Entry.TryGetStringField(TEXT("montage"), Montage) && !Montage.IsEmpty())
+			{
+				Data.Montage = TSoftObjectPtr<UAnimMontage>(FSoftObjectPath(Montage));
+				if (!Run.bDryRun && !Data.Montage.LoadSynchronous())
+				{
+					Run.Error(TEXT("montage does not load: ") + Montage);
+					return nullptr;
+				}
+			}
+			// A starting timeline for another clip: its frames stretched by To/From (the two clips' lengths in frames). Rough on purpose: the windows,
+			// the hitbox keys and the main frame numbers follow, the baked sockets are dropped (another clip); the result is a Draft to retune
+			const TArray<TSharedPtr<FJsonValue>>* Retime = nullptr;
+			if (Entry.TryGetArrayField(TEXT("retimeFrames"), Retime) && Retime->Num() == 2)
+			{
+				const double Scale = (*Retime)[1]->AsNumber() / FMath::Max((*Retime)[0]->AsNumber(), 1.0);
+				auto S = [Scale](int32 Frame) { return Frame < 0 ? Frame : FMath::RoundToInt32(Frame * Scale); };
+				Data.TotalFrames = S(Data.TotalFrames);
+				Data.FirstActionableFrame = S(Data.FirstActionableFrame);
+				Data.TakeoffFromFrame = S(Data.TakeoffFromFrame);
+				Data.TakeoffUntilFrame = S(Data.TakeoffUntilFrame);
+				Data.TurnUntilFrame = S(Data.TurnUntilFrame);
+				for (TInstancedStruct<FGSTN_TimelineTrack>& Instance : Data.Tracks)
+				{
+					if (FGSTN_TimelineTrack* Track = Instance.GetMutablePtr<FGSTN_TimelineTrack>())
+					{
+						Track->StartFrame = S(Track->StartFrame);
+						Track->EndFrame = FMath::Max(Track->StartFrame + 1, S(Track->EndFrame));
+					}
+					if (FGSTN_TimelineTrack_Hitbox* Hits = Instance.GetMutablePtr<FGSTN_TimelineTrack_Hitbox>())
+					{
+						for (FGSTN_HitboxSpec& Spec : Hits->Hitboxes)
+						{
+							for (FGSTN_HitboxKey& Key : Spec.Keys)
+							{
+								Key.Frame = S(Key.Frame);
+							}
+						}
+					}
+				}
+				Data.BakedSockets.Reset();
+				Data.BakeInfo = FGSTN_BakeInfo();
+				Run.Log(FString::Printf(TEXT("%s: frames x%.3f (%s), baked sockets dropped"), *NewName, Scale, *CopyOf));
+			}
+			return ExtractTimeline(Run, Folder, NewName, Data, FPackageName::ObjectPathToObjectName(CopyOf) + (Montage.IsEmpty() ? FString() : TEXT(" on ") + FPackageName::ObjectPathToObjectName(Montage)));
 		}
 		const UGSTN_GA_BaseCombat* Source = Defaults(From);
 		if (!Source || NewName.IsEmpty())
@@ -357,6 +427,82 @@ namespace GSTNMovePlan
 		Run.ToSave.AddUnique(Package);
 	}
 
+	/**
+	 * A copy of an asset (an animation sequence, a montage) at the package To, made with the editor's Duplicate; an existing copy of the same class is
+	 * kept. segmentAnim: the montage copy plays this sequence in every segment (the montages of _Sandbox lost theirs when their sequences moved)
+	 */
+	void RunCopyAsset(FRun& Run, const FJsonObject& Entry)
+	{
+		const FString From = Entry.GetStringField(TEXT("from"));
+		const FString To = Entry.GetStringField(TEXT("to"));
+		const FString Name = FPackageName::GetLongPackageAssetName(To);
+		UObject* Source = FSoftObjectPath(From).TryLoad();
+		if (!Source)
+		{
+			Run.Error(TEXT("copy: source does not load: ") + From);
+			return;
+		}
+		UObject* Copy = nullptr;
+		if (PackageExists(To))
+		{
+			Copy = FSoftObjectPath(To + TEXT(".") + Name).TryLoad();
+			if (!Copy || Copy->GetClass() != Source->GetClass())
+			{
+				Run.Error(FString::Printf(TEXT("copy: %s exists and is not a %s"), *To, *Source->GetClass()->GetName()));
+				return;
+			}
+			Run.Log(TEXT("same ") + To);
+		}
+		else
+		{
+			Run.Log(FString::Printf(TEXT("%s %s (copy of %s)"), Run.bDryRun ? TEXT("would copy") : TEXT("copy"), *To, *From));
+			if (Run.bDryRun)
+			{
+				return;
+			}
+			Copy = FModuleManager::LoadModuleChecked<FAssetToolsModule>(TEXT("AssetTools")).Get().DuplicateAsset(Name, FPackageName::GetLongPackagePath(To), Source);
+			if (!Copy)
+			{
+				Run.Error(TEXT("copy failed: ") + To);
+				return;
+			}
+			Run.Created.Add(Copy->GetOutermost()->GetFName());
+			Copy->MarkPackageDirty();
+			Run.ToSave.AddUnique(Copy->GetOutermost());
+		}
+		FString SegmentAnim;
+		if (Entry.TryGetStringField(TEXT("segmentAnim"), SegmentAnim) && !SegmentAnim.IsEmpty())
+		{
+			UAnimMontage* Montage = Cast<UAnimMontage>(Copy);
+			UAnimSequenceBase* Anim = Cast<UAnimSequenceBase>(FSoftObjectPath(SegmentAnim).TryLoad());
+			if (!Montage || !Anim)
+			{
+				Run.Error(FString::Printf(TEXT("copy: %s is not a montage or %s does not load"), *To, *SegmentAnim));
+				return;
+			}
+			int32 Fixed = 0;
+			for (FSlotAnimationTrack& Slot : Montage->SlotAnimTracks)
+			{
+				for (FAnimSegment& Segment : Slot.AnimTrack.AnimSegments)
+				{
+					if (Segment.GetAnimReference() != Anim)
+					{
+						Montage->Modify();
+						// The segment's own timing (start, anim start/end, rate, loops) is kept: only what it plays is set
+						Segment.SetAnimReference(Anim, false);
+						++Fixed;
+					}
+				}
+			}
+			if (Fixed > 0)
+			{
+				Run.Log(FString::Printf(TEXT("%s: %d segments now play %s"), *To, Fixed, *Anim->GetName()));
+				Montage->MarkPackageDirty();
+				Run.ToSave.AddUnique(Montage->GetOutermost());
+			}
+		}
+	}
+
 	void RunRebind(FRun& Run, const FJsonObject& Entry)
 	{
 		const FString AssetPath = Entry.GetStringField(TEXT("asset"));
@@ -477,6 +623,23 @@ int32 RunMovePlan(const FString& PlanPath, const FString& OutPath, bool bDryRun)
 	for (const TSharedPtr<FJsonValue>& Value : Plan->GetArrayField(TEXT("protectedPackages")))
 	{
 		Run.Protected.Add(Value->AsString());
+	}
+	const TArray<TSharedPtr<FJsonValue>>* Replaceable = nullptr;
+	if (Plan->TryGetArrayField(TEXT("replaceable"), Replaceable))
+	{
+		for (const TSharedPtr<FJsonValue>& Value : *Replaceable)
+		{
+			Run.Replaceable.Add(Value->AsString());
+		}
+	}
+	// Assets the moves need (animations brought next to them) first
+	const TArray<TSharedPtr<FJsonValue>>* Copies = nullptr;
+	if (Plan->TryGetArrayField(TEXT("copyAssets"), Copies))
+	{
+		for (const TSharedPtr<FJsonValue>& Value : *Copies)
+		{
+			RunCopyAsset(Run, *Value->AsObject());
+		}
 	}
 	for (const TSharedPtr<FJsonValue>& Value : Plan->GetArrayField(TEXT("moves")))
 	{

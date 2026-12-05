@@ -48,10 +48,26 @@ def bind(asset_folder, asset, folder, ga, move_folder=None, move=None):
 # Overlord DAir: v9 approved (approved/dair-v9), the _Sandbox versions as Draft variants
 dair = {'name': 'MD_Overlord_DAir', 'folder': f'{C}/Overlord/Moves/DAir', 'kind': 'WithGraph', 'behaviour': cls('Overlord/Moves/DAir', 'GA_Overlord_DAirV9'),
         'active': 'v9', 'variants': []}
-# The _Sandbox versions (V7, V8, V10, V10R2-R4) are not variants here: their montages and sequences live in _Sandbox, which game content may not
-# reference (AssetValidator_AssetReferenceRestrictions). They join when their animations move to Characters (phase 5)
+# The _Sandbox versions V7, V8, V10, V10R2-R4 (owner 2026-12-05: bring them to Characters). Game content may not reference _Sandbox, so their
+# sequences and montages are copied next to the move (the montages lost their sequence when the sequences moved to _Sandbox: the copy plays the
+# copied sequence again) and their timelines are copied onto the copied montages. The originals in _Sandbox stay
+DAIR = f'{C}/Overlord/Moves/DAir'
+copies = []
+for v in ['V7', 'V8', 'V10']:
+    copies.append({'from': f'{SB}/DAir/AS_OverlordDAir{v}.AS_OverlordDAir{v}', 'to': f'{DAIR}/AS_OverlordDAir{v}'})
+    copies.append({'from': f'{SB}/DAir/AM_OverlordDAir{v}.AM_OverlordDAir{v}', 'to': f'{DAIR}/AM_OverlordDAir{v}',
+                   'segmentAnim': f'{DAIR}/AS_OverlordDAir{v}.AS_OverlordDAir{v}'})
+replaceable = []
+for label, name, montage in [('v7', 'TL_Overlord_DAirV7', 'V7'), ('v8', 'TL_Overlord_DAirV8', 'V8')]:
+    dair['variants'].append({'label': label, 'state': 'Draft', 'copyOf': tl('DAir', name, SB), 'newTimeline': name,
+                             'montage': f'{DAIR}/AM_OverlordDAir{montage}.AM_OverlordDAir{montage}', 'note': f'Copia di _Sandbox/{name} (fase 4b)'})
+    replaceable.append(f'{DAIR}/{name}')
 dair['variants'].append({'label': 'v9', 'state': 'Approved', 'timeline': tl('Overlord/Moves/DAir', 'TL_Overlord_DAirV9'),
                          'note': 'Approvata dall\'owner il 2026-11-24 (tag approved/dair-v9): TL_ lasciata intatta'})
+for label, name in [('v10', 'TL_Overlord_DAirV10'), ('v10R2', 'TL_Overlord_DAirV10R2'), ('v10R3', 'TL_Overlord_DAirV10R3'), ('v10R4', 'TL_Overlord_DAirV10R4')]:
+    dair['variants'].append({'label': label, 'state': 'Draft', 'copyOf': tl('DAir', name, SB), 'newTimeline': name,
+                             'montage': f'{DAIR}/AM_OverlordDAirV10.AM_OverlordDAirV10', 'note': f'Copia di _Sandbox/{name} (fase 4b)'})
+    replaceable.append(f'{DAIR}/{name}')
 moves.append(dair)
 bind('Overlord/Kits', 'WPN_Test_Overlord', 'Overlord/Moves/DAir', 'GA_Overlord_DAirV9', move='MD_Overlord_DAir')
 bind('Overlord/Kits', 'WPN_Test_OverlordDAirV9', 'Overlord/Moves/DAir', 'GA_Overlord_DAirV9', move='MD_Overlord_DAir')
@@ -85,7 +101,27 @@ for ga in ['GA_Overlord_DropkickTechBounce', 'GA_Overlord_DropkickTechBounceR2',
 single('Overlord/Moves/FThrow', 'GA_Overlord_FThrowV1', inline=True)
 
 # Jab 1 and 2 (TL_ on AM_OverlordJab*V3: jab v12, the approved one, is not in the repository)
-asset_single('Overlord/Moves/Jab', 'GA_Overlord_Jab1', 'TL_Overlord_Jab1')
+jab1 = asset_single('Overlord/Moves/Jab', 'GA_Overlord_Jab1', 'TL_Overlord_Jab1')
+# Jab v12 and ftilt v3.1 (owner 2026-11-24 approved the animations; 2026-12-05 option (a): Draft variants to retune, not active, not bound).
+# The published montages (Content/AnimPipeline/Published) still point at the _ue59 work folders, so a copy next to the move plays the published
+# sequence; the timeline is a start: TL_Overlord_Jab1 (on a 28-frame clip) stretched to the 37 frames of the new clips
+PUB = '/Game/AnimPipeline/Published'
+JAB = f'{C}/Overlord/Moves/Jab'
+FTILT = f'{C}/Overlord/Moves/FTilt'
+copies_pub = [
+    {'from': f'{PUB}/jab/v12/AM_JabV12_Build.AM_JabV12_Build', 'to': f'{JAB}/AM_OverlordJabV12', 'segmentAnim': f'{PUB}/jab/v12/AS_JabV12_Build.AS_JabV12_Build'},
+    {'from': f'{PUB}/ftilt/v31/AM_GanonFTiltV31_Build.AM_GanonFTiltV31_Build', 'to': f'{FTILT}/AM_OverlordFTiltV31',
+     'segmentAnim': f'{PUB}/ftilt/v31/AS_GanonFTiltV31_Build.AS_GanonFTiltV31_Build'},
+]
+START_NOTE = ('Da rifinire, non approvata: timeline di partenza = TL_Overlord_Jab1 riscalata da 28 a 37 frame (finestre, chiavi hitbox, FAF), '
+              'bake dei socket tolto. L\'owner ha approvato l\'animazione ({0}), non questi frame')
+jab1['variants'].append({'label': 'v12', 'state': 'Draft', 'copyOf': tl('Overlord/Moves/Jab', 'TL_Overlord_Jab1'), 'newTimeline': 'TL_Overlord_JabV12',
+                         'montage': f'{JAB}/AM_OverlordJabV12.AM_OverlordJabV12', 'retimeFrames': [28, 37],
+                         'note': START_NOTE.format('tag approved/jab-v12')})
+moves.append({'name': 'MD_Overlord_FTilt', 'folder': FTILT, 'kind': 'WithGraph', 'behaviour': cls('Overlord/Moves/Jab', 'GA_Overlord_Jab1'), 'active': 'v31',
+              'variants': [{'label': 'v31', 'state': 'Draft', 'copyOf': tl('Overlord/Moves/Jab', 'TL_Overlord_Jab1'), 'newTimeline': 'TL_Overlord_FTiltV31',
+                            'montage': f'{FTILT}/AM_OverlordFTiltV31.AM_OverlordFTiltV31', 'retimeFrames': [28, 37],
+                            'note': START_NOTE.format('tag approved/ftilt-v31') + '. Classe di GA_Overlord_Jab1 (colpo senza logica); non legata in nessun kit'}]})
 asset_single('Overlord/Moves/Jab', 'GA_Overlord_Jab2', 'TL_Overlord_Jab2')
 bind('Overlord/Kits', 'WPN_Test_Overlord', 'Overlord/Moves/Jab', 'GA_Overlord_Jab1')
 bind('Overlord/Kits', 'WPN_Test_Overlord', 'Overlord/Moves/Jab', 'GA_Overlord_Jab2')
@@ -128,6 +164,9 @@ plan = {
         '/GSTNCombat/Rules/GSTN_CombatRules_Standard',
         '/Game/GSTN/Data/Locomotion/DA_Locomotion_Default',
     ],
+    'copyAssets': copies + copies_pub,
+    # Timelines an earlier run of this plan made with another montage (never committed): rewritten, never any other TL_
+    'replaceable': replaceable,
     'moves': moves,
     'rebind': rebind,
 }
