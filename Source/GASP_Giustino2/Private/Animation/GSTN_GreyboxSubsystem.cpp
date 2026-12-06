@@ -26,8 +26,14 @@ namespace GSTNGreybox
 		// Default 1 since 2026-11-25 (owner: the capsule is the playtest look, no more typing it every Play). The harness pins 0 for its runs
 		// (Tools/CI/Run-Timed.ps1, -ini [ConsoleVariables]) so captures and baselines keep the character mesh unless a driver sets 1 itself.
 		TEXT("gstn.Greybox"), 1,
-		TEXT("Greybox capsule in place of the character mesh (judge the movement feel without final animations). 0 = off, 1 = capsule ")
-		TEXT("with a nose that copies the hidden driver's pose and squashes / leans (default). Hitboxes unchanged. Pair with gstn.Loco.Base 2."),
+		TEXT("Greybox look in place of the character mesh (judge the movement feel without final animations). 0 = the real character, 1 = capsule ")
+		TEXT("with a nose that copies the hidden driver's pose and squashes / leans (default), 2 = Rayman (torso, head with the nose, floating ")
+		TEXT("hands and feet; #141). A pawn with a GSTN Greybox Look component uses its own. Hitboxes unchanged. Pair with gstn.Loco.Base 2."),
+		ECVF_Default);
+
+	static TAutoConsoleVariable<int32> CVarGreyboxForce(
+		TEXT("gstn.Greybox.Force"), -1,
+		TEXT("Tests: 0, 1 or 2 forces that look on every pawn, over their GSTN Greybox Look components; -1 = off (each pawn's own, else gstn.Greybox)."),
 		ECVF_Default);
 
 	static TAutoConsoleVariable<FString> CVarSwordKits(
@@ -59,9 +65,40 @@ namespace GSTNGreybox
 	static const FName PelvisBone(TEXT("pelvis"));
 }
 
+EGSTN_GreyboxLook UGSTN_GreyboxSubsystem::LookFromValue(int32 Value)
+{
+	switch (Value)
+	{
+	case 0:
+		return EGSTN_GreyboxLook::Real;
+	case 2:
+		return EGSTN_GreyboxLook::Rayman;
+	default:
+		return EGSTN_GreyboxLook::Capsule;
+	}
+}
+
+EGSTN_GreyboxLook UGSTN_GreyboxSubsystem::ResolveLook(int32 Global, int32 Force, bool bPawnHasLook, EGSTN_GreyboxLook PawnLook)
+{
+	if (Force >= 0 && Force <= 2)
+	{
+		return LookFromValue(Force);
+	}
+	return bPawnHasLook ? PawnLook : LookFromValue(Global);
+}
+
 bool UGSTN_GreyboxSubsystem::IsEnabled()
 {
-	return GSTNGreybox::CVarGreybox.GetValueOnGameThread() != 0;
+	return ResolveLook(GSTNGreybox::CVarGreybox.GetValueOnGameThread(), GSTNGreybox::CVarGreyboxForce.GetValueOnGameThread(), false,
+		EGSTN_GreyboxLook::Real) != EGSTN_GreyboxLook::Real;
+}
+
+EGSTN_GreyboxLook UGSTN_GreyboxSubsystem::LookFor(const USkeletalMeshComponent& Driver) const
+{
+	const AActor* Owner = Driver.GetOwner();
+	const UGSTN_GreyboxLookComponent* Own = Owner ? Owner->FindComponentByClass<UGSTN_GreyboxLookComponent>() : nullptr;
+	return ResolveLook(GSTNGreybox::CVarGreybox.GetValueOnGameThread(), GSTNGreybox::CVarGreyboxForce.GetValueOnGameThread(), Own != nullptr,
+		Own ? Own->Look : EGSTN_GreyboxLook::Real);
 }
 
 bool UGSTN_GreyboxSubsystem::NameHasPart(const FString& Name, const FString& Parts)
@@ -164,8 +201,19 @@ bool UGSTN_GreyboxSubsystem::IsDriverMesh(const USkeletalMeshComponent* Mesh) co
 	return Path == UGSTN_LocoBaseSubsystem::StockBaseClassPath || Path == UGSTN_LocoBaseSubsystem::SimpleBaseClassPath;
 }
 
-bool UGSTN_GreyboxSubsystem::LoadAssets()
+bool UGSTN_GreyboxSubsystem::LoadAssets(EGSTN_GreyboxLook Look)
 {
+	if (Look == EGSTN_GreyboxLook::Rayman && (!RaymanMesh.IsValid() || !RaymanAnimClass.IsValid()) && !bRaymanLoadFailed)
+	{
+		RaymanMesh = LoadObject<USkeletalMesh>(nullptr, RaymanMeshPath, nullptr, LOAD_Quiet | LOAD_NoWarn);
+		RaymanAnimClass = LoadClass<UAnimInstance>(nullptr, RaymanAnimClassPath, nullptr, LOAD_Quiet | LOAD_NoWarn);
+		bRaymanLoadFailed = !RaymanMesh.IsValid() || !RaymanAnimClass.IsValid();
+		if (bRaymanLoadFailed)
+		{
+			UE_LOG(LogGSTNGreybox, Warning, TEXT("gstn.Greybox 2: cannot load %s or %s (run Tools/GAS/greybox/setup_greybox_assets.py, steps rayman,rayman_abp): ")
+				TEXT("the Rayman pawns show the capsule"), RaymanMeshPath, RaymanAnimClassPath);
+		}
+	}
 	if ((!CapsuleMesh.IsValid() || !CapsuleAnimClass.IsValid()) && !bLoadFailed)
 	{
 		CapsuleMesh = LoadObject<USkeletalMesh>(nullptr, CapsuleMeshPath);
@@ -187,11 +235,6 @@ bool UGSTN_GreyboxSubsystem::LoadAssets()
 void UGSTN_GreyboxSubsystem::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
-	const bool bEnabled = IsEnabled();
-	if (!bEnabled && Drivers.IsEmpty())
-	{
-		return;
-	}
 	for (int32 Index = Meshes.Num() - 1; Index >= 0; --Index)
 	{
 		USkeletalMeshComponent* Mesh = Meshes[Index].Get();
@@ -201,17 +244,20 @@ void UGSTN_GreyboxSubsystem::Tick(float DeltaTime)
 			Meshes.RemoveAtSwap(Index);
 			continue;
 		}
+		const EGSTN_GreyboxLook Look = LookFor(*Mesh);
 		FDriverState* State = Drivers.Find(Mesh);
-		if (bEnabled && !State && IsDriverMesh(Mesh))
-		{
-			Enable(Mesh);
-		}
-		else if (!bEnabled && State)
+		// Another look (a cvar, a component changed at run time): back to the driver first, the new look is put on below
+		if (State && State->Look != Look)
 		{
 			Disable(Mesh, *State);
 			Drivers.Remove(Mesh);
+			State = nullptr;
 		}
-		else if (bEnabled && State)
+		if (Look != EGSTN_GreyboxLook::Real && !State && IsDriverMesh(Mesh))
+		{
+			Enable(Mesh, Look);
+		}
+		else if (State)
 		{
 			UpdateKitLook(*Mesh, *State);
 			UpdateHandSword(*Mesh, *State);
@@ -232,16 +278,18 @@ void UGSTN_GreyboxSubsystem::Tick(float DeltaTime)
 	}
 }
 
-void UGSTN_GreyboxSubsystem::Enable(USkeletalMeshComponent* Driver)
+void UGSTN_GreyboxSubsystem::Enable(USkeletalMeshComponent* Driver, EGSTN_GreyboxLook Look)
 {
-	if (!LoadAssets())
+	if (!LoadAssets(Look))
 	{
 		return;
 	}
+	// A Rayman without its assets falls back to the capsule's mesh and anim class, but keeps its look (no re-enable every frame)
+	const bool bRayman = Look == EGSTN_GreyboxLook::Rayman && !bRaymanLoadFailed;
 	AActor* Owner = Driver->GetOwner();
 	USkeletalMeshComponent* Capsule = NewObject<USkeletalMeshComponent>(Owner, GSTNGreybox::CapsuleComponentName, RF_Transient);
-	Capsule->SetSkeletalMesh(CapsuleMesh.Get());
-	Capsule->SetAnimInstanceClass(CapsuleAnimClass.Get());
+	Capsule->SetSkeletalMesh(bRayman ? RaymanMesh.Get() : CapsuleMesh.Get());
+	Capsule->SetAnimInstanceClass(bRayman ? RaymanAnimClass.Get() : CapsuleAnimClass.Get());
 	Capsule->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Capsule->SetGenerateOverlapEvents(false);
 	Capsule->SetupAttachment(Driver);
@@ -251,8 +299,11 @@ void UGSTN_GreyboxSubsystem::Enable(USkeletalMeshComponent* Driver)
 
 	FDriverState State;
 	State.Capsule = Capsule;
-	State.Collar = AddAccessory(*Capsule, CollarMesh.Get(), TEXT("GSTN_GreyboxCollar"));
-	State.Sword = AddAccessory(*Capsule, SwordMesh.Get(), TEXT("GSTN_GreyboxSword"));
+	State.Look = Look;
+	// The collar and the sword on the back are modelled on the capsule's upper back: the Rayman's torso is smaller, it carries neither
+	// (the hand sword of the sword moves follows the hands, so both looks hold it)
+	State.Collar = bRayman ? nullptr : AddAccessory(*Capsule, CollarMesh.Get(), TEXT("GSTN_GreyboxCollar"));
+	State.Sword = bRayman ? nullptr : AddAccessory(*Capsule, SwordMesh.Get(), TEXT("GSTN_GreyboxSword"));
 	State.TickOption = static_cast<uint8>(Driver->VisibilityBasedAnimTickOption);
 	State.bDriverWasHidden = Driver->bHiddenInGame;
 	for (USceneComponent* Child : Driver->GetAttachChildren())
@@ -287,7 +338,7 @@ void UGSTN_GreyboxSubsystem::Enable(USkeletalMeshComponent* Driver)
 	Driver->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
 	Driver->SetHiddenInGame(true, false);
 	Drivers.Add(Driver, MoveTemp(State));
-	UE_LOG(LogGSTNGreybox, Log, TEXT("gstn.Greybox=1: capsule on %s"), *GetNameSafe(Owner));
+	UE_LOG(LogGSTNGreybox, Log, TEXT("gstn.Greybox: %s on %s"), bRayman ? TEXT("Rayman") : TEXT("capsule"), *GetNameSafe(Owner));
 }
 
 void UGSTN_GreyboxSubsystem::Disable(USkeletalMeshComponent* Driver, FDriverState& State)
@@ -316,7 +367,7 @@ void UGSTN_GreyboxSubsystem::Disable(USkeletalMeshComponent* Driver, FDriverStat
 	}
 	Driver->VisibilityBasedAnimTickOption = static_cast<EVisibilityBasedAnimTickOption>(State.TickOption);
 	Driver->SetHiddenInGame(State.bDriverWasHidden, false);
-	UE_LOG(LogGSTNGreybox, Log, TEXT("gstn.Greybox=0: %s restored"), *GetNameSafe(Driver->GetOwner()));
+	UE_LOG(LogGSTNGreybox, Log, TEXT("gstn.Greybox: %s restored"), *GetNameSafe(Driver->GetOwner()));
 }
 
 UStaticMeshComponent* UGSTN_GreyboxSubsystem::AddAccessory(USkeletalMeshComponent& Capsule, UStaticMesh* Mesh, FName Name)

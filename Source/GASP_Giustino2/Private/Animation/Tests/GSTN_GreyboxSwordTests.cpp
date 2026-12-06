@@ -45,4 +45,21 @@ bool FGSTN_GreyboxSwordRotationTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_GreyboxLookTest, "GSTN.Greybox.Look", GSTNGreyboxSwordTest::TestFlags)
+bool FGSTN_GreyboxLookTest::RunTest(const FString&)
+{
+	// #141 T2: one look per pawn, gstn.Greybox.Force > the pawn's component > gstn.Greybox
+	using ELook = EGSTN_GreyboxLook;
+	TestTrue(TEXT("0 is the real character"), UGSTN_GreyboxSubsystem::LookFromValue(0) == ELook::Real);
+	TestTrue(TEXT("1 is the capsule"), UGSTN_GreyboxSubsystem::LookFromValue(1) == ELook::Capsule);
+	TestTrue(TEXT("2 is the Rayman"), UGSTN_GreyboxSubsystem::LookFromValue(2) == ELook::Rayman);
+	TestTrue(TEXT("any other non-zero value is the capsule, as before the looks"), UGSTN_GreyboxSubsystem::LookFromValue(7) == ELook::Capsule);
+	TestTrue(TEXT("no force, no component: the global value"), UGSTN_GreyboxSubsystem::ResolveLook(2, -1, false, ELook::Real) == ELook::Rayman);
+	TestTrue(TEXT("the pawn's component beats the global value"), UGSTN_GreyboxSubsystem::ResolveLook(1, -1, true, ELook::Real) == ELook::Real);
+	TestTrue(TEXT("a pawn may be greybox when the rest is real"), UGSTN_GreyboxSubsystem::ResolveLook(0, -1, true, ELook::Rayman) == ELook::Rayman);
+	TestTrue(TEXT("the force beats the component"), UGSTN_GreyboxSubsystem::ResolveLook(1, 0, true, ELook::Rayman) == ELook::Real);
+	TestTrue(TEXT("a force out of range is off"), UGSTN_GreyboxSubsystem::ResolveLook(1, 5, true, ELook::Rayman) == ELook::Rayman);
+	return true;
+}
+
 #endif
