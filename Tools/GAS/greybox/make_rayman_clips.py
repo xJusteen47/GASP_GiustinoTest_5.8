@@ -191,6 +191,27 @@ def existing_capsule_clip(name):
     return unreal.load_asset(path) if unreal.EditorAssetLibrary.does_asset_exist(path) else None
 
 
+_written = {}
+
+
+def write_once(rig, name, frames, loop, keys):
+    """mcc.write_clip, once per clip name in a run. A clip's name comes from its montage or sequence name only, and some are met more than
+    once: the dropkick variants share AS_OverlordDropkick_Land (and K7/K8 reuse K6's settle and loop), and the DAir V7/V8/V10 montages
+    exist in two folders. Writing the same name again deletes the asset already in the maps, whose Python object then dies ("ObjectInstance
+    is null" when the maps are set). Same frames and keys: the first clip is reused; different ones cannot share one name, so it fails."""
+    sig = (frames, bool(loop), tuple(k[0] for k in keys))
+    if name in _written:
+        clip, first_sig = _written[name]
+        if first_sig != sig:
+            fail('%s is wanted twice with different timing (%s, then %s): one name cannot hold both' % (name, first_sig, sig))
+        else:
+            p('clip', name, 'already written in this run: reused')
+        return clip
+    clip = mcc.write_clip(rig, name, frames, loop, keys, folder=DIR)
+    _written[name] = (clip, sig)
+    return clip
+
+
 def run():
     p('make_rayman_clips', time.strftime('%Y-%m-%d %H:%M:%S'), 'SAVE' if SAVE else 'DRY RUN', 'only', ONLY or 'all')
     mannequin = unreal.EditorAssetLibrary.load_asset(mcc.MANNEQUIN)
@@ -243,7 +264,7 @@ def run():
             source = 'startup share %.2f (no timeline found)' % startup_share
         hold_clip = max(1, int(round(hold / SIM_HZ * (actives[key][1] if key in actives else 1.0) * FPS)))
         keys = phase_keys(frames, active, hold_clip, phases)
-        overrides[montage] = mcc.write_clip(rig, 'AS_GSTN_Rayman_Move_' + name, frames, False, keys, folder=DIR)
+        overrides[montage] = write_once(rig, 'AS_GSTN_Rayman_Move_' + name, frames, False, keys)
         made += 1
         p('move', name, 'row', pattern, 'frames', frames, 'first active', active, 'from', source, 'keys', [k[0] for k in keys])
         if len(sequences) > 1 and pattern in RAYMAN_ROLES:
@@ -255,8 +276,7 @@ def run():
                     continue
                 seq_frames = max(2, int(round(sequence.get_play_length() * FPS)))
                 seq_keys = share_keys(seq_frames, shares)
-                sequence_overrides[sequence] = mcc.write_clip(rig, 'AS_GSTN_Rayman_Seq_' + sequence.get_name(), seq_frames, role == 'loop',
-                                                              seq_keys, folder=DIR)
+                sequence_overrides[sequence] = write_once(rig, 'AS_GSTN_Rayman_Seq_' + sequence.get_name(), seq_frames, role == 'loop', seq_keys)
                 covered.add(sequence.get_path_name().split('.')[0])
                 made += 1
                 p('  segment', sequence.get_name(), 'role', role, 'frames', seq_frames, 'keys', [k[0] for k in seq_keys])
