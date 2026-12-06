@@ -35,7 +35,7 @@ CASES = os.environ.get('GRAB_SIZE_CASES', 'dummy,gorilla,gorilla_grabs')
 HOLD_FRAMES = 40
 SPIN_TRACK_FRAMES = 75
 CLIP_W, CLIP_H = 960, 540
-TIMEOUT = 1300.0
+TIMEOUT = 1500.0
 SOCKETS = ('pelvis', 'neck_01', 'head', 'foot_l', 'foot_r')
 st = {'start': time.time(), 'phase': 'boot', 't': time.time(), 'gen': None, 'frame': 0, 'clip': None, 'clip_frame': 0, 'results': {},
       'cam': None, 'rt': None, 'pair': None}
@@ -129,7 +129,8 @@ def _meshes(actor):
 
 
 def _half_height(actor):
-    cap = actor.get_component_by_class(unreal.CapsuleComponent)
+    root = actor.get_editor_property('root_component')
+    cap = root if isinstance(root, unreal.CapsuleComponent) else actor.get_component_by_class(unreal.CapsuleComponent)
     return (cap.get_scaled_capsule_half_height(), cap.get_scaled_capsule_radius()) if cap else (None, None)
 
 
@@ -157,6 +158,11 @@ def measure(world, grabber, grabbed):
         r = snap.rotation.rotator()
         row['parked_rot'] = [round(r.pitch, 1), round(r.yaw, 1), round(r.roll, 1)]
         row['parked_feet_vs_floor'] = round(t.z - (bhh or 0.0) - floor, 1)
+        up = snap.rotation.get_up_vector()
+        row['parked_up_z'] = round(up.z, 3)   # 1 = upright, -1 = upside down, 0 = horizontal
+        ends = [t.z + up.z * (bhh or 0.0) * k for k in (-1.0, 1.0)]
+        row['parked_lowest_vs_floor'] = round(min(ends) - floor, 1)
+        row['parked_highest_vs_floor'] = round(max(ends) - floor, 1)
         ga = grabber.get_actor_location()
         row['overlap_cm'] = round((grad or 0.0) + (brad or 0.0) - math.hypot(t.x - ga.x, t.y - ga.y), 1)
     driver, grey = _meshes(grabbed)
@@ -174,13 +180,19 @@ def measure(world, grabber, grabbed):
         row['greybox_tilt_deg'] = _tilt_deg(grey.get_socket_location('head'), grey.get_socket_location('pelvis'))
     row['grabbed_tags'] = [t for t in ('Combat.Link.Role.Grabbed', 'Combat.State.Spinning') if _has(grabbed, t)]
     row['grabber_spinning'] = _safe(lambda: any(_has(grabber, t) for t in ('Combat.State.Spinning',)))
+    row['grabber_role'] = _has(grabber, 'Combat.Link.Role.Grabber')
     return row
 
 
 def _sizes(grabber, grabbed):
     ghh, grad = _half_height(grabber)
     bhh, brad = _half_height(grabbed)
-    return {'grabber': grabber.get_name(), 'grabber_capsule': [grad, ghh], 'grabbed': grabbed.get_name(), 'grabbed_capsule': [brad, bhh]}
+    caps = {a.get_name(): [[c.get_name(), round(c.get_scaled_capsule_radius(), 1), round(c.get_scaled_capsule_half_height(), 1)]
+                           for c in a.get_components_by_class(unreal.CapsuleComponent)] for a in (grabber, grabbed)}
+    meshes = {a.get_name(): [[c.get_name(), _v(c.get_world_scale())] for c in a.get_components_by_class(unreal.SkeletalMeshComponent)]
+              for a in (grabber, grabbed)}
+    return {'grabber': grabber.get_name(), 'grabber_capsule': [grad, ghh], 'grabbed': grabbed.get_name(), 'grabbed_capsule': [brad, bhh],
+            'all_capsules': caps, 'mesh_scales': meshes}
 
 
 def _summary(rows, phase):
@@ -192,7 +204,10 @@ def _summary(rows, phase):
         return [round(min(vals), 1), round(max(vals), 1)] if vals else None
     out = {}
     for name, rs in (('srv', srv), ('cli', cli)):
-        out[name] = {k: span(rs, k) for k in ('parked_feet_vs_floor', 'mesh_feet_vs_floor', 'mesh_tilt_deg', 'greybox_tilt_deg', 'overlap_cm')}
+        out[name] = {k: span(rs, k) for k in ('parked_feet_vs_floor', 'parked_up_z', 'parked_lowest_vs_floor', 'parked_highest_vs_floor',
+                                              'mesh_feet_vs_floor', 'mesh_tilt_deg', 'greybox_tilt_deg', 'overlap_cm')}
+        linked = [r for r in rs if 'Combat.Link.Role.Grabbed' in (r.get('grabbed_tags') or [])]
+        out[name]['frames_linked'] = [len(linked), len(rs)]
         gaps = [math.sqrt(sum(c * c for c in r['pelvis_minus_parked'])) for r in rs if r.get('pelvis_minus_parked')]
         out[name]['pelvis_vs_parked_cm'] = [round(min(gaps), 1), round(max(gaps), 1)] if gaps else None
         yaws = [r['grabber_yaw'] for r in rs if 'grabber_yaw' in r]
@@ -288,7 +303,7 @@ def hold_and_spin(case, grabber_fn, grabbed_fn, spin_by_host):
                 rows.append(r)
             yield
         yield from track(case, rows, 'spin', SPIN_TRACK_FRAMES - 27, grabber_fn, grabbed_fn)
-        spun = [l[-200:] for l in g._read_log_since(mark).splitlines() if 'GrabSpin' in l or 'Spin' in l][:12]
+        spun = [l[-200:] for l in g._read_log_since(mark).splitlines() if 'Spin' in l or 'Link' in l][:16]
     else:
         spun = None
     _clip_end()
@@ -365,16 +380,18 @@ def case_gorilla_grabs():
         _result('gorilla_grabs', {'ok': False, 'why': 'no gorilla'})
         return
     yield from wait_gorilla_up()
-    yield from place_host(0.0, 150.0)
+    yield from place_host(0.0, 130.0)
     _console('gstn.Enemy.Debug.Freeze 0')
     _console('gstn.Enemy.Debug.Passive 0')
-    for _ in range(900):
+    for i in range(2400):
+        if i and i % 400 == 0 and not _has(_host(0), 'Combat.Link.Role.Grabbed'):
+            yield from place_host(0.0, 130.0)
         if _has(_host(0), 'Combat.Link.Role.Grabbed'):
             break
         yield
     if not _has(_host(0), 'Combat.Link.Role.Grabbed'):
         _console('gstn.Enemy.Debug.Passive 1')
-        _result('gorilla_grabs', {'ok': False, 'why': 'the gorilla did not grab the host in 900 frames'})
+        _result('gorilla_grabs', {'ok': False, 'why': 'the gorilla did not grab the host in 2400 frames'})
         return
     yield from wait(20)
     yield from hold_and_spin('gorilla_grabs', lambda wi: _gorilla(wi), lambda wi: _host(wi), False)
@@ -471,7 +488,7 @@ def _finish(status):
     _log(f'finish: {status}')
     with open(os.path.join(OUT, 'results.json'), 'w', encoding='utf-8') as f:
         json.dump(st['results'], f, indent=1)
-    for cmd in ('t.OverrideFPS 0', 'gstn.Grab.Spin 0', 'gstn.Enemy.Debug.Passive 0', 'gstn.Enemy.Debug.Freeze 0'):
+    for cmd in ('t.OverrideFPS 0', 'gstn.Grab.Spin 0', 'gstn.Grab.MaxHoldFrames 0', 'gstn.Enemy.Debug.Passive 0', 'gstn.Enemy.Debug.Freeze 0'):
         try:
             unreal.SystemLibrary.execute_console_command(None, cmd)
         except Exception:  # noqa: BLE001
@@ -490,6 +507,8 @@ def _tick(_dt):
         if phase == 'boot' and now - st['t'] > 8:
             # Before Play: the kit throw fill reads gstn.Grab.Spin when the kit compiles (README "grab spin")
             unreal.SystemLibrary.execute_console_command(None, 'gstn.Grab.Spin 1')
+            # Read when a grab forms: long enough for the hold and the spin (run 1: the dummy freed itself before the stick turn)
+            unreal.SystemLibrary.execute_console_command(None, 'gstn.Grab.MaxHoldFrames 900')
             _log(f'setup_editor: {g.setup_editor(True, "listen", 1)}')
             les.editor_request_begin_play()
             st.update(phase='wait_ready', t=now)
