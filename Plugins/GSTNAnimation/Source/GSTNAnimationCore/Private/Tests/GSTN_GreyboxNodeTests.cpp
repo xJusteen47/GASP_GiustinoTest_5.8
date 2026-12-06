@@ -80,8 +80,9 @@ bool FGSTN_GreyboxBodyWidthTest::RunTest(const FString& Parameters)
 {
 	// #141 (owner 1A): the body narrows across its up axis only
 	const FVector Width = FGSTN_AnimNode_GreyboxShape::BodyWidthScale(0, 0.6f);
-	TestTrue(TEXT("the up axis keeps its length"), FMath::IsNearlyEqual(Width.X, 1.0));
-	TestTrue(TEXT("the other two narrow"), FMath::IsNearlyEqual(Width.Y, 0.6) && FMath::IsNearlyEqual(Width.Z, 0.6));
+	// Width is a float widened to double: 0.6f differs from 0.6 by ~2e-8, over IsNearlyEqual's default 1e-8
+	TestTrue(TEXT("the up axis keeps its length"), FMath::IsNearlyEqual(Width.X, 1.0, 1.e-6));
+	TestTrue(TEXT("the other two narrow"), FMath::IsNearlyEqual(Width.Y, 0.6, 1.e-6) && FMath::IsNearlyEqual(Width.Z, 0.6, 1.e-6));
 	TestTrue(TEXT("clamped"), FGSTN_AnimNode_GreyboxShape::BodyWidthScale(2, 0.f).X >= 0.2);
 
 	// The pelvis's children keep their component-space place, size and turn: the markers stay on the driver's hands and feet

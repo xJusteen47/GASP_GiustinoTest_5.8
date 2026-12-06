@@ -8,7 +8,7 @@
 #include "GameFramework/PlayerState.h"
 #include "Loadout/GSTN_LoadoutComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
-#include "Particles/ParticleSystemComponent.h"
+#include "FXSystemComponent.h"
 #include "Pickups/GSTN_KitPlaceholderLook.h"
 #include "Presentation/GSTN_MoveReadabilityComponent.h"
 #include "Components/SkeletalMeshComponent.h"
