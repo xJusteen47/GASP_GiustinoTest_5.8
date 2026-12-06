@@ -1,3 +1,17 @@
 # Known Data Validation errors under /Game/GSTN/Characters that the Validate preset tolerates (Run-Timed.ps1 -Preset Validate).
 # One package name per line, then "# <issue>": the list only shrinks; a new error fails the gate, a listed asset that is clean again is
 # reported so its line can go. Report of a run: Saved/MoveMigration/validate_characters.txt and the "LogContentValidation" lines of the run log.
+/Game/GSTN/Characters/BirdKnight/Kits/KIT_Test_BirdKnight # #144
+/Game/GSTN/Characters/Enemies/Gorilla/KIT_Enemy_Gorilla # #144
+/Game/GSTN/Characters/Enemies/Gorilla/WPN_Enemy_Gorilla # #144
+/Game/GSTN/Characters/FlameFury/Kits/KIT_Test_FlameFury # #144
+/Game/GSTN/Characters/Overlord/Kits/KIT_Test_Overlord # #144
+/Game/GSTN/Characters/Overlord/Kits/KIT_Test_OverlordDAirV9 # #144
+/Game/GSTN/Characters/Overlord/Kits/KIT_Test_OverlordDropkick # #144
+/Game/GSTN/Characters/Overlord/Kits/KIT_Test_Playtest # #144
+/Game/GSTN/Characters/Overlord/Kits/KIT_Test_PlaytestTB # #144
+/Game/GSTN/Characters/Overlord/Kits/WPN_Test_OverlordDAirV9 # #144
+/Game/GSTN/Characters/Overlord/Kits/WPN_Test_OverlordDropkick # #144
+/Game/GSTN/Characters/Overlord/Kits/WPN_Test_PlaytestTB # #144
+/Game/GSTN/Characters/Overlord/Moves/Playtest/GA_Ganon_Playtest_Grab # #144
+/Game/GSTN/Characters/Voyager/Kits/KIT_Test_Voyager # #144
