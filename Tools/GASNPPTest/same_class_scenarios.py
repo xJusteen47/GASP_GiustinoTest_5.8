@@ -69,11 +69,11 @@ def scenario_same_class_chain(client=1):
 
     def forced():
         st['rb_before'] = g._total_rollbacks()
-        return 'force reconcile', g.force_reconcile(client, 20)
+        return 'force reconcile', g.force_reconcile_on(client, 20)
 
     def forced_happened():
         gained = g._total_rollbacks() - st.get('rb_before', 0)
-        return gained > 0, f'+{gained} rollbacks after the forced reconcile (np.ForceReconcile is one global cvar)'
+        return gained > 0, f'+{gained} rollbacks after the forced reconcile ({g._force_on.get("log")})'
 
     def chain_a(side, label):
         def f():
@@ -252,13 +252,13 @@ def scenario_move_definition_kit(client=1):
     def forced(label):
         def f():
             st[label] = g._total_rollbacks()
-            return 'force reconcile', g.force_reconcile(client, 20)
+            return 'force reconcile', g.force_reconcile_on(client, 20)
         return f
 
     def forced_happened(label):
         def f():
             gained = g._total_rollbacks() - st.get(label, 0)
-            return gained > 0, f'+{gained} rollbacks after the forced reconcile'
+            return gained > 0, f'+{gained} rollbacks after the forced reconcile ({g._force_on.get("log")})'
         return f
 
     def chain_steps(t0, label):
@@ -406,13 +406,13 @@ def scenario_move_phase2(client=1):
     def forced(label):
         def f():
             st[label] = g._total_rollbacks()
-            return 'force reconcile', g.force_reconcile(client, 20)
+            return 'force reconcile', g.force_reconcile_on(client, 20)
         return f
 
     def forced_happened(label):
         def f():
             gained = g._total_rollbacks() - st.get(label, 0)
-            return gained > 0, f'+{gained} rollbacks after the forced reconcile'
+            return gained > 0, f'+{gained} rollbacks after the forced reconcile ({g._force_on.get("log")})'
         return f
 
     def charge(side, label, t0, t1, want, never, lo, hi):

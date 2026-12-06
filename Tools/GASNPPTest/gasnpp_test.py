@@ -359,6 +359,50 @@ def force_reconcile(client_index, extra_frames=10):
     return True
 
 
+_force_on = {'handle': None}
+
+
+def force_reconcile_on(client_index, extra_frames=10, timeout=1.0):
+    """force_reconcile that lands on `client_index`: np.ForceReconcile is one global cvar under "Run Under One Process", and the first client
+    world that runs its rollback service takes it, which is not always the one asked for (same_class_chain, #111). The cvar is set again every
+    editor tick until that client's rollback counter goes up, or `timeout` seconds pass; another client may take an extra reconcile meanwhile.
+    Returns at once (the wait runs on the slate tick); _force_on['log'] says how it ended."""
+    if client_index == 0:
+        raise RuntimeError('world 0 is the host/server: it has nothing to reconcile, pick a client (index >= 1)')
+    if _force_on['handle'] is not None:
+        unreal.unregister_slate_post_tick_callback(_force_on['handle'])
+        _force_on['handle'] = None
+    comp = local_comp(worlds()[client_index])
+    st = {'rb': comp.get_editor_property('rollback_count') if comp else None, 't0': time.time(), 'tries': 0}
+    _force_on['log'] = f'c{client_index}: waiting'
+
+    def stop(text):
+        _force_on['log'] = text
+        if _force_on['handle'] is not None:
+            unreal.unregister_slate_post_tick_callback(_force_on['handle'])
+            _force_on['handle'] = None
+
+    def tick(_dt):
+        try:
+            c = local_comp(worlds()[client_index])
+            if c is None or st['rb'] is None:
+                return stop(f'c{client_index}: no test component')
+            now_rb = c.get_editor_property('rollback_count')
+            if now_rb > st['rb']:
+                return stop(f"c{client_index} reconciled after {st['tries']} requests (rollbacks {st['rb']} -> {now_rb})")
+            if time.time() - st['t0'] > timeout:
+                return stop(f"c{client_index} did not reconcile in {timeout} s ({st['tries']} requests)")
+            st['tries'] += 1
+            force_reconcile(client_index, extra_frames)
+        except Exception as e:
+            stop(f'c{client_index}: error {e!r}')
+
+    st['tries'] += 1
+    force_reconcile(client_index, extra_frames)
+    _force_on['handle'] = unreal.register_slate_post_tick_callback(tick)
+    return True
+
+
 def server_apply(player_key, effect_class_name):
     """Apply an effect on the authoritative copy only (not predicted by the owning client; on the host's own pawn it is a plain
     local application)."""
@@ -3360,6 +3404,10 @@ def scenario_dodge_blocked_in_hitstun(client=1):
         (TA, lambda: ('A: dodge in hitstun', combat_tap(dodger, dodge))),
         (TA + 1.0, _no_move(run, 'A: blocked in hitstun, nothing moved', TA - 0.05, TA + 1.0)),
         (TA + 1.0, _in_timeline_seen(run, 'A: no timeline started', TA, TA + 1.0, want=False)),
+        # The ground dodge goes along the dodger's facing. In the suite the earlier hit scenarios leave the attacker facing the dodger's side, so the
+        # dodger placed 205 cm ahead of it faces it and B's dodge stopped against it after about 163 cm (690 cm when run alone). The attacker is not
+        # needed after A: it steps 400 cm to the dodger's side, out of the path, and B measures the dodge, not a collision
+        (TA + 1.1, lambda: ('attacker out of the dodge path', _place_near(dodger, akey, (0.0, 400.0)))),
         (TB - 0.05, run.at('B: the hitstun is over', hitstun_over)),
         (TB, lambda: ('B: dodge after the hitstun', combat_tap(dodger, dodge))),
         (TB + 3.0, _landing_pair(run, st, 'B: free dodge', TB - 0.05, TB + 3.0, floor=200.0, tol=2.0)),
@@ -3457,7 +3505,10 @@ def scenario_loadout_change(client=1):
       B  an attack in progress, then Beta: the timeline is cancelled at once, revision 2, WalkSpeed 900 (600 + the spear's 300), a higher jump
       C  a refused loadout (unknown kit; a primary weapon as the additional weapon) changes nothing: revision stays, the running state too
       D  Alpha + the support weapon: accepted, the kit stats stay (support weapons ship without a stats effect), the weapon is listed
-    Reconciles: every accepted change is one out-of-band ability system change (like a grant), so they are listed, not judged."""
+    Reconciles: every accepted change is one out-of-band ability system change (like a grant), so they are listed, not judged.
+    The higher Beta jump is red since 2026-11-24 (issue #111): since the jump designer (owner 2026-11-18) the profile sets the take-off speed and the
+    kit's base JumpVelocity counts only when UGSTN_CombatSettings::StatsReferenceJumpVelocity > 0 (owner 2026-11-28, A); and with the reference set,
+    the authority still showed JumpVelocity base 1350 (the plugin default) after both kits, not their 700 / 900. The apex step reports it."""
     run = _Run('loadout_change', client, judge_reconciles=False)
     key, st, apex, marks = run.key, {}, {}, {}
     # The loadout outlives a scenario (until the PIE session ends): the revisions are counted from the one the authority has at the start
@@ -3502,12 +3553,28 @@ def scenario_loadout_change(client=1):
         return a is not None and b is not None and b[0] > a[0] + 30.0 and abs(a[0] - a[1]) <= 1.0 and abs(b[0] - b[1]) <= 1.0, \
             f'apex Alpha {a}, Beta {b} (authority, owner; Beta must be > Alpha + 30 cm, owner within 1 cm)'
 
+    def jump_attr():
+        """JumpVelocity (base, current) of the pawn's combat attribute set on the authority (diagnostic)"""
+        try:
+            pawn = comps(worlds()[0])[key].get_owner()
+            owners = {pawn.get_path_name()}
+            ps = pawn.get_editor_property('player_state')
+            if ps:
+                owners.add(ps.get_path_name())
+            for a in unreal.ObjectIterator(unreal.GSTN_CombatAttributeSet):
+                if a.get_outer() and a.get_outer().get_path_name() in owners:
+                    d = a.get_editor_property('jump_velocity')
+                    return round(d.get_editor_property('base_value'), 1), round(d.get_editor_property('current_value'), 1)
+        except Exception as e:
+            return f'n/a {e!r}'[:120]
+        return None
+
     def apex_step(label, t0, t1):
         def f():
             hs, _ = _apex_up(run, 'srv', t0 - 0.05, t0, t1)
             hc, _ = _apex_up(run, 'cli', t0 - 0.05, t0, t1)
             apex[label] = (hs, hc)
-            return hs > 20.0, f'{label}: authority {hs:.1f} cm, owner {hc:.1f} cm'
+            return hs > 20.0, f'{label}: authority {hs:.1f} cm, owner {hc:.1f} cm; JumpVelocity (base, current) on the authority {jump_attr()}'
         return run.at(f'{label}: a jump gives an apex', f)
 
     def timeline_cancelled():
@@ -6899,7 +6966,9 @@ def scenario_dodge_feet(client=1):
         (TB - 1.5, lambda: ('dodger back in front of the attacker', (set_damage(dkey, 0), _place_near(client, dkey, (205.0, 0.0))))),
         (TB - 0.1, run.at('B: the dodger is actionable again', lambda: (victim_info(0, dkey)[1] == 0, f'victim info {victim_info(0, dkey)}'))),
         (TB, lambda: ('B: dodge', combat_tap(dodger, dodge))),
-        (TB + 0.1, lambda: ('B: plain attack', (st.__setitem__('tap', _latest_frame(0, akey)), combat_tap(client, attack)))),
+        # The torso hit must land inside the 12-frame window. Tapped 0.1 s after the dodge it landed 11 to 13 frames after the dodge start (the two
+        # presses come from two clients, each with its own jitter): on the edge, red about one suite in three. 0.03 s puts it about 4 frames earlier
+        (TB + 0.03, lambda: ('B: plain attack', (st.__setitem__('tap', _latest_frame(0, akey)), combat_tap(client, attack)))),
         (TB + 0.9, record('B')),
         (TB + 1.5, run.at('B: the torso is hit inside the window', torso_check)),
         (TB + 1.6, cleanup),

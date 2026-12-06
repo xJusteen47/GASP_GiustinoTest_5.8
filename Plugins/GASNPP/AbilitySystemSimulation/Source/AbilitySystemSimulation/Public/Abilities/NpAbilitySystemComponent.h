@@ -343,6 +343,15 @@ public:
 	/** GAS-NPP fork (2026-11-28, lag thread): one log line with the sizes FillSyncState copies every step (np.ASC.Stats) */
 	FString GetSimStateStats() const;
 
+	/**
+	 * GAS-NPP fork (golden replays, #111): writes the live ability system (abilities, effects, attributes, tags, cues) into the state of the
+	 * frame the next tick starts from. A setup made before the first tick (gstn.Replay.WaitForGo: kits given while the clock is held) is
+	 * otherwise only on the live objects, and a tick that starts by restoring its input state (the replay's first-tick snapshot) drops it:
+	 * the kit's abilities were gone at frame 1. Authority only; false when nothing was written
+	 */
+	UFUNCTION(BlueprintCallable, Category = "AbilitySimulation")
+	bool CommitLiveStateToPendingFrame();
+
 protected:
 	
 	void InternalSimulationTick(const FAbilitySystemTimeStep& TimeStep,const FAbilitySystemTickStartData& TickStartData,OUT FAbilitySystemTickEndData& TickEndData);

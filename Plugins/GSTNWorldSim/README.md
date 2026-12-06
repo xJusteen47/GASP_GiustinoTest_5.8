@@ -36,6 +36,7 @@ model's own `NetSerialize`, and an FNV-1a hash of the sync and aux state the tic
 | `gstn.Replay.Stop` | save the recording, or end the playback; the world ending does the same |
 | `gstn.Replay.Info <name>` / `gstn.Replay.Status` | header and stream table of a file / what the replay is doing |
 | `gstn.Replay.MaxMismatchLogs N` | mismatches logged one by one (default 10) |
+| `gstn.Replay.WaitForGo 1` / `gstn.Replay.Go` | the clock also waits, after the players, for `Go` (at most `gstn.Replay.MaxHoldSeconds`): a driver gives kits and loadouts (server writes no state carries, unreplayable inside the match) before frame 1, the same way in both runs. Used by the golden replays (`Tools/CI/Run-Golden.ps1`) |
 
 A playback ends with `GSTN Replay: RESULT OK|DIVERGED hashes=… mismatches=… first=<frame> stream=<key> …`: OK means every compared
 hash matched, so the simulation computed the same state from the same inputs (on another machine: cross-machine determinism).

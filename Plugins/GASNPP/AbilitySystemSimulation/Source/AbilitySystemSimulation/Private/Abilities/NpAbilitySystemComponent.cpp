@@ -3646,6 +3646,17 @@ AController* UNpAbilitySystemComponent::TryGetOwningController()
 	return nullptr;
 }
 
+bool UNpAbilitySystemComponent::CommitLiveStateToPendingFrame()
+{
+	// Not from inside a restore (the live objects are being rewritten from a state) and not on a proxy (its state comes from the server)
+	if (bIsRestoringFrame || !IsOwnerActorAuthoritative())
+	{
+		return false;
+	}
+	// FillSyncState is what every tick writes at its end; the projectiles and the montage player keep the state they have
+	return NetworkPredictionProxy.WriteSyncState<FAbilitySimSyncState>([this](FAbilitySimSyncState& Sync) { FillSyncState(Sync); }, "CommitLiveState") != nullptr;
+}
+
 FString UNpAbilitySystemComponent::GetSimStateStats() const
 {
 	int32 Instances = 0;

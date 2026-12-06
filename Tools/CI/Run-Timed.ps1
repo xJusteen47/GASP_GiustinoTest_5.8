@@ -11,10 +11,12 @@ Output goes to a file; the console gets at most 5 lines. Exit code: 0 OK, 1 FAIL
   Run-Timed.ps1 -Preset Build   -Log Saved\Logs\ci\build.log
   Run-Timed.ps1 -Preset Test    -Log Saved\Logs\ci\test.log -Tests GSTN            (Automation RunTests <filter>)
   Run-Timed.ps1 -Preset Capture -Log Saved\Logs\ci\cap.log  -Script Tools\GASNPPTest\hub_startup.py
+  Run-Timed.ps1 -Preset Validate -Log Saved\Logs\ci\validate.log   (Data Validation of /Game/GSTN/Characters; FAIL on an error not in
+                                                                     Tools\CI\validate-baseline.txt, roadmap #139 P1)
   Run-Timed.ps1 -Kind Test -Log x.log -Exe "C:\path\tool.exe" -ArgLine "arg1 \"arg 2\""     (generic)
   Run-Timed.ps1 -SelfTest
 
-Limits: Build 45 min, Test 30, Capture 15 (override: -MaxMinutes / -MaxSeconds). Silent log limit 10 min (-SilentMinutes /
+Limits: Build 45 min, Test 30, Capture 15, Validate 20 (override: -MaxMinutes / -MaxSeconds). Silent log limit 10 min (-SilentMinutes /
 -SilentSeconds): no growth of the watched file (default = the log) => ESITO: BLOCCATO. Use -WatchFile for a process that
 writes elsewhere (UE: -abslog). The verdict is also written to <Log>.esito (first line "ESITO: ...").
 Engine: env UE_ENGINE_DIR, default C:\Program Files\Epic Games\UE_5.9\Engine.
@@ -44,8 +46,8 @@ the driver's. A TIMEOUT, BLOCCATO or crash after "ESITO: OK" is reported as OK (
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('Build', 'Test', 'Capture')][string]$Preset,
-    [ValidateSet('Build', 'Test', 'Capture')][string]$Kind,
+    [ValidateSet('Build', 'Test', 'Capture', 'Validate')][string]$Preset,
+    [ValidateSet('Build', 'Test', 'Capture', 'Validate')][string]$Kind,
     [string]$Log,
     [string]$Exe,
     [string]$ArgLine = '',
@@ -231,7 +233,11 @@ function Invoke-Timed {
         $j.KillAll()          # always: nothing may outlive the run (editor, workers, python)
     } finally { $j.Close() }
     $secs = [int]((Get-Date) - $t0).TotalSeconds
+    # the editor may quit by itself right after the driver's ESITO, before the loop above read it: read it once more, so a driver FAIL
+    # followed by a clean exit (code 0) is a FAIL, not an OK (#111, preset Validate and the golden replays rely on it)
+    if ($Done -and -not $driver) { $driver = Read-DriverEsito $DoneFile; if (-not $driver) { $driver = Read-DriverEsito $Watch } }
     if (-not $verdict) { $verdict = if ($code -eq 0) { 'OK' } else { 'FAIL' } }
+    if ($driver -eq 'FAIL' -and $verdict -eq 'OK') { $verdict = 'FAIL' }
     # a TIMEOUT / BLOCCATO / crash AFTER the driver wrote ESITO: OK is a shutdown problem, not a failed attempt (rule 5)
     if ($driver -eq 'OK' -and $verdict -ne 'OK') { $verdict = 'OK'; $closed = $true }
     $exit = switch ($verdict) { 'OK' { 0 } 'FAIL' { 1 } 'TIMEOUT' { 124 } 'BLOCCATO' { 125 } }
@@ -412,7 +418,7 @@ if ($SelfTest) {
 # ---- real run ---------------------------------------------------------------------------------------------------------
 if (-not $Kind) { $Kind = if ($Preset) { $Preset } else { 'Test' } }
 if (-not $Log) { Write-Output 'ERRORE: -Log obbligatorio'; exit 2 }
-$limits = @{ Build = 45; Test = 30; Capture = 15 }
+$limits = @{ Build = 45; Test = 30; Capture = 15; Validate = 20 }
 $maxSec = if ($MaxSeconds) { $MaxSeconds } elseif ($MaxMinutes) { $MaxMinutes * 60 } else { $limits[$Kind] * 60 }
 $silentSec = if ($SilentSeconds) { $SilentSeconds } else { $SilentMinutes * 60 }
 $uproject = "$Root\GASP_Giustino2.uproject"
@@ -447,6 +453,19 @@ switch ($Preset) {
     'Test' {
         $Exe = "$eng\Binaries\Win64\UnrealEditor-Cmd.exe"
         $ArgLine = "`"$uproject`" -ExecCmds=`"Automation RunTests $Tests; Quit`" -unattended -nopause -nosplash -nullrhi -nosound -stdout -FullStdOutLogOutput -abslog=`"$Log.ue.log`""
+        if (-not $WatchFile) { $WatchFile = "$Log.ue.log" }
+    }
+    'Validate' {
+        # Headless editor (as Test) running Tools\GAS\validate_characters.py as a gate (VC_GATE=1: it logs "ESITO: OK|FAIL" and quits).
+        # The console splits "py <path>" on spaces and the project folder has one: the script runs from a copy in %TEMP% (it finds the
+        # project through unreal.Paths, not through its own path)
+        $vsrc = Join-Path $Root 'Tools\GAS\validate_characters.py'
+        $vpy = Join-Path ([IO.Path]::GetTempPath()) 'gstn_validate_characters.py'
+        if ($vpy -match ' ') { Write-Output "ERRORE: la cartella temporanea ha uno spazio ($vpy)"; exit 2 }
+        Copy-Item -LiteralPath $vsrc -Destination $vpy -Force
+        $env:VC_GATE = '1'
+        $Exe = "$eng\Binaries\Win64\UnrealEditor-Cmd.exe"
+        $ArgLine = "`"$uproject`" -ExecCmds=`"py $($vpy -replace '\\', '/')`" -unattended -nopause -nosplash -nullrhi -nosound -stdout -FullStdOutLogOutput -abslog=`"$Log.ue.log`""
         if (-not $WatchFile) { $WatchFile = "$Log.ue.log" }
     }
     'Capture' {

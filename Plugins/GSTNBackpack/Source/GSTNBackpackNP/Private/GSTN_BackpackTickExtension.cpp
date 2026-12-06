@@ -122,10 +122,16 @@ void FGSTN_BackpackTickExtension::PushBlockedAttacker(FGSTN_CombatTickContext& C
 			break;
 		}
 	}
-	// The snapshot the attacker step hit against (rewound for a remote player on the authority), else the step snapshot
+	if (!Bounced)
+	{
+		return;
+	}
+	// The snapshot the attacker step hit against (rewound for a remote player on the authority), else the step snapshot. Asked only on a
+	// bounced hit: on the authority the view of a remote player rewinds every lag-compensated actor (RewindActors), so asking for it every
+	// frame cost one rewind per tick for nothing (#111)
 	const FGSTN_StepSnapshot* Snapshot = Context.Services ? Context.Services->GetViewSnapshot() : nullptr;
 	Snapshot = Snapshot ? Snapshot : Context.Snapshot;
-	const FGSTN_SnapshotEntry* Self = Bounced && Snapshot ? Snapshot->Find(Context.EntityId) : nullptr;
+	const FGSTN_SnapshotEntry* Self = Snapshot ? Snapshot->Find(Context.EntityId) : nullptr;
 	if (!Self)
 	{
 		return;
