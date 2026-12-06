@@ -609,12 +609,15 @@ def step_rayman_abp(mesh):
     # The floating hands and feet are the Rayman's limbs, not markers: shown all the time. The capsule shows its markers only while a move's
     # capsule clip plays, and the Rayman has no clips yet, so without this they never appeared (PR #146 check)
     settings.set_editor_property('show_limbs_in_locomotion', True)
+    # Owner 2026-12-06: the Rayman's torso is as wide as its head (36 cm), whatever the kit's hurtboxes measure. Without the override the
+    # Greybox Shape node scaled it to the Playtest hurtboxes (~20.5 cm radius), so the mesh's 18 still drew ~41 cm on screen
+    settings.set_editor_property('body_radius_override', RAYMAN_TORSO_RADIUS)
     cdo.set_editor_property('shape_settings', settings)
     if created:
         cdo.set_editor_property('move_overrides', {})
         cdo.set_editor_property('sequence_move_overrides', {})
     p('rayman_abp:', 'created' if created else 'updated', bp.get_path_name(), 'compile', compiled, 'torso', RAYMAN_TORSO_RADIUS,
-      RAYMAN_TORSO_BOTTOM, RAYMAN_TORSO_TOP, 'limbs always', settings.get_editor_property('show_limbs_in_locomotion'),
+      RAYMAN_TORSO_BOTTOM, RAYMAN_TORSO_TOP, 'body radius override', settings.get_editor_property('body_radius_override'), 'limbs always', settings.get_editor_property('show_limbs_in_locomotion'),
       'move clips', len(cdo.get_editor_property('move_overrides')))
     save(bp.get_path_name().split('.')[0])
     return bp
