@@ -158,9 +158,10 @@ def measure(world, grabber, grabbed):
         r = snap.rotation.rotator()
         row['parked_rot'] = [round(r.pitch, 1), round(r.yaw, 1), round(r.roll, 1)]
         row['parked_feet_vs_floor'] = round(t.z - (bhh or 0.0) - floor, 1)
-        up = snap.rotation.get_up_vector()
-        row['parked_up_z'] = round(up.z, 3)   # 1 = upright, -1 = upside down, 0 = horizontal
-        ends = [t.z + up.z * (bhh or 0.0) * k for k in (-1.0, 1.0)]
+        # The capsule axis' vertical component from the rotator (UE: up.z = cos(pitch) cos(roll)), no Quat API needed
+        up_z = math.cos(math.radians(r.pitch)) * math.cos(math.radians(r.roll))
+        row['parked_up_z'] = round(up_z, 3)   # 1 = upright, -1 = upside down, 0 = horizontal
+        ends = [t.z + up_z * (bhh or 0.0) * k for k in (-1.0, 1.0)]
         row['parked_lowest_vs_floor'] = round(min(ends) - floor, 1)
         row['parked_highest_vs_floor'] = round(max(ends) - floor, 1)
         ga = grabber.get_actor_location()
@@ -381,6 +382,8 @@ def case_gorilla_grabs():
         return
     yield from wait_gorilla_up()
     yield from place_host(0.0, 130.0)
+    st['brain_mark'] = g.mark_log()
+    _console('gstn.Enemy.Debug.Brain 1')
     _console('gstn.Enemy.Debug.Freeze 0')
     _console('gstn.Enemy.Debug.Passive 0')
     for i in range(2400):
@@ -391,7 +394,10 @@ def case_gorilla_grabs():
         yield
     if not _has(_host(0), 'Combat.Link.Role.Grabbed'):
         _console('gstn.Enemy.Debug.Passive 1')
-        _result('gorilla_grabs', {'ok': False, 'why': 'the gorilla did not grab the host in 2400 frames'})
+        brain = [l[-220:] for l in g._read_log_since(st['brain_mark']).splitlines() if 'Brain' in l or 'Grab' in l][-25:]
+        _result('gorilla_grabs', {'ok': False, 'why': 'the gorilla did not grab the host in 2400 frames', 'brain_log': brain,
+                                  'host_tags': [t for t in ('Combat.Immunity.Grab', 'Combat.Link.Linked', 'Combat.State.Hitstun') if _has(_host(0), t)],
+                                  'dist': _safe(lambda: round((_gorilla(0).get_actor_location() - _host(0).get_actor_location()).length()))})
         return
     yield from wait(20)
     yield from hold_and_spin('gorilla_grabs', lambda wi: _gorilla(wi), lambda wi: _host(wi), False)
@@ -444,9 +450,10 @@ def strong_forward(gap=100):
 
 def break_arms():
     broke = {}
-    for i in range(14):
+    for i in range(30):
         yield from wait_gorilla_up()
-        yield from place_host(0.0, 135.0)
+        # Front strikes at the centre pick ArmL first; once it is gone, stand off to the gorilla's right so the sword meets ArmR
+        yield from place_host(25.0 if 'Left' in broke else 0.0, 135.0)
         yield from face_gorilla(4, 0.3)
         yield from strong_forward()
         for side in ('Left', 'Right'):
