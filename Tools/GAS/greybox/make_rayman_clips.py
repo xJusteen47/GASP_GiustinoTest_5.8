@@ -257,14 +257,14 @@ FS_CHOP = {'lean': 30, 'drop': 14, 'fwd': 12, 'arm_l': 35, 'arm_r': 35, 'out_l':
            'leg_l': 35, 'knee_l': 30, 'leg_r': -20, 'knee_r': 20}
 FS_GUARD = dict(GUARD_2H, lean=6)
 AIR_GUARD = dict(AIR, hand_r=(28, 4, 14), arm_l=10, out_l=55, elbow_l=30)
-FAIR_COCK = dict(AIR, hand_r=(-10, 22, 80), arm_l=10, out_l=55, lean=-14, twist=15)
-FAIR_TOP = dict(AIR, hand_r=(30, 4, 68), arm_l=0, out_l=60, lean=-6)
+FAIR_COCK = dict(AIR, hand_r=(-30, 4, 76), arm_l=10, out_l=55, lean=-14, twist=15)
+FAIR_TOP = dict(AIR, hand_r=(36, 4, 62), arm_l=0, out_l=60, lean=-6)
 FAIR_FRONT = dict(AIR, hand_r=(40, 2, 46), arm_l=-10, out_l=60, lean=10)
 FAIR_LOW = dict(AIR, hand_r=(28, 2, 10), arm_l=-20, out_l=65, lean=22, twist=-10, leg_l=60, leg_r=35)
 
 # Rows keyed in frames of the montage's own clip: (name contains, fps of the frames, [(frame, pose)]). Checked before RAYMAN_MOVES.
 RAYMAN_TIMED = [
-    ('overlordref_fsair', 60.0, [(0, AIR), (3, AIR_GUARD), (6, FAIR_COCK), (9, FAIR_TOP), (11, FAIR_FRONT), (13, FAIR_LOW), (28, FAIR_LOW),
+    ('overlordref_fsair', 60.0, [(0, AIR), (6, FAIR_COCK), (9, FAIR_TOP), (11, FAIR_FRONT), (13, FAIR_LOW), (28, FAIR_LOW),
                                  (48, AIR_GUARD), (69, AIR_GUARD)]),
     ('overlordref_fs', 60.0, [(0, IDLE), (3, FS_GUARD), (13, FS_UP), (27, dict(FS_UP, lean=-16)), (31, FS_CHOP), (52, FS_CHOP), (70, FS_GUARD),
                               (90, FS_GUARD)]),
