@@ -218,7 +218,9 @@ def append_rayman_parts(mesh, opts, nose_opts, pos, vcount, parts):
                                  unreal.GeometryScriptPrimitiveOriginMode.CENTER)
     parts.append((start, vcount(), 'head'))
     start = vcount()
-    nose_t = unreal.Transform(location=unreal.Vector(0, RAYMAN_HEAD_RADIUS - 1.5, RAYMAN_HEAD_Z - 1.0), rotation=unreal.Rotator(0, 0, -90))
+    # The cone is built along +Z: roll 90 turns it to +Y (forward). unreal.Rotator's positional order is (roll, pitch, yaw), so the
+    # capsule's Rotator(0, 0, -90) is a yaw that leaves the cone pointing up (PR #146 check: the Rayman's nose stayed inside the head)
+    nose_t = unreal.Transform(location=unreal.Vector(0, RAYMAN_HEAD_RADIUS - 1.5, RAYMAN_HEAD_Z - 1.0), rotation=unreal.Rotator(roll=90.0))
     prims.append_cone(mesh, nose_opts, nose_t, RAYMAN_NOSE_RADIUS, 1.0, RAYMAN_NOSE_LENGTH, 12, 1, True, unreal.GeometryScriptPrimitiveOriginMode.BASE)
     parts.append((start, vcount(), 'head'))
     for bone in MARKER_RADIUS:
@@ -603,12 +605,16 @@ def step_rayman_abp(mesh):
     settings.set_editor_property('capsule_radius', RAYMAN_TORSO_RADIUS)
     settings.set_editor_property('capsule_bottom', RAYMAN_TORSO_BOTTOM)
     settings.set_editor_property('capsule_top', RAYMAN_TORSO_TOP)
+    # The floating hands and feet are the Rayman's limbs, not markers: shown all the time. The capsule shows its markers only while a move's
+    # capsule clip plays, and the Rayman has no clips yet, so without this they never appeared (PR #146 check)
+    settings.set_editor_property('show_limbs_in_locomotion', True)
     cdo.set_editor_property('shape_settings', settings)
     if created:
         cdo.set_editor_property('move_overrides', {})
         cdo.set_editor_property('sequence_move_overrides', {})
     p('rayman_abp:', 'created' if created else 'updated', bp.get_path_name(), 'compile', compiled, 'torso', RAYMAN_TORSO_RADIUS,
-      RAYMAN_TORSO_BOTTOM, RAYMAN_TORSO_TOP, 'move clips', len(cdo.get_editor_property('move_overrides')))
+      RAYMAN_TORSO_BOTTOM, RAYMAN_TORSO_TOP, 'limbs always', settings.get_editor_property('show_limbs_in_locomotion'),
+      'move clips', len(cdo.get_editor_property('move_overrides')))
     save(bp.get_path_name().split('.')[0])
     return bp
 
