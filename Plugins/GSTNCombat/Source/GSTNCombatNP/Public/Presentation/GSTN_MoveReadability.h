@@ -25,7 +25,8 @@ struct GSTNCOMBATNP_API FGSTN_MoveReadabilityExt : public FGSTN_MoveDefinitionEx
 	bool bHitboxBlade = true;
 
 	/**
-	 * A ribbon behind the tip of each hitbox group, over its active frames plus a short wind-up and follow-through (owner 3A: automatic on every move). Off by itself when the move
+	 * A ribbon behind the tip of each hitbox group, over its active frames only (owner 3A: automatic on every move; 2026-12-06: a visible trail
+	 * means an active hitbox). Once the group closes, the ribbon's last particles fade within their short life. Off by itself when the move
 	 * has its own trail window (a Cosmetic Window tagged Cosmetic.Trail), so an authored trail never doubles
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Readability")
@@ -40,15 +41,16 @@ struct GSTNCOMBATNP_API FGSTN_MoveReadabilityExt : public FGSTN_MoveDefinitionEx
 	float TrailWidthScale = 1.f;
 
 	/**
-	 * Frames the trail starts before the first active frame, following where a hitbox on a baked socket (a hand, a foot) will be: the
-	 * wind-up of the swing, so a jab with 2-3 active frames still draws its arc. Hitboxes in root or world space have no swing to follow
+	 * Frames the trail starts before the first active frame, following where a hitbox on a baked socket (a hand, a foot) will be. 0 by
+	 * default (owner 2026-12-06): a visible trail reads as an active hitbox, so only a move that wants it opts in. Hitboxes in root or world
+	 * space have no swing to follow
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Readability", meta = (EditCondition = "bSwingTrail", ClampMin = "0", ClampMax = "30"))
-	int32 TrailLeadInFrames = 4;
+	int32 TrailLeadInFrames = 0;
 
-	/** Frames the trail goes on after the last active frame, on the same socket (the follow-through) */
+	/** Frames the trail goes on after the last active frame, on the same socket. 0 by default, like TrailLeadInFrames */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Readability", meta = (EditCondition = "bSwingTrail", ClampMin = "0", ClampMax = "30"))
-	int32 TrailFollowThroughFrames = 3;
+	int32 TrailFollowThroughFrames = 0;
 
 	/** Use Color below for this move's blade and trail instead of the component's (the kit's) colour */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Readability")
