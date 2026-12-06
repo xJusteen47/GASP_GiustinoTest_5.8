@@ -141,6 +141,14 @@ def _tilt_deg(top, bottom):
 
 
 def measure(world, grabber, grabbed):
+    try:
+        return _measure(world, grabber, grabbed)
+    except Exception:  # noqa: BLE001
+        # One bad read must not end the case: keep the row with the error (run 2 lost every case to one missing method)
+        return {'w': world, 'missing': True, 'error': traceback.format_exc()[-400:]}
+
+
+def _measure(world, grabber, grabbed):
     """One row: where the grabbed is simulated, drawn and parked, against the grabber's floor"""
     if not grabber or not grabbed:
         return {'w': world, 'missing': True}
