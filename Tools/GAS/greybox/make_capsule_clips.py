@@ -286,14 +286,16 @@ def pose_at(keys, frame):
     return dict(keys[-1][1])
 
 
-def write_clip(rig, name, frames, loop, keys):
-    path = '%s/%s' % (DIR, name)
+def write_clip(rig, name, frames, loop, keys, folder=None):
+    """folder: where the clip goes (default DIR; make_rayman_clips.py writes the Rayman's under /Game/GSTN/Greybox/Rayman)"""
+    folder = folder or DIR
+    path = '%s/%s' % (folder, name)
     eal = unreal.EditorAssetLibrary
     if eal.does_asset_exist(path):
         eal.delete_asset(path)
     factory = unreal.AnimSequenceFactory()
     factory.set_editor_property('target_skeleton', rig.skeleton)
-    seq = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, DIR, unreal.AnimSequence, factory)
+    seq = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, folder, unreal.AnimSequence, factory)
     ctrl = seq.get_editor_property('controller')
     ctrl.open_bracket(unreal.Text('greybox capsule clip'), False)
     ctrl.set_frame_rate(unreal.FrameRate(FPS, 1), False)

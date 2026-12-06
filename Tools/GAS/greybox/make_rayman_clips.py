@@ -1,0 +1,310 @@
+"""#141 T2 (owner 2026-12-06): the Rayman's move clips, converted from the capsule's.
+
+The Rayman look (ABP_GSTN_GreyboxRayman, a child of the capsule's anim Blueprint) shows a move through the same MoveOverrides /
+SequenceMoveOverrides as the capsule: reference montage the driver plays -> clip shown at the montage's time. With empty maps it copied the
+driver, and in the dropkick and the stomp the Rayman stood still (owner 2026-12-06: "the feet never come to the chest, the arms never move").
+
+What this script writes (dry run unless GSTN_SAVE=1, like make_capsule_clips.py):
+  /Game/GSTN/Greybox/Rayman/AS_GSTN_Rayman_Move_<montage>   one per move with a Rayman pose row (RAYMAN_MOVES), same length as the montage
+  /Game/GSTN/Greybox/Rayman/AS_GSTN_Rayman_Seq_<sequence>   one per sequence of a move made of several (the dropkick's startup / air loop /
+                                                            land: RAYMAN_ROLES)
+  ABP_GSTN_GreyboxRayman MoveOverrides / SequenceMoveOverrides: the Rayman clips; every other move the capsule has a clip for keeps the
+                                                            capsule's clip (its limbs move a little), so nothing falls back to a still body.
+Report: Saved/Greybox/make_rayman_clips.txt.
+
+Pose language and rig: make_capsule_clips.py (same mannequin skeleton, the Rayman's pieces sit on its bones: torso on the pelvis, head on
+'head', hands and feet on hand_* / foot_*). Unlike the capsule the Rayman's hands and feet are its whole body language, so the poses here
+are wide: feet to the chest, arms flung out.
+
+Timing. A move is keyed in PHASES, not frames, so an LLM (or the owner) edits a pose without counting frames:
+  0 = the clip's start, 1 = the move's first active frame, 2 = the end of the held action (1 + HOLD sim frames), 3 = the clip's end.
+The first active frame comes from the move's timeline (TL_ asset whose Montage is this montage: UGSTN_TimelineUtils.GetFirstActiveFrame,
+timeline frame N = montage time N / 60 * MontagePlayRate); without one, the row's startup share of the clip. A sequence of a multi-sequence
+move is keyed in shares of its own length (0..1) by its role (startup / loop / land, make_capsule_clips.segment_role).
+
+The clips are blocking for the owner's review (frame sheets) and his retouches in the Sequencer; a move made for the prototype from now on has
+its Rayman montage directly as the timeline's Montage and does not pass through here.
+"""
+import os
+import sys
+import time
+
+import unreal
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import make_capsule_clips as mcc  # noqa: E402  (pose language, rig, montage scan; importing it runs nothing)
+
+DIR = '/Game/GSTN/Greybox/Rayman'
+RAYMAN_ABP = '/Game/GSTN/Greybox/ABP_GSTN_GreyboxRayman'
+FPS = mcc.FPS
+SIM_HZ = 60.0
+SAVE = mcc.SAVE
+OUT = unreal.Paths.project_saved_dir() + 'Greybox/make_rayman_clips.txt'
+# RAYMAN_ONLY="dropkick,dair" rebuilds only the rows whose pattern is listed (the others keep their clip on disk and in the map)
+ONLY = [s.strip().lower() for s in os.environ.get('RAYMAN_ONLY', '').split(',') if s.strip()]
+
+lines = []
+errors = []
+
+
+def p(*a):
+    lines.append(' '.join(str(x) for x in a))
+
+
+def fail(msg):
+    errors.append(msg)
+    p('ERROR', msg)
+
+
+# The shared helpers (rig, write_clip, montage scan) report into this script's report
+mcc.p = p
+mcc.fail = fail
+
+
+# ------------------------------------------------------------------------------------------------------------------------- poses
+# make_capsule_clips pose keys (degrees about the character's axes): lean/tilt (+ forward), leg (+ knee forward), knee (+ foot back),
+# arm (+ hand forward; 90 = pointing ahead, 180 = overhead), out (+ arm away from the body), elbow (+ bent), head (+ looks down).
+AIR = mcc.AIR_A
+IDLE = mcc.IDLE
+
+# Dropkick (owner: "the feet come to the chest in the windup, then both go out"). Hitboxes: sweet spot on both soles, legs together
+# (setup_dropkick_hitboxes.py), so the feet travel together and end in line with the lying body.
+# The Rayman draws no knees, only the feet: a pose is judged by where the feet land (thigh 45 cm, calf 45 cm on the mannequin). Tuck:
+# thigh nearly up, shin pointing ahead, so the feet sit in front of the torso at mid height, ~40 cm ahead of the hips.
+DK_TUCK = {'lean': -15, 'head': 12, 'leg_l': 165, 'knee_l': 120, 'leg_r': 168, 'knee_r': 122,
+           'arm_l': 100, 'arm_r': 100, 'out_l': 45, 'out_r': 45, 'elbow_l': 60, 'elbow_r': 60}
+DK_COIL = {'tilt': -30, 'lean': -15, 'head': 18, 'leg_l': 175, 'knee_l': 115, 'leg_r': 177, 'knee_r': 117,
+           'arm_l': 125, 'arm_r': 125, 'out_l': 55, 'out_r': 55, 'elbow_l': 45, 'elbow_r': 45}
+# Lying back, legs straight ahead in line with the body, arms flung back past the head: one line from the soles to the hands
+DK_KICK = {'tilt': -72, 'lean': -25, 'head': 25, 'leg_l': 14, 'knee_l': 0, 'leg_r': 10, 'knee_r': 0,
+           'arm_l': 150, 'arm_r': 150, 'out_l': 35, 'out_r': 35, 'elbow_l': 15, 'elbow_r': 15}
+DK_KICK_B = dict(DK_KICK, knee_l=12, knee_r=8, out_l=48, out_r=48, arm_l=140, arm_r=140)
+DK_LAND = dict(DK_KICK, tilt=-55, lean=-10, leg_l=50, knee_l=80, leg_r=55, knee_r=85, arm_l=95, arm_r=95, out_l=65, out_r=65, elbow_l=30,
+               elbow_r=30)
+
+# Stomp = the Overlord's down air (owner: "the knees come up, then the feet go down", the arms balance): both knees pulled to the chest
+# with the arms up, then both feet driven straight down with the arms flung out and up
+ST_TUCK = {'lean': 8, 'head': 15, 'leg_l': 150, 'knee_l': 140, 'leg_r': 150, 'knee_r': 140,
+           'arm_l': 150, 'arm_r': 150, 'out_l': 35, 'out_r': 35, 'elbow_l': 40, 'elbow_r': 40}
+ST_COIL = dict(ST_TUCK, lean=14, head=22, leg_l=160, knee_l=150, leg_r=160, knee_r=150, arm_l=165, arm_r=165, out_l=28, out_r=28)
+ST_STOMP = {'lean': -4, 'head': 25, 'leg_l': -4, 'knee_l': 0, 'leg_r': -4, 'knee_r': 0,
+            'arm_l': 40, 'arm_r': 40, 'out_l': 85, 'out_r': 85, 'elbow_l': 10, 'elbow_r': 10}
+ST_STOMP_B = dict(ST_STOMP, arm_l=30, arm_r=30, out_l=95, out_r=95, knee_l=6, knee_r=6)
+# Its landings: a deep crouch over the feet, arms out wide, then up
+ST_LAND = {'drop': 28, 'lean': 28, 'head': -8, 'leg_l': 70, 'knee_l': 110, 'leg_r': 70, 'knee_r': 110,
+           'arm_l': 35, 'arm_r': 35, 'out_l': 75, 'out_r': 75, 'elbow_l': 20, 'elbow_r': 20}
+ST_LAND_B = dict(ST_LAND, drop=12, lean=12, leg_l=35, knee_l=55, leg_r=35, knee_r=55, out_l=55, out_r=55)
+
+# Rows: (name contains, startup share without a timeline, HOLD sim frames, [(phase, pose)]). First matching row wins: specific first.
+RAYMAN_MOVES = [
+    ('dairland', 0.05, 6, [(0.0, ST_STOMP), (1.0, ST_LAND), (2.0, ST_LAND), (2.6, ST_LAND_B), (3.0, IDLE)]),
+    ('dropkick', 0.4, 10, [(0.0, AIR), (0.45, DK_TUCK), (0.8, DK_COIL), (1.0, DK_KICK), (2.0, DK_KICK_B), (2.5, DK_LAND), (3.0, AIR)]),
+    ('dair', 0.4, 8, [(0.0, AIR), (0.4, ST_TUCK), (0.85, ST_COIL), (1.0, ST_STOMP), (2.0, ST_STOMP_B), (2.5, ST_TUCK), (3.0, AIR)]),
+]
+
+# Multi-sequence moves: role -> [(share of the sequence, pose)]. The loop repeats in the air while the move falls.
+RAYMAN_ROLES = {
+    'dropkick': {
+        'startup': [(0.0, AIR), (0.45, DK_TUCK), (0.8, DK_COIL), (1.0, DK_KICK)],
+        'loop': [(0.0, DK_KICK), (0.5, DK_KICK_B), (1.0, DK_KICK)],
+        'land': [(0.0, DK_KICK), (0.2, DK_LAND), (1.0, IDLE)],
+    },
+}
+
+
+def row_for(name):
+    low = name.lower()
+    for row in RAYMAN_MOVES:
+        if row[0] in low:
+            return row
+    return None
+
+
+def wanted(pattern):
+    return not ONLY or pattern in ONLY
+
+
+# ------------------------------------------------------------------------------------------------------------------------ timing
+def first_active_by_montage():
+    """montage path -> earliest first active frame in clip seconds, from every TL_ asset that plays it"""
+    reg = unreal.AssetRegistryHelpers.get_asset_registry()
+    reg.search_all_assets(True)
+    out = {}
+    for data in reg.get_assets_by_path('/Game/GSTN', recursive=True):
+        if str(data.asset_class_path.asset_name) != 'GSTN_CombatTimeline':
+            continue
+        try:
+            asset = data.get_asset()
+            tl = asset.get_editor_property('data')
+            montage = tl.get_editor_property('montage')
+            if not montage:
+                continue
+            first = unreal.GSTN_TimelineUtils.get_first_active_frame(tl)
+            if first <= 0:
+                continue
+            rate = float(tl.get_editor_property('montage_play_rate')) or 1.0
+            seconds = first / SIM_HZ * rate
+            key = montage.get_path_name().split('.')[0]
+            if key not in out or seconds < out[key][0]:
+                out[key] = (seconds, rate, str(data.asset_name))
+        except Exception as exc:
+            p('timeline', data.asset_name, 'unreadable:', exc)
+    return out
+
+
+def phase_keys(frames, active_frame, hold_frames, phases):
+    """[(frame, pose)] from [(phase, pose)]: 0 start, 1 first active, 2 first active + hold, 3 end (piecewise linear)"""
+    a = min(max(1, active_frame), frames - 2)
+    b = min(max(a + 1, a + hold_frames), frames - 1)
+    marks = [0.0, float(a), float(b), float(frames)]
+    out = []
+    for phase, pose in phases:
+        i = min(int(phase), 2)
+        f = marks[i] + (marks[i + 1] - marks[i]) * (phase - i)
+        f = int(round(f))
+        if out and f <= out[-1][0]:
+            f = out[-1][0] + 1
+        if out and f >= frames and out[-1][0] >= frames:
+            out[-1] = (frames, pose)  # a clip too short for every key: the later key wins the last frame
+            continue
+        out.append((min(f, frames), pose))
+    if out[-1][0] < frames:
+        out.append((frames, out[-1][1]))
+    return out
+
+
+def share_keys(frames, shares):
+    out = []
+    for share, pose in shares:
+        f = int(round(share * frames))
+        if out and f <= out[-1][0]:
+            f = out[-1][0] + 1
+        out.append((min(f, frames), pose))
+    return out
+
+
+# ------------------------------------------------------------------------------------------------------------------------- build
+def existing_capsule_clip(name):
+    path = '%s/%s' % (mcc.DIR, name)
+    return unreal.load_asset(path) if unreal.EditorAssetLibrary.does_asset_exist(path) else None
+
+
+def run():
+    p('make_rayman_clips', time.strftime('%Y-%m-%d %H:%M:%S'), 'SAVE' if SAVE else 'DRY RUN', 'only', ONLY or 'all')
+    mannequin = unreal.EditorAssetLibrary.load_asset(mcc.MANNEQUIN)
+    rig = mcc.Rig(mannequin.get_editor_property('skeleton'))
+    actives = first_active_by_montage()
+    p('timelines with a montage and an active frame:', len(actives))
+    overrides, sequence_overrides = {}, {}
+    covered = set()
+    made = 0
+    for path in mcc.find_montages():
+        montage = unreal.EditorAssetLibrary.load_asset(path)
+        name = montage.get_name()
+        row = row_for(name)
+        sequences = mcc.segment_sequences(montage)
+        length = montage.get_play_length()
+        frames = max(3, int(round(length * FPS)))
+        if row and not wanted(row[0]):
+            row = None
+            existing = '%s/AS_GSTN_Rayman_Move_%s' % (DIR, name)
+            if unreal.EditorAssetLibrary.does_asset_exist(existing):
+                overrides[montage] = unreal.load_asset(existing)
+                for sequence in sequences if len(sequences) > 1 else []:
+                    seq_path = '%s/AS_GSTN_Rayman_Seq_%s' % (DIR, sequence.get_name())
+                    if unreal.EditorAssetLibrary.does_asset_exist(seq_path):
+                        sequence_overrides[sequence] = unreal.load_asset(seq_path)
+                        covered.add(sequence.get_path_name().split('.')[0])
+                p('move', name, 'keeps its Rayman clips (not in RAYMAN_ONLY)')
+                continue
+        if not row:
+            # No Rayman pose yet: the capsule's clip (or the greybox clip the montage itself plays)
+            played = mcc.first_segment_sequence(montage)
+            clip = played if played and played.get_name().startswith('AS_GSTN_Greybox_') else existing_capsule_clip('AS_GSTN_Greybox_Move_' + name)
+            if clip:
+                overrides[montage] = clip
+            for sequence in sequences if len(sequences) > 1 else []:
+                seq_clip = existing_capsule_clip('AS_GSTN_Greybox_Seq_' + sequence.get_name())
+                if seq_clip:
+                    sequence_overrides[sequence] = seq_clip
+                    covered.add(sequence.get_path_name().split('.')[0])
+            p('move', name, 'capsule clip', clip.get_name() if clip else 'none (copies the driver)')
+            continue
+        pattern, startup_share, hold, phases = row
+        key = path.split('.')[0]
+        if key in actives:
+            seconds, rate, tl_name = actives[key]
+            active = int(round(seconds * FPS))
+            source = 'timeline %s (rate %.2f)' % (tl_name, rate)
+        else:
+            active = int(round(frames * startup_share))
+            source = 'startup share %.2f (no timeline found)' % startup_share
+        hold_clip = max(1, int(round(hold / SIM_HZ * (actives[key][1] if key in actives else 1.0) * FPS)))
+        keys = phase_keys(frames, active, hold_clip, phases)
+        overrides[montage] = mcc.write_clip(rig, 'AS_GSTN_Rayman_Move_' + name, frames, False, keys, folder=DIR)
+        made += 1
+        p('move', name, 'row', pattern, 'frames', frames, 'first active', active, 'from', source, 'keys', [k[0] for k in keys])
+        if len(sequences) > 1 and pattern in RAYMAN_ROLES:
+            for index, sequence in enumerate(sequences):
+                role = mcc.segment_role(sequence.get_name(), index, len(sequences))
+                shares = RAYMAN_ROLES[pattern].get(role)
+                if not shares:
+                    fail('%s: no Rayman keys for role %s of %s' % (pattern, role, sequence.get_name()))
+                    continue
+                seq_frames = max(2, int(round(sequence.get_play_length() * FPS)))
+                seq_keys = share_keys(seq_frames, shares)
+                sequence_overrides[sequence] = mcc.write_clip(rig, 'AS_GSTN_Rayman_Seq_' + sequence.get_name(), seq_frames, role == 'loop',
+                                                              seq_keys, folder=DIR)
+                covered.add(sequence.get_path_name().split('.')[0])
+                made += 1
+                p('  segment', sequence.get_name(), 'role', role, 'frames', seq_frames, 'keys', [k[0] for k in seq_keys])
+        elif len(sequences) > 1:
+            fail('%s has %d sequences but RAYMAN_ROLES has no %s entry: its segments would show the montage clip' % (name, len(sequences), pattern))
+        else:
+            played = mcc.first_segment_sequence(montage)
+            if played and played not in sequence_overrides:
+                sequence_overrides[played] = overrides[montage]
+                covered.add(played.get_path_name().split('.')[0])
+    # Sequences played as dynamic montages (the Playtest jab): the capsule's clip for each
+    for path in mcc.find_sequences(covered):
+        sequence = unreal.EditorAssetLibrary.load_asset(path)
+        clip = existing_capsule_clip('AS_GSTN_Greybox_Seq_' + sequence.get_name()) if sequence else None
+        if clip:
+            sequence_overrides[sequence] = clip
+            p('sequence', sequence.get_name(), 'capsule clip', clip.get_name())
+    write_overrides(overrides, sequence_overrides)
+    p('Rayman clips written:', made, '| move overrides', len(overrides), '| sequence overrides', len(sequence_overrides))
+    p('RESULT:', 'PASS' if not errors else 'FAIL (%d errors)' % len(errors))
+
+
+def write_overrides(overrides, sequence_overrides):
+    bp = unreal.EditorAssetLibrary.load_asset(RAYMAN_ABP)
+    if not bp:
+        fail('%s missing: run setup_greybox_assets.py steps rayman, rayman_abp first' % RAYMAN_ABP)
+        return
+    cdo = unreal.get_default_object(unreal.BlueprintEditorLibrary.generated_class(bp))
+    # Replaced, not merged: the maps are generated (this script is their only writer), so a renamed or removed move does not linger
+    cdo.set_editor_property('move_overrides', dict(overrides))
+    cdo.set_editor_property('sequence_move_overrides', dict(sequence_overrides))
+    unreal.BlueprintEditorLibrary.compile_blueprint(bp)
+    if SAVE:
+        unreal.EditorAssetLibrary.save_asset(RAYMAN_ABP, only_if_is_dirty=False)
+
+
+def main():
+    try:
+        run()
+    except Exception as exc:
+        import traceback
+        fail('exception: %s' % exc)
+        p(traceback.format_exc())
+    os.makedirs(os.path.dirname(OUT), exist_ok=True)
+    with open(OUT, 'w', encoding='utf-8') as f:
+        f.write('\n'.join(lines) + '\n')
+    print('[make_rayman_clips] %s, report %s' % ('PASS' if not errors else 'FAIL %d: %s' % (len(errors), errors[0][:160]), OUT))
+
+
+if __name__ != 'make_rayman_clips':
+    main()
