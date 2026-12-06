@@ -348,6 +348,7 @@ def case_dummy():
         _result('dummy', {'ok': False, 'why': 'no hub dummy on the server'})
         return
     _log(f'dummy {dkey} placed at {h._place_ahead(0, dkey, 95.0)}')
+    _log(f'dummy long hold: {long_hold(g.comps(W(0))[dkey].get_owner())}')
     yield from wait(40)
     grabbed = yield from grab_tap()
     if not grabbed:
@@ -371,7 +372,11 @@ def case_gorilla():
     if not _has(_gorilla(0), 'Combat.Part.Effect.ArmLost.Left') or not _has(_gorilla(0), 'Combat.Part.Effect.ArmLost.Right'):
         _result('gorilla', {'ok': False, 'why': 'arms not broken'})
         return
+    yield from wait(30)
+    _log(f'gorilla home: {gorilla_home()}')
+    yield from wait(60)
     yield from wait_gorilla_up()
+    _log(f'gorilla long hold: {long_hold(_gorilla(0))}')
     yield from place_host(0.0, 115.0)
     yield from face_gorilla(8, 0.3)
     grabbed = yield from grab_tap()
@@ -388,7 +393,10 @@ def case_gorilla_grabs():
     if not gor:
         _result('gorilla_grabs', {'ok': False, 'why': 'no gorilla'})
         return
+    _log(f'gorilla home: {gorilla_home()}')
+    yield from wait(60)
     yield from wait_gorilla_up()
+    _log(f'host long hold: {long_hold(_host(0))}')
     yield from place_host(0.0, 130.0)
     st['brain_mark'] = g.mark_log()
     _console('gstn.Enemy.Debug.Brain 1')
@@ -416,6 +424,26 @@ def case_gorilla_grabs():
 # The gorilla steps, as gorilla_pie.py does them (that script registers its own driver on import, so they are repeated here)
 def _yaw(a):
     return a.get_actor_rotation().yaw
+
+
+def _test_comp(actor):
+    return actor.get_component_by_class(unreal.GSTN_GASNPPTestComponent) if actor else None
+
+
+def long_hold(actor):
+    """300 % on the grabbed before the grab: Ganondorf's grab time is 90 + 1.7 x %, so ~600 frames instead of ~90 (run 3: the dummy escaped,
+    reason 8, on the 5th frame of the spin; gstn.Grab.MaxHoldFrames only caps the hold, it never lengthens it)"""
+    return _safe(lambda: _test_comp(actor).server_set_damage_percent(300.0))
+
+
+def gorilla_home():
+    """Back to where it spawned, still, at 0 %: after the arm breaks the light gorilla can fly off the hub (run 3: 350 m away, Tumble forever)"""
+    home = st.get('gorilla_home')
+    gor = _gorilla(0)
+    if not home or not gor:
+        return 'no home'
+    _safe(lambda: _test_comp(gor).server_set_damage_percent(0.0))
+    return _safe(lambda: _test_comp(gor).server_teleport_exact(unreal.Vector(home.x, home.y, home.z + 2.0)))
 
 
 def place_host(offset_deg, distance):
@@ -478,6 +506,7 @@ def scenario():
             break
         yield
     yield from wait(30)
+    st['gorilla_home'] = _gorilla(0).get_actor_location() if _gorilla(0) else None
     _result('setup', {'kit': _safe(lambda: h.kit(0, 'KIT_Test_Playtest')), 'gorilla': _safe(lambda: _gorilla(0).get_name()),
                       'dummies': _safe(lambda: h.dummies()[:3])})
     yield from wait(60)
