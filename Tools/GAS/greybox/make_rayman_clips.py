@@ -63,6 +63,45 @@ mcc.p = p
 mcc.fail = fail
 
 
+# ------------------------------------------------------------------------------------------------------------------------ feet IK
+# The Rayman draws no knees, only the feet, so a pose may place a foot directly: 'foot_l' / 'foot_r' = (forward, up) in cm from the hip, in
+# the body's frame (it turns with tilt / lean). resolve() turns it into leg / knee angles before the clip is keyed (v2, owner review of v1:
+# "the feet reach the hips, not the chest": angles alone left them low). The knee may bend the wrong way on the hidden skeleton: only the
+# foot sphere shows, and the foot then travels up IN FRONT of the body instead of swinging behind it.
+THIGH_CM, CALF_CM = 45.0, 45.0
+
+
+def leg_ik(forward, up, thigh=None, calf=None):
+    """(leg, knee) degrees for a foot at (forward, up) cm from the hip in the body frame (make_capsule_clips angle convention)"""
+    import math
+    l1, l2 = thigh or THIGH_CM, calf or CALF_CM
+    dist = max(abs(l1 - l2) + 1.0, min(l1 + l2 - 0.5, math.hypot(forward, up)))
+    phi = math.degrees(math.atan2(forward, -up))  # angle from straight down, forward positive
+    alpha = math.degrees(math.acos(max(-1.0, min(1.0, (l1 * l1 + dist * dist - l2 * l2) / (2.0 * l1 * dist)))))
+    leg = phi + alpha  # natural knee (foot behind the knee line)
+    if leg > 175.0:
+        leg = phi - alpha  # thigh would go up behind the body: keep it in front, knee bent the other way (hidden)
+    # calf direction from the knee to the foot
+    kx, kz = l1 * math.sin(math.radians(leg)), -l1 * math.cos(math.radians(leg))
+    calf_dir = math.degrees(math.atan2(forward - kx, -(up - kz)))
+    knee = leg - calf_dir
+    while knee > 180.0:
+        knee -= 360.0
+    while knee < -180.0:
+        knee += 360.0
+    return leg, knee
+
+
+def resolve(pose):
+    """A pose with foot_* places replaced by leg_* / knee_* angles"""
+    out = dict(pose)
+    for side in ('l', 'r'):
+        place = out.pop('foot_' + side, None)
+        if place is not None:
+            out['leg_' + side], out['knee_' + side] = leg_ik(*place)
+    return out
+
+
 # ------------------------------------------------------------------------------------------------------------------------- poses
 # make_capsule_clips pose keys (degrees about the character's axes): lean/tilt (+ forward), leg (+ knee forward), knee (+ foot back),
 # arm (+ hand forward; 90 = pointing ahead, 180 = overhead), out (+ arm away from the body), elbow (+ bent), head (+ looks down).
@@ -71,24 +110,25 @@ IDLE = mcc.IDLE
 
 # Dropkick (owner: "the feet come to the chest in the windup, then both go out"). Hitboxes: sweet spot on both soles, legs together
 # (setup_dropkick_hitboxes.py), so the feet travel together and end in line with the lying body.
-# The Rayman draws no knees, only the feet: a pose is judged by where the feet land (thigh 45 cm, calf 45 cm on the mannequin). Tuck:
-# thigh nearly up, shin pointing ahead, so the feet sit in front of the torso at mid height, ~40 cm ahead of the hips.
-DK_TUCK = {'lean': -15, 'head': 12, 'leg_l': 165, 'knee_l': 120, 'leg_r': 168, 'knee_r': 122,
-           'arm_l': 100, 'arm_r': 100, 'out_l': 45, 'out_r': 45, 'elbow_l': 60, 'elbow_r': 60}
-DK_COIL = {'tilt': -30, 'lean': -15, 'head': 18, 'leg_l': 175, 'knee_l': 115, 'leg_r': 177, 'knee_r': 117,
-           'arm_l': 125, 'arm_r': 125, 'out_l': 55, 'out_r': 55, 'elbow_l': 45, 'elbow_r': 45}
-# Lying back, legs straight ahead in line with the body, arms flung back past the head: one line from the soles to the hands
-DK_KICK = {'tilt': -72, 'lean': -25, 'head': 25, 'leg_l': 14, 'knee_l': 0, 'leg_r': 10, 'knee_r': 0,
-           'arm_l': 150, 'arm_r': 150, 'out_l': 35, 'out_r': 35, 'elbow_l': 15, 'elbow_r': 15}
-DK_KICK_B = dict(DK_KICK, knee_l=12, knee_r=8, out_l=48, out_r=48, arm_l=140, arm_r=140)
+# v2 (review of v1): feet placed by IK at the chest, in front of the 18 cm torso; on the kick the legs level with the body (v1 had them
+# ~20 deg above it, over the hitboxes) and the arms straight past the head.
+DK_TUCK = {'lean': -15, 'head': 12, 'foot_l': (30, 34), 'foot_r': (32, 30),
+           'arm_l': 110, 'arm_r': 110, 'out_l': 40, 'out_r': 40, 'elbow_l': 60, 'elbow_r': 60}
+DK_COIL = {'tilt': -30, 'lean': -15, 'head': 18, 'foot_l': (26, 42), 'foot_r': (28, 38),
+           'arm_l': 140, 'arm_r': 140, 'out_l': 45, 'out_r': 45, 'elbow_l': 40, 'elbow_r': 40}
+# Lying back, legs straight ahead level with the body, arms straight back past the head: one line from the soles to the hands
+DK_KICK = {'tilt': -72, 'lean': -25, 'head': 25, 'leg_l': -5, 'knee_l': 0, 'leg_r': -9, 'knee_r': 0,
+           'arm_l': 175, 'arm_r': 175, 'out_l': 18, 'out_r': 18, 'elbow_l': 0, 'elbow_r': 0}
+DK_KICK_B = dict(DK_KICK, knee_l=12, knee_r=8, out_l=28, out_r=28, arm_l=168, arm_r=168)
 DK_LAND = dict(DK_KICK, tilt=-55, lean=-10, leg_l=50, knee_l=80, leg_r=55, knee_r=85, arm_l=95, arm_r=95, out_l=65, out_r=65, elbow_l=30,
                elbow_r=30)
 
-# Stomp = the Overlord's down air (owner: "the knees come up, then the feet go down", the arms balance): both knees pulled to the chest
-# with the arms up, then both feet driven straight down with the arms flung out and up
-ST_TUCK = {'lean': 8, 'head': 15, 'leg_l': 150, 'knee_l': 140, 'leg_r': 150, 'knee_r': 140,
-           'arm_l': 150, 'arm_r': 150, 'out_l': 35, 'out_r': 35, 'elbow_l': 40, 'elbow_r': 40}
-ST_COIL = dict(ST_TUCK, lean=14, head=22, leg_l=160, knee_l=150, leg_r=160, knee_r=150, arm_l=165, arm_r=165, out_l=28, out_r=28)
+# Stomp = the Overlord's down air (owner: "the knees come up, then the feet go down", the arms balance): both feet pulled up to the chest
+# with the arms overhead, then both feet driven straight down with the arms flung out to the sides
+ST_TUCK = {'lean': 8, 'head': 15, 'foot_l': (24, 30), 'foot_r': (24, 30),
+           'arm_l': 165, 'arm_r': 165, 'out_l': 22, 'out_r': 22, 'elbow_l': 30, 'elbow_r': 30}
+ST_COIL = dict(ST_TUCK, lean=14, head=22, foot_l=(22, 38), foot_r=(22, 38), arm_l=175, arm_r=175, out_l=15, out_r=15, elbow_l=20,
+               elbow_r=20)
 ST_STOMP = {'lean': -4, 'head': 25, 'leg_l': -4, 'knee_l': 0, 'leg_r': -4, 'knee_r': 0,
             'arm_l': 40, 'arm_r': 40, 'out_l': 85, 'out_r': 85, 'elbow_l': 10, 'elbow_r': 10}
 ST_STOMP_B = dict(ST_STOMP, arm_l=30, arm_r=30, out_l=95, out_r=95, knee_l=6, knee_r=6)
@@ -207,7 +247,7 @@ def write_once(rig, name, frames, loop, keys):
         else:
             p('clip', name, 'already written in this run: reused')
         return clip
-    clip = mcc.write_clip(rig, name, frames, loop, keys, folder=DIR)
+    clip = mcc.write_clip(rig, name, frames, loop, [(f, resolve(pose)) for f, pose in keys], folder=DIR)
     _written[name] = (clip, sig)
     return clip
 
