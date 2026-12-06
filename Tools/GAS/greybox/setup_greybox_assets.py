@@ -63,13 +63,14 @@ RED_MARKERS = {'hand_l', 'hand_r'}
 RIGID_BODY = os.environ.get('GREYBOX_RIGID_BODY', '1') != '0'
 # Rayman (#141 T2, owner 2026-12-06): proportions of the adult Link of the Ocarina of Time remake for Switch 2 (reference only, no look),
 # measured on the owner's front view in fractions of the height H (~6.4 heads), here for H = 180 cm (the mannequin). Torso 0.39-0.81 H,
-# radius 0.11 H; head 0.16 H tall, centre at 0.92 H; hands radius ~0.035 H (a bit bigger so they read), feet ~0.055 H. Hands and feet sit
+# radius 0.11 H; head 0.16 H tall, centre at 0.92 H (owner 2026-12-06 after the first look: bigger, at least 36 cm across, so 18 cm radius,
+# centre raised to 168 to keep a small gap over the torso); hands radius ~0.035 H (a bit bigger so they read), feet ~0.055 H. Hands and feet sit
 # on the mannequin's hand / foot bones, so their rest place is the driver's. RAYMAN_SHAPE="torso_radius,torso_bottom,torso_top,head_radius,
 # head_z,hand_radius,foot_radius" overrides (cm above the feet). Step rayman_abp writes the torso numbers into ABP_GSTN_GreyboxRayman.
-_rayman = [float(v) for v in os.environ.get('RAYMAN_SHAPE', '20,70,146,13,165,7.5,10').split(',')]
+_rayman = [float(v) for v in os.environ.get('RAYMAN_SHAPE', '20,70,146,18,168,7.5,10').split(',')]
 RAYMAN_TORSO_RADIUS, RAYMAN_TORSO_BOTTOM, RAYMAN_TORSO_TOP, RAYMAN_HEAD_RADIUS, RAYMAN_HEAD_Z, RAYMAN_HAND_RADIUS, RAYMAN_FOOT_RADIUS = _rayman
-RAYMAN_NOSE_LENGTH = 9.0
-RAYMAN_NOSE_RADIUS = 3.5
+RAYMAN_NOSE_LENGTH = 11.0
+RAYMAN_NOSE_RADIUS = 4.5
 BODY_CHAIN = ['root', 'pelvis', 'spine_01', 'spine_03', 'spine_05', 'neck_01', 'head']
 
 STATES = ['Idle', 'RunStart', 'Run', 'RunStop', 'Skid', 'Air', 'Crouch']
