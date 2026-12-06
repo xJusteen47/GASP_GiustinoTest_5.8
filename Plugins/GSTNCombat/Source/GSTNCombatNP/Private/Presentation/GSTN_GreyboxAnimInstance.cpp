@@ -974,6 +974,84 @@ void UGSTN_GreyboxAnimInstance::UpdateMoveOverride()
 		LastOverrideClip = nullptr;
 		LastOverrideWeight = 0.f;
 	}
+	UpdateStatePose();
+}
+
+int32 UGSTN_GreyboxAnimInstance::ChooseStatePose_Implementation(const FGameplayTagContainer& OwnerTags, int32 Matched)
+{
+	return Matched;
+}
+
+void UGSTN_GreyboxAnimInstance::UpdateStatePose()
+{
+	if (StatePoses.IsEmpty())
+	{
+		return;
+	}
+	// A move clip (or its fade-out) wins: the state pose restarts once the move is over
+	const bool bMoveShown = Shape.OverrideClip && Shape.OverrideWeight > 0.f;
+	int32 Wanted = INDEX_NONE;
+	if (!bMoveShown)
+	{
+		const UAbilitySystemComponent* ASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(GetOwningActor());
+		FGameplayTagContainer OwnerTags;
+		if (ASC)
+		{
+			ASC->GetOwnedGameplayTags(OwnerTags);
+		}
+		int32 Matched = INDEX_NONE;
+		for (int32 Index = 0; Index < StatePoses.Num() && Matched == INDEX_NONE; ++Index)
+		{
+			if (StatePoses[Index].Tag.IsValid() && OwnerTags.HasTag(StatePoses[Index].Tag))
+			{
+				Matched = Index;
+			}
+		}
+		Wanted = ChooseStatePose(OwnerTags, Matched);
+		if (!StatePoses.IsValidIndex(Wanted))
+		{
+			Wanted = INDEX_NONE;
+		}
+	}
+	if (LoadedStatePoses.Num() != StatePoses.Num())
+	{
+		LoadedStatePoses.Init(nullptr, StatePoses.Num());
+	}
+	if (Wanted != INDEX_NONE && !LoadedStatePoses[Wanted])
+	{
+		// A synchronous load of a small clip, once, presentation only (as the move clips)
+		LoadedStatePoses[Wanted] = StatePoses[Wanted].Clip.LoadSynchronous();
+		if (!LoadedStatePoses[Wanted])
+		{
+			Wanted = INDEX_NONE;
+		}
+	}
+	if (Wanted != INDEX_NONE && Wanted != StatePoseIndex)
+	{
+		// A new state: its clip from the start; the weight carries over so a switch between two poses does not pop
+		StatePoseIndex = Wanted;
+		StatePoseTime = 0.f;
+	}
+	const int32 Shown = StatePoseIndex;
+	if (Shown == INDEX_NONE)
+	{
+		return;
+	}
+	const float BlendSeconds = FMath::Max(StatePoses[Shown].BlendFrames, 0.f) / 60.f;
+	const float Step = BlendSeconds > 0.f ? LastDeltaSeconds / BlendSeconds : 1.f;
+	StatePoseWeight = FMath::Clamp(StatePoseWeight + (Wanted != INDEX_NONE ? Step : -Step), 0.f, 1.f);
+	if (StatePoseWeight <= 0.f || bMoveShown)
+	{
+		StatePoseIndex = INDEX_NONE;
+		StatePoseWeight = bMoveShown ? 0.f : StatePoseWeight;
+		return;
+	}
+	const UAnimSequenceBase* Clip = LoadedStatePoses[Shown];
+	const float Length = Clip ? Clip->GetPlayLength() : 0.f;
+	StatePoseTime += LastDeltaSeconds;
+	Shape.OverrideClip = LoadedStatePoses[Shown];
+	Shape.OverrideTime = Length > KINDA_SMALL_NUMBER ? FMath::Fmod(StatePoseTime, Length) : 0.f;
+	Shape.OverrideWeight = StatePoseWeight;
 }
 
 void UGSTN_GreyboxAnimInstance::FindMoveOverride()

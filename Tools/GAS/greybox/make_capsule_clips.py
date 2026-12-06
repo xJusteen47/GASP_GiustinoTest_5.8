@@ -72,6 +72,7 @@ def fail(msg):
 #   arm_l/r   upper arm swing forward (+, hand forward)       out_l/r  arm away from the body (+) from hanging
 #   elbow_l/r forearm bend (+)
 #   leg_l/r   thigh swing forward (+, knee forward)           knee_l/r calf bend (+, foot back)
+#   in_l/r    thigh toward the other leg (+, feet together; #141 T2, the Rayman's spin)
 IDLE = {}
 GATHER = {'drop': 8, 'lean': 22, 'head': -8, 'arm_l': -30, 'arm_r': 20, 'elbow_l': 40, 'elbow_r': 60, 'leg_l': 25, 'knee_l': 40, 'leg_r': -15, 'knee_r': 30}
 PUSH = {'drop': 3, 'fwd': 6, 'lean': 28, 'head': -10, 'arm_l': 45, 'arm_r': -40, 'elbow_l': 70, 'elbow_r': 50, 'leg_l': -30, 'knee_l': 10, 'leg_r': 50, 'knee_r': 70}
@@ -226,6 +227,16 @@ class Rig:
             sign = self.calib(self.fwd, probe, toward)
             self.toward[s] = sign
             self.hang[s] = sign * (current - want)
+        # Legs: angle about the forward axis that brings each foot toward the middle (sign probed like the arms')
+        self.leg_in = {}
+        for s in ('l', 'r'):
+            if 'thigh_' + s not in self.names or 'foot_' + s not in self.names:
+                self.leg_in[s] = 1.0
+                continue
+            v = tuple(getattr(t('foot_' + s), a) - getattr(t('thigh_' + s), a) for a in 'xyz')
+            side_comp = sum((getattr(t('thigh_' + s), a) - getattr(t('pelvis'), a)) * self.right[i] for i, a in enumerate('xyz'))
+            toward = tuple(-math.copysign(1.0, side_comp or 1.0) * self.right[i] for i in range(3))
+            self.leg_in[s] = self.calib(self.fwd, v, toward)
         p('rig: fwd', self.fwd, 'right', self.right, 'signs lean/side/twist/swing', self.s_lean, self.s_side, self.s_twist, self.s_swing,
           'arm hang', {k: round(v, 1) for k, v in self.hang.items()})
 
@@ -255,7 +266,7 @@ class Rig:
                        quat_axis(self.fwd, self.hang[s] - self.toward[s] * g('out_' + s)))
             out['upperarm_' + s] = arm
             out['lowerarm_' + s] = quat_axis(self.right, self.s_swing * g('elbow_' + s))
-            out['thigh_' + s] = quat_axis(self.right, self.s_swing * g('leg_' + s))
+            out['thigh_' + s] = qmul(quat_axis(self.right, self.s_swing * g('leg_' + s)), quat_axis(self.fwd, self.leg_in[s] * g('in_' + s)))
             out['calf_' + s] = quat_axis(self.right, -self.s_swing * g('knee_' + s))
         return out
 

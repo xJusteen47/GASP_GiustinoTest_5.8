@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Animation/AnimInstance.h"
+#include "GameplayTagContainer.h"
 #include "GSTN_GreyboxShapeSource.h"
 #include "GSTN_GreyboxAnimInstance.generated.h"
 
@@ -498,6 +499,29 @@ struct GSTNCOMBATNP_API FGSTN_GreyboxSpring
 };
 
 /**
+ * A pose the greybox shows while its owner is in a state no montage draws (#141 T2, owner 2026-12-06: the Rayman spins with its arms open
+ * and its feet together; the spin is a procedural turn, the driver plays no move). Shown while the owner's ability system has Tag and no
+ * move clip plays; the clip loops from the moment the tag appeared.
+ */
+USTRUCT(BlueprintType)
+struct GSTNCOMBATNP_API FGSTN_GreyboxStatePose
+{
+	GENERATED_BODY()
+
+	/** The owner's gameplay tag (matched with its parents: Combat.State.Spinning also matches its .Clockwise child) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|States")
+	FGameplayTag Tag;
+
+	/** The pose (a clip on the driver's skeleton, like the move clips) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|States")
+	TSoftObjectPtr<UAnimSequenceBase> Clip;
+
+	/** Frames (60 fps) to blend the pose in when the tag appears and out when it goes */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox|States", meta = (ClampMin = "0", ClampMax = "30", ForceUnits = "Frames"))
+	float BlendFrames = 4.f;
+};
+
+/**
  * Parent of ABP_GSTN_GreyboxCapsule, the anim Blueprint of the greybox capsule mesh (gstn.Greybox 1). Its graph copies the pose of the
  * invisible driver mesh it is attached to (Copy Pose From Mesh, bones matched by name), then GSTN Greybox Shape squashes and leans the whole
  * capsule around the feet with the values computed here from the owner's Mover velocity. So the capsule follows every animation the driver
@@ -531,6 +555,13 @@ public:
 	 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Greybox|Moves")
 	TMap<TSoftObjectPtr<UAnimSequenceBase>, TSoftObjectPtr<UAnimSequenceBase>> SequenceMoveOverrides;
+
+	/**
+	 * Poses by state (#141 T2): the first entry whose Tag the owner has, while no move clip plays (MoveOverrides / SequenceMoveOverrides
+	 * win). Each look's anim Blueprint has its own list (the Rayman's spin pose is not the capsule's). ChooseStatePose decides per context.
+	 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Greybox|States")
+	TArray<FGSTN_GreyboxStatePose> StatePoses;
 
 	virtual FGSTN_GreyboxShape GetGreyboxShape() const override { return Shape; }
 
@@ -655,6 +686,13 @@ protected:
 	UFUNCTION(BlueprintNativeEvent, Category = "Greybox|Body")
 	float ResolveBodyRadius(float Measured, float Resolved);
 
+	/**
+	 * Which StatePoses entry to show this frame (index, INDEX_NONE = none), for the owner's tags. Matched is the default answer: the first
+	 * entry whose Tag the owner has. Override in a Blueprint child for a kit, an enemy, a context (only called while no move clip plays)
+	 */
+	UFUNCTION(BlueprintNativeEvent, Category = "Greybox|States")
+	int32 ChooseStatePose(const FGameplayTagContainer& OwnerTags, int32 Matched);
+
 private:
 	/** Adds a plant kick (PlantLean of the world move direction in the body frame) to the lean springs */
 	void KickPlant(const FQuat& BodyQuat, const FVector& WorldMoveDirection, float KickDeg);
@@ -681,6 +719,16 @@ private:
 
 	/** The move override of this frame from the driver's active montage */
 	void UpdateMoveOverride();
+
+	/** Shape's override from StatePoses when no move clip shows (blended in and out by the entry's BlendFrames) */
+	void UpdateStatePose();
+	int32 StatePoseIndex = INDEX_NONE;
+	float StatePoseTime = 0.f;
+	float StatePoseWeight = 0.f;
+
+	/** Loaded state pose clips, by StatePoses index (kept referenced: the anim node holds raw pointers) */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UAnimSequenceBase>> LoadedStatePoses;
 
 	/** Shape's override from MoveOverrides (the montage's own clip at the montage's time); false without an entry */
 	bool ApplyMontageOverride(UAnimMontage& Montage, const FAnimMontageInstance& Instance, float Position);

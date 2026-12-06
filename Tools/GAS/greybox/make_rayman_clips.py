@@ -137,6 +137,17 @@ ST_LAND = {'drop': 28, 'lean': 28, 'head': -8, 'leg_l': 70, 'knee_l': 110, 'leg_
            'arm_l': 35, 'arm_r': 35, 'out_l': 75, 'out_r': 75, 'elbow_l': 20, 'elbow_r': 20}
 ST_LAND_B = dict(ST_LAND, drop=12, lean=12, leg_l=35, knee_l=55, leg_r=35, knee_r=55, out_l=55, out_r=55)
 
+# Spin (owner 2026-12-06: "arms open and feet together"). Not a move: the spin is a procedural turn with no montage, so the pose is a
+# state pose (UGSTN_GreyboxAnimInstance::StatePoses) shown while the owner has the tag, looped
+SPIN_A = {'head': -5, 'leg_l': 0, 'knee_l': 0, 'leg_r': 0, 'knee_r': 0, 'in_l': 7, 'in_r': 7,
+          'arm_l': 0, 'arm_r': 0, 'out_l': 78, 'out_r': 78, 'elbow_l': 0, 'elbow_r': 0}
+SPIN_B = dict(SPIN_A, out_l=84, out_r=84, head=-2)
+
+# State poses: (gameplay tag, clip name, frames at 30 fps, [(share, pose)], blend frames at 60 fps). Written into the Rayman ABP's StatePoses
+RAYMAN_STATES = [
+    ('Combat.State.Spinning', 'AS_GSTN_Rayman_State_Spin', 20, [(0.0, SPIN_A), (0.5, SPIN_B), (1.0, SPIN_A)], 4.0),
+]
+
 # Rows: (name contains, startup share without a timeline, HOLD sim frames, [(phase, pose)]). First matching row wins: specific first.
 RAYMAN_MOVES = [
     ('dairland', 0.05, 6, [(0.0, ST_STOMP), (1.0, ST_LAND), (2.0, ST_LAND), (2.6, ST_LAND_B), (3.0, IDLE)]),
@@ -334,12 +345,25 @@ def run():
         if clip:
             sequence_overrides[sequence] = clip
             p('sequence', sequence.get_name(), 'capsule clip', clip.get_name())
-    write_overrides(overrides, sequence_overrides)
-    p('Rayman clips written:', made, '| move overrides', len(overrides), '| sequence overrides', len(sequence_overrides))
+    states = []
+    for tag_name, clip_name, frames, shares, blend in RAYMAN_STATES:
+        clip = write_once(rig, clip_name, frames, True, share_keys(frames, shares))
+        made += 1
+        tag = unreal.GameplayTag()
+        tag.import_text('(TagName="%s")' % tag_name)  # 5.9 Python: no request_gameplay_tag (setup_aerial_charge_hold.py)
+        entry = unreal.GSTN_GreyboxStatePose()
+        entry.set_editor_property('tag', tag)
+        entry.set_editor_property('clip', clip)
+        entry.set_editor_property('blend_frames', blend)
+        states.append(entry)
+        p('state pose', tag_name, '->', clip_name, 'frames', frames)
+    write_overrides(overrides, sequence_overrides, states)
+    p('Rayman clips written:', made, '| move overrides', len(overrides), '| sequence overrides', len(sequence_overrides), '| state poses',
+      len(RAYMAN_STATES))
     p('RESULT:', 'PASS' if not errors else 'FAIL (%d errors)' % len(errors))
 
 
-def write_overrides(overrides, sequence_overrides):
+def write_overrides(overrides, sequence_overrides, states):
     bp = unreal.EditorAssetLibrary.load_asset(RAYMAN_ABP)
     if not bp:
         fail('%s missing: run setup_greybox_assets.py steps rayman, rayman_abp first' % RAYMAN_ABP)
@@ -348,6 +372,7 @@ def write_overrides(overrides, sequence_overrides):
     # Replaced, not merged: the maps are generated (this script is their only writer), so a renamed or removed move does not linger
     cdo.set_editor_property('move_overrides', dict(overrides))
     cdo.set_editor_property('sequence_move_overrides', dict(sequence_overrides))
+    cdo.set_editor_property('state_poses', states)
     unreal.BlueprintEditorLibrary.compile_blueprint(bp)
     if SAVE:
         unreal.EditorAssetLibrary.save_asset(RAYMAN_ABP, only_if_is_dirty=False)
