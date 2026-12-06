@@ -92,13 +92,113 @@ def leg_ik(forward, up, thigh=None, calf=None):
     return leg, knee
 
 
+# Hands the same way (v3, sword capture 6-12: angles left the hands inside the head and beside the grip): 'hand_l' / 'hand_r' =
+# (forward, right, up) in cm from the pelvis in the chest's frame. Solved numerically on the same forward kinematics make_capsule_clips
+# keys (Rig.own_world: arm = swing about right after the hang / out turn about forward; the elbow bends the reference forearm about right,
+# then the arm's turn carries it), so the solved hand lands where asked within a centimetre or two (twist / lean move the chest only).
+# Defaults for the mannequin (A pose, arms ~47 deg off vertical); measure_arm() reads the rig at run time.
+_A = 47.0
+ARM = {'shoulder_l': (0.0, -17.0, 50.0), 'shoulder_r': (0.0, 17.0, 50.0), 'upper': 29.0, 'lower': 29.0,
+       'u0_l': (0.0, -0.731, -0.682), 'u0_r': (0.0, 0.731, -0.682), 'f0_l': (0.0, -0.731, -0.682), 'f0_r': (0.0, 0.731, -0.682),
+       'swing': -1.0, 'hang_l': 32.1, 'hang_r': -32.1, 'toward_l': 1.0, 'toward_r': -1.0}
+_F, _R = (1.0, 0.0, 0.0), (0.0, 1.0, 0.0)
+
+
+def arm_fk(side, arm, out, elbow):
+    """Hand (forward, right, up) from the pelvis for the pose angles, in the reference chest frame"""
+    turn = mcc.qmul(mcc.quat_axis(_R, ARM['swing'] * arm), mcc.quat_axis(_F, ARM['hang_' + side] - ARM['toward_' + side] * out))
+    upper = mcc.qrot(turn, ARM['u0_' + side])
+    fore = mcc.qrot(turn, mcc.qrot(mcc.quat_axis(_R, ARM['swing'] * elbow), ARM['f0_' + side]))
+    sh = ARM['shoulder_' + side]
+    return tuple(sh[i] + upper[i] * ARM['upper'] + fore[i] * ARM['lower'] for i in range(3))
+
+
+def arm_ik(side, forward, right, up):
+    """(arm, out, elbow) degrees that put the hand at (forward, right, up): the elbow from the reach (law of cosines), a coarse grid of arm
+    and out, then a pattern search of all three on arm_fk"""
+    import math
+    target = (forward, right, up)
+    err = lambda q: sum((a - b) ** 2 for a, b in zip(arm_fk(side, *q), target)) + 1e-4 * q[2] * q[2]
+    sh = ARM['shoulder_' + side]
+    l1, l2 = ARM['upper'], ARM['lower']
+    dist = max(abs(l1 - l2) + 1.0, min(l1 + l2 - 0.5, math.sqrt(sum((target[i] - sh[i]) ** 2 for i in range(3)))))
+    elbow = 180.0 - math.degrees(math.acos(max(-1.0, min(1.0, (l1 * l1 + l2 * l2 - dist * dist) / (2.0 * l1 * l2)))))
+    best, best_err = None, None
+    for arm in range(-180, 181, 15):
+        for out in range(-60, 91, 15):
+            q = [float(arm), float(out), elbow]
+            e = err(q)
+            if best_err is None or e < best_err:
+                best, best_err = q, e
+    step = 8.0
+    while step > 0.05:
+        moved = False
+        for i in range(3):
+            for d in (step, -step):
+                q = list(best)
+                q[i] += d
+                q[2] = max(0.0, min(150.0, q[2]))
+                e = err(q)
+                if e < best_err:
+                    best, best_err, moved = q, e, True
+        if not moved:
+            step *= 0.5
+    if best[0] > 180.0:
+        best[0] -= 360.0
+    return best[0], best[1], best[2]
+
+
+def measure_arm(rig):
+    """ARM from the rig's reference pose and its signs (component space; forward / right / up are the rig's character axes)"""
+    try:
+        t = lambda b: rig.cs[b].translation
+        comp = lambda v: (v.x * rig.fwd[0] + v.y * rig.fwd[1] + v.z * rig.fwd[2], v.x * rig.right[0] + v.y * rig.right[1] + v.z * rig.right[2],
+                          v.x * rig.up[0] + v.y * rig.up[1] + v.z * rig.up[2])
+        unit = lambda v: tuple(c / max(1e-6, (v[0] ** 2 + v[1] ** 2 + v[2] ** 2) ** 0.5) for c in v)
+        for side in ('l', 'r'):
+            ARM['shoulder_' + side] = comp(t('upperarm_' + side) - t('pelvis'))
+            ARM['u0_' + side] = unit(comp(t('lowerarm_' + side) - t('upperarm_' + side)))
+            ARM['f0_' + side] = unit(comp(t('hand_' + side) - t('lowerarm_' + side)))
+            ARM['hang_' + side] = rig.hang[side]
+            ARM['toward_' + side] = rig.toward[side]
+        ARM['upper'] = (t('lowerarm_l') - t('upperarm_l')).length()
+        ARM['lower'] = (t('hand_l') - t('lowerarm_l')).length()
+        ARM['swing'] = rig.s_swing
+        p('arm from the rig:', {k: (tuple(round(x, 2) for x in v) if isinstance(v, tuple) else round(v, 2)) for k, v in ARM.items()})
+    except Exception as exc:
+        p('arm from the rig failed, mannequin defaults kept:', exc)
+
+
+def unwrap(keys):
+    """Solved swing angles kept within 180 deg of the previous key's, so the blend between two keys takes the short way round (an IK
+    answer of -182 after +150 would swing the arm a whole turn backwards)"""
+    out, last = [], {}
+    for frame, pose in keys:
+        pose = dict(pose)
+        for k in ('arm_l', 'arm_r', 'leg_l', 'leg_r'):
+            if k in pose and k in last:
+                while pose[k] - last[k] > 180.0:
+                    pose[k] -= 360.0
+                while pose[k] - last[k] < -180.0:
+                    pose[k] += 360.0
+            if k in pose:
+                last[k] = pose[k]
+            else:
+                last[k] = 0.0
+        out.append((frame, pose))
+    return out
+
+
 def resolve(pose):
-    """A pose with foot_* places replaced by leg_* / knee_* angles"""
+    """A pose with foot_* / hand_* places replaced by angles"""
     out = dict(pose)
     for side in ('l', 'r'):
         place = out.pop('foot_' + side, None)
         if place is not None:
             out['leg_' + side], out['knee_' + side] = leg_ik(*place)
+        place = out.pop('hand_' + side, None)
+        if place is not None:
+            out['arm_' + side], out['out_' + side], out['elbow_' + side] = arm_ik(side, *place)
     return out
 
 
@@ -142,19 +242,26 @@ ST_LAND_B = dict(ST_LAND, drop=12, lean=12, leg_l=35, knee_l=55, leg_r=35, knee_
 # (gstn.Greybox.SwordCentredMoves), and with the capsule's arms the sword was drawn between two hands a torso apart (owner review 6-12).
 # out -30 crosses the arm in from the 15 deg hang so the hand reaches the middle (shoulders ~17 cm off the axis, arm ~58 cm).
 GRIP_IN = -30
-FS_UP = {'lean': -12, 'drop': 4, 'arm_l': 165, 'arm_r': 165, 'out_l': GRIP_IN, 'out_r': GRIP_IN, 'elbow_l': 20, 'elbow_r': 20, 'head': -10}
+# v3: hands placed on the grip (hand_* in cm from the pelvis; head centre ~73 cm above it, radius 18, torso radius 18): overhead in front
+# of the head's top, never inside it; a low guard in front of the hips from the first frame to the last, since the sword shows for the
+# whole montage (the capsule's keys started and ended in the rest pose: the sword hung alone ~0.4 s).
+GUARD_2H = {'hand_l': (26, -2, 8), 'hand_r': (26, 2, 8)}
+FS_UP = dict({'lean': -12, 'drop': 4, 'head': -10}, hand_l=(22, -3, 96), hand_r=(22, 3, 96))
 FS_CHOP = {'lean': 30, 'drop': 14, 'fwd': 12, 'arm_l': 35, 'arm_r': 35, 'out_l': GRIP_IN, 'out_r': GRIP_IN, 'elbow_l': 5, 'elbow_r': 5,
            'leg_l': 35, 'knee_l': 30, 'leg_r': -20, 'knee_r': 20}
-FAIR_COCK = dict(AIR, arm_r=175, out_r=GRIP_IN, elbow_r=40, arm_l=10, out_l=55, lean=-14, twist=15)
-FAIR_TOP = dict(AIR, arm_r=150, out_r=GRIP_IN, elbow_r=0, arm_l=0, out_l=60, lean=-6)
-FAIR_FRONT = dict(AIR, arm_r=80, out_r=GRIP_IN, elbow_r=0, arm_l=-10, out_l=60, lean=10)
-FAIR_LOW = dict(AIR, arm_r=-25, out_r=GRIP_IN + 10, elbow_r=0, arm_l=-20, out_l=65, lean=22, twist=-10, leg_l=60, leg_r=35)
+FS_GUARD = dict(GUARD_2H, lean=6)
+AIR_GUARD = dict(AIR, hand_r=(28, 4, 14), arm_l=10, out_l=55, elbow_l=30)
+FAIR_COCK = dict(AIR, hand_r=(-10, 4, 104), arm_l=10, out_l=55, lean=-14, twist=15)
+FAIR_TOP = dict(AIR, hand_r=(24, 3, 98), arm_l=0, out_l=60, lean=-6)
+FAIR_FRONT = dict(AIR, hand_r=(46, 2, 50), arm_l=-10, out_l=60, lean=10)
+FAIR_LOW = dict(AIR, hand_r=(30, 2, 4), arm_l=-20, out_l=65, lean=22, twist=-10, leg_l=60, leg_r=35)
 
 # Rows keyed in frames of the montage's own clip: (name contains, fps of the frames, [(frame, pose)]). Checked before RAYMAN_MOVES.
 RAYMAN_TIMED = [
-    ('overlordref_fsair', 60.0, [(0, AIR), (6, FAIR_COCK), (9, FAIR_TOP), (11, FAIR_FRONT), (13, FAIR_LOW), (28, FAIR_LOW), (48, AIR),
-                                 (69, AIR)]),
-    ('overlordref_fs', 60.0, [(0, IDLE), (13, FS_UP), (27, dict(FS_UP, lean=-16)), (31, FS_CHOP), (52, FS_CHOP), (70, IDLE), (90, IDLE)]),
+    ('overlordref_fsair', 60.0, [(0, AIR_GUARD), (6, FAIR_COCK), (9, FAIR_TOP), (11, FAIR_FRONT), (13, FAIR_LOW), (28, FAIR_LOW),
+                                 (48, AIR_GUARD), (69, AIR_GUARD)]),
+    ('overlordref_fs', 60.0, [(0, FS_GUARD), (13, FS_UP), (27, dict(FS_UP, lean=-16)), (31, FS_CHOP), (52, FS_CHOP), (70, FS_GUARD),
+                              (90, FS_GUARD)]),
 ]
 
 # Spin (owner 2026-12-06: "arms open and feet together"). Not a move: the spin is a procedural turn with no montage, so the pose is a
@@ -291,7 +398,7 @@ def write_once(rig, name, frames, loop, keys):
         else:
             p('clip', name, 'already written in this run: reused')
         return clip
-    clip = mcc.write_clip(rig, name, frames, loop, [(f, resolve(pose)) for f, pose in keys], folder=DIR)
+    clip = mcc.write_clip(rig, name, frames, loop, unwrap([(f, resolve(pose)) for f, pose in keys]), folder=DIR)
     _written[name] = (clip, sig)
     return clip
 
@@ -300,6 +407,7 @@ def run():
     p('make_rayman_clips', time.strftime('%Y-%m-%d %H:%M:%S'), 'SAVE' if SAVE else 'DRY RUN', 'only', ONLY or 'all')
     mannequin = unreal.EditorAssetLibrary.load_asset(mcc.MANNEQUIN)
     rig = mcc.Rig(mannequin.get_editor_property('skeleton'))
+    measure_arm(rig)
     actives = first_active_by_montage()
     p('timelines with a montage and an active frame:', len(actives))
     overrides, sequence_overrides = {}, {}
