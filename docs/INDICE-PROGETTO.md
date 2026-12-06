@@ -150,6 +150,7 @@ In gioco: chi colpisce chi, quanto danno, che reazione, che knockback.
 - Calcolo: `Core/Hits/GSTN_HitRunner.h` (pipeline a passi) chiamata da `NP/World/GSTN_CombatWorldSubsystem.h`, `NP/Simulation/GSTN_CombatAttacker.h` e `GSTN_CombatVictim.h`.
 - Regole generali: asset `UGSTN_CombatRules` (`Core/Rules/`, default `Plugins/GSTNCombat/Content/Rules/`), impostazioni progetto `UGSTN_CombatSettings`.
 - Debug: `gstn.Combat.Debug.Hitboxes`, `.Hurtboxes`, `.HitLog`. Test 256 Core + 228 NP. Doc `combat.md`, `combat-m4-hits.md`.
+- Leggibilità in greybox (#141): `NP/Presentation/GSTN_MoveReadabilityComponent.h` (lama delle hitbox aperte, scia automatica dello swing, lampo del colpito; la greybox lo aggiunge a ogni pawn), dati per mossa `FGSTN_MoveReadabilityExt` sulla MD_, evento BP `ResolveMoveReadability`. Capsula larga quanto le hurtbox: `UGSTN_GreyboxAnimInstance::MeasureBodyRadius` / `ResolveBodyRadius`. cvar `gstn.Readability.Blade/.Trail/.HitFlash`.
 
 ### 5.5 Kit, mosse, montage e dati · OK
 In gioco: cosa sa fare un personaggio. Un kit lega comandi ad abilità; ogni abilità suona una timeline con il suo montage.

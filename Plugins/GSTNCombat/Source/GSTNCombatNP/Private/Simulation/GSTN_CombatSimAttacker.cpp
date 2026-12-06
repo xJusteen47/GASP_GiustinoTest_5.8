@@ -66,6 +66,56 @@ bool UGSTN_CombatSimComponent::ReadOwnPose(FTransform& OutTransform, FVector& Ou
 	return true;
 }
 
+bool UGSTN_CombatSimComponent::GetPresentedCombatRoot(FTransform& OutRoot)
+{
+	FVector Up;
+	if (!ReadOwnPose(OutRoot, Up))
+	{
+		return false;
+	}
+	OutRoot.AddToTranslation(ReadCombatRootOffset(OutRoot, Up));
+	// The drawn mesh is smoothed away from the simulated root (Mover VisualComponentOffset): put the root where the body is drawn
+	const UMoverComponent* Mover = GetOwner()->FindComponentByClass<UMoverComponent>();
+	const USceneComponent* Updated = Mover ? Mover->GetUpdatedComponent() : nullptr;
+	const USceneComponent* Visual = Mover ? Mover->GetPrimaryVisualComponent() : nullptr;
+	if (Updated && Visual && Visual != Updated && Mover->SmoothingMode == EMoverSmoothingMode::VisualComponentOffset)
+	{
+		const FTransform Presented = Mover->HasSmoothedPresentation()
+			? Mover->GetPresentedTransform()
+			: Mover->GetBaseVisualComponentTransform().Inverse() * Visual->GetComponentTransform();
+		OutRoot.AddToTranslation(Presented.GetLocation() - Updated->GetComponentLocation());
+	}
+	return true;
+}
+
+const FGSTN_CombatTimelineData* UGSTN_CombatSimComponent::GetPresentedTimeline(int32& OutTimelineFrame, int32& OutEntry) const
+{
+	OutTimelineFrame = INDEX_NONE;
+	OutEntry = INDEX_NONE;
+	const FGSTN_CombatSyncState* Sync = GetSyncState();
+	if (!Sync)
+	{
+		return nullptr;
+	}
+	const FGSTN_CombatSyncCore& Core = Sync->Core;
+	const int32 Frame = Core.Input.History.GetLatestFrame();
+	// The same frame the move cosmetics read (UGSTN_MoveCosmeticsComponent::TickComponent)
+	if (Frame == INDEX_NONE || Core.ActionState != EGSTN_ActionState::InTimeline || Core.ActiveTimeline == INDEX_NONE
+		|| Core.TimelineStartFrame == INDEX_NONE || Core.RecoilStartFrame != INDEX_NONE)
+	{
+		return nullptr;
+	}
+	const UGSTN_CombatTableSet* Set = FindTableSet(Core.TableRevision);
+	const FGSTN_CombatTimelineData* Timeline = Set ? GetRegistryTimeline(*Set, Core.ActiveTimeline) : nullptr;
+	if (!Timeline)
+	{
+		return nullptr;
+	}
+	OutTimelineFrame = FMath::Max(Frame - Core.TimelineStartFrame - Core.TimelinePausedFrames, 0);
+	OutEntry = Core.ActiveTimeline;
+	return Timeline;
+}
+
 bool UGSTN_CombatSimComponent::ProbeFloorAhead(float AheadCm, float DepthCm)
 {
 	FTransform Pose;
