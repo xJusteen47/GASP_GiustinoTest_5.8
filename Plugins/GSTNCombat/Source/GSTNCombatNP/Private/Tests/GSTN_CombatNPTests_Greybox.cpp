@@ -2,7 +2,9 @@
 
 #include "Misc/AutomationTest.h"
 #include "Sim/GSTN_SimRate.h"
+#include "Hits/GSTN_HurtboxTypes.h"
 #include "Presentation/GSTN_GreyboxAnimInstance.h"
+#include "UObject/Package.h"
 #include "Presentation/GSTN_SimpleLocoAnimInstance.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -290,6 +292,49 @@ bool FGSTN_GreyboxChargeTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("the coil only deepens while held"), bMonotonic);
 	TestEqual(TEXT("fraction"), UGSTN_GreyboxAnimInstance::ChargeFraction(30, 60), 0.5f);
 	TestEqual(TEXT("fraction without a cap counts 60"), UGSTN_GreyboxAnimInstance::ChargeFraction(30, 0), 0.5f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_GreyboxBodyRadiusTest, "GSTNCombat.NP.Greybox.BodyRadius", GSTN_GREYBOX_TEST_FLAGS)
+bool FGSTN_GreyboxBodyRadiusTest::RunTest(const FString& Parameters)
+{
+	// #141 (owner 1A): the capsule as wide as the body that can be hit
+	UGSTN_HurtboxSetDefinition* Set = NewObject<UGSTN_HurtboxSetDefinition>(GetTransientPackage());
+	auto Add = [Set](FName Bone, EGSTN_ShapeType Type, const FVector& Extent, const FVector& Center, EGSTN_HurtboxDetailUse Use = EGSTN_HurtboxDetailUse::Both)
+	{
+		FGSTN_Hurtbox Hurtbox;
+		Hurtbox.Bone = Bone;
+		Hurtbox.Shape.Type = Type;
+		Hurtbox.Shape.Extent = Extent;
+		Hurtbox.Shape.Local = FTransform(Center);
+		Hurtbox.DetailUse = Use;
+		Set->Hurtboxes.Add(Hurtbox);
+	};
+	TestTrue(TEXT("no hurtboxes: 0"), FMath::IsNearlyZero(UGSTN_GreyboxAnimInstance::MeasureBodyRadius(*Set)));
+	// Torso: an upright capsule of radius 20 cm, 4 cm ahead of the axis; head: a sphere of 12; a hand far out to the side
+	Add(TEXT("spine_03"), EGSTN_ShapeType::Capsule, FVector(20.0, 20.0, 45.0), FVector(4.0, 0.0, 110.0));
+	Add(TEXT("head"), EGSTN_ShapeType::Sphere, FVector(12.0), FVector(2.0, 0.0, 165.0));
+	Add(TEXT("hand_r"), EGSTN_ShapeType::Sphere, FVector(8.0), FVector(0.0, 60.0, 100.0));
+	TestTrue(TEXT("the torso's reach, not the hand's"), FMath::IsNearlyEqual(UGSTN_GreyboxAnimInstance::MeasureBodyRadius(*Set), 24.f, 1.e-3f));
+	// A hurtbox of the detailed level only (moves) does not count for the standing body
+	Add(TEXT("pelvis"), EGSTN_ShapeType::Box, FVector(40.0, 40.0, 10.0), FVector(0.0, 0.0, 90.0), EGSTN_HurtboxDetailUse::DetailedOnly);
+	TestTrue(TEXT("detailed-only hurtboxes are left out"), FMath::IsNearlyEqual(UGSTN_GreyboxAnimInstance::MeasureBodyRadius(*Set), 24.f, 1.e-3f));
+
+	// No hurtbox on the body chain: every movement hurtbox counts
+	UGSTN_HurtboxSetDefinition* Limbs = NewObject<UGSTN_HurtboxSetDefinition>(GetTransientPackage());
+	FGSTN_Hurtbox Shell;
+	Shell.Bone = TEXT("root");
+	Shell.Shape.Type = EGSTN_ShapeType::Sphere;
+	Shell.Shape.Extent = FVector(30.0);
+	Limbs->Hurtboxes.Add(Shell);
+	TestTrue(TEXT("fallback: any hurtbox"), FMath::IsNearlyEqual(UGSTN_GreyboxAnimInstance::MeasureBodyRadius(*Limbs), 30.f, 1.e-3f));
+
+	FGSTN_GreyboxShapeSettings Settings;
+	Settings.CapsuleRadius = 34.f;
+	TestTrue(TEXT("width = wanted over the mesh's radius"), FMath::IsNearlyEqual(UGSTN_GreyboxAnimInstance::BodyWidthFor(Settings, 17.f), 0.5f, 1.e-4f));
+	TestTrue(TEXT("never thinner than the limit"), FMath::IsNearlyEqual(UGSTN_GreyboxAnimInstance::BodyWidthFor(Settings, 2.f), Settings.MinBodyWidth));
+	TestTrue(TEXT("never wider than the limit"), FMath::IsNearlyEqual(UGSTN_GreyboxAnimInstance::BodyWidthFor(Settings, 200.f), Settings.MaxBodyWidth));
+	TestTrue(TEXT("nothing measured: the mesh as built"), FMath::IsNearlyEqual(UGSTN_GreyboxAnimInstance::BodyWidthFor(Settings, 0.f), 1.f));
 	return true;
 }
 

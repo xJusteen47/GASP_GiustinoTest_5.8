@@ -539,6 +539,30 @@ def tumble_trail():
     return s
 
 
+def swing_trail():
+    """Swing trail (greybox readability #141, owner 3A; UGSTN_MoveReadabilityComponent): world space, moved onto the tip of the open hitbox
+    every frame by the component. Round sprites one every 5 cm flown, 100 cm across times User.SizeScale (the component sets the hitbox's
+    width), so they overlap into a band; they live ~6 frames and shrink out, which is the tail. Colour from User.Tint (the kit's)"""
+    s = _system("NS_GSTN_SwingTrail")
+    if s:
+        e = _sprites(s, "Swoosh", "Fountain", local=False)
+        e.per_distance(5.0)
+        e.particle((0.09, 0.11), (100, 100)).sized()
+        e.sphere(0.5).cone((0, 0, 1), 180, 0).material("TrailRibbon")  # flat white ball tinted by User.Tint
+    return s
+
+
+def run_swing_trail():
+    """Builds only NS_GSTN_SwingTrail: python -I Tools/GAS/run_in_editor.py setup_presentation_vfx run_swing_trail"""
+    del ERRORS[:]
+    system = swing_trail()
+    if system is None:
+        return "NS_GSTN_SwingTrail: not created"
+    L.compile_and_wait(system)
+    EAL.save_loaded_asset(system)
+    return f"NS_GSTN_SwingTrail, {len(ERRORS)} errors: {' | '.join(ERRORS)[:600]}"
+
+
 def _lin(hex_srgb):
     rgb = [int(hex_srgb[i:i + 2], 16) / 255.0 for i in (0, 2, 4)]
     return [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
@@ -579,7 +603,8 @@ def swatch():
     return f"swatch: {len(swatch_cells())} cells, {len(ERRORS)} errors: {' | '.join(ERRORS)[:600]}"
 
 
-SYSTEMS = [run_start_dust, skid_dust, run_stop_dust, jump_puff, land_ring, speed_lines, hit_spark, hit_debris, impact, tumble_trail]
+SYSTEMS = [run_start_dust, skid_dust, run_stop_dust, jump_puff, land_ring, speed_lines, hit_spark, hit_debris, impact, tumble_trail,
+           swing_trail]
 
 
 def run():

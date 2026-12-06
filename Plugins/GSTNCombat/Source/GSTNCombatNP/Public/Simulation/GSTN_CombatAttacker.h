@@ -38,6 +38,8 @@ struct FGSTN_AttackerDebugShape
 	uint8 Space = 0;
 	FGSTN_HitShape Shape;
 	FTransform World;
+	/** The hitbox track (group) it belongs to; filled by CollectHitboxShapes, INDEX_NONE from Tick */
+	int32 TrackIndex = INDEX_NONE;
 };
 
 /** What the attacker side of one combat tick reads. Everything in it is a value of the end of the previous frame or constant data */
@@ -133,6 +135,25 @@ struct GSTNCOMBATNP_API FGSTN_CombatAttacker
 	 * evaluation buffer. Does nothing on a hitstop frame: the caller must not call it then (a timeline that stands still hits nothing new)
 	 */
 	static void Tick(const FGSTN_AttackerTickInput& In, FGSTN_CombatSyncCore& Core, FGSTN_TimelineFrameResult& Scratch, TArray<FGSTN_AttackerHit>& OutHits);
+
+	/**
+	 * Presentation (greybox readability, #141): the world shape of every hitbox open on TimelineFrame, exactly as Tick places it (same keys,
+	 * group parenting, spaces, baked sockets and hard-surface slide), appended to OutShapes (reset first). Root is the combat root the
+	 * caller wants the shapes on: the simulated one gives Tick's shapes, a presented (smoothed) one draws them on the drawn body. Ignores the
+	 * "before candidates" group mask (an extension point of the simulation step). Pure; never called by the simulation
+	 */
+	static void CollectHitboxShapes(const FGSTN_CombatTimelineData& Timeline, int32 TimelineFrame, const FGSTN_CombatSyncCore& Core, const FTransform& Root,
+		FGSTN_TimelineFrameResult& Scratch, TArray<FGSTN_AttackerDebugShape>& OutShapes);
+
+	/**
+	 * Presentation (swing trail, #141): where the hitboxes that follow a baked socket would be on TimelineFrame when none of them is open
+	 * then, so a trail can start before a short active window (the wind-up) and go on after it (the follow-through). Looks up to LeadInFrames
+	 * ahead for the next frame with such hitboxes, else up to FollowThroughFrames back for the last one; each one found is placed with its
+	 * keys of that frame on the socket's pose of TimelineFrame (the hand or foot where it is now). Hitboxes in another space carry no swing
+	 * outside their window and are skipped. Empty when a hitbox is open on TimelineFrame (CollectHitboxShapes has it). No slide. Pure
+	 */
+	static void CollectSwingTipShapes(const FGSTN_CombatTimelineData& Timeline, int32 TimelineFrame, const FGSTN_CombatSyncCore& Core, const FTransform& Root,
+		int32 LeadInFrames, int32 FollowThroughFrames, FGSTN_TimelineFrameResult& Scratch, TArray<FGSTN_AttackerDebugShape>& OutShapes);
 
 	/** The bit of a hit group in FGSTN_HitSyncState::HitConfirmFlags: groups past 7 share bits (the flag only gates cancel routes) */
 	static uint8 GetConfirmBit(uint8 HitGroup) { return static_cast<uint8>(1u << (HitGroup & 7)); }

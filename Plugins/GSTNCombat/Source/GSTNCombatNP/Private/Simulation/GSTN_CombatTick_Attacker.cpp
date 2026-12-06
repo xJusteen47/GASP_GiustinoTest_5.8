@@ -625,3 +625,97 @@ void FGSTN_CombatAttacker::Tick(const FGSTN_AttackerTickInput& In, FGSTN_CombatS
 		Core.Requests.Add(EGSTN_RequestType::MeterGain, In.Frame, static_cast<int16>(FMath::Clamp(FMath::RoundToInt(MeterTotal), 1, 32767)));
 	}
 }
+
+void FGSTN_CombatAttacker::CollectHitboxShapes(const FGSTN_CombatTimelineData& Timeline, int32 TimelineFrame, const FGSTN_CombatSyncCore& Core,
+	const FTransform& Root, FGSTN_TimelineFrameResult& Scratch, TArray<FGSTN_AttackerDebugShape>& OutShapes)
+{
+	OutShapes.Reset();
+	if (TimelineFrame < 0)
+	{
+		return;
+	}
+	FGSTN_TimelinePlayer::EvaluateHits(Timeline, TimelineFrame, Scratch);
+	for (int32 HitboxIndex = 0; HitboxIndex < Scratch.Hitboxes.Num(); ++HitboxIndex)
+	{
+		const FGSTN_ActiveHitbox& Active = Scratch.Hitboxes[HitboxIndex];
+		if (!Active.Spec)
+		{
+			continue;
+		}
+		const FGSTN_HitboxSpec& Spec = *Active.Spec;
+		// The same carrier and slide as the step (Tick), so the drawn blade is the one that hits
+		FTransform Carrier;
+		if (!BuildCarrier(Spec, Active.Track, Timeline, Core, Root, TimelineFrame, Active.TrackFrame, Carrier))
+		{
+			continue;
+		}
+		if (ApplyDeflection(Spec, Active.Track, Active.TrackIndex, Timeline, Core, Root, TimelineFrame, Active.TrackFrame, Carrier))
+		{
+			continue;
+		}
+		FGSTN_AttackerDebugShape& Shape = OutShapes.AddDefaulted_GetRef();
+		Shape.Frame = TimelineFrame;
+		Shape.HitboxIndex = HitboxIndex;
+		Shape.Space = static_cast<uint8>(Active.Track != nullptr ? Active.Track->GetEffectiveSpace(Spec) : Spec.Space);
+		Shape.Shape = Spec.Shape;
+		Shape.World = Carrier;
+		Shape.TrackIndex = Active.TrackIndex;
+	}
+}
+
+void FGSTN_CombatAttacker::CollectSwingTipShapes(const FGSTN_CombatTimelineData& Timeline, int32 TimelineFrame, const FGSTN_CombatSyncCore& Core,
+	const FTransform& Root, int32 LeadInFrames, int32 FollowThroughFrames, FGSTN_TimelineFrameResult& Scratch, TArray<FGSTN_AttackerDebugShape>& OutShapes)
+{
+	OutShapes.Reset();
+	if (TimelineFrame < 0)
+	{
+		return;
+	}
+	FGSTN_TimelinePlayer::EvaluateHits(Timeline, TimelineFrame, Scratch);
+	if (!Scratch.Hitboxes.IsEmpty())
+	{
+		return;
+	}
+	// The socket hitboxes of Frame, placed on the socket of TimelineFrame; true when any was found
+	auto CollectAt = [&](int32 Frame) -> bool
+	{
+		FGSTN_TimelinePlayer::EvaluateHits(Timeline, Frame, Scratch);
+		for (int32 HitboxIndex = 0; HitboxIndex < Scratch.Hitboxes.Num(); ++HitboxIndex)
+		{
+			const FGSTN_ActiveHitbox& Active = Scratch.Hitboxes[HitboxIndex];
+			if (!Active.Spec)
+			{
+				continue;
+			}
+			const FGSTN_HitboxSpec& Spec = *Active.Spec;
+			const EGSTN_HitboxSpace Space = Active.Track != nullptr ? Active.Track->GetEffectiveSpace(Spec) : Spec.Space;
+			FTransform Carrier;
+			if (Space != EGSTN_HitboxSpace::BakedSocket || !BuildCarrier(Spec, Active.Track, Timeline, Core, Root, TimelineFrame, Active.TrackFrame, Carrier))
+			{
+				continue;
+			}
+			FGSTN_AttackerDebugShape& Shape = OutShapes.AddDefaulted_GetRef();
+			Shape.Frame = TimelineFrame;
+			Shape.HitboxIndex = HitboxIndex;
+			Shape.Space = static_cast<uint8>(Space);
+			Shape.Shape = Spec.Shape;
+			Shape.World = Carrier;
+			Shape.TrackIndex = Active.TrackIndex;
+		}
+		return !OutShapes.IsEmpty();
+	};
+	for (int32 Ahead = 1; Ahead <= LeadInFrames; ++Ahead)
+	{
+		if (CollectAt(TimelineFrame + Ahead))
+		{
+			return;
+		}
+	}
+	for (int32 Back = 1; Back <= FollowThroughFrames && TimelineFrame - Back >= 0; ++Back)
+	{
+		if (CollectAt(TimelineFrame - Back))
+		{
+			return;
+		}
+	}
+}

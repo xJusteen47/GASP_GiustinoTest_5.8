@@ -1,5 +1,9 @@
 """greybox-capsula (owner 2026-11-24, 1A 2A): builds the greybox assets under /Game/GSTN/Greybox.
 
+  SK_GSTN_GreyboxRayman    (#141 T2, step rayman) the "Rayman" look: torso rigid on the pelvis, head with the nose on the head bone, two
+                           floating hands and two floating feet, proportions of the remake's adult Link (owner 2026-12-06); RAYMAN_SHAPE
+  ABP_GSTN_GreyboxRayman   (step rayman_abp) child of ABP_GSTN_GreyboxCapsule: same graph, its own shape settings (torso radius / bottom /
+                           top) and its own move clips (MoveOverrides empty until the capsule clips are converted)
   SK_GSTN_GreyboxCapsule   capsule with a nose (plus hand and foot markers), on the mannequin Skeleton, skinned to a handful of bones:
                            root (ground) -> pelvis -> spine_01/03/05 -> neck_01 -> head; markers rigid on hand_l/r, foot_l/r
   ABP_GSTN_GreyboxCapsule  parent UGSTN_GreyboxAnimInstance: Copy Pose From Mesh (attached parent = the hidden driver) -> GSTN Greybox Shape
@@ -14,7 +18,8 @@ Why the capsule is on the mannequin Skeleton (reversible choice, docs/notes/grey
 name and needs the same parent chain; a subset of the mannequin bones gives that with no IK Rig / Retargeter assets, and any clip made for
 the capsule is a mannequin clip (owner: the simple clips stay valid for the real characters).
 
-Steps: GREYBOX_STEPS="mesh,capsule_abp,chooser,simple_abp,warping" (default all). Dry run unless GSTN_SAVE=1 (Tools/CI/Save-Assets.ps1).
+Steps: GREYBOX_STEPS="mesh,accessories,capsule_abp,chooser,simple_abp,warping,readability" (default all).
+readability (#141): M_GSTN_ReadabilitySolid, the translucent unlit material of the hitbox blade and the hit flash (UGSTN_MoveReadabilityComponent). Dry run unless GSTN_SAVE=1 (Tools/CI/Save-Assets.ps1).
 Idempotent: an existing asset is reused and only its missing parts are added; the chooser rows are rebuilt only when the chooser is new
 (rows the owner added by hand are never touched). Report: Saved/Greybox/setup_greybox_assets.txt (one summary line printed).
 Editor APIs that vary between engine versions (Geometry Script, chooser parameters) are probed; a missing one is reported with the names
@@ -29,6 +34,8 @@ import unreal
 DIR = '/Game/GSTN/Greybox'
 MESH_NAME = 'SK_GSTN_GreyboxCapsule'
 CAPSULE_ABP_NAME = 'ABP_GSTN_GreyboxCapsule'
+RAYMAN_MESH_NAME = 'SK_GSTN_GreyboxRayman'
+RAYMAN_ABP_NAME = 'ABP_GSTN_GreyboxRayman'
 CHOOSER_NAME = 'CHT_GSTN_SimpleLoco'
 SIMPLE_ABP_NAME = 'ABP_GSTN_SimpleLoco'
 MANNEQUIN = '/Game/Characters/UEFN_Mannequin/Meshes/SKM_UEFN_Mannequin'
@@ -36,7 +43,7 @@ STOCK_ABP = '/Game/GSTN/Locomotion/StockBase/ABP_GSTN_StockMover'
 ANIMS = '/Game/Characters/UEFN_Mannequin/Animations'
 OUT = unreal.Paths.project_saved_dir() + 'Greybox/setup_greybox_assets.txt'
 SAVE = os.environ.get('GSTN_SAVE') == '1'
-STEPS = [s.strip() for s in os.environ.get('GREYBOX_STEPS', 'mesh,accessories,capsule_abp,chooser,simple_abp,warping').split(',') if s.strip()]
+STEPS = [s.strip() for s in os.environ.get('GREYBOX_STEPS', 'mesh,accessories,capsule_abp,chooser,simple_abp,warping,readability,rayman,rayman_abp').split(',') if s.strip()]
 
 # Capsule shape (cm): the mannequin is ~180 cm; the capsule reads as the body volume, the nose as the facing (mesh +Y = forward)
 # Owner 2026-11-24 (run 2 note): floating a little above the ground, its top below the top of the collision capsule, chubbier.
@@ -54,6 +61,16 @@ RED_MARKERS = {'hand_l', 'hand_r'}
 # the nose are rigid on the pelvis, so the capsule only tilts and squashes as a block; the clips put the whole lean on the pelvis
 # (make_capsule_clips.py PELVIS_LEAN_SHARE 1). GREYBOX_RIGID_BODY=0 brings back the blend along the spine chain.
 RIGID_BODY = os.environ.get('GREYBOX_RIGID_BODY', '1') != '0'
+# Rayman (#141 T2, owner 2026-12-06): proportions of the adult Link of the Ocarina of Time remake for Switch 2 (reference only, no look),
+# measured on the owner's front view in fractions of the height H (~6.4 heads), here for H = 180 cm (the mannequin). Torso 0.39-0.81 H,
+# radius 0.11 H; head 0.16 H tall, centre at 0.92 H (owner 2026-12-06 after the first look: bigger, at least 36 cm across, so 18 cm radius,
+# centre raised to 168 to keep a small gap over the torso; then the torso as wide as the head, 36 cm across, radius 18); hands radius ~0.035 H (a bit bigger so they read), feet ~0.055 H. Hands and feet sit
+# on the mannequin's hand / foot bones, so their rest place is the driver's. RAYMAN_SHAPE="torso_radius,torso_bottom,torso_top,head_radius,
+# head_z,hand_radius,foot_radius" overrides (cm above the feet). Step rayman_abp writes the torso numbers into ABP_GSTN_GreyboxRayman.
+_rayman = [float(v) for v in os.environ.get('RAYMAN_SHAPE', '18,70,146,18,168,7.5,10').split(',')]
+RAYMAN_TORSO_RADIUS, RAYMAN_TORSO_BOTTOM, RAYMAN_TORSO_TOP, RAYMAN_HEAD_RADIUS, RAYMAN_HEAD_Z, RAYMAN_HAND_RADIUS, RAYMAN_FOOT_RADIUS = _rayman
+RAYMAN_NOSE_LENGTH = 11.0
+RAYMAN_NOSE_RADIUS = 4.5
 BODY_CHAIN = ['root', 'pelvis', 'spine_01', 'spine_03', 'spine_05', 'neck_01', 'head']
 
 STATES = ['Idle', 'RunStart', 'Run', 'RunStop', 'Skid', 'Air', 'Crouch']
@@ -162,7 +179,67 @@ def body_weights(z, chain_z):
 
 
 def step_mesh():
-    path = '%s/%s' % (DIR, MESH_NAME)
+    return build_skinned_mesh(MESH_NAME, append_capsule_parts)
+
+
+def append_capsule_parts(mesh, opts, nose_opts, pos, vcount, parts):
+    """The capsule look: body capsule, nose, hand and foot markers."""
+    prims = unreal.GeometryScript_Primitives
+    start = vcount()
+    # Capsule floating CAPSULE_BOTTOM above the ground: origin at its base
+    body_t = unreal.Transform(location=unreal.Vector(0, 0, CAPSULE_BOTTOM))
+    prims.append_capsule(mesh, opts, body_t, CAPSULE_RADIUS, CAPSULE_HEIGHT - 2 * CAPSULE_RADIUS, 6, 16, 8,
+                         unreal.GeometryScriptPrimitiveOriginMode.BASE)
+    parts.append((start, vcount(), 'body'))
+    # Nose: a cone on the face, pointing forward (+Y), at the head's height
+    start = vcount()
+    # Under the dome (the capsule top is below the real head now), weighted to the head so it turns with it
+    nose_z = CAPSULE_BOTTOM + CAPSULE_HEIGHT - CAPSULE_RADIUS * 0.9
+    nose_t = unreal.Transform(location=unreal.Vector(0, CAPSULE_RADIUS - 2.0, nose_z), rotation=unreal.Rotator(0, 0, -90))
+    prims.append_cone(mesh, nose_opts, nose_t, NOSE_RADIUS, 1.0, NOSE_LENGTH, 12, 1, True, unreal.GeometryScriptPrimitiveOriginMode.BASE)
+    parts.append((start, vcount(), 'pelvis' if RIGID_BODY else 'head'))
+    for bone, radius in MARKER_RADIUS.items():
+        start = vcount()
+        prims.append_sphere_lat_long(mesh, nose_opts if bone in RED_MARKERS else opts, unreal.Transform(location=pos[bone]), radius, 8, 12,
+                                     unreal.GeometryScriptPrimitiveOriginMode.CENTER)
+        parts.append((start, vcount(), bone))
+
+
+def append_rayman_parts(mesh, opts, nose_opts, pos, vcount, parts):
+    """The Rayman look (#141 T2): torso rigid on the pelvis (the capsule's squash, lean, lying and width logic applies unchanged), a head
+    rigid on the head bone with the nose (it nods and turns with the animation), floating hands (red, like the capsule's) and feet."""
+    prims = unreal.GeometryScript_Primitives
+    start = vcount()
+    height = RAYMAN_TORSO_TOP - RAYMAN_TORSO_BOTTOM
+    prims.append_capsule(mesh, opts, unreal.Transform(location=unreal.Vector(0, 0, RAYMAN_TORSO_BOTTOM)), RAYMAN_TORSO_RADIUS,
+                         max(height - 2 * RAYMAN_TORSO_RADIUS, 1.0), 6, 16, 8, unreal.GeometryScriptPrimitiveOriginMode.BASE)
+    parts.append((start, vcount(), 'pelvis'))
+    start = vcount()
+    prims.append_sphere_lat_long(mesh, opts, unreal.Transform(location=unreal.Vector(0, 0, RAYMAN_HEAD_Z)), RAYMAN_HEAD_RADIUS, 10, 14,
+                                 unreal.GeometryScriptPrimitiveOriginMode.CENTER)
+    parts.append((start, vcount(), 'head'))
+    start = vcount()
+    # The cone is built along +Z: roll 90 turns it to +Y (forward). unreal.Rotator's positional order is (roll, pitch, yaw), so the
+    # capsule's Rotator(0, 0, -90) is a yaw that leaves the cone pointing up (PR #146 check: the Rayman's nose stayed inside the head)
+    nose_t = unreal.Transform(location=unreal.Vector(0, RAYMAN_HEAD_RADIUS - 1.5, RAYMAN_HEAD_Z - 1.0), rotation=unreal.Rotator(roll=90.0))
+    prims.append_cone(mesh, nose_opts, nose_t, RAYMAN_NOSE_RADIUS, 1.0, RAYMAN_NOSE_LENGTH, 12, 1, True, unreal.GeometryScriptPrimitiveOriginMode.BASE)
+    parts.append((start, vcount(), 'head'))
+    for bone in MARKER_RADIUS:
+        start = vcount()
+        radius = RAYMAN_HAND_RADIUS if bone.startswith('hand') else RAYMAN_FOOT_RADIUS
+        prims.append_sphere_lat_long(mesh, nose_opts if bone in RED_MARKERS else opts, unreal.Transform(location=pos[bone]), radius, 8, 12,
+                                     unreal.GeometryScriptPrimitiveOriginMode.CENTER)
+        parts.append((start, vcount(), bone))
+
+
+def step_rayman_mesh():
+    return build_skinned_mesh(RAYMAN_MESH_NAME, append_rayman_parts)
+
+
+def build_skinned_mesh(name, append_parts):
+    """A greybox skeletal mesh on the mannequin Skeleton: append_parts adds the primitives and lists (first vertex, end, bone or 'body').
+    Rebuilt in place with GREYBOX_REBUILD_MESH=1, else kept when it exists."""
+    path = '%s/%s' % (DIR, name)
     existing = None
     if eal.does_asset_exist(path) and os.environ.get('GREYBOX_REBUILD_MESH') == '1':
         # Rewrite in place (same asset, so the capsule ABP and the subsystem keep pointing at it). delete_asset + create does not work
@@ -185,7 +262,6 @@ def step_mesh():
     pos = bone_heights(skeleton)
     p('mesh: bone heights', {b: round(pos[b].z, 1) for b in BODY_CHAIN})
 
-    prims = unreal.GeometryScript_Primitives
     opts = unreal.GeometryScriptPrimitiveOptions()
     mesh = unreal.DynamicMesh()
     # Owner 2026-11-24: grey capsule, red nose. Material id 0 = body and markers, 1 = nose (slot names SLOT_NAMES)
@@ -210,24 +286,7 @@ def step_mesh():
     def vcount():
         return unreal.GeometryScript_MeshQueries.get_vertex_count(mesh)
 
-    start = vcount()
-    # Capsule floating CAPSULE_BOTTOM above the ground: origin at its base
-    body_t = unreal.Transform(location=unreal.Vector(0, 0, CAPSULE_BOTTOM))
-    prims.append_capsule(mesh, opts, body_t, CAPSULE_RADIUS, CAPSULE_HEIGHT - 2 * CAPSULE_RADIUS, 6, 16, 8,
-                         unreal.GeometryScriptPrimitiveOriginMode.BASE)
-    parts.append((start, vcount(), 'body'))
-    # Nose: a cone on the face, pointing forward (+Y), at the head's height
-    start = vcount()
-    # Under the dome (the capsule top is below the real head now), weighted to the head so it turns with it
-    nose_z = CAPSULE_BOTTOM + CAPSULE_HEIGHT - CAPSULE_RADIUS * 0.9
-    nose_t = unreal.Transform(location=unreal.Vector(0, CAPSULE_RADIUS - 2.0, nose_z), rotation=unreal.Rotator(0, 0, -90))
-    prims.append_cone(mesh, nose_opts, nose_t, NOSE_RADIUS, 1.0, NOSE_LENGTH, 12, 1, True, unreal.GeometryScriptPrimitiveOriginMode.BASE)
-    parts.append((start, vcount(), 'pelvis' if RIGID_BODY else 'head'))
-    for bone, radius in MARKER_RADIUS.items():
-        start = vcount()
-        prims.append_sphere_lat_long(mesh, nose_opts if bone in RED_MARKERS else opts, unreal.Transform(location=pos[bone]), radius, 8, 12,
-                                     unreal.GeometryScriptPrimitiveOriginMode.CENTER)
-        parts.append((start, vcount(), bone))
+    append_parts(mesh, opts, nose_opts, pos, vcount, parts)
 
     # Skin weights: probe the bone weight library (names changed across 5.x)
     bw = getattr(unreal, 'GeometryScript_BoneWeights', None) or getattr(unreal, 'GeometryScript_MeshBoneWeights', None)
@@ -238,8 +297,8 @@ def step_mesh():
     chain_z = [0.0] + [pos[b].z for b in BODY_CHAIN[1:]]
     bone_index = {}
     ref = unreal.AnimPoseExtensions.get_bone_names(unreal.AnimPoseExtensions.get_reference_pose(skeleton))
-    for i, name in enumerate(ref):
-        bone_index[str(name)] = i
+    for i, bone_name in enumerate(ref):
+        bone_index[str(bone_name)] = i
     # The skin weight attribute and the bone hierarchy must exist on the dynamic mesh before weights are set, or the new asset
     # fails with 'LOD 0 has no skin weight attributes' (UE 5.9)
     bw.copy_bones_from_skeleton(skeleton, mesh)
@@ -313,6 +372,41 @@ def make_parent():
         unreal.MaterialEditingLibrary.recompile_material(mat)
     except Exception as exc:  # headless -nullrhi: no compile here, the editor compiles the shaders when it loads the material
         p('material: not compiled here (%s); compiled on load' % str(exc)[:80])
+    save(path)
+    return mat
+
+
+READABILITY_NAME = 'M_GSTN_ReadabilitySolid'
+
+
+def step_readability():
+    """#141 (owner 1A 3A): the blade of the open hitboxes and the hit flash overlay. Translucent, unlit, two-sided; 'Color' (vector) ->
+    Emissive, 'Opacity' (scalar) -> Opacity. Used with skeletal meshes too: the flash is an overlay material on the capsule. The component
+    (UGSTN_MoveReadabilityComponent::SolidMaterial) points at /Game/GSTN/Greybox/M_GSTN_ReadabilitySolid; rebuilt only when missing."""
+    path = '%s/%s' % (DIR, READABILITY_NAME)
+    if eal.does_asset_exist(path):
+        mat = eal.load_asset(path)
+        p('readability: %s exists, kept' % path)
+    else:
+        mat = asset_tools.create_asset(READABILITY_NAME, DIR, unreal.Material, unreal.MaterialFactoryNew())
+        mel = unreal.MaterialEditingLibrary
+        color = mel.create_material_expression(mat, unreal.MaterialExpressionVectorParameter, -400, 0)
+        color.set_editor_property('parameter_name', 'Color')
+        color.set_editor_property('default_value', unreal.LinearColor(1.0, 0.35, 0.05, 1.0))
+        mel.connect_material_property(color, '', unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+        opacity = mel.create_material_expression(mat, unreal.MaterialExpressionScalarParameter, -400, 250)
+        opacity.set_editor_property('parameter_name', 'Opacity')
+        opacity.set_editor_property('default_value', 0.45)
+        mel.connect_material_property(opacity, '', unreal.MaterialProperty.MP_OPACITY)
+        p('readability: %s created' % path)
+    mat.set_editor_property('blend_mode', unreal.BlendMode.BLEND_TRANSLUCENT)
+    mat.set_editor_property('shading_model', unreal.MaterialShadingModel.MSM_UNLIT)
+    mat.set_editor_property('two_sided', True)
+    mat.set_editor_property('used_with_skeletal_mesh', True)
+    try:
+        unreal.MaterialEditingLibrary.recompile_material(mat)
+    except Exception as exc:  # headless -nullrhi: compiled on load
+        p('readability: not compiled here (%s); compiled on load' % str(exc)[:80])
     save(path)
     return mat
 
@@ -489,6 +583,46 @@ def step_capsule_abp(mesh):
     return bp
 
 
+def step_rayman_abp(mesh):
+    """ABP_GSTN_GreyboxRayman (#141 T2): a child of the capsule's anim Blueprint (same graph: Copy Pose From Mesh + GSTN Greybox Shape), so
+    both looks share one logic; only its class defaults differ: the torso's radius / bottom / top (floor lift, body width) and its own move
+    clips (MoveOverrides / SequenceMoveOverrides start empty: the capsule's clips are rigid-capsule poses, the Rayman shows the driver's
+    montage until its own clips are converted)."""
+    if not mesh:
+        fail('rayman_abp: no Rayman mesh')
+        return None
+    parent_path = '%s/%s' % (DIR, CAPSULE_ABP_NAME)
+    parent = eal.load_blueprint_class(parent_path) if eal.does_asset_exist(parent_path) else None
+    if not parent:
+        fail('rayman_abp: no %s (run step capsule_abp first)' % parent_path)
+        return None
+    bp, created = make_abp(RAYMAN_ABP_NAME, parent, mesh.get_editor_property('skeleton'))
+    if not bp:
+        fail('rayman_abp: could not create %s' % RAYMAN_ABP_NAME)
+        return None
+    compiled = compile_bp(bp)
+    cdo = unreal.get_default_object(bp.generated_class())
+    settings = cdo.get_editor_property('shape_settings')
+    settings.set_editor_property('capsule_radius', RAYMAN_TORSO_RADIUS)
+    settings.set_editor_property('capsule_bottom', RAYMAN_TORSO_BOTTOM)
+    settings.set_editor_property('capsule_top', RAYMAN_TORSO_TOP)
+    # The floating hands and feet are the Rayman's limbs, not markers: shown all the time. The capsule shows its markers only while a move's
+    # capsule clip plays, and the Rayman has no clips yet, so without this they never appeared (PR #146 check)
+    settings.set_editor_property('show_limbs_in_locomotion', True)
+    # Owner 2026-12-06: the Rayman's torso is as wide as its head (36 cm), whatever the kit's hurtboxes measure. Without the override the
+    # Greybox Shape node scaled it to the Playtest hurtboxes (~20.5 cm radius), so the mesh's 18 still drew ~41 cm on screen
+    settings.set_editor_property('body_radius_override', RAYMAN_TORSO_RADIUS)
+    cdo.set_editor_property('shape_settings', settings)
+    if created:
+        cdo.set_editor_property('move_overrides', {})
+        cdo.set_editor_property('sequence_move_overrides', {})
+    p('rayman_abp:', 'created' if created else 'updated', bp.get_path_name(), 'compile', compiled, 'torso', RAYMAN_TORSO_RADIUS,
+      RAYMAN_TORSO_BOTTOM, RAYMAN_TORSO_TOP, 'body radius override', settings.get_editor_property('body_radius_override'), 'limbs always', settings.get_editor_property('show_limbs_in_locomotion'),
+      'move clips', len(cdo.get_editor_property('move_overrides')))
+    save(bp.get_path_name().split('.')[0])
+    return bp
+
+
 # ------------------------------------------------------------------------------------------------------------------------- chooser
 
 def step_chooser():
@@ -631,6 +765,12 @@ def run():
     bp = step_simple_abp(cht) if 'simple_abp' in STEPS else (eal.load_asset('%s/%s' % (DIR, SIMPLE_ABP_NAME)) if eal.does_asset_exist('%s/%s' % (DIR, SIMPLE_ABP_NAME)) else None)
     if 'warping' in STEPS:
         step_warping(bp)
+    if 'readability' in STEPS:
+        step_readability()
+    rayman_path = '%s/%s' % (DIR, RAYMAN_MESH_NAME)
+    rayman = step_rayman_mesh() if 'rayman' in STEPS else (eal.load_asset(rayman_path) if eal.does_asset_exist(rayman_path) else None)
+    if 'rayman_abp' in STEPS:
+        step_rayman_abp(rayman)
     p('RESULT:', 'PASS' if not errors else 'FAIL (%d errors)' % len(errors))
     flush()
     print('[setup_greybox_assets] %s, report %s' % ('PASS' if not errors else 'FAIL %d: %s' % (len(errors), errors[0][:160]), OUT))

@@ -20,12 +20,49 @@
 // sword built along +Z around its grip) is held in the capsule's right hand (between both hands when they are together), whatever the kit, and the one on the back hides. The blade goes
 // along the forearm (lowerarm_r -> hand_r, as the move's hitbox paths assume the sword continues the arm) and its edge leads the swing (the
 // plane the forearm turns in). Presentation only: it reads the drawn pose, the simulation never reads it.
+//
+// Looks (#141 T2, owner 2026-12-06: switching between the original capsule, the "Rayman" and the real character must be one choice, no
+// scattered logic): every pawn shows one look, EGSTN_GreyboxLook Real / Capsule / Rayman. A look is a mesh plus an anim class: the capsule
+// is SK_GSTN_GreyboxCapsule + ABP_GSTN_GreyboxCapsule; the Rayman (a torso, a head with the nose, two floating hands and two floating feet,
+// proportions of the remake's adult Link) is SK_GSTN_GreyboxRayman + ABP_GSTN_GreyboxRayman, a child of the capsule's anim Blueprint with its
+// own shape settings and move clips. Both copy the hidden driver's pose the same way; nothing below them changes with the look.
+// Which look: gstn.Greybox.Force (tests) > a UGSTN_GreyboxLookComponent on the pawn (Blueprint or instance) > gstn.Greybox (the default).
+// This subsystem is the only place that applies it.
 
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Components/ActorComponent.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "GSTN_GreyboxSubsystem.generated.h"
+
+/** What a pawn shows in place of its character mesh (the values of gstn.Greybox) */
+UENUM(BlueprintType)
+enum class EGSTN_GreyboxLook : uint8
+{
+	/** The character mesh as it is */
+	Real = 0,
+	/** The original capsule with a nose and hand / foot markers */
+	Capsule = 1,
+	/** Torso, head with the nose, floating hands and feet (#141 T2) */
+	Rayman = 2,
+};
+
+/**
+ * Per-pawn choice of the greybox look (#141 T2): put it on a character Blueprint for its default, or on one placed instance to differ from
+ * the rest. Without it the pawn follows gstn.Greybox; gstn.Greybox.Force overrides every pawn (tests). Presentation only
+ */
+UCLASS(ClassGroup = (GSTN), meta = (BlueprintSpawnableComponent))
+class GASP_GIUSTINO2_API UGSTN_GreyboxLookComponent : public UActorComponent
+{
+	GENERATED_BODY()
+
+public:
+	UGSTN_GreyboxLookComponent() { PrimaryComponentTick.bCanEverTick = false; }
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Greybox")
+	EGSTN_GreyboxLook Look = EGSTN_GreyboxLook::Capsule;
+};
 
 class USceneComponent;
 class USkeletalMeshComponent;
@@ -38,6 +75,8 @@ class GASP_GIUSTINO2_API UGSTN_GreyboxSubsystem : public UTickableWorldSubsystem
 public:
 	static constexpr const TCHAR* CapsuleMeshPath = TEXT("/Game/GSTN/Greybox/SK_GSTN_GreyboxCapsule.SK_GSTN_GreyboxCapsule");
 	static constexpr const TCHAR* CapsuleAnimClassPath = TEXT("/Game/GSTN/Greybox/ABP_GSTN_GreyboxCapsule.ABP_GSTN_GreyboxCapsule_C");
+	static constexpr const TCHAR* RaymanMeshPath = TEXT("/Game/GSTN/Greybox/SK_GSTN_GreyboxRayman.SK_GSTN_GreyboxRayman");
+	static constexpr const TCHAR* RaymanAnimClassPath = TEXT("/Game/GSTN/Greybox/ABP_GSTN_GreyboxRayman.ABP_GSTN_GreyboxRayman_C");
 	static constexpr const TCHAR* CollarMeshPath = TEXT("/Game/GSTN/Greybox/SM_GSTN_Greybox_Collar.SM_GSTN_Greybox_Collar");
 	static constexpr const TCHAR* SwordMeshPath = TEXT("/Game/GSTN/Greybox/SM_GSTN_Greybox_Greatsword.SM_GSTN_Greybox_Greatsword");
 	static constexpr const TCHAR* HandSwordMeshPath = TEXT("/Game/GSTN/Greybox/SM_GSTN_Greybox_GreatswordHand.SM_GSTN_Greybox_GreatswordHand");
@@ -56,6 +95,16 @@ public:
 	 */
 	static FQuat HandSwordRotation(const FVector& BladeDir, const FVector& SwingNormal, const FVector& FallbackNormal);
 
+	/**
+	 * Pure: the look of one pawn. Force (gstn.Greybox.Force) wins when it is a look (0-2), then the pawn's own choice, then Global
+	 * (gstn.Greybox). Values out of range are the capsule, like any non-zero gstn.Greybox was before the looks
+	 */
+	static EGSTN_GreyboxLook ResolveLook(int32 Global, int32 Force, bool bPawnHasLook, EGSTN_GreyboxLook PawnLook);
+
+	/** Pure: a cvar value as a look (0 Real, 1 Capsule, 2 Rayman; anything else non-zero = Capsule) */
+	static EGSTN_GreyboxLook LookFromValue(int32 Value);
+
+	/** True when gstn.Greybox (or its force) asks for a greybox look by default; a pawn may still choose its own */
 	static bool IsEnabled();
 
 	virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
@@ -83,7 +132,14 @@ private:
 		bool bWielding = false;
 		FPrimaryAssetId ShownKit;
 		bool bKitShown = false;
+		/** The readability component (hitbox blade, swing trail, hit flash; #141) this greybox added to the pawn; null if the pawn had its own */
+		TWeakObjectPtr<class UGSTN_MoveReadabilityComponent> Readability;
+		/** The look shown (never Real: a pawn back to Real has no state) */
+		EGSTN_GreyboxLook Look = EGSTN_GreyboxLook::Capsule;
 	};
+
+	/** Pure: should the greybox hide this child of the hidden driver? Effects (UFXSystemComponent: Niagara, Cascade) stay: a move's trail on the fist must show */
+	static bool ShouldHideDriverChild(const USceneComponent* Child);
 
 	/** Collar colour and sword visibility for the owner's applied kit (cheap: only acts when the kit changes) */
 	void UpdateKitLook(USkeletalMeshComponent& Driver, FDriverState& State);
@@ -93,9 +149,10 @@ private:
 
 	void HandleActorSpawned(AActor* Actor);
 	bool IsDriverMesh(const USkeletalMeshComponent* Mesh) const;
-	void Enable(USkeletalMeshComponent* Driver);
+	EGSTN_GreyboxLook LookFor(const USkeletalMeshComponent& Driver) const;
+	void Enable(USkeletalMeshComponent* Driver, EGSTN_GreyboxLook Look);
 	void Disable(USkeletalMeshComponent* Driver, FDriverState& State);
-	bool LoadAssets();
+	bool LoadAssets(EGSTN_GreyboxLook Look);
 
 	FDelegateHandle SpawnHandle;
 	TArray<TWeakObjectPtr<USkeletalMeshComponent>> Meshes;
@@ -103,6 +160,9 @@ private:
 
 	TWeakObjectPtr<class USkeletalMesh> CapsuleMesh;
 	TWeakObjectPtr<UClass> CapsuleAnimClass;
+	TWeakObjectPtr<class USkeletalMesh> RaymanMesh;
+	TWeakObjectPtr<UClass> RaymanAnimClass;
+	bool bRaymanLoadFailed = false;
 	TWeakObjectPtr<class UStaticMesh> CollarMesh;
 	TWeakObjectPtr<class UStaticMesh> SwordMesh;
 	TWeakObjectPtr<class UStaticMesh> HandSwordMesh;
