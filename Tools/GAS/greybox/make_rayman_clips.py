@@ -121,6 +121,9 @@ def arm_ik(side, forward, right, up):
     err = lambda q: sum((a - b) ** 2 for a, b in zip(arm_fk(side, *q), target)) + 1e-4 * q[2] * q[2]
     sh = ARM['shoulder_' + side]
     l1, l2 = ARM['upper'], ARM['lower']
+    reach = math.sqrt(sum((target[i] - sh[i]) ** 2 for i in range(3)))
+    if reach > l1 + l2:
+        p('WARNING hand_%s %s is %.1f cm from the shoulder, the arm reaches %.1f: the hand stops short' % (side, target, reach, l1 + l2))
     dist = max(abs(l1 - l2) + 1.0, min(l1 + l2 - 0.5, math.sqrt(sum((target[i] - sh[i]) ** 2 for i in range(3)))))
     elbow = 180.0 - math.degrees(math.acos(max(-1.0, min(1.0, (l1 * l1 + l2 * l2 - dist * dist) / (2.0 * l1 * l2)))))
     best, best_err = None, None
@@ -245,22 +248,25 @@ GRIP_IN = -30
 # v3: hands placed on the grip (hand_* in cm from the pelvis; head centre ~73 cm above it, radius 18, torso radius 18): overhead in front
 # of the head's top, never inside it; a low guard in front of the hips from the first frame to the last, since the sword shows for the
 # whole montage (the capsule's keys started and ended in the rest pose: the sword hung alone ~0.4 s).
+# v4 (capture v3: on the grip everywhere, but the raised hands sat 6-7 cm inside the head): the mannequin's arm reaches 49 cm from a
+# shoulder ~41 cm over the pelvis, so a hand cannot go over the 36 cm head; the raised grip is in front of the forehead instead, and the
+# F.S Aerial's cocked hand behind the right shoulder. arm_ik logs any target out of reach.
 GUARD_2H = {'hand_l': (26, -2, 8), 'hand_r': (26, 2, 8)}
-FS_UP = dict({'lean': -12, 'drop': 4, 'head': -10}, hand_l=(22, -3, 96), hand_r=(22, 3, 96))
+FS_UP = dict({'lean': -12, 'drop': 4, 'head': -10}, hand_l=(30, -3, 70), hand_r=(30, 3, 70))
 FS_CHOP = {'lean': 30, 'drop': 14, 'fwd': 12, 'arm_l': 35, 'arm_r': 35, 'out_l': GRIP_IN, 'out_r': GRIP_IN, 'elbow_l': 5, 'elbow_r': 5,
            'leg_l': 35, 'knee_l': 30, 'leg_r': -20, 'knee_r': 20}
 FS_GUARD = dict(GUARD_2H, lean=6)
 AIR_GUARD = dict(AIR, hand_r=(28, 4, 14), arm_l=10, out_l=55, elbow_l=30)
-FAIR_COCK = dict(AIR, hand_r=(-10, 4, 104), arm_l=10, out_l=55, lean=-14, twist=15)
-FAIR_TOP = dict(AIR, hand_r=(24, 3, 98), arm_l=0, out_l=60, lean=-6)
-FAIR_FRONT = dict(AIR, hand_r=(46, 2, 50), arm_l=-10, out_l=60, lean=10)
-FAIR_LOW = dict(AIR, hand_r=(30, 2, 4), arm_l=-20, out_l=65, lean=22, twist=-10, leg_l=60, leg_r=35)
+FAIR_COCK = dict(AIR, hand_r=(-10, 22, 80), arm_l=10, out_l=55, lean=-14, twist=15)
+FAIR_TOP = dict(AIR, hand_r=(30, 4, 68), arm_l=0, out_l=60, lean=-6)
+FAIR_FRONT = dict(AIR, hand_r=(40, 2, 46), arm_l=-10, out_l=60, lean=10)
+FAIR_LOW = dict(AIR, hand_r=(28, 2, 10), arm_l=-20, out_l=65, lean=22, twist=-10, leg_l=60, leg_r=35)
 
 # Rows keyed in frames of the montage's own clip: (name contains, fps of the frames, [(frame, pose)]). Checked before RAYMAN_MOVES.
 RAYMAN_TIMED = [
-    ('overlordref_fsair', 60.0, [(0, AIR_GUARD), (6, FAIR_COCK), (9, FAIR_TOP), (11, FAIR_FRONT), (13, FAIR_LOW), (28, FAIR_LOW),
+    ('overlordref_fsair', 60.0, [(0, AIR), (3, AIR_GUARD), (6, FAIR_COCK), (9, FAIR_TOP), (11, FAIR_FRONT), (13, FAIR_LOW), (28, FAIR_LOW),
                                  (48, AIR_GUARD), (69, AIR_GUARD)]),
-    ('overlordref_fs', 60.0, [(0, FS_GUARD), (13, FS_UP), (27, dict(FS_UP, lean=-16)), (31, FS_CHOP), (52, FS_CHOP), (70, FS_GUARD),
+    ('overlordref_fs', 60.0, [(0, IDLE), (3, FS_GUARD), (13, FS_UP), (27, dict(FS_UP, lean=-16)), (31, FS_CHOP), (52, FS_CHOP), (70, FS_GUARD),
                               (90, FS_GUARD)]),
 ]
 
