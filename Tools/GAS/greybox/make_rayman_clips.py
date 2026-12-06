@@ -137,6 +137,26 @@ ST_LAND = {'drop': 28, 'lean': 28, 'head': -8, 'leg_l': 70, 'knee_l': 110, 'leg_
            'arm_l': 35, 'arm_r': 35, 'out_l': 75, 'out_r': 75, 'elbow_l': 20, 'elbow_r': 20}
 ST_LAND_B = dict(ST_LAND, drop=12, lean=12, leg_l=35, knee_l=55, leg_r=35, knee_r=55, out_l=55, out_r=55)
 
+# Overlord sword moves (setup_overlord_ref_moves.py; their montages play the capsule's clips, keyed in 60 fps frames). Same keys and timing
+# as the capsule's, but the Rayman's hands meet on the body's axis: the hitboxes and the greybox sword of these moves are centred
+# (gstn.Greybox.SwordCentredMoves), and with the capsule's arms the sword was drawn between two hands a torso apart (owner review 6-12).
+# out -30 crosses the arm in from the 15 deg hang so the hand reaches the middle (shoulders ~17 cm off the axis, arm ~58 cm).
+GRIP_IN = -30
+FS_UP = {'lean': -12, 'drop': 4, 'arm_l': 165, 'arm_r': 165, 'out_l': GRIP_IN, 'out_r': GRIP_IN, 'elbow_l': 20, 'elbow_r': 20, 'head': -10}
+FS_CHOP = {'lean': 30, 'drop': 14, 'fwd': 12, 'arm_l': 35, 'arm_r': 35, 'out_l': GRIP_IN, 'out_r': GRIP_IN, 'elbow_l': 5, 'elbow_r': 5,
+           'leg_l': 35, 'knee_l': 30, 'leg_r': -20, 'knee_r': 20}
+FAIR_COCK = dict(AIR, arm_r=175, out_r=GRIP_IN, elbow_r=40, arm_l=10, out_l=55, lean=-14, twist=15)
+FAIR_TOP = dict(AIR, arm_r=150, out_r=GRIP_IN, elbow_r=0, arm_l=0, out_l=60, lean=-6)
+FAIR_FRONT = dict(AIR, arm_r=80, out_r=GRIP_IN, elbow_r=0, arm_l=-10, out_l=60, lean=10)
+FAIR_LOW = dict(AIR, arm_r=-25, out_r=GRIP_IN + 10, elbow_r=0, arm_l=-20, out_l=65, lean=22, twist=-10, leg_l=60, leg_r=35)
+
+# Rows keyed in frames of the montage's own clip: (name contains, fps of the frames, [(frame, pose)]). Checked before RAYMAN_MOVES.
+RAYMAN_TIMED = [
+    ('overlordref_fsair', 60.0, [(0, AIR), (6, FAIR_COCK), (9, FAIR_TOP), (11, FAIR_FRONT), (13, FAIR_LOW), (28, FAIR_LOW), (48, AIR),
+                                 (69, AIR)]),
+    ('overlordref_fs', 60.0, [(0, IDLE), (13, FS_UP), (27, dict(FS_UP, lean=-16)), (31, FS_CHOP), (52, FS_CHOP), (70, IDLE), (90, IDLE)]),
+]
+
 # Spin (owner 2026-12-06: "arms open and feet together"). Not a move: the spin is a procedural turn with no montage, so the pose is a
 # state pose (UGSTN_GreyboxAnimInstance::StatePoses) shown while the owner has the tag, looped
 SPIN_A = {'head': -5, 'leg_l': 0, 'knee_l': 0, 'leg_r': 0, 'knee_r': 0, 'in_l': 7, 'in_r': 7,
@@ -163,6 +183,19 @@ RAYMAN_ROLES = {
         'land': [(0.0, DK_KICK), (0.2, DK_LAND), (1.0, IDLE)],
     },
 }
+
+
+def timed_for(name):
+    low = name.lower()
+    for row in RAYMAN_TIMED:
+        if row[0] in low:
+            return row
+    return None
+
+
+def timed_keys(frames, fps, keyed):
+    """[(clip frame, pose)] from keys in frames at fps (the clip runs at FPS over the same time)"""
+    return share_keys(frames, [(min(1.0, f / fps * FPS / float(frames)), pose) for f, pose in keyed])
 
 
 def row_for(name):
@@ -279,6 +312,17 @@ def run():
         sequences = mcc.segment_sequences(montage)
         length = montage.get_play_length()
         frames = max(3, int(round(length * FPS)))
+        timed = timed_for(name)
+        if timed and wanted(timed[0]) and len(sequences) <= 1:
+            keys = timed_keys(frames, timed[1], timed[2])
+            overrides[montage] = write_once(rig, 'AS_GSTN_Rayman_Move_' + name, frames, False, keys)
+            made += 1
+            played = mcc.first_segment_sequence(montage)
+            if played and played not in sequence_overrides:
+                sequence_overrides[played] = overrides[montage]
+                covered.add(played.get_path_name().split('.')[0])
+            p('move', name, 'timed row', timed[0], 'frames', frames, 'keys', [k[0] for k in keys])
+            continue
         if row and not wanted(row[0]):
             row = None
             existing = '%s/AS_GSTN_Rayman_Move_%s' % (DIR, name)
