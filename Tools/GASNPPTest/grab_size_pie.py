@@ -396,7 +396,6 @@ def case_gorilla_grabs():
     _log(f'gorilla home: {gorilla_home()}')
     yield from wait(60)
     yield from wait_gorilla_up()
-    _log(f'host long hold: {long_hold(_host(0))}')
     yield from place_host(0.0, 130.0)
     st['brain_mark'] = g.mark_log()
     _console('gstn.Enemy.Debug.Brain 1')
