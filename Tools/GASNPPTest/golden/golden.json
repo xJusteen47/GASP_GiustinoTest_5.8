@@ -30,7 +30,7 @@
   },
   {
    "name": "combattimento",
-   "about": "Hits of the slice kit between players: jab chain, forward tilt, forward and neutral strong, dropkick, stomp, a host attack on a client, a shielded hit, a client attack on the host.",
+   "about": "Hits of the slice kit between players: jab chain, forward tilt, forward and neutral strong, dropkick, stomp, a host attack on a client, a host attack into a client's dodge, a client attack on the host (KIT_Test_Playtest has no shield command).",
    "map": "/Game/Levels/DefaultLevel",
    "players": 3,
    "kits": {"*": "KIT_Test_Playtest"},
@@ -51,7 +51,7 @@
     [21.5, "place", 0, 2, -400, -400], [21.5, "place", 0, 1, 180, 0],
     [22.0, "tap", 0, "Attack"], [22.25, "tap", 0, "Attack"],
     [24.0, "place", 0, 1, 180, 0],
-    [24.2, "hold", 1, "Shield"], [24.5, "tap", 0, "Attack"], [25.3, "clear", 1],
+    [24.3, "tap", 1, "Dodge"], [24.5, "tap", 0, "Attack"],
     [26.5, "place", 2, 0, 180, 0],
     [27.0, "move", 2, 0, 1], [27.05, "tap", 2, "Strong"], [27.2, "stop", 2],
     [29.5, "lanes"],

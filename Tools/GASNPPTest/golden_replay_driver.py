@@ -123,6 +123,18 @@ def kits_settled():
     return not bad, bad
 
 
+def commit_setup():
+    """Writes each authority pawn's live ability system into the state frame 1 starts from. The kits' abilities, effects and stats are
+    given while the clock is held, only on the live objects: the replay's first tick starts by restoring the frame state, which
+    did not have them (0 abilities at frame 1, no move could start). Returns {player: written}."""
+    out = {}
+    for p, key in keys_by_player().items():
+        actor = g.comps(g.worlds()[0])[key].get_owner()
+        asc = actor.get_component_by_class(unreal.NpAbilitySystemComponent)
+        out[p] = bool(asc and asc.commit_live_state_to_pending_frame())
+    return out
+
+
 # ---- the choreography: [t, op, args...] from golden.json; t in seconds after the go
 def masks(names):
     m = 0
@@ -166,6 +178,45 @@ def coverage():
     return out
 
 
+def sample_activity():
+    """Record mode, every editor tick of the match: per player the highest damage percent and the Body links (role, phase, serial) the authority
+    showed. The end coverage comes after the closing 'lanes' reset, which clears the damage: this is what says the choreography connected."""
+    seen = summary.setdefault('seen', {})
+    lib = getattr(unreal, 'GSTN_LinkContentLibrary', None)
+    for p, key in keys_by_player().items():
+        e = seen.setdefault(f'P{p}', {'max_damage': 0.0, 'links': [], 'timeline_ticks': 0, 'timelines': []})
+        try:
+            v = g._view(0, key) or {}
+            e.setdefault('modes', [])
+            if v.get('mode') and v.get('mode') not in e['modes']:
+                e['modes'].append(v.get('mode'))
+            e['max_speed'] = max(e.get('max_speed', 0), round(sum(x * x for x in (v.get('velocity') or [0, 0, 0])) ** 0.5))
+            co = v.get('combat') or {}
+            if co.get('inTimeline'):
+                e['timeline_ticks'] += 1
+                name = str(co.get('timelineClass') or co.get('tlc') or co.get('timeline') or '')
+                if name and name not in e['timelines']:
+                    e['timelines'].append(name)
+        except Exception as ex:
+            summary.setdefault('sample_errors', []).append(f'combat P{p}: {ex!r}'[:160]) if len(summary.get('sample_errors', [])) < 4 else None
+        try:
+            d = g.damage_of(0, key)
+            if d is not None and d > e['max_damage']:
+                e['max_damage'] = round(float(d), 1)
+        except Exception as ex:
+            summary.setdefault('sample_errors', []).append(f'damage P{p}: {ex!r}'[:160]) if len(summary.get('sample_errors', [])) < 4 else None
+        if lib is not None:
+            try:
+                r = lib.get_shown_body_link(g.comps(g.worlds()[0])[key].get_owner())
+                vals = [x for x in (r if isinstance(r, tuple) else (r,)) if not isinstance(x, bool) and x is not None]
+                if not (isinstance(r, tuple) and isinstance(r[0], bool) and not r[0]) and len(vals) >= 3:
+                    link = [int(vals[0]), int(vals[2])]   # role, serial
+                    if link not in e['links']:
+                        e['links'].append(link)
+            except Exception as ex:
+                summary.setdefault('sample_errors', []).append(f'link P{p}: {ex!r}'[:160]) if len(summary.get('sample_errors', [])) < 4 else None
+
+
 def read_result():
     """The RESULT line and the per-stream mismatch lines this process logged for the playback, from its own log."""
     try:
@@ -205,12 +256,14 @@ def tick(_dt):
             ok, bad = kits_settled()
             if ok and el > float(SPEC.get('settle', 3.0)):
                 g.net(*MANIFEST.get('net', [60, 15, 0]))
+                summary['committed'] = commit_setup()
                 cmd('gstn.Replay.Go')
                 st.update(phase='go', t=now, i=0)
             elif el > 20:
                 finish(False, f'kits not on every world after 20 s: {bad[:4]}')
         elif ph == 'go':
             if MODE == 'record':
+                sample_activity()
                 steps = SPEC['steps']
                 while st['i'] < len(steps) and el >= float(steps[st['i']][0]):
                     r = run_step(steps[st['i']])
@@ -218,6 +271,11 @@ def tick(_dt):
                     st['i'] += 1
                 if st['i'] >= len(steps) and el >= float(steps[-1][0]) + 1.0:
                     summary['coverage'] = coverage()
+                    # the attacker side's hit log of every player on the authority: (frame, victim id, group, hitbox, hurtbox, ricochet, hitstop)
+                    try:
+                        summary['hits'] = {f'P{p}': g._hit_log(0, key) for p, key in keys_by_player().items()}
+                    except Exception as ex:
+                        summary['hits'] = f'n/a {ex!r}'[:160]
                     cmd('gstn.Replay.Status')
                     cmd('gstn.Replay.Stop')
                     cmd(f'gstn.Replay.Info {REC_NAME}')
@@ -265,6 +323,8 @@ def tick(_dt):
 
 # Before PIE: the world sim entity and the query hash (the "world" stream), the go gate, then arm the recorder or the player
 cmd('gstn.SimQuery.Hash 1')
+# the attacker side's hit log (a debug list on the combat component, outside the simulation state), on in both modes so record and play match
+cmd('gstn.Combat.Debug.HitLog 1')
 cmd('gstn.WorldSim.Spawn 1')
 cmd('gstn.Replay.WaitForGo 1')
 if MODE == 'record':
