@@ -25,7 +25,7 @@ struct GSTNCOMBATNP_API FGSTN_MoveReadabilityExt : public FGSTN_MoveDefinitionEx
 	bool bHitboxBlade = true;
 
 	/**
-	 * A ribbon behind the tip of each open hitbox group, over its active frames (owner 3A: automatic on every move). Off by itself when the move
+	 * A ribbon behind the tip of each hitbox group, over its active frames plus a short wind-up and follow-through (owner 3A: automatic on every move). Off by itself when the move
 	 * has its own trail window (a Cosmetic Window tagged Cosmetic.Trail), so an authored trail never doubles
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Readability")
@@ -38,6 +38,17 @@ struct GSTNCOMBATNP_API FGSTN_MoveReadabilityExt : public FGSTN_MoveDefinitionEx
 	/** Trail width over the hitbox's diameter (0.5 = half as wide as the hitbox) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Readability", meta = (EditCondition = "bSwingTrail", ClampMin = "0.05", ClampMax = "4"))
 	float TrailWidthScale = 1.f;
+
+	/**
+	 * Frames the trail starts before the first active frame, following where a hitbox on a baked socket (a hand, a foot) will be: the
+	 * wind-up of the swing, so a jab with 2-3 active frames still draws its arc. Hitboxes in root or world space have no swing to follow
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Readability", meta = (EditCondition = "bSwingTrail", ClampMin = "0", ClampMax = "30"))
+	int32 TrailLeadInFrames = 4;
+
+	/** Frames the trail goes on after the last active frame, on the same socket (the follow-through) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Readability", meta = (EditCondition = "bSwingTrail", ClampMin = "0", ClampMax = "30"))
+	int32 TrailFollowThroughFrames = 3;
 
 	/** Use Color below for this move's blade and trail instead of the component's (the kit's) colour */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Readability")

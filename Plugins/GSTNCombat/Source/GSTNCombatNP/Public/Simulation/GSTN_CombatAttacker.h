@@ -145,6 +145,16 @@ struct GSTNCOMBATNP_API FGSTN_CombatAttacker
 	static void CollectHitboxShapes(const FGSTN_CombatTimelineData& Timeline, int32 TimelineFrame, const FGSTN_CombatSyncCore& Core, const FTransform& Root,
 		FGSTN_TimelineFrameResult& Scratch, TArray<FGSTN_AttackerDebugShape>& OutShapes);
 
+	/**
+	 * Presentation (swing trail, #141): where the hitboxes that follow a baked socket would be on TimelineFrame when none of them is open
+	 * then, so a trail can start before a short active window (the wind-up) and go on after it (the follow-through). Looks up to LeadInFrames
+	 * ahead for the next frame with such hitboxes, else up to FollowThroughFrames back for the last one; each one found is placed with its
+	 * keys of that frame on the socket's pose of TimelineFrame (the hand or foot where it is now). Hitboxes in another space carry no swing
+	 * outside their window and are skipped. Empty when a hitbox is open on TimelineFrame (CollectHitboxShapes has it). No slide. Pure
+	 */
+	static void CollectSwingTipShapes(const FGSTN_CombatTimelineData& Timeline, int32 TimelineFrame, const FGSTN_CombatSyncCore& Core, const FTransform& Root,
+		int32 LeadInFrames, int32 FollowThroughFrames, FGSTN_TimelineFrameResult& Scratch, TArray<FGSTN_AttackerDebugShape>& OutShapes);
+
 	/** The bit of a hit group in FGSTN_HitSyncState::HitConfirmFlags: groups past 7 share bits (the flag only gates cancel routes) */
 	static uint8 GetConfirmBit(uint8 HitGroup) { return static_cast<uint8>(1u << (HitGroup & 7)); }
 };

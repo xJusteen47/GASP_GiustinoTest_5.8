@@ -740,6 +740,54 @@ bool FGSTN_ReadabilityHitboxShapesTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_ReadabilitySwingTipTest, "GSTNCombat.NP.Readability.SwingTip", GSTN_NP_TEST_FLAGS)
+bool FGSTN_ReadabilitySwingTipTest::RunTest(const FString& Parameters)
+{
+	// #141: the trail's wind-up and follow-through follow the socket a hand or foot hitbox is on, outside its active frames
+	FAttackerFixture Fixture;
+	FGSTN_HitboxSpec OnHand = FAttackerFixture::MakeSphere(10.0, 0);
+	OnHand.Space = EGSTN_HitboxSpace::BakedSocket;
+	OnHand.Socket = TEXT("hand");
+	Fixture.AddTrack(5, 7, {OnHand});
+	Fixture.AddTrack(5, 7, {FAttackerFixture::MakeSphere(30.0, 1, FVector(0.0, 0.0, 50.0))});
+	FGSTN_BakedSocketFrames Baked;
+	for (int32 Frame = 0; Frame < 30; ++Frame)
+	{
+		Baked.Frames.Add(FTransform(FVector(10.0 * Frame, 0.0, 0.0)));
+	}
+	Fixture.Timeline.BakedSockets.Add(TEXT("hand"), Baked);
+	Fixture.Finish();
+
+	FGSTN_TimelineFrameResult Scratch;
+	TArray<FGSTN_AttackerDebugShape> Tips;
+	FGSTN_CombatAttacker::CollectSwingTipShapes(Fixture.Timeline, 5, Fixture.Core, Fixture.Root, 4, 3, Scratch, Tips);
+	TestEqual(TEXT("an open frame has no tips (the blade has the shapes)"), Tips.Num(), 0);
+
+	FGSTN_CombatAttacker::CollectSwingTipShapes(Fixture.Timeline, 2, Fixture.Core, Fixture.Root, 4, 3, Scratch, Tips);
+	TestEqual(TEXT("wind-up: only the socket hitbox (a root one has no swing)"), Tips.Num(), 1);
+	if (Tips.Num() == 1)
+	{
+		TestEqual(TEXT("its group"), Tips[0].TrackIndex, 0);
+		TestTrue(TEXT("on the hand where it is now (frame 2)"), FGSTN_MoveReadability::ShapeWorldCenter(Tips[0]).Equals(FVector(20.0, 0.0, 0.0), 1.e-3));
+	}
+	FGSTN_CombatAttacker::CollectSwingTipShapes(Fixture.Timeline, 2, Fixture.Core, Fixture.Root, 2, 3, Scratch, Tips);
+	TestEqual(TEXT("a lead-in too short to reach the window"), Tips.Num(), 0);
+	FGSTN_CombatAttacker::CollectSwingTipShapes(Fixture.Timeline, 0, Fixture.Core, Fixture.Root, 4, 3, Scratch, Tips);
+	TestEqual(TEXT("too early for the wind-up"), Tips.Num(), 0);
+
+	FGSTN_CombatAttacker::CollectSwingTipShapes(Fixture.Timeline, 8, Fixture.Core, Fixture.Root, 4, 3, Scratch, Tips);
+	TestEqual(TEXT("follow-through"), Tips.Num(), 1);
+	if (Tips.Num() == 1)
+	{
+		TestTrue(TEXT("on the hand where it is now (frame 8)"), FGSTN_MoveReadability::ShapeWorldCenter(Tips[0]).Equals(FVector(80.0, 0.0, 0.0), 1.e-3));
+	}
+	FGSTN_CombatAttacker::CollectSwingTipShapes(Fixture.Timeline, 11, Fixture.Core, Fixture.Root, 4, 3, Scratch, Tips);
+	TestEqual(TEXT("the follow-through is over"), Tips.Num(), 0);
+	FGSTN_CombatAttacker::CollectSwingTipShapes(Fixture.Timeline, -1, Fixture.Core, Fixture.Root, 4, 3, Scratch, Tips);
+	TestEqual(TEXT("no frame: no tips"), Tips.Num(), 0);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGSTN_ReadabilityRulesTest, "GSTNCombat.NP.Readability.Rules", GSTN_NP_TEST_FLAGS)
 bool FGSTN_ReadabilityRulesTest::RunTest(const FString& Parameters)
 {

@@ -82,6 +82,13 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Readability|Blade", meta = (ClampMin = "0", ClampMax = "1"))
 	float BladeOpacity = 0.45f;
 
+	/**
+	 * Multiplies the blade colour (it is emissive, unlit): above 1 so the see-through blade still reads as the kit colour over a dark floor
+	 * (the project's VFX materials run at 2 or more)
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Readability|Blade", meta = (ClampMin = "0", ClampMax = "20"))
+	float BladeBrightness = 3.f;
+
 	/** Seconds a closed blade stays, fading out, so a 2-3 frame active window can be seen */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Readability|Blade", meta = (ClampMin = "0", ForceUnits = "s"))
 	float BladeLingerSeconds = 0.12f;
@@ -104,6 +111,10 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Readability|Hit Flash")
 	FLinearColor HitFlashColor = FLinearColor::White;
+
+	/** Multiplies the flash colour (emissive), so white reads as white and not as flat grey */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Readability|Hit Flash", meta = (ClampMin = "0", ClampMax = "20"))
+	float HitFlashBrightness = 4.f;
 
 	/** Peak opacity of the flash, fading to 0 over HitFlashSeconds */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Readability|Hit Flash", meta = (ClampMin = "0", ClampMax = "1"))
@@ -180,6 +191,11 @@ private:
 	FGSTN_TimelineFrameResult Scratch;
 	TArray<FGSTN_AttackerDebugShape> Shapes;
 	TArray<FGSTN_AttackerDebugShape> LingerShapes;
+	TArray<FGSTN_AttackerDebugShape> ExtraShapes;
+	/** The run and timeline frame drawn last tick: a proxy's presented frame can jump several frames, whose hitboxes are drawn too */
+	int32 LastEntry = INDEX_NONE;
+	int32 LastRunStartFrame = INDEX_NONE;
+	int32 LastTimelineFrame = INDEX_NONE;
 	FLinearColor LingerColor = FLinearColor::White;
 	double LingerSince = -1.0;
 	int32 NumPiecesShown = 0;
@@ -214,4 +230,6 @@ private:
 	bool bWasInHitstop = false;
 	int32 NumTrailsBegan = 0;
 	int32 NumFlashes = 0;
+	/** Blade pieces made at BeginPlay, so the first blade is not a frame late (registering a component) */
+	static constexpr int32 PrewarmPieces = 3;
 };

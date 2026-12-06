@@ -44,6 +44,15 @@ namespace GSTNReadability
 	static const FName TrailSizeParameter(TEXT("User.SizeScale"));
 	static const FName TrailTintParameter(TEXT("User.Tint"));
 	static const FName TrailIntensityParameter(TEXT("User.Intensity"));
+
+	/** At most this many frames a proxy skipped between two ticks are looked at for hitboxes it would otherwise never draw */
+	static constexpr int32 MaxCatchUpFrames = 8;
+
+	/** An emissive colour scaled, alpha kept */
+	static FLinearColor Brighter(const FLinearColor& Color, float Scale)
+	{
+		return FLinearColor(Color.R * Scale, Color.G * Scale, Color.B * Scale, Color.A);
+	}
 }
 
 UGSTN_MoveReadabilityComponent::UGSTN_MoveReadabilityComponent()
@@ -67,6 +76,13 @@ void UGSTN_MoveReadabilityComponent::BeginPlay()
 	}
 	Combat = GetOwner() ? GetOwner()->FindComponentByClass<UGSTN_CombatSimComponent>() : nullptr;
 	BindPresentation();
+	// Make and register a few blade pieces now, hidden: a piece registered on the frame a hitbox opens is drawn a frame late
+	LoadContent();
+	for (int32 Index = 0; Index < PrewarmPieces; ++Index)
+	{
+		AcquirePiece(Index, SphereMesh, FTransform::Identity, Color, 0.f);
+	}
+	HideBlades(0);
 }
 
 void UGSTN_MoveReadabilityComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -178,10 +194,27 @@ void UGSTN_MoveReadabilityComponent::TickComponent(float DeltaTime, ELevelTick T
 		}
 		Readability = ResolveMoveReadability(Move->GetClass(), Definition, Readability);
 		FGSTN_CombatAttacker::CollectHitboxShapes(*Timeline, TimelineFrame, *Core, Root, Scratch, Shapes);
+		// A simulated proxy's presented frame advances in jumps (one per network update): a 2-3 frame window can fall between two ticks.
+		// Then the newest skipped frame with open hitboxes is drawn now (on the body as it is drawn now), so every client sees the blade
+		const bool bSameRun = Entry == LastEntry && Core->TimelineStartFrame == LastRunStartFrame && LastTimelineFrame != INDEX_NONE;
+		if (Shapes.IsEmpty() && bSameRun && TimelineFrame > LastTimelineFrame + 1)
+		{
+			const int32 Oldest = FMath::Max(LastTimelineFrame + 1, TimelineFrame - GSTNReadability::MaxCatchUpFrames);
+			for (int32 Skipped = TimelineFrame - 1; Skipped >= Oldest && Shapes.IsEmpty(); --Skipped)
+			{
+				FGSTN_CombatAttacker::CollectHitboxShapes(*Timeline, Skipped, *Core, Root, Scratch, Shapes);
+			}
+		}
+		LastEntry = Entry;
+		LastRunStartFrame = Core->TimelineStartFrame;
+		LastTimelineFrame = TimelineFrame;
 	}
 	else
 	{
 		Shapes.Reset();
+		LastEntry = INDEX_NONE;
+		LastRunStartFrame = INDEX_NONE;
+		LastTimelineFrame = INDEX_NONE;
 	}
 	const FLinearColor MoveColor = Readability.bOverrideColor ? Readability.Color : Color;
 
@@ -219,8 +252,16 @@ void UGSTN_MoveReadabilityComponent::TickComponent(float DeltaTime, ELevelTick T
 		&& !FGSTN_MoveReadability::HasOwnTrail(UGSTN_MoveCosmeticsComponent::ResolveWindows(Tables, Entry, Move));
 	if (bTrail)
 	{
+		// Outside the active frames, the wind-up and the follow-through of the hitboxes on a hand or a foot
+		TConstArrayView<FGSTN_AttackerDebugShape> TrailShapes = Shapes;
+		if (Shapes.IsEmpty())
+		{
+			FGSTN_CombatAttacker::CollectSwingTipShapes(*Timeline, TimelineFrame, *Core, Root, Readability.TrailLeadInFrames, Readability.TrailFollowThroughFrames,
+				Scratch, ExtraShapes);
+			TrailShapes = ExtraShapes;
+		}
 		TArray<FGSTN_SwingTrailPoint> AllPoints;
-		FGSTN_MoveReadability::TrailPoints(Shapes, Root.GetLocation(), AllPoints);
+		FGSTN_MoveReadability::TrailPoints(TrailShapes, Root.GetLocation(), AllPoints);
 		for (const FGSTN_SwingTrailPoint& Point : AllPoints)
 		{
 			Points.Add(Point);
@@ -309,9 +350,10 @@ UStaticMeshComponent* UGSTN_MoveReadabilityComponent::AcquirePiece(int32 Index, 
 	return Piece;
 }
 
-void UGSTN_MoveReadabilityComponent::UpdateBlades(TConstArrayView<FGSTN_AttackerDebugShape> BladeShapes, const FLinearColor& BladeColor, float Opacity)
+void UGSTN_MoveReadabilityComponent::UpdateBlades(TConstArrayView<FGSTN_AttackerDebugShape> BladeShapes, const FLinearColor& MoveColor, float Opacity)
 {
 	using namespace GSTNReadability;
+	const FLinearColor BladeColor = Brighter(MoveColor, BladeBrightness);
 	int32 Used = 0;
 	for (const FGSTN_AttackerDebugShape& Debug : BladeShapes)
 	{
@@ -454,7 +496,7 @@ void UGSTN_MoveReadabilityComponent::HandlePresentationEvent(const FGSTN_Present
 	{
 		FlashMaterial = UMaterialInstanceDynamic::Create(LoadedSolid, this);
 	}
-	FlashMaterial->SetVectorParameterValue(GSTNReadability::ColorParameter, HitFlashColor);
+	FlashMaterial->SetVectorParameterValue(GSTNReadability::ColorParameter, GSTNReadability::Brighter(HitFlashColor, HitFlashBrightness));
 	FlashMaterial->SetScalarParameterValue(GSTNReadability::OpacityParameter, HitFlashOpacity);
 	SetOverlay(FlashMaterial);
 	FlashStart = GetWorld()->GetTimeSeconds();
